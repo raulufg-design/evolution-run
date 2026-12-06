@@ -5,6 +5,7 @@ from datetime import datetime, date, timedelta
 import math
 import os
 import json
+import requests
 import matplotlib
 matplotlib.use('Agg') # Trava o gráfico para não abrir telas no servidor
 import matplotlib.pyplot as plt
@@ -178,30 +179,45 @@ def gerar_grafico_fisico(dados_pdf):
 # ==========================================
 # ROTA PRINCIPAL: GERADOR DE PLANILHA
 # ==========================================
-ARQUIVO_CODIGOS = "codigos.json"
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
+SUPABASE_KEY = os.getenv("SUPABASE_KEY", "")
+
+def _headers_supabase():
+    return {
+        "apikey": SUPABASE_KEY,
+        "Authorization": f"Bearer {SUPABASE_KEY}",
+        "Content-Type": "application/json",
+        "Prefer": "return=representation"
+    }
 
 def validar_codigo_acesso(codigo: str):
-    if not os.path.exists(ARQUIVO_CODIGOS):
-        raise HTTPException(status_code=500, detail="Base de códigos não encontrada no servidor.")
-    with open(ARQUIVO_CODIGOS, "r", encoding="utf-8") as f:
-        codigos = json.load(f)
+    if not SUPABASE_URL or not SUPABASE_KEY:
+        raise HTTPException(status_code=500, detail="Configuração do banco de códigos ausente no servidor.")
 
     cod_limpo = codigo.strip().upper()
-    if cod_limpo not in codigos:
+    url = f"{SUPABASE_URL}/rest/v1/codigos_acesso?codigo=eq.{cod_limpo}&select=codigo,usado"
+    resp = requests.get(url, headers=_headers_supabase(), timeout=10)
+
+    if resp.status_code != 200:
+        raise HTTPException(status_code=500, detail="Erro ao consultar validação do código.")
+
+    dados = resp.json()
+    if not dados:
         raise HTTPException(status_code=401, detail="Código de acesso inválido. Verifique o código recebido na compra.")
-    if codigos[cod_limpo]["usado"]:
+    if dados[0].get("usado"):
         raise HTTPException(status_code=401, detail="Este código já foi utilizado para gerar uma planilha.")
+
     return cod_limpo
 
 def queimar_codigo_acesso(cod_limpo: str, nome_atleta: str):
-    with open(ARQUIVO_CODIGOS, "r", encoding="utf-8") as f:
-        codigos = json.load(f)
-    if cod_limpo in codigos:
-        codigos[cod_limpo]["usado"] = True
-        codigos[cod_limpo]["usado_em"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        codigos[cod_limpo]["atleta"] = nome_atleta
-    with open(ARQUIVO_CODIGOS, "w", encoding="utf-8") as f:
-        json.dump(codigos, f, indent=2, ensure_ascii=False)
+    url = f"{SUPABASE_URL}/rest/v1/codigos_acesso?codigo=eq.{cod_limpo}"
+    payload = {
+        "usado": True,
+        "usado_em": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "atleta": nome_atleta
+    }
+    requests.patch(url, json=payload, headers=_headers_supabase(), timeout=10)
+    
 @app.post("/gerar_planilha")
 def gerar_planilha_pdf(ficha: FichaAluno):
     # Validar código de acesso
