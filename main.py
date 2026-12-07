@@ -3,12 +3,11 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from datetime import datetime, date, timedelta
 import math
-import os
-import json
 import matplotlib
 matplotlib.use('Agg') # Trava o gráfico para não abrir telas no servidor
 import matplotlib.pyplot as plt
 from fpdf import FPDF
+from codigos_store import queimar as _queimar_codigo, validar as _validar_codigo
 
 app = FastAPI(
     title="Evolution Run - Motor Científico",
@@ -178,38 +177,34 @@ def gerar_grafico_fisico(dados_pdf):
 # ==========================================
 # ROTA PRINCIPAL: GERADOR DE PLANILHA
 # ==========================================
-ARQUIVO_CODIGOS = "codigos.json"
+# Os códigos vivem no banco SQLite (codigos_store.py). Nada de JSON no repo.
 
 def validar_codigo_acesso(codigo: str):
-    if not os.path.exists(ARQUIVO_CODIGOS):
-        raise HTTPException(status_code=500, detail="Base de códigos não encontrada no servidor.")
-    with open(ARQUIVO_CODIGOS, "r", encoding="utf-8") as f:
-        codigos = json.load(f)
+    codigo_limpo = _validar_codigo(codigo)
+    if codigo_limpo is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Código de acesso inválido ou já utilizado. Verifique o código recebido na compra.",
+        )
+    return codigo_limpo
 
-    cod_limpo = codigo.strip().upper()
-    if cod_limpo not in codigos:
-        raise HTTPException(status_code=401, detail="Código de acesso inválido. Verifique o código recebido na compra.")
-    if codigos[cod_limpo]["usado"]:
-        raise HTTPException(status_code=401, detail="Este código já foi utilizado para gerar uma planilha.")
-    return cod_limpo
 
 def queimar_codigo_acesso(cod_limpo: str, nome_atleta: str):
-    with open(ARQUIVO_CODIGOS, "r", encoding="utf-8") as f:
-        codigos = json.load(f)
-    if cod_limpo in codigos:
-        codigos[cod_limpo]["usado"] = True
-        codigos[cod_limpo]["usado_em"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        codigos[cod_limpo]["atleta"] = nome_atleta
-    with open(ARQUIVO_CODIGOS, "w", encoding="utf-8") as f:
-        json.dump(codigos, f, indent=2, ensure_ascii=False)
+    # A queima é atômica no SQLite: se outro pedido usar o mesmo código
+    # ao mesmo tempo, só um consegue; o outro recebe 401.
+    if not _queimar_codigo(cod_limpo, nome_atleta):
+        raise HTTPException(
+            status_code=401,
+            detail="Este código já foi utilizado para gerar uma planilha.",
+        )
+
 
 @app.post("/gerar_planilha")
 def gerar_planilha_pdf(ficha: FichaAluno):
-    # Validar código de acesso
-    cod_limpo = validar_codigo_acesso(ficha.codigo_acesso)
-    
+    # Validar o código uma única vez, antes de gerar o PDF.
+    cod_validado = validar_codigo_acesso(ficha.codigo_acesso)
+
     try:
-        cod_validado = validar_codigo_acesso(ficha.codigo_acesso)
         min_alvo = converter_para_minutos(ficha.tempo_alvo)
         dist_km = distancias[ficha.distancia]
         pace_alvo_sec = (min_alvo / dist_km) * 60

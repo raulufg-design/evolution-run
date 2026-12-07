@@ -1,0 +1,17 @@
+# Banco de códigos e listas de venda — NUNCA commitar
+codes.db
+codes.db-wal
+codes.db-shm
+*.db
+codigos.json
+lista_codigos_venda.txt
+
+# Python
+__pycache__/
+*.pyc
+
+# Arquivos gerados em tempo de execução
+grafico_temp.png
+
+# Segredos
+.env
