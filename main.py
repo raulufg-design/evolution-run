@@ -1,12 +1,16 @@
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse
-from pydantic import BaseModel, field_validator, model_validator
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, Field, field_validator, model_validator
+from collections import deque
 from contextlib import asynccontextmanager
 from datetime import datetime, date, timedelta
 import hmac
 import io
 import math
 import os
+import re
+import threading
+import time
 import matplotlib
 matplotlib.use('Agg') # Trava o gráfico para não abrir telas no servidor
 import matplotlib.pyplot as plt
@@ -18,6 +22,18 @@ from gerar_codigos import gerar_lote_deterministico
 
 @asynccontextmanager
 async def lifespan(app):
+    # M6a — em produção, sem DATABASE_URL a API NÃO sobe: cair para um
+    # SQLite vazio faria o seed recriar os mesmos códigos e ressuscitar
+    # códigos já vendidos e queimados. O SQLite só é permitido com
+    # PERMITIR_SQLITE=1 explícito (desenvolvimento/testes).
+    if not os.environ.get("DATABASE_URL", "").strip():
+        if os.environ.get("PERMITIR_SQLITE", "") != "1":
+            raise RuntimeError(
+                "DATABASE_URL não definida e PERMITIR_SQLITE != 1: "
+                "a API se recusa a subir com SQLite vazio em produção. "
+                "Defina DATABASE_URL (Supabase) ou PERMITIR_SQLITE=1 "
+                "para desenvolvimento local."
+            )
     # Seed automático (sem custo, sem Shell): se o banco ainda não tem
     # nenhum código e o segredo CODIGOS_SEED estiver definido no ambiente,
     # gera os 1000 códigos desse seed. A lista de venda é exatamente essa.
@@ -34,11 +50,131 @@ app = FastAPI(
     description="API que gera planilhas de treinamento periodizadas em PDF",
     version="2.0",
     lifespan=lifespan,
+    # B3 — documentação interativa desligada: /docs, /redoc e
+    # /openapi.json revelavam as rotas de webhook e os schemas.
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
 )
+
+
+# ==========================================
+# A1 — RATE LIMITING POR IP (em memória)
+# ==========================================
+# Sem dependência nova: dict + time.monotonic() com janela deslizante.
+# 10/min em /gerar_planilha, 30/min em /health, 20/min em /webhook/*;
+# acima disso, 429 com Retry-After. O IP vem do X-Forwarded-For (o
+# Render é um proxy reverso) ou do peer direto. O registro é limpo a
+# cada acesso (chaves vazias são removidas); _limpar_limites_taxa()
+# existe para os testes.
+_LIMITES_TAXA = {
+    "/gerar_planilha": (10, 60),
+    "/health": (30, 60),
+}
+_LIMITE_WEBHOOK = (20, 60)  # prefixo /webhook/
+_REGISTROS_TAXA = {}
+_TRAVA_TAXA = threading.Lock()
+
+
+def _ip_cliente(request: Request):
+    repassado = (request.headers.get("x-forwarded-for") or "").strip()
+    if repassado:
+        return repassado.split(",")[0].strip()
+    return request.client.host if request.client else "desconhecido"
+
+
+def _limite_para(caminho):
+    if caminho in _LIMITES_TAXA:
+        return caminho, _LIMITES_TAXA[caminho]
+    if caminho.startswith("/webhook/"):
+        return "webhook", _LIMITE_WEBHOOK
+    return None, None
+
+
+def _limpar_limites_taxa():
+    """Zera os registros de rate limiting (usado nos testes)."""
+    with _TRAVA_TAXA:
+        _REGISTROS_TAXA.clear()
+
+
+@app.middleware("http")
+async def _limite_taxa(request: Request, call_next):
+    rota, limite = _limite_para(request.url.path)
+    if rota is None:
+        return await call_next(request)
+    max_req, janela = limite
+    ip = _ip_cliente(request)
+    agora = time.monotonic()
+    chave = (ip, rota)
+    with _TRAVA_TAXA:
+        eventos = _REGISTROS_TAXA.setdefault(chave, deque())
+        while eventos and eventos[0] <= agora - janela:
+            eventos.popleft()
+        if not eventos:
+            # Janela expirada: descarta a chave para o registro não
+            # crescer para sempre com um item por IP já inativo.
+            _REGISTROS_TAXA.pop(chave, None)
+            eventos = deque()
+            _REGISTROS_TAXA[chave] = eventos
+        if len(eventos) >= max_req:
+            espera = max(1, int(janela - (agora - eventos[0])) + 1)
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Muitas requisições. Tente novamente em instantes."},
+                headers={"Retry-After": str(espera)},
+            )
+        eventos.append(agora)
+    return await call_next(request)
+
+
+# ==========================================
+# B4 — CABEÇALHOS DE SEGURANÇA
+# ==========================================
+# Registrado DEPOIS do rate limiting para ser o middleware mais externo
+# e incluir os cabeçalhos também nas respostas 429. A CSP permite o
+# Tailwind via CDN e o script inline do formulário (unsafe-inline);
+# ver README. Se o Bubble passar a embutir esta página num iframe, o
+# X-Frame-Options DENY precisará ser revisto.
+_CSP = (
+    "default-src 'self'; "
+    "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "font-src 'self' https://fonts.gstatic.com; "
+    "img-src 'self' data:; object-src 'none'; base-uri 'self'; "
+    "frame-ancestors 'none'"
+)
+
+
+@app.middleware("http")
+async def _cabecalhos_seguranca(request: Request, call_next):
+    resposta = await call_next(request)
+    resposta.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains"
+    resposta.headers["X-Content-Type-Options"] = "nosniff"
+    resposta.headers["X-Frame-Options"] = "DENY"
+    resposta.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    resposta.headers["Content-Security-Policy"] = _CSP
+    return resposta
 
 
 @app.get("/health")
 def saude():
+    # B2 — o /health público devolve só o status (sem contagem de
+    # códigos e sem tocar no banco a cada chamada). A contagem foi
+    # para /admin/codigos_disponiveis, protegido por token.
+    return {"status": "ok"}
+
+
+@app.get("/admin/codigos_disponiveis")
+def codigos_disponiveis_admin(request: Request, token: str = ""):
+    """Contagem de códigos para monitoramento, protegida por token.
+
+    Token no query (?token=...) ou no header X-Admin-Token, comparado
+    com ADMIN_TOKEN (comparação em tempo constante). Sem ADMIN_TOKEN
+    configurado, rejeita tudo com 401.
+    """
+    recebido = token or request.headers.get("x-admin-token") or ""
+    if not _token_confere(recebido, os.environ.get("ADMIN_TOKEN", "")):
+        raise HTTPException(status_code=401, detail="Token inválido.")
     return {"status": "ok", "codigos_disponiveis": contar_disponiveis()}
 
 
@@ -184,8 +320,10 @@ def erro_tempo(tempo_str, dist_nome, rotulo):
 
 # O Formulário que o Bubble vai mandar pra gente
 class FichaAluno(BaseModel):
-    codigo_acesso: str
-    nome: str
+    # B1 — limites máximos (o nome também alimenta o cabeçalho
+    # Content-Disposition; o código nunca passa de 32 caracteres).
+    codigo_acesso: str = Field(max_length=32)
+    nome: str = Field(max_length=80)
     distancia: str
     tempo_atual: str
     tempo_alvo: str
@@ -705,11 +843,13 @@ def _eh_vip(codigo: str):
     return (codigo or "").strip().upper() in _carregar_codigos_vip()
 
 
-def validar_codigo_acesso(codigo: str):
+def validar_codigo_acesso(codigo: str, nome_atleta: str = None):
     codigo_limpo = (codigo or "").strip().upper()
     if _eh_vip(codigo_limpo):
         return codigo_limpo
-    codigo_limpo = _validar_codigo(codigo)
+    # M1 — a regeneração dentro da janela de 30 min só vale para o
+    # mesmo atleta; outro nome recebe 401 aqui (e em queimar()).
+    codigo_limpo = _validar_codigo(codigo, nome_atleta)
     if codigo_limpo is None:
         raise HTTPException(
             status_code=401,
@@ -731,6 +871,19 @@ def queimar_codigo_acesso(cod_limpo: str, nome_atleta: str):
             status_code=401,
             detail="Este código já foi utilizado para gerar uma planilha.",
         )
+
+
+def _nome_arquivo_seguro(nome):
+    """Nome seguro para o cabeçalho Content-Disposition (B1).
+
+    Só [A-Za-z0-9_-], no máximo 60 caracteres, usado entre aspas no
+    cabeçalho — aspas, ponto-e-vírgula, CR/LF, barras e barra invertida
+    não sobrevivem.
+    """
+    base = limpa_texto((nome or "").replace(" ", "_"))
+    base = re.sub(r"[^A-Za-z0-9_-]", "_", base)
+    base = base.strip("_") or "Atleta"
+    return base[:60]
 
 
 def _token_confere(recebido, esperado):
@@ -759,12 +912,33 @@ async def _payload_json(request: Request):
 # Sem o token configurado no ambiente, o webhook rejeita tudo (401).
 
 def _eh_compra_aprovada_hotmart(payload):
-    """Detecta compra aprovada aceitando variações do payload Hotmart."""
+    """Detecta compra aprovada aceitando variações do payload Hotmart.
+
+    M4 — o `event` manda: só PURCHASE_APPROVED aprova. Um `status`
+    approved só vale quando o `event` está ausente/vazio (um evento
+    de reembolso/cancelamento que carregue status approved não pode
+    reservar um código).
+    """
     data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
     purchase = data.get("purchase") if isinstance(data.get("purchase"), dict) else {}
     evento = payload.get("event") or data.get("event") or ""
+    if str(evento).strip():
+        return str(evento).strip().upper() == "PURCHASE_APPROVED"
     status = purchase.get("status") or data.get("status") or payload.get("status") or ""
-    return evento == "PURCHASE_APPROVED" or str(status).lower() == "approved"
+    return str(status).lower() == "approved"
+
+
+def _produto_confere(produto):
+    """M3 — o produto da compra precisa ser o esperado (PRODUTO_ESPERADO).
+
+    Sem PRODUTO_ESPERADO configurado, a validação fica desligada (o
+    webhook aceita qualquer produto) — configure a variável no Render
+    para ativá-la. A comparação ignora caixa e espaços.
+    """
+    esperado = os.environ.get("PRODUTO_ESPERADO", "").strip()
+    if not esperado:
+        return True
+    return (produto or "").strip().lower() == esperado.lower()
 
 
 def _extrair_comprador_hotmart(payload):
@@ -792,6 +966,15 @@ async def webhook_hotmart(request: Request, hottok: str = ""):
     transacao = purchase.get("transaction") or data.get("transaction") or payload.get("transaction") or ""
     product = data.get("product") if isinstance(data.get("product"), dict) else {}
     produto = product.get("name") or purchase.get("product_name") or ""
+    if not str(transacao).strip():
+        # M2 — sem ID de transação não há como detectar reentrega: cada
+        # reentrega reservaria um código novo. Ignora sem reservar.
+        print("ALERTA webhook Hotmart: compra aprovada sem ID de transação — ignorada.")
+        return {"status": "ignored"}
+    if not _produto_confere(produto):
+        # M3 — compra aprovada de outro produto não reserva código EVO.
+        print(f"ALERTA webhook Hotmart: produto inesperado {produto!r} — ignorado.")
+        return {"status": "ignored"}
     codigo = reservar_codigo(email, nome, produto, str(transacao))
     if codigo is None:
         # Sem códigos disponíveis: 503 para a Hotmart tentar de novo.
@@ -828,6 +1011,14 @@ async def webhook_asaas(request: Request, token: str = ""):
     # ou consulta à API (ver README).
     nome = payment.get("customer") or ""
     produto = payment.get("description") or ""
+    if not str(transacao).strip():
+        # M2 — sem ID de pagamento não há como detectar reentrega.
+        print("ALERTA webhook Asaas: pagamento confirmado sem ID — ignorado.")
+        return {"status": "ignored"}
+    if not _produto_confere(produto):
+        # M3 — pagamento de outro produto não reserva código EVO.
+        print(f"ALERTA webhook Asaas: produto inesperado {produto!r} — ignorado.")
+        return {"status": "ignored"}
     codigo = reservar_codigo(email, nome, produto, str(transacao))
     if codigo is None:
         print("ALERTA webhook Asaas: pagamento confirmado sem código disponível.")
@@ -840,8 +1031,9 @@ async def webhook_asaas(request: Request, token: str = ""):
 
 @app.post("/gerar_planilha")
 def gerar_planilha_pdf(ficha: FichaAluno):
-    # Validar o código uma única vez, antes de gerar o PDF.
-    cod_validado = validar_codigo_acesso(ficha.codigo_acesso)
+    # Validar o código uma única vez, antes de gerar o PDF. O nome vai
+    # junto (M1): dentro da janela de 30 min, só o mesmo atleta regenera.
+    cod_validado = validar_codigo_acesso(ficha.codigo_acesso, ficha.nome)
 
     try:
         min_alvo = converter_para_minutos(ficha.tempo_alvo)
@@ -1066,10 +1258,11 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         # O nome do arquivo vai no cabeçalho HTTP e precisa ser ASCII:
         # aqui os acentos do nome SÃO removidos (limpa_texto), só no
         # nome do arquivo — dentro do PDF os acentos são preservados.
+        # B1 — nome sanitizado ([A-Za-z0-9_-], máx. 60) e entre aspas.
         return Response(
             content=pdf_bytes,
             media_type="application/pdf",
-            headers={"Content-Disposition": f"attachment; filename=Planilha_Evolution_{limpa_texto(ficha.nome.replace(' ', '_'))}.pdf"}
+            headers={"Content-Disposition": f'attachment; filename="Planilha_Evolution_{_nome_arquivo_seguro(ficha.nome)}.pdf"'}
         )
 
     except HTTPException as he:

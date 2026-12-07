@@ -89,7 +89,6 @@ def gerar_lote(quantidade, saida_txt):
     with open(saida_txt, "w", encoding="utf-8") as f:
         f.write("\n".join(lote))
     print(f"Sucesso! {len(lote)} códigos gerados no banco {_banco_descricao()} e na lista '{saida_txt}'.")
-    print(f"Exemplo dos 3 primeiros códigos: {lote[:3]}")
     print(f"Códigos disponíveis no banco: {contar_disponiveis()}.")
     return lote
 
@@ -115,7 +114,6 @@ def main():
         with open(args.saida, "w", encoding="utf-8") as f:
             f.write("\n".join(lote))
         print(f"Lista determinística do seed gravada em '{args.saida}' ({len(lote)} códigos).")
-        print(f"Exemplo dos 3 primeiros códigos: {lote[:3]}")
     elif args.importar:
         importar_codigos(ler_lista(args.importar), args.importar)
     elif args.importar_url:

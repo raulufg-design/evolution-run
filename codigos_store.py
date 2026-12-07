@@ -5,9 +5,15 @@ Os códigos NÃO ficam mais em arquivos JSON ou TXT dentro do repositório.
 Qual banco é usado:
 - Se a variável de ambiente DATABASE_URL estiver definida, usa Postgres
   (produção: Supabase, plano gratuito sem expiração). A conexão usa
-  sslmode=require quando a URL não trouxer sslmode.
+  sslmode=require quando a URL não trouxer sslmode. As conexões do
+  Postgres vêm de um pool (psycopg_pool, min 1 / max 5) criado uma vez
+  por processo; sem o pacote instalado, cai para uma conexão nova por
+  operação (comportamento anterior).
 - Se DATABASE_URL não estiver definida, usa SQLite local (codes.db,
   caminho via CODIGOS_DB_PATH). É o fallback para desenvolvimento.
+  Em produção a API se recusa a subir sem DATABASE_URL, salvo se
+  PERMITIR_SQLITE=1 estiver definido (ver o lifespan em main.py):
+  sem isso, um banco vazio ressuscitaria códigos já queimados.
 
 O banco Postgres sobrevive a deploys e reinícios do Render; o SQLite em
 arquivo não (disco efêmero no plano gratuito), por isso o Postgres é o
@@ -18,7 +24,10 @@ válido por 30 minutos após o primeiro uso — `validar()` aceita o código
 se usado=0 ou se usado_em estiver dentro dos últimos 30 minutos, e
 `queimar()` devolve True sem tocar em usado_em nesse caso (a janela não
 se estende a cada regeneração). A comparação é feita no SQL de cada
-dialeto; usado_em é gravado em UTC nos dois bancos.
+dialeto; usado_em é gravado em UTC nos dois bancos. A regeneração só
+vale para o MESMO atleta (nome normalizado igual ao gravado na queima
+original): outro nome dentro da janela recebe False em `queimar()` e
+None em `validar(codigo, atleta)` quando o nome é informado.
 
 Vendas (webhooks Hotmart/Asaas): a tabela `vendas` registra cada venda
 que reservou um código (email, nome, codigo, produto, transacao,
@@ -125,6 +134,54 @@ def _conectar():
     return conn
 
 
+# --- Pool de conexões do Postgres (A1) -------------------------------------
+# Um pool por processo (min 1 / max 5): cada operação de /gerar_planilha
+# e /health deixava de abrir 1–2 conexões novas no Supabase gratuito.
+# O pool só existe para o Postgres; o SQLite continua com uma conexão
+# por operação (barato e sem concorrência real em dev/testes).
+
+_POOL = None
+_POOL_URL = None
+_POOL_AVISO_DADO = False
+
+
+def _pool():
+    """Pool do Postgres, ou None quando não há Postgres ou não há
+    psycopg_pool instalado (nesse caso _banco() usa _conectar())."""
+    global _POOL, _POOL_URL, _POOL_AVISO_DADO
+    url = _database_url()
+    if not url:
+        return None
+    if _POOL is not None and _POOL_URL == url:
+        return _POOL
+    try:
+        from psycopg_pool import ConnectionPool
+    except ImportError:
+        if not _POOL_AVISO_DADO:
+            _POOL_AVISO_DADO = True
+            print("AVISO: psycopg_pool não instalado; Postgres sem pool"
+                  " (uma conexão nova por operação).")
+        return None
+    pool = ConnectionPool(_preparar_conninfo(url), min_size=1, max_size=5)
+    with pool.connection() as conn:
+        with _cursor(conn) as cur:
+            cur.execute(_SCHEMA)
+            cur.execute(_SCHEMA_VENDAS_POSTGRES)
+        conn.commit()
+    _POOL = pool
+    _POOL_URL = url
+    return _POOL
+
+
+def _fechar_pool():
+    """Fecha o pool (usado em testes e no desligamento)."""
+    global _POOL, _POOL_URL
+    if _POOL is not None:
+        _POOL.close()
+        _POOL = None
+        _POOL_URL = None
+
+
 def _dentro_janela_sql():
     """Condição SQL: o código foi usado há menos de 30 minutos.
 
@@ -150,12 +207,27 @@ def _cursor(conn):
 
 @contextmanager
 def _banco():
-    """Entrega uma conexão com o banco e a fecha no fim (com commit).
+    """Entrega uma conexão com o banco (com commit no fim).
+
+    No Postgres, a conexão vem do pool (A1) e volta para ele no fim;
+    no SQLite (ou sem psycopg_pool), abre e fecha uma conexão por
+    operação, como antes.
 
     Usa cursor explícito em todas as operações: o psycopg 3 não tem
     executemany na conexão (só no cursor), então nada aqui chama
     métodos de execução direto na conexão.
     """
+    pool = _pool() if _usar_postgres() else None
+    if pool is not None:
+        with pool.connection() as conn:
+            try:
+                yield conn
+            except Exception:
+                conn.rollback()
+                raise
+            else:
+                conn.commit()
+        return
     conn = _conectar()
     try:
         yield conn
@@ -165,6 +237,12 @@ def _banco():
         raise
     finally:
         conn.close()
+
+
+def _normalizar_atleta(atleta):
+    """Nome do atleta normalizado para vincular a regeneração (M1):
+    sem espaços nas pontas e em maiúsculas."""
+    return (atleta or "").strip().upper()
 
 
 def _inserir_sql():
@@ -227,13 +305,16 @@ def popular_se_vazio(codigos):
     return inserir_codigos(codigos)
 
 
-def validar(codigo):
+def validar(codigo, atleta=None):
     """Devolve o código limpo se ele existe e ainda pode gerar o PDF.
 
     Aceita o código se ainda não foi usado, ou se foi usado há menos de
     30 minutos (janela de regeneração: o aluno pode gerar o PDF de novo
     sem gastar outro código). A comparação é feita no SQL de cada
     dialeto; usado_em é gravado em UTC nos dois bancos.
+
+    Quando `atleta` é informado e o código já foi usado, a regeneração
+    só vale para o mesmo atleta (M1): outro nome devolve None.
     """
     codigo = (codigo or "").strip().upper()
     if not codigo:
@@ -241,13 +322,16 @@ def validar(codigo):
     with _banco() as conn:
         with _cursor(conn) as cur:
             cur.execute(
-                f"SELECT usado FROM codigos WHERE codigo = {_ph()} "
+                f"SELECT usado, atleta FROM codigos WHERE codigo = {_ph()} "
                 f"AND (usado = 0 OR {_dentro_janela_sql()})",
                 (codigo,),
             )
             row = cur.fetchone()
     if row is None:
         return None
+    if row[0] == 1 and atleta is not None:
+        if _normalizar_atleta(row[1]) != _normalizar_atleta(atleta):
+            return None
     return codigo
 
 
@@ -260,31 +344,41 @@ def queimar(codigo, atleta):
 
     Janela de regeneração (30 min): se o código já foi usado há menos
     de 30 minutos, devolve True SEM alterar usado_em — a janela NÃO se
-    estende a cada regeneração. Se já foi usado há mais de 30 minutos,
+    estende a cada regeneração — mas só para o MESMO atleta (M1): o
+    nome normalizado precisa ser igual ao gravado na queima original.
+    Se já foi usado há mais de 30 minutos, ou por outro atleta,
     devolve False.
 
+    O nome gravado é normalizado (maiúsculas, sem espaços nas pontas).
     Devolve True se este pedido marcou o código, ou se o código já
-    estava usado dentro da janela; False caso contrário.
+    estava usado dentro da janela pelo mesmo atleta; False caso contrário.
     """
     codigo = (codigo or "").strip().upper()
     if not codigo:
         return False
+    atleta_norm = _normalizar_atleta(atleta)
     with _banco() as conn:
         with _cursor(conn) as cur:
             cur.execute(
                 f"UPDATE codigos SET usado = 1, usado_em = {_agora_sql()},"
                 f" atleta = {_ph()} WHERE codigo = {_ph()} AND usado = 0",
-                (atleta, codigo),
+                (atleta_norm, codigo),
             )
             if cur.rowcount == 1:
                 return True
-            # Já usado: só vale se ainda estiver dentro da janela de 30 min.
+            # Já usado: só vale se ainda estiver dentro da janela de
+            # 30 min E for o mesmo atleta (a comparação é em Python
+            # para valer também para nomes gravados antes da
+            # normalização, com caixa mista).
             cur.execute(
-                f"SELECT 1 FROM codigos WHERE codigo = {_ph()} "
+                f"SELECT atleta FROM codigos WHERE codigo = {_ph()} "
                 f"AND usado = 1 AND {_dentro_janela_sql()}",
                 (codigo,),
             )
-            return cur.fetchone() is not None
+            row = cur.fetchone()
+            if row is None:
+                return False
+            return _normalizar_atleta(row[0]) == atleta_norm
 
 
 def reservar_codigo(email, nome, produto, transacao):
@@ -295,13 +389,18 @@ def reservar_codigo(email, nome, produto, transacao):
     transação — dois webhooks concorrentes nunca levam o mesmo código.
     Se a mesma transação já tiver uma reserva, devolve o código já
     reservado (idempotência contra reentrega do webhook).
-    Devolve o código reservado, ou None se não houver código disponível.
+    Transação vazia NÃO reserva nada (M2): sem ID de transação não há
+    como detectar reentrega, e cada reentrega drenaria um código novo.
+    Devolve o código reservado, ou None se não houver código disponível
+    (ou se a transação estiver vazia).
     O código devolvido aqui é interno: nunca vá para a resposta do webhook.
     """
     email = (email or "").strip()
     nome = (nome or "").strip()
     produto = (produto or "").strip()
     transacao = (transacao or "").strip()
+    if not transacao:
+        return None
     with _banco() as conn:
         with _cursor(conn) as cur:
             if transacao:
@@ -316,7 +415,7 @@ def reservar_codigo(email, nome, produto, transacao):
                 f"UPDATE codigos SET usado = 1, usado_em = {_agora_sql()},"
                 f" atleta = {_ph()} WHERE codigo = (SELECT codigo FROM codigos"
                 f" WHERE usado = 0 ORDER BY codigo LIMIT 1) RETURNING codigo",
-                (nome,),
+                (_normalizar_atleta(nome),),
             )
             row = cur.fetchone()
             if row is None:
