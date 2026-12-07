@@ -15,3 +15,6 @@ grafico_temp.png
 
 # Segredos
 .env
+
+# Fontes geradas em tempo de execução a partir do .b64 do repo
+fonts/*.ttf

@@ -44,7 +44,7 @@
                 <label class="block text-xs font-semibold uppercase tracking-wider text-[#00AEEF] mb-1.5">Código de Acesso Único (Pós-Compra)</label>
                 <input type="text" id="codigo_acesso" required placeholder="Ex: EVO-XXXX-XXXX"
                     class="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl px-4 py-3 text-white uppercase placeholder-zinc-500 focus:outline-none focus:border-[#00AEEF]">
-                <span class="block text-[11px] text-zinc-400 mt-1">Código exclusivo enviado após a compra (válido para 1 geração).</span>
+                <span class="block text-[11px] text-zinc-400 mt-1">Código enviado após a compra. Códigos de venda valem 1 geração; códigos VIP valem sempre.</span>
             </div>
 
             <!-- Bloco 1: Identificação e Prova -->
@@ -123,6 +123,9 @@
                 </div>
             </div>
 
+            <!-- Recomendação por Nível de Experiência -->
+            <div id="recomendacao-nivel" class="bg-[#00AEEF]/5 border border-[#00AEEF]/25 rounded-xl p-4 text-sm text-zinc-200"></div>
+
             <!-- Bloco 4: Dias da Semana -->
             <div class="pt-2 border-t border-zinc-800">
                 <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">Dias Disponíveis para Treinar</label>
@@ -177,6 +180,48 @@
         const futuro = new Date();
         futuro.setDate(futuro.getDate() + 90);
         dataInput.value = futuro.toISOString().split('T')[0];
+
+        // Data mínima da prova: hoje + 7 dias
+        const minimo = new Date();
+        minimo.setDate(minimo.getDate() + 7);
+        dataInput.min = minimo.toISOString().split('T')[0];
+
+        // Recomendação de dias/semana e polimento por distância e nível
+        // (mesma lógica da função obter_recomendacao_dias da calculadora)
+        function obterRecomendacaoDias(distancia, experiencia) {
+            const dist = parseInt(distancia, 10);
+            let nivel = 'Intermediário';
+            if (experiencia.includes('Iniciante')) nivel = 'Iniciante';
+            else if (experiencia.includes('Avançado')) nivel = 'Avançado';
+
+            let rec = '';
+            if (dist <= 10) {
+                if (nivel === 'Iniciante') rec = '3 dias/semana (base sólida e recuperação articular; referência de volume ~20–35 km/sem)';
+                else if (nivel === 'Intermediário') rec = '3 a 4 dias/semana (bom equilíbrio entre estímulo de velocidade e recuperação; referência ~35–55 km/sem)';
+                else rec = '4 a 5 dias/semana (maior frequência para sustentar estímulos de VO2/ritmo sem sobrecarga isolada; referência ~55–80+ km/sem)';
+            } else if (dist <= 21) {
+                if (nivel === 'Iniciante') rec = '3 a 4 dias/semana (foco em concluir com segurança e progressão gradual do longo; referência ~25–45 km/sem)';
+                else if (nivel === 'Intermediário') rec = '4 a 5 dias/semana (melhor distribuição de limiar e longos; referência ~45–70 km/sem)';
+                else rec = '5 a 6 dias/semana (sustentação de volume e ritmo de prova; referência ~70–95+ km/sem)';
+            } else {
+                if (nivel === 'Iniciante') rec = '4 dias/semana (prioridade absoluta em concluir com margem de segurança; referência ~35–55 km/sem)';
+                else if (nivel === 'Intermediário') rec = '4 a 5 dias/semana (suporte ao volume de longos e blocos de ritmo; referência ~55–80 km/sem)';
+                else rec = '5 a 6 dias/semana (essencial para metas de performance alta, como buscar sub-3h com volume elevado; referência ~80–110+ km/sem)';
+            }
+
+            const polimento = dist <= 15 ? 2 : (dist === 21 ? 3 : 4);
+            return `💡 Recomendação Evolution (${distancia} | ${nivel}): ${rec}. Polimento programado: ${polimento} semana(s) antes da prova.`;
+        }
+
+        function atualizarRecomendacao() {
+            const distancia = document.getElementById('distancia').value;
+            const experiencia = document.getElementById('experiencia').value;
+            document.getElementById('recomendacao-nivel').textContent = obterRecomendacaoDias(distancia, experiencia);
+        }
+
+        document.getElementById('distancia').addEventListener('change', atualizarRecomendacao);
+        document.getElementById('experiencia').addEventListener('change', atualizarRecomendacao);
+        atualizarRecomendacao();
 
         document.getElementById('form-planilha').addEventListener('submit', async function(e) {
             e.preventDefault();

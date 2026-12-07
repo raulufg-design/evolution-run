@@ -1,7 +1,7 @@
-fastapi
-uvicorn[standard]
-pydantic
-matplotlib
-fpdf
-requests
-psycopg[binary]
+fastapi==0.165.2
+uvicorn[standard]==0.55.0
+pydantic==2.14.4
+matplotlib==3.10.9
+fpdf2==2.8.9
+requests==2.34.2
+psycopg[binary]==3.3.9
