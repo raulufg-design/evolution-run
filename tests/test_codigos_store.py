@@ -1,0 +1,188 @@
+"""Testes de codigos_store.py no SQLite (DATABASE_URL ausente).
+
+Cobre: inserir/contar, validar aceita/rejeita, queima, popular_se_vazio,
+janela de regeneração de 30 minutos e reservar_codigo (webhooks).
+Usa apenas códigos de teste inventados (EVO-TEST-*).
+"""
+
+import sqlite3
+
+import pytest
+
+import codigos_store as cs
+
+
+CODIGOS = ["EVO-TEST-0001", "EVO-TEST-0002", "EVO-TEST-0003"]
+
+
+def _usado_em(codigo):
+    conn = sqlite3.connect(cs.DB_PATH)
+    try:
+        row = conn.execute(
+            "SELECT usado, usado_em FROM codigos WHERE codigo = ?", (codigo,)
+        ).fetchone()
+        return row
+    finally:
+        conn.close()
+
+
+def _retroceder_usado_em(codigo, minutos):
+    """Simula uso antigo: move usado_em N minutos para o passado (SQL)."""
+    conn = sqlite3.connect(cs.DB_PATH)
+    try:
+        conn.execute(
+            "UPDATE codigos SET usado_em = datetime('now', ?) WHERE codigo = ?",
+            (f"-{minutos} minutes", codigo),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+# --- inserir / contar -------------------------------------------------------
+
+def test_inserir_e_contar():
+    assert cs.inserir_codigos(CODIGOS) == 3
+    assert cs.contar_total() == 3
+    assert cs.contar_disponiveis() == 3
+
+
+def test_inserir_ignora_duplicados():
+    assert cs.inserir_codigos(CODIGOS) == 3
+    assert cs.inserir_codigos(["EVO-TEST-0001", "EVO-TEST-0004"]) == 1
+    assert cs.contar_total() == 4
+    assert cs.contar_disponiveis() == 4
+
+
+def test_inserir_vazio_nao_faz_nada():
+    assert cs.inserir_codigos([]) == 0
+    assert cs.inserir_codigos(["   ", ""]) == 0
+    assert cs.contar_total() == 0
+
+
+# --- validar ----------------------------------------------------------------
+
+def test_validar_aceita_codigo_disponivel():
+    cs.inserir_codigos(CODIGOS)
+    assert cs.validar("EVO-TEST-0001") == "EVO-TEST-0001"
+
+
+def test_validar_normaliza_minusculas_e_espacos():
+    cs.inserir_codigos(CODIGOS)
+    assert cs.validar("  evo-test-0002  ") == "EVO-TEST-0002"
+
+
+def test_validar_rejeita_inexistente_vazio_e_none():
+    cs.inserir_codigos(CODIGOS)
+    assert cs.validar("EVO-TEST-9999") is None
+    assert cs.validar("") is None
+    assert cs.validar("   ") is None
+    assert cs.validar(None) is None
+
+
+# --- queimar ----------------------------------------------------------------
+
+def test_queimar_marca_como_usado_e_reduz_disponiveis():
+    cs.inserir_codigos(CODIGOS)
+    assert cs.queimar("EVO-TEST-0001", "Atleta Teste") is True
+    assert cs.contar_disponiveis() == 2
+    assert _usado_em("EVO-TEST-0001")[0] == 1
+
+
+def test_queimar_codigo_inexistente_retorna_false():
+    cs.inserir_codigos(CODIGOS)
+    assert cs.queimar("EVO-TEST-9999", "Atleta Teste") is False
+
+
+def test_queimar_codigo_vazio_retorna_false():
+    assert cs.queimar("", "Atleta Teste") is False
+    assert cs.queimar(None, "Atleta Teste") is False
+
+
+# --- popular_se_vazio -------------------------------------------------------
+
+def test_popular_se_vazio_insere_so_na_primeira_vez():
+    assert cs.popular_se_vazio(CODIGOS) == 3
+    assert cs.contar_total() == 3
+    # Segunda chamada não insere nada (banco já tem códigos).
+    assert cs.popular_se_vazio(["EVO-TEST-0004", "EVO-TEST-0005"]) == 0
+    assert cs.contar_total() == 3
+    assert cs.contar_disponiveis() == 3
+
+
+# --- janela de regeneração (30 min) ------------------------------------------
+
+def test_janela_dentro_de_30_min_validar_aceita():
+    cs.inserir_codigos(CODIGOS)
+    assert cs.queimar("EVO-TEST-0001", "Atleta Teste") is True
+    # Código usado há poucos segundos: ainda vale para regenerar o PDF.
+    assert cs.validar("EVO-TEST-0001") == "EVO-TEST-0001"
+
+
+def test_janela_dentro_de_30_min_queimar_true_sem_mudar_usado_em():
+    cs.inserir_codigos(CODIGOS)
+    assert cs.queimar("EVO-TEST-0001", "Atleta Teste") is True
+    usado_em_antes = _usado_em("EVO-TEST-0001")[1]
+    assert usado_em_antes is not None
+    # Segunda queima dentro da janela: True, mas a janela NÃO se estende.
+    assert cs.queimar("EVO-TEST-0001", "Atleta Teste") is True
+    assert _usado_em("EVO-TEST-0001")[1] == usado_em_antes
+
+
+def test_janela_fora_de_30_min_validar_rejeita_e_queimar_false():
+    cs.inserir_codigos(CODIGOS)
+    assert cs.queimar("EVO-TEST-0001", "Atleta Teste") is True
+    # Simula uso há 31 minutos: fora da janela de regeneração.
+    _retroceder_usado_em("EVO-TEST-0001", 31)
+    assert cs.validar("EVO-TEST-0001") is None
+    assert cs.queimar("EVO-TEST-0001", "Atleta Teste") is False
+    # O código continua marcado como usado.
+    assert _usado_em("EVO-TEST-0001")[0] == 1
+
+
+def test_janela_ainda_vale_aos_29_min():
+    cs.inserir_codigos(CODIGOS)
+    assert cs.queimar("EVO-TEST-0001", "Atleta Teste") is True
+    _retroceder_usado_em("EVO-TEST-0001", 29)
+    assert cs.validar("EVO-TEST-0001") == "EVO-TEST-0001"
+    assert cs.queimar("EVO-TEST-0001", "Atleta Teste") is True
+
+
+# --- reservar_codigo (webhooks) ----------------------------------------------
+
+def test_reservar_codigo_duas_reservas_dao_codigos_diferentes():
+    cs.inserir_codigos(CODIGOS)
+    primeiro = cs.reservar_codigo("a@teste.com", "Comprador A", "Planilha", "tx-1")
+    segundo = cs.reservar_codigo("b@teste.com", "Comprador B", "Planilha", "tx-2")
+    assert primeiro in CODIGOS
+    assert segundo in CODIGOS
+    assert primeiro != segundo
+    assert cs.contar_disponiveis() == 1
+
+
+def test_reservar_codigo_idempotente_por_transacao():
+    cs.inserir_codigos(CODIGOS)
+    primeiro = cs.reservar_codigo("a@teste.com", "Comprador A", "Planilha", "tx-1")
+    repetido = cs.reservar_codigo("a@teste.com", "Comprador A", "Planilha", "tx-1")
+    assert repetido == primeiro
+    # A reentrega não consumiu um segundo código.
+    assert cs.contar_disponiveis() == 2
+
+
+def test_reservar_codigo_registra_venda():
+    cs.inserir_codigos(CODIGOS)
+    codigo = cs.reservar_codigo("a@teste.com", "Comprador A", "Planilha", "tx-1")
+    conn = sqlite3.connect(cs.DB_PATH)
+    try:
+        row = conn.execute(
+            "SELECT email, nome, codigo, produto, transacao FROM vendas"
+            " WHERE transacao = ?",
+            ("tx-1",),
+        ).fetchone()
+    finally:
+        conn.close()
+    assert row == ("a@teste.com", "Comprador A", codigo, "Planilha", "tx-1")
+
+
+def test_reservar_codigo_sem_disponivel_retorna_none():
+    assert cs.reservar_codigo("a@teste.com", "Comprador A", "Planilha", "tx-1") is None
