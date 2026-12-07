@@ -48,9 +48,16 @@ python gerar_codigos.py --import-url https://...
 ## Deploy no Render
 
 1. Faça o deploy normalmente a partir deste repositório.
-2. (Opcional) Defina a variável de ambiente `CODIGOS_DB_PATH`
+2. Defina a variável de ambiente `CODIGOS_SEED` com o segredo dos
+   códigos (nunca commite esse valor). Sem ele, o banco nasce vazio
+   e nenhum código valida.
+3. (Opcional) Defina a variável de ambiente `CODIGOS_DB_PATH`
    com o caminho do banco. O padrão é `codes.db` na raiz do serviço.
-3. Popule o banco **uma vez** no Render Shell:
+4. Na inicialização, a API popula o banco sozinha com os 1000 códigos
+   do seed, se o banco ainda estiver vazio. Não precisa de Shell nem
+   de plano pago para isso. Confira em `/health`: o campo
+   `codigos_disponiveis` deve mostrar 1000.
+5. Se precisar popular o banco manualmente (Render Shell, plano pago):
    - Suba a lista de venda para um local acessível por link
      (ex.: Google Drive com link de download) e rode:
      ```bash
@@ -58,7 +65,7 @@ python gerar_codigos.py --import-url https://...
      ```
    - Ou rode `python gerar_codigos.py` no Shell para gerar um lote novo
      (a lista gerada fica no servidor; baixe-a pelo Shell antes de sair).
-4. Confira quantos códigos estão disponíveis:
+6. Confira quantos códigos estão disponíveis:
    ```bash
    python -c "from codigos_store import contar_disponiveis; print(contar_disponiveis())"
    ```

@@ -1,19 +1,45 @@
 from fastapi import FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
+from contextlib import asynccontextmanager
 from datetime import datetime, date, timedelta
 import math
+import os
 import matplotlib
 matplotlib.use('Agg') # Trava o gráfico para não abrir telas no servidor
 import matplotlib.pyplot as plt
 from fpdf import FPDF
 from codigos_store import queimar as _queimar_codigo, validar as _validar_codigo
+from codigos_store import contar_disponiveis, popular_se_vazio
+from gerar_codigos import gerar_lote_deterministico
+
+
+@asynccontextmanager
+async def lifespan(app):
+    # Seed automático (sem custo, sem Shell): se o banco ainda não tem
+    # nenhum código e o segredo CODIGOS_SEED estiver definido no ambiente,
+    # gera os 1000 códigos desse seed. A lista de venda é exatamente essa.
+    # Se o banco já tem códigos, nada acontece.
+    seed = os.environ.get("CODIGOS_SEED", "").strip()
+    if seed:
+        inseridos = popular_se_vazio(gerar_lote_deterministico(seed))
+        print(f"Seed de códigos: {inseridos} código(s) carregado(s); disponíveis: {contar_disponiveis()}.")
+    yield
+
 
 app = FastAPI(
     title="Evolution Run - Motor Científico",
     description="API que gera planilhas de treinamento periodizadas em PDF",
-    version="2.0"
+    version="2.0",
+    lifespan=lifespan,
 )
+
+
+@app.get("/health")
+def saude():
+    return {"status": "ok", "codigos_disponiveis": contar_disponiveis()}
+
+
 @app.get("/")
 def carregar_site():
     return FileResponse("index.html")

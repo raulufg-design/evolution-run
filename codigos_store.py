@@ -54,6 +54,25 @@ def contar_disponiveis():
         return row[0] if row else 0
 
 
+def contar_total():
+    """Quantos códigos existem no banco (usados ou não)."""
+    with _conectar() as conn:
+        row = conn.execute("SELECT COUNT(*) FROM codigos").fetchone()
+        return row[0] if row else 0
+
+
+def popular_se_vazio(codigos):
+    """Se o banco ainda não tem nenhum código, insere a lista dada.
+
+    É o que a API usa na inicialização (seed automático): num servidor
+    novo ou com o disco zerado, o banco nasce populado sem precisar do
+    Shell. Se o banco já tem códigos, não faz nada. Devolve quantos entraram.
+    """
+    if contar_total() > 0:
+        return 0
+    return inserir_codigos(codigos)
+
+
 def validar(codigo):
     """Devolve o código limpo se ele existe e ainda não foi usado; senão None."""
     codigo = (codigo or "").strip().upper()

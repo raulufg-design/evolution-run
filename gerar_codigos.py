@@ -11,14 +11,19 @@ Uso:
     # na Hotmart/Asaas), sem gerar códigos novos:
     python gerar_codigos.py --import lista_codigos_venda_NOVA.txt
 
-    # Importa a lista a partir de uma URL (útil no Render Shell):
+    # Importa uma lista a partir de uma URL (útil no Render Shell):
     python gerar_codigos.py --import-url https://...
+
+    # Mostra a lista determinística de um seed (a mesma que a API gera
+    # na inicialização com CODIGOS_SEED), sem gravar nada no banco:
+    python gerar_codigos.py --seed SEU-SEED-AQUI --saida lista_codigos_venda.txt
 
 A lista de venda (lista_codigos_venda.txt) NÃO vai para o GitHub: ela está
 no .gitignore. O banco codes.db também não vai para o GitHub.
 """
 
 import argparse
+import random
 import secrets
 import urllib.request
 
@@ -31,6 +36,22 @@ QUANTIDADE_PADRAO = 1000
 def gerar_codigo():
     parte = lambda: "".join(secrets.choice(CARACTERES) for _ in range(4))
     return f"EVO-{parte()}-{parte()}"
+
+
+def gerar_lote_deterministico(seed, quantidade=QUANTIDADE_PADRAO):
+    """Gera sempre a MESMA lista de códigos para o mesmo seed.
+
+    É o que permite o seed automático na inicialização da API: o servidor
+    gera os códigos a partir do segredo CODIGOS_SEED, sem precisar de
+    arquivo externo, e a lista de venda entregue é exatamente essa.
+    O seed é um segredo do servidor — nunca vai para o GitHub.
+    """
+    rng = random.Random(seed)
+    lote = set()
+    while len(lote) < quantidade:
+        parte = lambda: "".join(rng.choice(CARACTERES) for _ in range(4))
+        lote.add(f"EVO-{parte()}-{parte()}")
+    return sorted(lote)
 
 
 def ler_lista(caminho):
@@ -79,9 +100,17 @@ def main():
                         help="importa códigos de um arquivo de lista existente")
     parser.add_argument("--import-url", dest="importar_url", metavar="URL",
                         help="importa códigos de uma lista publicada numa URL")
+    parser.add_argument("--seed", metavar="SEED",
+                        help="mostra a lista determinística deste seed sem gravar no banco")
     args = parser.parse_args()
 
-    if args.importar:
+    if args.seed:
+        lote = gerar_lote_deterministico(args.seed, args.quantidade)
+        with open(args.saida, "w", encoding="utf-8") as f:
+            f.write("\n".join(lote))
+        print(f"Lista determinística do seed gravada em '{args.saida}' ({len(lote)} códigos).")
+        print(f"Exemplo dos 3 primeiros códigos: {lote[:3]}")
+    elif args.importar:
         importar_codigos(ler_lista(args.importar), args.importar)
     elif args.importar_url:
         importar_codigos(baixar_lista(args.importar_url), args.importar_url)
