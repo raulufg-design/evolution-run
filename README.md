@@ -11,6 +11,11 @@ pip install -r requirements.txt
 uvicorn main:app --reload
 ```
 
+Em desenvolvimento local, sem `DATABASE_URL`, a API só sobe com
+`PERMITIR_SQLITE=1` (ver "Códigos de acesso" abaixo): sem a variável,
+a inicialização falha de propósito para não ressuscitar códigos
+queimados num banco vazio.
+
 ## Códigos de acesso — leia com atenção
 
 Os códigos **não ficam mais no repositório**. O controle é feito num
@@ -18,9 +23,15 @@ banco de dados, através de `codigos_store.py`:
 
 - **Produção: Postgres no Supabase** (plano gratuito, sem expiração).
   Ativo quando a variável de ambiente `DATABASE_URL` está definida.
+  As conexões do Postgres vêm de um pool (`psycopg_pool`, min 1 /
+  max 5) criado uma vez por processo.
 - **Desenvolvimento: SQLite local** (`codes.db`, caminho via
   `CODIGOS_DB_PATH`). É o fallback quando `DATABASE_URL` não está
-  definida. O arquivo nunca é commitado (veja o `.gitignore`).
+  definida **e** `PERMITIR_SQLITE=1` está definido. Sem `DATABASE_URL`
+  e sem `PERMITIR_SQLITE=1`, a API se recusa a subir (M6a): um SQLite
+  vazio faria o seed recriar os mesmos 1000 códigos e ressuscitar
+  códigos já vendidos e queimados. O arquivo nunca é commitado (veja
+  o `.gitignore`).
 
 - `codigos_store.py` — valida e "queima" códigos no banco. A queima é
   atômica: dois pedidos simultâneos com o mesmo código só conseguem
@@ -77,7 +88,8 @@ python gerar_codigos.py --import-url https://...
 1. Faça o deploy normalmente a partir deste repositório.
 2. Defina as variáveis de ambiente no serviço:
    - `DATABASE_URL` com a URI do Postgres do Supabase (copiada no
-     passo acima). Sem ela, a API cai para o SQLite em arquivo.
+     passo acima). **Obrigatória em produção**: sem ela (e sem
+     `PERMITIR_SQLITE=1`), a API nem sobe. Nunca commite esse valor.
    - `CODIGOS_SEED` com o segredo dos códigos (o mesmo já entregue;
      nunca commite esse valor). Sem ele, o banco nasce vazio e nenhum
      código valida.
@@ -89,16 +101,24 @@ python gerar_codigos.py --import-url https://...
      (ver "Venda automática" abaixo). Sem ele, o webhook rejeita tudo.
    - (Opcional) `ASAAS_WEBHOOK_TOKEN` com o token do webhook do Asaas
      (ver "Venda automática" abaixo). Sem ele, o webhook rejeita tudo.
+   - (Opcional) `PRODUTO_ESPERADO` com o nome exato do produto vendido
+     (ex.: o nome cadastrado na Hotmart/Asaas). Com a variável definida,
+     os webhooks ignoram compras de qualquer outro produto; sem ela, a
+     validação de produto fica desligada.
+   - (Opcional) `ADMIN_TOKEN` com um token para consultar a contagem de
+     códigos em `GET /admin/codigos_disponiveis` (ver "Monitoramento"
+     abaixo). Sem ele, o endpoint rejeita tudo.
    - (Opcional) `CODIGOS_DB_PATH` com o caminho do banco SQLite,
      usado só quando não há `DATABASE_URL`. O padrão é `codes.db`
      na raiz do serviço.
 3. Na inicialização, a API popula o banco sozinha com os 1000 códigos
    do seed, se o banco ainda estiver vazio. Não precisa de Shell nem
-   de plano pago para isso. Confira em `/health`: o campo
-   `codigos_disponiveis` deve mostrar 1000.
+   de plano pago para isso. Confira a contagem no endpoint protegido
+   `GET /admin/codigos_disponiveis?token=<ADMIN_TOKEN>`: deve mostrar 1000.
 4. Se precisar popular o banco manualmente (Render Shell, plano pago):
    - Suba a lista de venda para um local acessível por link
-     (ex.: Google Drive com link de download) e rode:
+     (ex.: Google Drive com link de download **restrito e com
+     expiração** — nunca um link público permanente) e rode:
      ```bash
      python gerar_codigos.py --import-url <link-da-lista>
      ```
@@ -108,6 +128,15 @@ python gerar_codigos.py --import-url https://...
    ```bash
    python -c "from codigos_store import contar_disponiveis; print(contar_disponiveis())"
    ```
+
+## Monitoramento
+
+- `GET /health` devolve só `{"status": "ok"}` (sem contagem de códigos
+  e sem tocar no banco) — é o que o Render usa para saber se a API
+  está no ar.
+- `GET /admin/codigos_disponiveis?token=<ADMIN_TOKEN>` (ou header
+  `X-Admin-Token`) devolve `{"status": "ok", "codigos_disponiveis": N}`.
+  Sem `ADMIN_TOKEN` configurado, rejeita tudo com 401.
 
 > **Atenção — disco efêmero:** no plano gratuito do Render, os arquivos
 > do serviço (incluindo um eventual `codes.db` do SQLite) são perdidos
@@ -119,8 +148,11 @@ python gerar_codigos.py --import-url https://...
 ## Regeneração do PDF (janela de 30 minutos)
 
 Um código EVO já usado continua válido por **30 minutos após o primeiro
-uso**: se a geração falhar ou o aluno fechar a página sem baixar, ele
-pode gerar o PDF de novo com o mesmo código, sem gastar outro.
+uso, só para o mesmo atleta**: se a geração falhar ou o aluno fechar a
+página sem baixar, ele pode gerar o PDF de novo com o mesmo código, sem
+gastar outro — desde que o nome do atleta seja o mesmo da primeira
+geração (comparação sem caixa e sem espaços nas pontas). Outro nome
+dentro da janela recebe 401.
 
 - `validar()` aceita o código se `usado=0`, ou se `usado=1` e `usado_em`
   estiver dentro dos últimos 30 minutos. A comparação é feita no SQL de
@@ -128,10 +160,12 @@ pode gerar o PDF de novo com o mesmo código, sem gastar outro.
   datetime('now')`; Postgres: `usado_em > NOW() - INTERVAL '30 minutes'`).
   `usado_em` é gravado em UTC nos dois bancos.
 - `queimar()` devolve `True` sem alterar `usado_em` quando o código já
-  está dentro da janela — **a janela não se estende a cada regeneração**.
-  Fora da janela, um código já usado devolve `False` (401 no endpoint).
+  está dentro da janela **e o atleta é o mesmo** — **a janela não se
+  estende a cada regeneração**.
+  Fora da janela, ou com outro atleta, um código já usado devolve `False` (401 no endpoint).
 - Nada muda no endpoint: `POST /gerar_planilha` valida e queima como
-  antes; a segunda geração dentro de 30 min passa naturalmente.
+  antes; a segunda geração dentro de 30 min passa naturalmente. O site
+  mostra a janela de 30 minutos na tela e nas instruções pós-geração.
 
 ## Venda automática (webhooks Hotmart e Asaas)
 
@@ -153,11 +187,18 @@ responde 503 (sem expor o código) para a plataforma tentar de novo.
   variável de ambiente `HOTMART_HOTTOK` (comparação em tempo constante).
   Se a variável não estiver definida, o webhook rejeita tudo com 401 —
   nunca aceita sem token.
-- Compra aprovada: `event == "PURCHASE_APPROVED"`, ou
-  `data.purchase.status == "approved"`, ou `status == "approved"`.
+- Compra aprovada: `event == "PURCHASE_APPROVED"`. Quando o `event`
+  está ausente, vale `data.purchase.status == "approved"` (ou
+  `status == "approved"`); com `event` presente e diferente (ex.:
+  reembolso), não reserva nada, mesmo com status approved.
   E-mail e nome vêm de `data.buyer.email` / `data.buyer.name` (ou
   `buyer.email` / `buyer.name`); a transação é
   `data.purchase.transaction`.
+- Sem ID de transação, a compra é ignorada (`{"status": "ignored"}`):
+  sem ele não há como detectar reentrega, e cada reentrega drenaria
+  um código novo.
+- Com `PRODUTO_ESPERADO` definido, só reservas com o produto esperado
+  (`data.product.name`) valem; outro produto é ignorado.
 - Eventos que não são compra aprovada respondem 200 sem reservar nada.
 
 ### Asaas — `POST /webhook/asaas?token=...`
@@ -169,6 +210,11 @@ responde 503 (sem expor o código) para a plataforma tentar de novo.
   `PAYMENT_CONFIRMED`. A transação é `payment.id`; o cliente
   (`payment.customer`, um ID) fica registrado no campo `nome`; o
   e-mail pode não vir no payload — fica vazio quando ausente.
+- Sem ID de pagamento, o evento é ignorado (`{"status": "ignored"}`).
+- Com `PRODUTO_ESPERADO` definido, só reservas com a descrição
+  esperada (`payment.description`) valem; outro produto é ignorado.
+  Se o Asaas não trouxer uma descrição confiável, validar pela
+  `externalReference` ou pelo valor via consulta à API é uma pendência.
 - **E-mail no Asaas:** o e-mail do comprador precisa vir via
   `externalReference` na cobrança (se contiver `@`, ele é usado como
   e-mail) ou por consulta à API do Asaas (próximo passo).
@@ -182,6 +228,53 @@ responde 503 (sem expor o código) para a plataforma tentar de novo.
    Hotmart em Ferramentas → Webhook; Asaas em Integrações → Webhooks.
 3. No Asaas, resolver o e-mail do comprador via `externalReference`
    ou consulta à API quando ele não vier no payload.
+
+## Segurança (auditoria 07/12/2026)
+
+Correções aplicadas da auditoria de segurança de 07/12/2026:
+
+- **Rate limiting por IP (A1):** 10 req/min em `POST /gerar_planilha`,
+  30 req/min em `GET /health`, 20 req/min em `/webhook/*` (janela
+  deslizante em memória; acima disso, 429 com `Retry-After`). O IP vem
+  do `X-Forwarded-For` (Render) ou do peer direto.
+- **Pool de conexões (A1):** o Postgres usa `psycopg_pool` (min 1 /
+  max 5) em vez de uma conexão nova por operação; sem o pacote, cai
+  para o comportamento anterior.
+- **Regeneração vinculada ao atleta (M1):** ver "Regeneração do PDF".
+- **Webhooks (M2/M3/M4):** transação vazia é ignorada sem reservar;
+  produto validado contra `PRODUTO_ESPERADO`; Hotmart exige
+  `event == "PURCHASE_APPROVED"` (status approved só vale sem event).
+- **Falha sem DATABASE_URL (M6a):** a API não sobe sem `DATABASE_URL`,
+  salvo com `PERMITIR_SQLITE=1` explícito.
+- **Nome do arquivo (B1):** o `Content-Disposition` usa nome
+  sanitizado (só `[A-Za-z0-9_-]`, máx. 60 caracteres) entre aspas; o
+  modelo limita `nome` a 80 e `codigo_acesso` a 32 caracteres.
+- **/health mínimo (B2):** só `{"status": "ok"}`; a contagem foi para
+  `GET /admin/codigos_disponiveis`, protegido por `ADMIN_TOKEN`.
+- **Docs desligadas (B3):** `/docs`, `/redoc` e `/openapi.json`
+  devolvem 404.
+- **Cabeçalhos de segurança (B4):** HSTS, `nosniff`, `X-Frame-Options:
+  DENY`, `Referrer-Policy` e CSP básica em todas as respostas. A CSP
+  permite o Tailwind via CDN e o script inline do formulário
+  (`unsafe-inline`); se o Bubble passar a embutir esta página num
+  iframe, o `X-Frame-Options: DENY` precisará ser revisto. Não há
+  CORS: o formulário chama a API same-origin.
+- **CLI sem códigos de exemplo (B5):** `gerar_codigos.py` não imprime
+  mais códigos; a lista de venda deve transitar por link restrito e
+  com expiração.
+- **Higiene (B7):** `requests` removido do `requirements.txt`
+  (não era importado); `grafico_temp.png` removido do repo.
+
+### Pendência de decisão — derivação dos códigos (M6b)
+
+Os códigos do seed ainda são derivados com `random.Random(seed)`
+(Mersenne Twister, não CSPRNG). A auditoria recomendou trocar por
+HMAC-SHA256(seed, contador), mas isso **invalidaria a lista de 999
+códigos de venda já entregue** (a lista é exatamente a derivação
+atual do seed), então a troca **não foi feita**. Decisão pendente
+do Raul: trocar a derivação (e gerar/entregar uma lista nova) ou
+manter a atual. Enquanto isso, o seed continua sendo um segredo do
+servidor e nunca vai para o GitHub.
 
 ## Constantes do motor (decisões de treino — validar com o treinador)
 
@@ -273,9 +366,11 @@ pip install -r requirements-dev.txt
 python -m pytest tests/ -q
 ```
 
-213 testes (dez/2026): códigos, VIP, validação, seed, recomendação,
+254 testes (dez/2026): códigos, VIP, validação, seed, recomendação,
 motor (força bruta do invariante soma = volume, tetos, polimento,
-prazos, paces) e geração real do PDF. Os testes nunca tocam no
+prazos, paces), geração real do PDF e segurança (rate limiting, pool,
+regeneração vinculada ao atleta, webhooks, filename, /health,
+docs, cabeçalhos, M6a). Os testes nunca tocam no
 Postgres de produção nem em códigos reais (ver `tests/conftest.py`).
 
 ## Aviso sobre os códigos antigos

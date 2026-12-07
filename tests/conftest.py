@@ -24,6 +24,9 @@ if str(ROOT) not in sys.path:
 # caminho descartável (a fixture por teste substitui pelo tmp_path).
 os.environ.pop("DATABASE_URL", None)
 os.environ["CODIGOS_DB_PATH"] = str(Path("/tmp") / "evo-tests-codes.db")
+# M6a — a API se recusa a subir sem DATABASE_URL, salvo com
+# PERMITIR_SQLITE=1: os testes usam SQLite e definem a variável aqui.
+os.environ.setdefault("PERMITIR_SQLITE", "1")
 
 
 @pytest.fixture(autouse=True)
@@ -35,4 +38,9 @@ def banco_teste(tmp_path, monkeypatch):
     monkeypatch.setattr(
         codigos_store, "DB_PATH", str(tmp_path / "codes.db")
     )
+    # Rate limiting é por IP em memória e compartilhado entre testes:
+    # zera o registro para nenhum teste herdar o limite de outro.
+    import main
+
+    main._limpar_limites_taxa()
     yield tmp_path
