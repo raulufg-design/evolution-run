@@ -4,3 +4,4 @@ pydantic
 matplotlib
 fpdf
 requests
+psycopg[binary]

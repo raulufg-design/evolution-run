@@ -1,4 +1,5 @@
-"""Gera códigos de acesso e os grava no banco SQLite (codes.db).
+"""Gera códigos de acesso e os grava no banco (Postgres via DATABASE_URL
+ou SQLite local, conforme codigos_store.py).
 
 Uso:
     # Gera 1000 códigos novos, salva no banco e exporta a lista de venda:
@@ -27,7 +28,7 @@ import random
 import secrets
 import urllib.request
 
-from codigos_store import DB_PATH, contar_disponiveis, inserir_codigos
+from codigos_store import DB_PATH, _database_url, contar_disponiveis, inserir_codigos
 
 CARACTERES = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # sem O, 0, I, 1
 QUANTIDADE_PADRAO = 1000
@@ -65,9 +66,14 @@ def baixar_lista(url):
     return [linha.strip().upper() for linha in texto.splitlines() if linha.strip()]
 
 
+def _banco_descricao():
+    url = _database_url()
+    return "Postgres (DATABASE_URL)" if url else f"SQLite ({DB_PATH})"
+
+
 def importar_codigos(codigos, origem):
     inseridos = inserir_codigos(codigos)
-    print(f"{inseridos} código(s) novo(s) de '{origem}' gravados no banco {DB_PATH}.")
+    print(f"{inseridos} código(s) novo(s) de '{origem}' gravados no banco {_banco_descricao()}.")
     print(f"Códigos disponíveis no banco: {contar_disponiveis()}.")
     return inseridos
 
@@ -82,7 +88,7 @@ def gerar_lote(quantidade, saida_txt):
             lote.append(codigo)
     with open(saida_txt, "w", encoding="utf-8") as f:
         f.write("\n".join(lote))
-    print(f"Sucesso! {len(lote)} códigos gerados no banco {DB_PATH} e na lista '{saida_txt}'.")
+    print(f"Sucesso! {len(lote)} códigos gerados no banco {_banco_descricao()} e na lista '{saida_txt}'.")
     print(f"Exemplo dos 3 primeiros códigos: {lote[:3]}")
     print(f"Códigos disponíveis no banco: {contar_disponiveis()}.")
     return lote

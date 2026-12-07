@@ -1,8 +1,17 @@
-"""Armazenamento seguro dos códigos de acesso (SQLite).
+"""Armazenamento seguro dos códigos de acesso (Postgres ou SQLite).
 
 Os códigos NÃO ficam mais em arquivos JSON ou TXT dentro do repositório.
-O banco (codes.db) vive apenas no servidor (Render) e nunca é commitado
-(veja o .gitignore).
+
+Qual banco é usado:
+- Se a variável de ambiente DATABASE_URL estiver definida, usa Postgres
+  (produção: Supabase, plano gratuito sem expiração). A conexão usa
+  sslmode=require quando a URL não trouxer sslmode.
+- Se DATABASE_URL não estiver definida, usa SQLite local (codes.db,
+  caminho via CODIGOS_DB_PATH). É o fallback para desenvolvimento.
+
+O banco Postgres sobrevive a deploys e reinícios do Render; o SQLite em
+arquivo não (disco efêmero no plano gratuito), por isso o Postgres é o
+recomendado em produção.
 
 Uso:
     from codigos_store import validar, queimar
@@ -13,6 +22,7 @@ Uso:
 
 import os
 import sqlite3
+from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 DB_PATH = os.environ.get("CODIGOS_DB_PATH", "codes.db")
 
@@ -26,12 +36,63 @@ CREATE TABLE IF NOT EXISTS codigos (
 """
 
 
+def _database_url():
+    """URL do Postgres, ou None quando o SQLite deve ser usado."""
+    url = os.environ.get("DATABASE_URL", "").strip()
+    return url or None
+
+
+def _usar_postgres():
+    return _database_url() is not None
+
+
+def _preparar_conninfo(url):
+    """Ajusta a connection string do Postgres para o psycopg.
+
+    - Remove o parâmetro pgbouncer (só faz sentido para outros drivers;
+      o libpq rejeita opção desconhecida).
+    - Garante sslmode=require quando a URL não trouxer sslmode
+      (o Supabase exige SSL).
+    """
+    partes = urlparse(url)
+    params = dict(parse_qsl(partes.query, keep_blank_values=True))
+    params.pop("pgbouncer", None)
+    if "sslmode" not in {k.lower() for k in params}:
+        params["sslmode"] = "require"
+    return urlunparse(partes._replace(query=urlencode(params)))
+
+
+def _ph():
+    """Placeholder de parâmetro do dialeto em uso (? no SQLite, %s no Postgres)."""
+    return "%s" if _usar_postgres() else "?"
+
+
 def _conectar():
+    url = _database_url()
+    if url:
+        import psycopg
+
+        conn = psycopg.connect(_preparar_conninfo(url))
+        conn.execute(_SCHEMA)
+        conn.commit()
+        return conn
     conn = sqlite3.connect(DB_PATH)
     conn.execute("PRAGMA journal_mode=WAL;")
     conn.execute(_SCHEMA)
     conn.commit()
     return conn
+
+
+def _inserir_sql():
+    if _usar_postgres():
+        return "INSERT INTO codigos (codigo) VALUES (%s) ON CONFLICT (codigo) DO NOTHING"
+    return "INSERT OR IGNORE INTO codigos (codigo) VALUES (?)"
+
+
+def _agora_sql():
+    if _usar_postgres():
+        return "NOW()"
+    return "datetime('now', 'localtime')"
 
 
 def inserir_codigos(codigos):
@@ -41,7 +102,7 @@ def inserir_codigos(codigos):
         return 0
     with _conectar() as conn:
         cur = conn.executemany(
-            "INSERT OR IGNORE INTO codigos (codigo) VALUES (?)",
+            _inserir_sql(),
             [(c,) for c in codigos],
         )
         return cur.rowcount
@@ -80,7 +141,7 @@ def validar(codigo):
         return None
     with _conectar() as conn:
         row = conn.execute(
-            "SELECT usado FROM codigos WHERE codigo = ?", (codigo,)
+            f"SELECT usado FROM codigos WHERE codigo = {_ph()}", (codigo,)
         ).fetchone()
     if row is None or row[0]:
         return None
@@ -100,8 +161,8 @@ def queimar(codigo, atleta):
         return False
     with _conectar() as conn:
         cur = conn.execute(
-            "UPDATE codigos SET usado = 1, usado_em = datetime('now', 'localtime'),"
-            " atleta = ? WHERE codigo = ? AND usado = 0",
+            f"UPDATE codigos SET usado = 1, usado_em = {_agora_sql()},"
+            f" atleta = {_ph()} WHERE codigo = {_ph()} AND usado = 0",
             (atleta, codigo),
         )
         return cur.rowcount == 1
