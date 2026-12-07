@@ -1,16 +1,19 @@
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator, model_validator
 from contextlib import asynccontextmanager
 from datetime import datetime, date, timedelta
+import hmac
 import math
 import os
+import tempfile
+import uuid
 import matplotlib
 matplotlib.use('Agg') # Trava o gráfico para não abrir telas no servidor
 import matplotlib.pyplot as plt
 from fpdf import FPDF
 from codigos_store import queimar as _queimar_codigo, validar as _validar_codigo
-from codigos_store import contar_disponiveis, popular_se_vazio
+from codigos_store import contar_disponiveis, popular_se_vazio, reservar_codigo
 from gerar_codigos import gerar_lote_deterministico
 
 
@@ -61,6 +64,93 @@ class FichaAluno(BaseModel):
     dias_treino: list[str]
     dia_longo: str
 
+    @field_validator("codigo_acesso")
+    @classmethod
+    def _codigo_nao_vazio(cls, v):
+        if not (v or "").strip():
+            raise ValueError("Informe o código de acesso recebido na compra.")
+        return v.strip()
+
+    @field_validator("nome")
+    @classmethod
+    def _nome_minimo(cls, v):
+        if len((v or "").strip()) < 2:
+            raise ValueError("Informe o nome do atleta (ao menos 2 caracteres).")
+        return (v or "").strip()
+
+    @field_validator("distancia")
+    @classmethod
+    def _distancia_valida(cls, v):
+        if v not in distancias:
+            raise ValueError(
+                "Distância inválida. Escolha uma de: " + ", ".join(distancias) + "."
+            )
+        return v
+
+    @field_validator("tempo_atual", "tempo_alvo")
+    @classmethod
+    def _tempo_valido(cls, v, info):
+        rotulo = "Tempo atual" if info.field_name == "tempo_atual" else "Tempo alvo"
+        try:
+            minutos = converter_para_minutos(v)
+        except (ValueError, TypeError):
+            raise ValueError(f"{rotulo} inválido. Use o formato MM:SS (ex.: 50:00).")
+        if not 3 <= minutos <= 600:
+            raise ValueError(f"{rotulo} deve estar entre 3 e 600 minutos.")
+        return v
+
+    @field_validator("experiencia")
+    @classmethod
+    def _experiencia_valida(cls, v):
+        if not any(n in (v or "") for n in ("Iniciante", "Intermediário", "Avançado")):
+            raise ValueError(
+                "Experiência inválida. Escolha Iniciante, Intermediário ou Avançado."
+            )
+        return v
+
+    @field_validator("volume_semanal")
+    @classmethod
+    def _volume_valido(cls, v):
+        if not 5 <= v <= 200:
+            raise ValueError("Volume semanal deve estar entre 5 e 200 km/sem.")
+        return v
+
+    @field_validator("dias_treino")
+    @classmethod
+    def _dias_validos(cls, v):
+        if not isinstance(v, list) or not 2 <= len(v) <= 7:
+            raise ValueError("Escolha de 2 a 7 dias de treino por semana.")
+        invalidos = [d for d in v if d not in dias_semana_ordem]
+        if invalidos:
+            raise ValueError(
+                "Dia(s) de treino inválido(s): " + ", ".join(invalidos)
+                + ". Use Segunda a Domingo."
+            )
+        if len(set(v)) != len(v):
+            raise ValueError("Os dias de treino não podem se repetir.")
+        return v
+
+    @field_validator("data_prova")
+    @classmethod
+    def _data_valida(cls, v):
+        try:
+            data = datetime.strptime(v, "%Y-%m-%d").date()
+        except (ValueError, TypeError):
+            raise ValueError(
+                "Data da prova inválida. Use o formato AAAA-MM-DD (ex.: 2027-03-07)."
+            )
+        if data < date.today() + timedelta(days=7):
+            raise ValueError("A data da prova deve ser ao menos 7 dias a partir de hoje.")
+        return v
+
+    @model_validator(mode="after")
+    def _dia_longo_em_dias(self):
+        if self.dia_longo not in (self.dias_treino or []):
+            raise ValueError(
+                "O dia do treino longo deve estar entre os dias de treino escolhidos."
+            )
+        return self
+
 distancias = {"3 km": 3, "5 km": 5, "10 km": 10, "15 km": 15, "21 km": 21.097, "42 km": 42.195}
 dias_semana_ordem = {"Segunda": 0, "Terça": 1, "Quarta": 2, "Quinta": 3, "Sexta": 4, "Sábado": 5, "Domingo": 6}
 
@@ -89,6 +179,13 @@ def formatar_pace(segundos_totais):
     return f"{m:02d}:{s:02d}"
 
 def limpa_texto(texto):
+    """Mantida por compatibilidade e para o nome do arquivo do PDF.
+
+    Com o fpdf2 + fonte DejaVu (Unicode), os acentos vão direto para o
+    PDF e não precisam mais ser removidos dos textos. O único uso
+    restante é o nome do arquivo no cabeçalho Content-Disposition, que
+    precisa ser ASCII.
+    """
     trocas = {
         "é": "e", "á": "a", "í": "i", "ó": "o", "ú": "u", "ç": "c", "ã": "a", "õ": "o", "ê": "e", "â": "a", "ô": "o",
         "É": "E", "Á": "A", "Í": "I", "Ó": "O", "Ú": "U", "Ç": "C", "Ã": "A", "Õ": "O", "Ê": "E", "Â": "A", "Ô": "O", "–": "-", "—": "-"
@@ -96,6 +193,36 @@ def limpa_texto(texto):
     for k, v in trocas.items():
         texto = texto.replace(k, v)
     return texto.encode("latin-1", "replace").decode("latin-1")
+
+def obter_recomendacao_dias(dist_nome, experiencia):
+    """Recomendação de frequência semanal — mesmos textos da calculadora.
+
+    Mantida idêntica à `obter_recomendacao_dias` de calculadora-paces/app.py.
+    Ver README, seção "Unificação do motor de cálculo", para as
+    divergências entre os dois motores e o plano de extrair um pacote
+    compartilhado (evolution_core).
+    """
+    if dist_nome in ["3 km", "5 km", "10 km"]:
+        if "Iniciante" in experiencia:
+            return "3 dias/semana (base sólida e recuperação articular; referência de volume ~20–35 km/sem)"
+        elif "Intermediário" in experiencia:
+            return "3 a 4 dias/semana (bom equilíbrio entre estímulo de velocidade e recuperação; referência ~35–55 km/sem)"
+        else:
+            return "4 a 5 dias/semana (maior frequência para sustentar estímulos de VO2/ritmo sem sobrecarga isolada; referência ~55–80+ km/sem)"
+    elif dist_nome in ["15 km", "21 km"]:
+        if "Iniciante" in experiencia:
+            return "3 a 4 dias/semana (foco em concluir com segurança e progressão gradual do longo; referência ~25–45 km/sem)"
+        elif "Intermediário" in experiencia:
+            return "4 a 5 dias/semana (melhor distribuição de limiar e longos; referência ~45–70 km/sem)"
+        else:
+            return "5 a 6 dias/semana (sustentação de volume e ritmo de prova; referência ~70–95+ km/sem)"
+    else:
+        if "Iniciante" in experiencia:
+            return "4 dias/semana (prioridade absoluta em concluir com margem de segurança; referência ~35–55 km/sem)"
+        elif "Intermediário" in experiencia:
+            return "4 a 5 dias/semana (suporte ao volume de longos e blocos de ritmo; referência ~55–80 km/sem)"
+        else:
+            return "5 a 6 dias/semana (essencial para metas de performance alta, como buscar sub-3h com volume elevado; referência ~80–110+ km/sem)"
 
 def semanas_polimento_por_distancia(dist_nome):
     if dist_nome in ["3 km", "5 km", "10 km", "15 km"]: return 2
@@ -163,6 +290,27 @@ def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte
             vols[d] = max(2, restante - alocado)
     return vols
 
+def _garantir_fontes():
+    """Garante os arquivos .ttf das fontes DejaVu, decodificando o .b64 do repo.
+
+    Os .ttf são binários e não vão para o Git pelo conector; o repositório
+    guarda só o .b64 (fonte recortada para latim/pontuação) e o .ttf é
+    gerado na primeira execução. Se o .ttf já existir, não faz nada.
+    Devolve o diretório das fontes.
+    """
+    import base64
+
+    pasta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
+    for nome in ("DejaVuSans.ttf", "DejaVuSans-Bold.ttf"):
+        caminho = os.path.join(pasta, nome)
+        if not os.path.exists(caminho):
+            with open(caminho + ".b64", "r", encoding="ascii") as f:
+                dados = base64.b64decode(f.read())
+            with open(caminho, "wb") as f:
+                f.write(dados)
+    return pasta
+
+
 def gerar_grafico_fisico(dados_pdf):
     semanas = [f"S{d['semana']}" for d in dados_pdf]
     volumes = [d['volume'] for d in dados_pdf]
@@ -182,7 +330,7 @@ def gerar_grafico_fisico(dados_pdf):
     for idx, vol in enumerate(volumes):
         ax.annotate(f"{vol}k", (x[idx], volumes[idx]), xytext=(0, 6), textcoords="offset points", ha="center", fontsize=7.5, fontweight="bold", color="#1e293b")
         
-    ax.set_title("EVOLUCAO SEMANAL DE VOLUME (KM / SEMANA)", fontsize=9.5, fontweight="bold", color="#0f172a", loc="left", pad=10)
+    ax.set_title("EVOLUÇÃO SEMANAL DE VOLUME (KM / SEMANA)", fontsize=9.5, fontweight="bold", color="#0f172a", loc="left", pad=10)
     ax.set_xticks(x)
     ax.set_xticklabels(semanas, fontsize=7.5, color="#334155")
     ax.set_ylabel("Volume (km)", fontsize=8, color="#334155")
@@ -194,8 +342,11 @@ def gerar_grafico_fisico(dados_pdf):
     ax.spines["left"].set_color("#cbd5e1")
     ax.spines["bottom"].set_color("#cbd5e1")
     plt.tight_layout()
-    
-    nome_arquivo = "grafico_temp.png"
+
+    # Arquivo único por requisição: o nome fixo "grafico_temp.png" fazia
+    # duas requisições simultâneas sobrescreverem o gráfico uma da outra.
+    # Quem chama apaga o arquivo depois de embuti-lo no PDF (try/finally).
+    nome_arquivo = os.path.join(tempfile.gettempdir(), f"grafico_{uuid.uuid4().hex}.png")
     plt.savefig(nome_arquivo, format="png", dpi=180)
     plt.close(fig)
     return nome_arquivo
@@ -235,12 +386,119 @@ def queimar_codigo_acesso(cod_limpo: str, nome_atleta: str):
     if _eh_vip(cod_limpo):
         return
     # A queima é atômica no banco: se outro pedido usar o mesmo código
-    # ao mesmo tempo, só um consegue; o outro recebe 401.
+    # ao mesmo tempo, só um consegue; o outro recebe 401 — exceto dentro
+    # da janela de regeneração de 30 min, em que o mesmo código pode
+    # gerar o PDF de novo sem gastar outro código (ver codigos_store).
     if not _queimar_codigo(cod_limpo, nome_atleta):
         raise HTTPException(
             status_code=401,
             detail="Este código já foi utilizado para gerar uma planilha.",
         )
+
+
+def _token_confere(recebido, esperado):
+    """Compara tokens sem vazar por timing; sem token configurado, rejeita."""
+    esperado = (esperado or "").strip()
+    if not esperado:
+        return False
+    return hmac.compare_digest((recebido or "").strip(), esperado)
+
+
+async def _payload_json(request: Request):
+    try:
+        payload = await request.json()
+    except Exception:
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+# ==========================================
+# WEBHOOKS DE VENDA AUTOMÁTICA
+# ==========================================
+# A cada compra aprovada, um código EVO ainda não usado é reservado e
+# registrado na tabela `vendas` (codigos_store.reservar_codigo). O código
+# NUNCA volta em nenhuma resposta do webhook — a entrega do código por
+# e-mail ao comprador ainda é um próximo passo (ver README).
+# Sem o token configurado no ambiente, o webhook rejeita tudo (401).
+
+def _eh_compra_aprovada_hotmart(payload):
+    """Detecta compra aprovada aceitando variações do payload Hotmart."""
+    data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
+    purchase = data.get("purchase") if isinstance(data.get("purchase"), dict) else {}
+    evento = payload.get("event") or data.get("event") or ""
+    status = purchase.get("status") or data.get("status") or payload.get("status") or ""
+    return evento == "PURCHASE_APPROVED" or str(status).lower() == "approved"
+
+
+def _extrair_comprador_hotmart(payload):
+    data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
+    buyer = data.get("buyer") if isinstance(data.get("buyer"), dict) else {}
+    if not buyer and isinstance(payload.get("buyer"), dict):
+        buyer = payload["buyer"]
+    email = buyer.get("email") or ""
+    nome = buyer.get("name") or buyer.get("first_name") or ""
+    return email, nome
+
+
+@app.post("/webhook/hotmart")
+async def webhook_hotmart(request: Request, hottok: str = ""):
+    # A Hotmart envia o hottok como parâmetro de query na URL do webhook.
+    if not _token_confere(hottok, os.environ.get("HOTMART_HOTTOK", "")):
+        raise HTTPException(status_code=401, detail="Token inválido.")
+    payload = await _payload_json(request)
+    if not _eh_compra_aprovada_hotmart(payload):
+        # Eventos que não são compra aprovada: 200 sem reservar nada.
+        return {"status": "ignored"}
+    data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
+    purchase = data.get("purchase") if isinstance(data.get("purchase"), dict) else {}
+    email, nome = _extrair_comprador_hotmart(payload)
+    transacao = purchase.get("transaction") or data.get("transaction") or payload.get("transaction") or ""
+    product = data.get("product") if isinstance(data.get("product"), dict) else {}
+    produto = product.get("name") or purchase.get("product_name") or ""
+    codigo = reservar_codigo(email, nome, produto, str(transacao))
+    if codigo is None:
+        # Sem códigos disponíveis: 503 para a Hotmart tentar de novo.
+        # O código nunca aparece na resposta.
+        print("ALERTA webhook Hotmart: compra aprovada sem código disponível.")
+        raise HTTPException(
+            status_code=503,
+            detail="Sem códigos disponíveis no momento. Tente novamente mais tarde.",
+        )
+    return {"status": "ok"}
+
+
+@app.post("/webhook/asaas")
+async def webhook_asaas(request: Request, token: str = ""):
+    # O Asaas envia o token na query (?token=...) ou no header
+    # asaas-access-token; aceitamos os dois.
+    recebido = token or request.headers.get("asaas-access-token") or ""
+    if not _token_confere(recebido, os.environ.get("ASAAS_WEBHOOK_TOKEN", "")):
+        raise HTTPException(status_code=401, detail="Token inválido.")
+    payload = await _payload_json(request)
+    evento = payload.get("event") or ""
+    if evento not in ("PAYMENT_RECEIVED", "PAYMENT_CONFIRMED"):
+        # Eventos que não são pagamento confirmado: 200 sem reservar nada.
+        return {"status": "ignored"}
+    payment = payload.get("payment") if isinstance(payload.get("payment"), dict) else {}
+    transacao = payment.get("id") or payload.get("id") or ""
+    email = payment.get("email") or payload.get("email") or ""
+    referencia = payment.get("externalReference") or ""
+    if not email and "@" in str(referencia):
+        # O e-mail do comprador pode vir embutido no externalReference.
+        email = str(referencia)
+    # O payload do Asaas traz o ID do cliente, não o nome: ele fica
+    # registrado no campo nome até que o nome venha via externalReference
+    # ou consulta à API (ver README).
+    nome = payment.get("customer") or ""
+    produto = payment.get("description") or ""
+    codigo = reservar_codigo(email, nome, produto, str(transacao))
+    if codigo is None:
+        print("ALERTA webhook Asaas: pagamento confirmado sem código disponível.")
+        raise HTTPException(
+            status_code=503,
+            detail="Sem códigos disponíveis no momento. Tente novamente mais tarde.",
+        )
+    return {"status": "ok"}
 
 
 @app.post("/gerar_planilha")
@@ -323,7 +581,14 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         # =======================
         # GERAÇÃO SEGURA DO PDF COM IDENTIDADE VISUAL COMPLETA
         # =======================
+        # fpdf2 + fonte DejaVu (Unicode): os acentos vão direto para o
+        # PDF, sem limpa_texto. As fontes ficam em fonts/ no repositório
+        # como .b64 (o .ttf é binário e é gerado na primeira execução).
+        # No fpdf2 2.8.x, add_font NÃO tem parâmetro `uni`.
+        _fonts_dir = _garantir_fontes()
         pdf = FPDF()
+        pdf.add_font("DejaVu", "", os.path.join(_fonts_dir, "DejaVuSans.ttf"))
+        pdf.add_font("DejaVu", "B", os.path.join(_fonts_dir, "DejaVuSans-Bold.ttf"))
         pdf.set_auto_page_break(auto=True, margin=12)
         pdf.add_page()
         
@@ -337,31 +602,31 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             pdf.ln(45)
         except:
             pdf.set_y(15)
-            pdf.set_font("Arial", 'B', 20)
+            pdf.set_font("DejaVu", 'B', 20)
             pdf.set_text_color(0, 174, 239)
-            pdf.cell(0, 10, "RAUL ROMAO ASSESSORIA ESPORTIVA", ln=True, align='C')
+            pdf.cell(0, 10, "RAUL ROMÃO ASSESSORIA ESPORTIVA", ln=True, align='C')
             pdf.ln(25)
         
         # Dados do Atleta
         pdf.set_x(pdf.l_margin)
-        pdf.set_font("Arial", 'B', 12)
+        pdf.set_font("DejaVu", 'B', 12)
         pdf.set_text_color(0, 174, 239)
-        pdf.cell(0, 8, "DADOS DO ATLETA E PREPARACAO:", ln=True, align='L')
-        
+        pdf.cell(0, 8, "DADOS DO ATLETA E PREPARAÇÃO:", ln=True, align='L')
+
         pdf.set_x(pdf.l_margin)
-        pdf.set_font("Arial", 'B', 10)
+        pdf.set_font("DejaVu", 'B', 10)
         pdf.set_text_color(40, 40, 40)
         info_atleta = (
-            f"Atleta: {limpa_texto(ficha.nome)} | Nivel: {limpa_texto(ficha.experiencia.split(' ')[0])}\n"
-            f"Prova Alvo: {limpa_texto(ficha.distancia)} | Data: {data_prova.strftime('%d/%m/%Y')} ({semanas_totais} sem. | Polimento: {polimento_semanas} sem.)\n"
-            f"Tempo Atual: {limpa_texto(ficha.tempo_atual)}  >>>  Tempo Alvo: {limpa_texto(ficha.tempo_alvo)}"
+            f"Atleta: {ficha.nome} | Nível: {ficha.experiencia.split(' ')[0]}\n"
+            f"Prova Alvo: {ficha.distancia} | Data: {data_prova.strftime('%d/%m/%Y')} ({semanas_totais} sem. | Polimento: {polimento_semanas} sem.)\n"
+            f"Tempo Atual: {ficha.tempo_atual}  >>>  Tempo Alvo: {ficha.tempo_alvo}"
         )
         pdf.multi_cell(0, 6.5, info_atleta, border=1, align='L')
         pdf.ln(5)
-        
+
         # Zonas de Treinamento Coloridas
         pdf.set_x(pdf.l_margin)
-        pdf.set_font("Arial", 'B', 11)
+        pdf.set_font("DejaVu", 'B', 11)
         pdf.set_text_color(0, 0, 0)
         pdf.cell(0, 8, "ZONAS DE TREINAMENTO (RITMOS ALVO):", ln=True, align='L')
         
@@ -374,17 +639,19 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             ("Z6 - Velocidade / Tiros", p_Z6, (250, 215, 215), (150, 20, 20)),
         ]
         
-        pdf.set_font("Arial", 'B', 9)
+        pdf.set_font("DejaVu", 'B', 9)
         for nome_z, pace_z, cor_fundo, cor_texto in zonas_linhas:
             pdf.set_x(pdf.l_margin)
             pdf.set_fill_color(*cor_fundo)
             pdf.set_text_color(*cor_texto)
-            pdf.cell(65, 6.5, limpa_texto(f" {nome_z}"), border=1, fill=True, align='L')
-            pdf.cell(55, 6.5, limpa_texto(f" {pace_z}"), border=1, fill=True, ln=True, align='L')
-        
+            pdf.cell(65, 6.5, f" {nome_z}", border=1, fill=True, align='L')
+            pdf.cell(55, 6.5, f" {pace_z}", border=1, fill=True, ln=True, align='L')
+
         pdf.ln(6)
-        
-        # Gráfico (com quebra de página se necessário)
+
+        # Gráfico (com quebra de página se necessário). O arquivo do
+        # gráfico é único por requisição e apagado logo após ser embutido.
+        nome_grafico = None
         try:
             nome_grafico = gerar_grafico_fisico(dados_pdf)
             if pdf.get_y() > 215:
@@ -394,64 +661,70 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             pdf.ln(72)
         except Exception as e:
             pdf.ln(10)
+        finally:
+            if nome_grafico:
+                try:
+                    os.remove(nome_grafico)
+                except OSError:
+                    pass
         
         # Listagem dos Treinos
         for sem_info in dados_pdf:
             pdf.set_x(pdf.l_margin)
-            pdf.set_font("Arial", 'B', 10.5)
+            pdf.set_font("DejaVu", 'B', 10.5)
             pdf.set_fill_color(45, 45, 45)
             pdf.set_text_color(255, 255, 255)
-            cab_sem = limpa_texto(f" SEMANA {sem_info['semana']} - {sem_info['fase']} | Volume Total: {sem_info['volume']}km")
+            cab_sem = f" SEMANA {sem_info['semana']} - {sem_info['fase']} | Volume Total: {sem_info['volume']}km"
             pdf.cell(0, 7.5, cab_sem, ln=True, fill=True, align='L')
-            
+
             pdf.set_text_color(0, 0, 0)
             for tr in sem_info['treinos']:
                 pdf.set_x(pdf.l_margin)
-                pdf.set_font("Arial", 'B', 9.5)
+                pdf.set_font("DejaVu", 'B', 9.5)
                 pdf.set_fill_color(242, 242, 242)
-                linha_dia = limpa_texto(f" {tr['Dia']} | Vol: {tr['Treino']}")
+                linha_dia = f" {tr['Dia']} | Vol: {tr['Treino']}"
                 pdf.cell(0, 6.5, linha_dia, ln=True, fill=True, align='L', border='LTR')
-                
+
                 pdf.set_x(pdf.l_margin)
-                pdf.set_font("Arial", '', 9.5)
-                texto_limpo = limpa_texto(tr['Estrutura']).replace('"', " seg")
-                pdf.multi_cell(0, 6, f" {texto_limpo}", align='L', border='LBR')
+                pdf.set_font("DejaVu", '', 9.5)
+                texto_estrutura = tr['Estrutura'].replace('"', " seg")
+                pdf.multi_cell(0, 6, f" {texto_estrutura}", align='L', border='LBR')
             pdf.ln(3.5)
-            
+
         # Orientações Finais e Alertas (Rodapé de Segurança)
         pdf.ln(3)
         pdf.set_x(pdf.l_margin)
-        pdf.set_font("Arial", 'B', 10)
+        pdf.set_font("DejaVu", 'B', 10)
         pdf.set_text_color(180, 25, 25)
-        pdf.cell(0, 6.5, "ORIENTACOES DE SEGURANCA E SINAIS DE ALERTA DURANTE O TREINO:", ln=True, align='L')
-        
+        pdf.cell(0, 6.5, "ORIENTAÇÕES DE SEGURANÇA E SINAIS DE ALERTA DURANTE O TREINO:", ln=True, align='L')
+
         pdf.set_x(pdf.l_margin)
-        pdf.set_font("Arial", '', 8.5)
+        pdf.set_font("DejaVu", '', 8.5)
         pdf.set_text_color(50, 50, 50)
         texto_final_pdf = (
-            "- O que costuma ser esperado: respiracao ofegante proporcional ao ritmo da sessao, fadiga e/ou "
-            "queimacao muscular temporaria em treinos de limiar e tiros, e leve rigidez muscular inicial que cede com o aquecimento.\n"
-            "- Quando redobrar a atencao: palpitacoes anormais, dor ou aperto no peito, tontura, mal-estar subitaneo, "
-            "ou dores articulares/musculares agudas ou recorrentes que alteram a sua biomecanica/passada.\n"
-            "- Nestes casos de alerta: interrompa ou adapte o treino e procure avaliacao de um medico, fisioterapeuta e "
-            "do seu profissional de educacao fisica. O lastro fisiologico leva tempo para se adaptar. Respeite as cargas."
+            "- O que costuma ser esperado: respiração ofegante proporcional ao ritmo da sessão, fadiga e/ou "
+            "queimação muscular temporária em treinos de limiar e tiros, e leve rigidez muscular inicial que cede com o aquecimento.\n"
+            "- Quando redobrar a atenção: palpitações anormais, dor ou aperto no peito, tontura, mal-estar súbito, "
+            "ou dores articulares/musculares agudas ou recorrentes que alteram a sua biomecânica/passada.\n"
+            "- Nestes casos de alerta: interrompa ou adapte o treino e procure avaliação de um médico, fisioterapeuta e "
+            "do seu profissional de educação física. O lastro fisiológico leva tempo para se adaptar. Respeite as cargas."
         )
-        pdf.multi_cell(0, 5, limpa_texto(texto_final_pdf), border=1, align='L')
-        
-        # Converte o PDF para envio
-        pdf_out = pdf.output(dest='S')
-        if isinstance(pdf_out, str):
-            pdf_bytes = pdf_out.encode('latin-1')
-        else:
-            pdf_bytes = bytes(pdf_out)
+        pdf.multi_cell(0, 5, texto_final_pdf, border=1, align='L')
+
+        # Converte o PDF para envio (fpdf2: output() sem argumentos
+        # devolve bytearray; o `dest='S'` antigo está depreciado).
+        pdf_bytes = bytes(pdf.output())
         
         # Marcar código como usado
         queimar_codigo_acesso(cod_validado, ficha.nome)
 
+        # O nome do arquivo vai no cabeçalho HTTP e precisa ser ASCII:
+        # aqui os acentos do nome SÃO removidos (limpa_texto), só no
+        # nome do arquivo — dentro do PDF os acentos são preservados.
         return Response(
             content=pdf_bytes,
             media_type="application/pdf",
-            headers={"Content-Disposition": f"attachment; filename=Planilha_Evolution_{ficha.nome.replace(' ', '_')}.pdf"}
+            headers={"Content-Disposition": f"attachment; filename=Planilha_Evolution_{limpa_texto(ficha.nome.replace(' ', '_'))}.pdf"}
         )
 
     except HTTPException as he:

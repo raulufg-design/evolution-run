@@ -13,11 +13,26 @@ O banco Postgres sobrevive a deploys e reinícios do Render; o SQLite em
 arquivo não (disco efêmero no plano gratuito), por isso o Postgres é o
 recomendado em produção.
 
+Regeneração do PDF (janela de 30 minutos): um código já usado continua
+válido por 30 minutos após o primeiro uso — `validar()` aceita o código
+se usado=0 ou se usado_em estiver dentro dos últimos 30 minutos, e
+`queimar()` devolve True sem tocar em usado_em nesse caso (a janela não
+se estende a cada regeneração). A comparação é feita no SQL de cada
+dialeto; usado_em é gravado em UTC nos dois bancos.
+
+Vendas (webhooks Hotmart/Asaas): a tabela `vendas` registra cada venda
+que reservou um código (email, nome, codigo, produto, transacao,
+criado_em). `reservar_codigo()` escolhe um código disponível e o marca
+como usado na mesma transação em que insere a venda — dois webhooks
+concorrentes nunca levam o mesmo código. O código reservado é interno
+e nunca vai para a resposta do webhook.
+
 Uso:
     from codigos_store import validar, queimar
 
     codigo = validar("EVO-XXXX-XXXX")      # devolve o código limpo, ou None
     ok = queimar(codigo, "Nome do Atleta")  # True só se marcou agora
+    codigo = reservar_codigo("a@b.com", "Nome", "Produto", "tx-123")
 """
 
 import os
@@ -33,6 +48,32 @@ CREATE TABLE IF NOT EXISTS codigos (
     usado INTEGER NOT NULL DEFAULT 0,
     usado_em TEXT,
     atleta TEXT
+);
+"""
+
+# A tabela vendas tem sintaxe diferente por dialeto (AUTOINCREMENT no
+# SQLite, SERIAL no Postgres).
+_SCHEMA_VENDAS_SQLITE = """
+CREATE TABLE IF NOT EXISTS vendas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT NOT NULL DEFAULT '',
+    nome TEXT NOT NULL DEFAULT '',
+    codigo TEXT NOT NULL,
+    produto TEXT NOT NULL DEFAULT '',
+    transacao TEXT NOT NULL DEFAULT '',
+    criado_em TEXT
+);
+"""
+
+_SCHEMA_VENDAS_POSTGRES = """
+CREATE TABLE IF NOT EXISTS vendas (
+    id SERIAL PRIMARY KEY,
+    email TEXT NOT NULL DEFAULT '',
+    nome TEXT NOT NULL DEFAULT '',
+    codigo TEXT NOT NULL,
+    produto TEXT NOT NULL DEFAULT '',
+    transacao TEXT NOT NULL DEFAULT '',
+    criado_em TIMESTAMPTZ
 );
 """
 
@@ -79,8 +120,21 @@ def _conectar():
         conn.execute("PRAGMA journal_mode=WAL;")
     with _cursor(conn) as cur:
         cur.execute(_SCHEMA)
+        cur.execute(_SCHEMA_VENDAS_POSTGRES if url else _SCHEMA_VENDAS_SQLITE)
     conn.commit()
     return conn
+
+
+def _dentro_janela_sql():
+    """Condição SQL: o código foi usado há menos de 30 minutos.
+
+    Comparação feita no SQL de cada dialeto (nunca por parsing de string
+    em Python). usado_em é gravado em UTC nos dois bancos (ver
+    _agora_sql), então a comparação é consistente.
+    """
+    if _usar_postgres():
+        return "usado_em > NOW() - INTERVAL '30 minutes'"
+    return "datetime(usado_em, '+30 minutes') > datetime('now')"
 
 
 @contextmanager
@@ -120,9 +174,13 @@ def _inserir_sql():
 
 
 def _agora_sql():
+    # UTC nos dois bancos: a janela de regeneração (30 min) compara
+    # usado_em com o "agora" do banco, então os dois precisam estar no
+    # mesmo fuso. (Antes o SQLite gravava em hora local, o que quebraria
+    # a comparação com datetime('now').)
     if _usar_postgres():
         return "NOW()"
-    return "datetime('now', 'localtime')"
+    return "datetime('now')"
 
 
 def inserir_codigos(codigos):
@@ -170,17 +228,25 @@ def popular_se_vazio(codigos):
 
 
 def validar(codigo):
-    """Devolve o código limpo se ele existe e ainda não foi usado; senão None."""
+    """Devolve o código limpo se ele existe e ainda pode gerar o PDF.
+
+    Aceita o código se ainda não foi usado, ou se foi usado há menos de
+    30 minutos (janela de regeneração: o aluno pode gerar o PDF de novo
+    sem gastar outro código). A comparação é feita no SQL de cada
+    dialeto; usado_em é gravado em UTC nos dois bancos.
+    """
     codigo = (codigo or "").strip().upper()
     if not codigo:
         return None
     with _banco() as conn:
         with _cursor(conn) as cur:
             cur.execute(
-                f"SELECT usado FROM codigos WHERE codigo = {_ph()}", (codigo,)
+                f"SELECT usado FROM codigos WHERE codigo = {_ph()} "
+                f"AND (usado = 0 OR {_dentro_janela_sql()})",
+                (codigo,),
             )
             row = cur.fetchone()
-    if row is None or row[0]:
+    if row is None:
         return None
     return codigo
 
@@ -191,7 +257,14 @@ def queimar(codigo, atleta):
     O UPDATE só afeta a linha se ela ainda estiver como não usada, então
     dois pedidos simultâneos com o mesmo código só conseguem queimar um:
     o primeiro recebe True, o segundo recebe False.
-    Devolve True se este pedido marcou o código; False caso contrário.
+
+    Janela de regeneração (30 min): se o código já foi usado há menos
+    de 30 minutos, devolve True SEM alterar usado_em — a janela NÃO se
+    estende a cada regeneração. Se já foi usado há mais de 30 minutos,
+    devolve False.
+
+    Devolve True se este pedido marcou o código, ou se o código já
+    estava usado dentro da janela; False caso contrário.
     """
     codigo = (codigo or "").strip().upper()
     if not codigo:
@@ -203,4 +276,55 @@ def queimar(codigo, atleta):
                 f" atleta = {_ph()} WHERE codigo = {_ph()} AND usado = 0",
                 (atleta, codigo),
             )
-            return cur.rowcount == 1
+            if cur.rowcount == 1:
+                return True
+            # Já usado: só vale se ainda estiver dentro da janela de 30 min.
+            cur.execute(
+                f"SELECT 1 FROM codigos WHERE codigo = {_ph()} "
+                f"AND usado = 1 AND {_dentro_janela_sql()}",
+                (codigo,),
+            )
+            return cur.fetchone() is not None
+
+
+def reservar_codigo(email, nome, produto, transacao):
+    """Reserva um código ainda não usado para uma venda e registra em `vendas`.
+
+    Atômico: o UPDATE escolhe e marca um código disponível numa única
+    instrução (RETURNING) e a inserção em `vendas` acontece na mesma
+    transação — dois webhooks concorrentes nunca levam o mesmo código.
+    Se a mesma transação já tiver uma reserva, devolve o código já
+    reservado (idempotência contra reentrega do webhook).
+    Devolve o código reservado, ou None se não houver código disponível.
+    O código devolvido aqui é interno: nunca vá para a resposta do webhook.
+    """
+    email = (email or "").strip()
+    nome = (nome or "").strip()
+    produto = (produto or "").strip()
+    transacao = (transacao or "").strip()
+    with _banco() as conn:
+        with _cursor(conn) as cur:
+            if transacao:
+                cur.execute(
+                    f"SELECT codigo FROM vendas WHERE transacao = {_ph()}",
+                    (transacao,),
+                )
+                row = cur.fetchone()
+                if row:
+                    return row[0]
+            cur.execute(
+                f"UPDATE codigos SET usado = 1, usado_em = {_agora_sql()},"
+                f" atleta = {_ph()} WHERE codigo = (SELECT codigo FROM codigos"
+                f" WHERE usado = 0 ORDER BY codigo LIMIT 1) RETURNING codigo",
+                (nome,),
+            )
+            row = cur.fetchone()
+            if row is None:
+                return None
+            codigo = row[0]
+            cur.execute(
+                f"INSERT INTO vendas (email, nome, codigo, produto, transacao, criado_em)"
+                f" VALUES ({_ph()}, {_ph()}, {_ph()}, {_ph()}, {_ph()}, {_agora_sql()})",
+                (email, nome, codigo, produto, transacao),
+            )
+            return codigo
