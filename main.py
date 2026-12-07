@@ -186,6 +186,34 @@ def carregar_site():
 def carregar_logo():
     return FileResponse("RAUL ROMÃO PNG 2.png")
 
+@app.get("/venda")
+def pagina_venda():
+    return FileResponse("venda.html")
+
+
+def _garantir_amostra_pdf():
+    """Garante o PDF de exemplo, decodificando o .b64 do repo.
+
+    O .pdf é binário e não vai para o Git pelo conector; o repositório
+    guarda só o .b64 (como as fontes DejaVu) e o .pdf é gerado na
+    primeira requisição. Devolve o caminho do PDF.
+    """
+    import base64
+
+    pasta = os.path.dirname(os.path.abspath(__file__))
+    caminho = os.path.join(pasta, "amostra-planilha.pdf")
+    if not os.path.exists(caminho):
+        with open(caminho + ".b64", "r", encoding="ascii") as f:
+            dados = base64.b64decode(f.read())
+        with open(caminho, "wb") as f:
+            f.write(dados)
+    return caminho
+
+
+@app.get("/amostra-planilha.pdf")
+def amostra_planilha():
+    return FileResponse(_garantir_amostra_pdf(), media_type="application/pdf")
+
 # ==========================================
 # CONSTANTES DO MOTOR (decisões de treino)
 # ==========================================

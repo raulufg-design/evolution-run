@@ -12,6 +12,7 @@ __pycache__/
 
 # Arquivos gerados em tempo de execução
 grafico_temp.png
+amostra-planilha.pdf
 
 # Segredos
 .env
