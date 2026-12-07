@@ -4,11 +4,14 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from collections import deque
 from contextlib import asynccontextmanager
 from datetime import datetime, date, timedelta
+from email.message import EmailMessage
 import hmac
+import html
 import io
 import math
 import os
 import re
+import smtplib
 import threading
 import time
 import matplotlib
@@ -17,6 +20,11 @@ import matplotlib.pyplot as plt
 from fpdf import FPDF
 from codigos_store import queimar as _queimar_codigo, validar as _validar_codigo
 from codigos_store import contar_disponiveis, popular_se_vazio, reservar_codigo
+from codigos_store import (
+    buscar_venda_por_transacao,
+    marcar_email_enviado,
+    marcar_email_pendente,
+)
 from gerar_codigos import gerar_lote_deterministico
 
 
@@ -934,10 +942,175 @@ async def _payload_json(request: Request):
 # WEBHOOKS DE VENDA AUTOMÁTICA
 # ==========================================
 # A cada compra aprovada, um código EVO ainda não usado é reservado e
-# registrado na tabela `vendas` (codigos_store.reservar_codigo). O código
-# NUNCA volta em nenhuma resposta do webhook — a entrega do código por
-# e-mail ao comprador ainda é um próximo passo (ver README).
+# registrado na tabela `vendas` (codigos_store.reservar_codigo), e o
+# código é enviado ao comprador por e-mail (ver _entregar_codigo
+# abaixo). O código NUNCA volta em nenhuma resposta do webhook.
 # Sem o token configurado no ambiente, o webhook rejeita tudo (401).
+
+
+# ==========================================
+# ENTREGA DO CÓDIGO POR E-MAIL (Gmail SMTP)
+# ==========================================
+# Configuração no Render (ver README):
+#   EMAIL_REMETENTE — o Gmail da loja que envia o código.
+#   GMAIL_APP_PASSWORD — senha de app de 16 caracteres do Google
+#     (exige verificação em duas etapas na conta; nunca commite).
+#   EBOOK_URL — (opcional) link de download do e-book "Guia do
+#     Corredor"; sem ela, o e-mail sai sem o link do e-book.
+# Se o envio falhar (ou não houver configuração/e-mail do comprador),
+# a venda fica marcada como envio pendente e o webhook continua
+# devolvendo 200: o código já está reservado e nada se perde.
+
+_URL_GERADOR = "https://evolution-run.onrender.com/"
+_WHATSAPP_SUPORTE = "5562981045600"
+
+
+def _config_email():
+    """Credenciais de envio (remetente, senha de app), ou None se incompletas."""
+    remetente = os.environ.get("EMAIL_REMETENTE", "").strip()
+    senha = os.environ.get("GMAIL_APP_PASSWORD", "").strip()
+    if not remetente or not senha:
+        return None
+    return remetente, senha
+
+
+def _corpo_email_texto(nome, codigo, ebook_url):
+    linhas = [
+        f"Olá, {nome}," if nome else "Olá,",
+        "",
+        "Sua compra da Planilha Personalizada Evolution Run foi confirmada.",
+        "Aqui está o seu código de acesso único:",
+        "",
+        f"    {codigo}",
+        "",
+        "Como usar:",
+        f"1. Abra {_URL_GERADOR}",
+        "2. Preencha o formulário com os seus dados e o código acima.",
+        "3. Clique em GERAR MINHA PLANILHA (PDF) e baixe a sua planilha.",
+        "",
+        "Atenção: o código é de uso único. Se errar algum dado, você tem",
+        "30 minutos após a primeira geração para gerar o PDF de novo com",
+        "o mesmo código e o mesmo nome, sem gastar outro código.",
+        "",
+        "Sua compra tem garantia incondicional de 7 dias.",
+    ]
+    if ebook_url:
+        linhas += [
+            "",
+            "Bônus: baixe o e-book Guia do Corredor aqui:",
+            ebook_url,
+        ]
+    linhas += [
+        "",
+        "Dúvidas? Fale com a gente no WhatsApp:",
+        f"https://wa.me/{_WHATSAPP_SUPORTE}",
+        "",
+        "Bons treinos!",
+        "Raul Romão — Evolution Run",
+    ]
+    return "\n".join(linhas)
+
+
+def _corpo_email_html(nome, codigo, ebook_url):
+    nome_seguro = html.escape(nome) if nome else "corredor(a)"
+    codigo_seguro = html.escape(codigo)
+    ebook = ""
+    if ebook_url:
+        ebook = (
+            "<p><strong>Bônus:</strong> baixe o e-book Guia do Corredor aqui: "
+            f'<a href="{html.escape(ebook_url)}">{html.escape(ebook_url)}</a></p>'
+        )
+    return f"""<html><body>
+<p>Olá, {nome_seguro},</p>
+<p>Sua compra da <strong>Planilha Personalizada Evolution Run</strong> foi confirmada.
+Aqui está o seu código de acesso único:</p>
+<p style="font-size: 22px; font-weight: bold; letter-spacing: 1px;">{codigo_seguro}</p>
+<p><strong>Como usar:</strong></p>
+<ol>
+<li>Abra <a href="{_URL_GERADOR}">{_URL_GERADOR}</a></li>
+<li>Preencha o formulário com os seus dados e o código acima.</li>
+<li>Clique em <strong>GERAR MINHA PLANILHA (PDF)</strong> e baixe a sua planilha.</li>
+</ol>
+<p><strong>Atenção:</strong> o código é de uso único. Se errar algum dado, você tem
+<strong>30 minutos</strong> após a primeira geração para gerar o PDF de novo com
+o mesmo código e o mesmo nome, sem gastar outro código.</p>
+<p>Sua compra tem garantia incondicional de 7 dias.</p>
+{ebook}
+<p>Dúvidas? Fale com a gente no WhatsApp:
+<a href="https://wa.me/{_WHATSAPP_SUPORTE}">+55 62 98104-5600</a></p>
+<p>Bons treinos!<br>Raul Romão — Evolution Run</p>
+</body></html>"""
+
+
+def enviar_codigo_por_email(email, nome, codigo):
+    """Envia o código de acesso ao comprador por Gmail SMTP.
+
+    Devolve True se o e-mail foi aceito pelo servidor, False em qualquer
+    outro caso (sem configuração, e-mail inválido ou falha de envio).
+    NUNCA lança exceção e NUNCA registra o código em log: o código é
+    segredo do comprador.
+    """
+    email = (email or "").strip()
+    codigo = (codigo or "").strip()
+    if not email or "@" not in email or not codigo:
+        return False
+    config = _config_email()
+    if config is None:
+        return False
+    remetente, senha = config
+    ebook_url = os.environ.get("EBOOK_URL", "").strip()
+    mensagem = EmailMessage()
+    mensagem["Subject"] = "Sua Planilha Personalizada Evolution Run — seu código de acesso"
+    mensagem["From"] = remetente
+    mensagem["To"] = email
+    mensagem.set_content(_corpo_email_texto(nome, codigo, ebook_url))
+    mensagem.add_alternative(_corpo_email_html(nome, codigo, ebook_url), subtype="html")
+    try:
+        with smtplib.SMTP("smtp.gmail.com", 587, timeout=30) as smtp:
+            smtp.starttls()
+            smtp.login(remetente, senha)
+            smtp.send_message(mensagem)
+    except Exception as exc:
+        # Sem o código no log: a exceção do smtplib não carrega o corpo,
+        # mas o nome da exceção basta para diagnosticar.
+        print(f"ERRO ao enviar código por e-mail para {email}: {type(exc).__name__}")
+        return False
+    return True
+
+
+def _entregar_codigo(email, nome, codigo, transacao):
+    """Envia o código por e-mail e marca a venda; nunca lança exceção.
+
+    - Se a venda já foi marcada como enviada (reentrega do webhook),
+      não envia de novo.
+    - Sem e-mail do comprador ou sem configuração/falha de envio, marca
+      a venda como envio pendente (fila de reenvio manual).
+    - O webhook sempre devolve 200: o código já está reservado.
+    Devolve True se o e-mail foi enviado (agora ou antes).
+    """
+    email = (email or "").strip()
+    transacao = (transacao or "").strip()
+    try:
+        venda = buscar_venda_por_transacao(transacao) if transacao else None
+    except Exception:
+        venda = None
+    if venda and venda.get("email_enviado"):
+        return True
+    enviado = False
+    if email and "@" in email:
+        try:
+            enviado = enviar_codigo_por_email(email, nome, codigo)
+        except Exception:
+            enviado = False
+    try:
+        if enviado:
+            marcar_email_enviado(transacao)
+        else:
+            marcar_email_pendente(transacao)
+    except Exception:
+        pass
+    return enviado
+
 
 def _eh_compra_aprovada_hotmart(payload):
     """Detecta compra aprovada aceitando variações do payload Hotmart.
@@ -1012,6 +1185,7 @@ async def webhook_hotmart(request: Request, hottok: str = ""):
             status_code=503,
             detail="Sem códigos disponíveis no momento. Tente novamente mais tarde.",
         )
+    _entregar_codigo(email, nome, codigo, str(transacao))
     return {"status": "ok"}
 
 
@@ -1054,6 +1228,7 @@ async def webhook_asaas(request: Request, token: str = ""):
             status_code=503,
             detail="Sem códigos disponíveis no momento. Tente novamente mais tarde.",
         )
+    _entregar_codigo(email, nome, codigo, str(transacao))
     return {"status": "ok"}
 
 

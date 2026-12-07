@@ -108,6 +108,16 @@ python gerar_codigos.py --import-url https://...
    - (Opcional) `ADMIN_TOKEN` com um token para consultar a contagem de
      códigos em `GET /admin/codigos_disponiveis` (ver "Monitoramento"
      abaixo). Sem ele, o endpoint rejeita tudo.
+   - (Opcional) `EMAIL_REMETENTE` com o Gmail da loja que envia o
+     código ao comprador (ex.: o e-mail novo da loja). Sem ele (ou sem
+     `GMAIL_APP_PASSWORD`), o código é reservado mas o e-mail não é
+     enviado — a venda fica como envio pendente (ver "Venda automática").
+   - (Opcional) `GMAIL_APP_PASSWORD` com a senha de app de 16
+     caracteres do Google para o `EMAIL_REMETENTE` (exige verificação
+     em duas etapas ativa na conta; nunca commite esse valor).
+   - (Opcional) `EBOOK_URL` com o link de download do e-book
+     "Guia do Corredor" (ex.: link do Google Drive). Sem ela, o e-mail
+     de entrega sai sem o link do e-book.
    - (Opcional) `CODIGOS_DB_PATH` com o caminho do banco SQLite,
      usado só quando não há `DATABASE_URL`. O padrão é `codes.db`
      na raiz do serviço.
@@ -171,10 +181,27 @@ dentro da janela recebe 401.
 
 A cada compra aprovada, a API reserva sozinha um código EVO ainda não
 usado e registra a venda na tabela `vendas` (`id, email, nome, codigo,
-produto, transacao, criado_em`, nos dois dialetos). A reserva é atômica
+produto, transacao, criado_em, email_enviado, email_enviado_em`, nos
+dois dialetos). A reserva é atômica
 (`codigos_store.reservar_codigo`): dois webhooks concorrentes nunca
 levam o mesmo código, e a reentrega do mesmo `transacao` devolve a
 reserva original sem gastar outro código.
+
+**Entrega do código por e-mail:** após reservar o código, o webhook
+envia o código ao comprador por Gmail SMTP (TLS 587, `main.py:
+enviar_codigo_por_email`). O e-mail traz o código em destaque, o link
+do gerador (`https://evolution-run.onrender.com/`), as instruções
+(código de uso único, janela de 30 min para corrigir erro de
+digitação, garantia de 7 dias, suporte no WhatsApp) e, quando
+`EBOOK_URL` está definida, o link do e-book "Guia do Corredor". Se o
+envio falhar (ou não houver configuração/e-mail do comprador), a venda
+fica marcada como envio pendente (`email_enviado = 0`) e o webhook
+continua devolvendo 200 — o código já está reservado e nada se perde.
+A reentrega do mesmo `transacao` não reenvia o e-mail: vendas já
+marcadas como enviadas não entram de novo na fila. A fila de envios
+pendentes é `codigos_store.listar_envios_pendentes()` (só vendas com
+e-mail do comprador); vendas sem e-mail precisam ser entregues por
+outro canal (ex.: WhatsApp), porque não há para onde enviar.
 
 **O código nunca volta em nenhuma resposta do webhook** — as respostas
 são só `{"status": "ok"}` (ou `{"status": "ignored"}` para eventos que
@@ -221,12 +248,9 @@ responde 503 (sem expor o código) para a plataforma tentar de novo.
 
 ### Próximos passos (nos dois webhooks)
 
-1. **Entrega do código por e-mail ao comprador** — hoje o código fica
-   só registrado na tabela `vendas`, sem exposição. Falta o envio
-   (e-mail transacional ou a própria automação da Hotmart/Asaas).
-2. **Configurar o webhook na plataforma** (URL pública + token):
+1. **Configurar o webhook na plataforma** (URL pública + token):
    Hotmart em Ferramentas → Webhook; Asaas em Integrações → Webhooks.
-3. No Asaas, resolver o e-mail do comprador via `externalReference`
+2. No Asaas, resolver o e-mail do comprador via `externalReference`
    ou consulta à API quando ele não vier no payload.
 
 ## Segurança (auditoria 07/12/2026)

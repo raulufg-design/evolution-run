@@ -34,7 +34,10 @@ que reservou um código (email, nome, codigo, produto, transacao,
 criado_em). `reservar_codigo()` escolhe um código disponível e o marca
 como usado na mesma transação em que insere a venda — dois webhooks
 concorrentes nunca levam o mesmo código. O código reservado é interno
-e nunca vai para a resposta do webhook.
+e nunca vai para a resposta do webhook. A entrega por e-mail usa as
+colunas `email_enviado` (0 = pendente, 1 = enviado) e
+`email_enviado_em`; bancos criados antes delas ganham as colunas por
+migração automática em `_migrar_colunas_envio()` (ver abaixo).
 
 Uso:
     from codigos_store import validar, queimar
@@ -61,7 +64,9 @@ CREATE TABLE IF NOT EXISTS codigos (
 """
 
 # A tabela vendas tem sintaxe diferente por dialeto (AUTOINCREMENT no
-# SQLite, SERIAL no Postgres).
+# SQLite, SERIAL no Postgres). As colunas email_enviado/email_enviado_em
+# registram a entrega do código por e-mail (ver _migrar_colunas_envio:
+# bancos antigos ganham as colunas automaticamente).
 _SCHEMA_VENDAS_SQLITE = """
 CREATE TABLE IF NOT EXISTS vendas (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -70,7 +75,9 @@ CREATE TABLE IF NOT EXISTS vendas (
     codigo TEXT NOT NULL,
     produto TEXT NOT NULL DEFAULT '',
     transacao TEXT NOT NULL DEFAULT '',
-    criado_em TEXT
+    criado_em TEXT,
+    email_enviado INTEGER NOT NULL DEFAULT 0,
+    email_enviado_em TEXT
 );
 """
 
@@ -82,7 +89,9 @@ CREATE TABLE IF NOT EXISTS vendas (
     codigo TEXT NOT NULL,
     produto TEXT NOT NULL DEFAULT '',
     transacao TEXT NOT NULL DEFAULT '',
-    criado_em TIMESTAMPTZ
+    criado_em TIMESTAMPTZ,
+    email_enviado INTEGER NOT NULL DEFAULT 0,
+    email_enviado_em TIMESTAMPTZ
 );
 """
 
@@ -118,6 +127,43 @@ def _ph():
     return "%s" if _usar_postgres() else "?"
 
 
+def _colunas_vendas(conn):
+    """Nomes das colunas atuais da tabela vendas, no dialeto em uso."""
+    if _usar_postgres():
+        with _cursor(conn) as cur:
+            cur.execute(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_name = 'vendas'"
+            )
+            return {row[0] for row in cur.fetchall()}
+    with _cursor(conn) as cur:
+        cur.execute("PRAGMA table_info(vendas)")
+        return {row[1] for row in cur.fetchall()}
+
+
+def _migrar_colunas_envio(conn):
+    """Adiciona as colunas de entrega de e-mail a um banco antigo.
+
+    Bancos criados antes da Fase 3 têm a tabela `vendas` sem
+    email_enviado/email_enviado_em. A migração só adiciona o que falta
+    (ALTER TABLE ... ADD COLUMN com DEFAULT, seguro com linhas
+    existentes) e é idempotente: roda a cada conexão no SQLite e uma
+    vez por processo no pool do Postgres.
+    """
+    colunas = _colunas_vendas(conn)
+    faltando = []
+    if "email_enviado" not in colunas:
+        faltando.append("email_enviado INTEGER NOT NULL DEFAULT 0")
+    if "email_enviado_em" not in colunas:
+        tipo = "TIMESTAMPTZ" if _usar_postgres() else "TEXT"
+        faltando.append(f"email_enviado_em {tipo}")
+    if not faltando:
+        return
+    with _cursor(conn) as cur:
+        for definicao in faltando:
+            cur.execute(f"ALTER TABLE vendas ADD COLUMN {definicao}")
+
+
 def _conectar():
     url = _database_url()
     if url:
@@ -130,6 +176,7 @@ def _conectar():
     with _cursor(conn) as cur:
         cur.execute(_SCHEMA)
         cur.execute(_SCHEMA_VENDAS_POSTGRES if url else _SCHEMA_VENDAS_SQLITE)
+    _migrar_colunas_envio(conn)
     conn.commit()
     return conn
 
@@ -167,6 +214,7 @@ def _pool():
         with _cursor(conn) as cur:
             cur.execute(_SCHEMA)
             cur.execute(_SCHEMA_VENDAS_POSTGRES)
+        _migrar_colunas_envio(conn)
         conn.commit()
     _POOL = pool
     _POOL_URL = url
@@ -427,3 +475,91 @@ def reservar_codigo(email, nome, produto, transacao):
                 (email, nome, codigo, produto, transacao),
             )
             return codigo
+
+
+# --- Entrega do código por e-mail (Fase 3) -----------------------------------
+
+_COLUNAS_VENDA = (
+    "id, email, nome, codigo, produto, transacao, criado_em,"
+    " email_enviado, email_enviado_em"
+)
+
+
+def _venda_para_dict(row):
+    if row is None:
+        return None
+    chaves = (
+        "id",
+        "email",
+        "nome",
+        "codigo",
+        "produto",
+        "transacao",
+        "criado_em",
+        "email_enviado",
+        "email_enviado_em",
+    )
+    return dict(zip(chaves, row))
+
+
+def buscar_venda_por_transacao(transacao):
+    """Devolve a venda (dict) da transação, ou None se não existir."""
+    transacao = (transacao or "").strip()
+    if not transacao:
+        return None
+    with _banco() as conn:
+        with _cursor(conn) as cur:
+            cur.execute(
+                f"SELECT {_COLUNAS_VENDA} FROM vendas"
+                f" WHERE transacao = {_ph()}",
+                (transacao,),
+            )
+            return _venda_para_dict(cur.fetchone())
+
+
+def marcar_email_enviado(transacao):
+    """Marca a venda como e-mail enviado (com o horário UTC do banco)."""
+    transacao = (transacao or "").strip()
+    if not transacao:
+        return False
+    with _banco() as conn:
+        with _cursor(conn) as cur:
+            cur.execute(
+                f"UPDATE vendas SET email_enviado = 1,"
+                f" email_enviado_em = {_agora_sql()}"
+                f" WHERE transacao = {_ph()}",
+                (transacao,),
+            )
+            return cur.rowcount == 1
+
+
+def marcar_email_pendente(transacao):
+    """Marca a venda como envio pendente (para envio manual/reenvio)."""
+    transacao = (transacao or "").strip()
+    if not transacao:
+        return False
+    with _banco() as conn:
+        with _cursor(conn) as cur:
+            cur.execute(
+                f"UPDATE vendas SET email_enviado = 0,"
+                f" email_enviado_em = NULL WHERE transacao = {_ph()}",
+                (transacao,),
+            )
+            return cur.rowcount == 1
+
+
+def listar_envios_pendentes():
+    """Vendas com e-mail do comprador e envio ainda pendente.
+
+    É a fila de reenvio manual: quem tem e-mail vazio não entra, porque
+    não há para onde enviar (nesse caso o código precisa ser entregue
+    por outro canal, ex.: WhatsApp).
+    """
+    with _banco() as conn:
+        with _cursor(conn) as cur:
+            cur.execute(
+                f"SELECT {_COLUNAS_VENDA} FROM vendas"
+                " WHERE email_enviado = 0 AND email <> ''"
+                " ORDER BY criado_em"
+            )
+            return [_venda_para_dict(row) for row in cur.fetchall()]
