@@ -19,15 +19,18 @@ O banco Postgres sobrevive a deploys e reinícios do Render; o SQLite em
 arquivo não (disco efêmero no plano gratuito), por isso o Postgres é o
 recomendado em produção.
 
-Regeneração do PDF (janela de 30 minutos): um código já usado continua
-válido por 30 minutos após o primeiro uso — `validar()` aceita o código
-se usado=0 ou se usado_em estiver dentro dos últimos 30 minutos, e
-`queimar()` devolve True sem tocar em usado_em nesse caso (a janela não
-se estende a cada regeneração). A comparação é feita no SQL de cada
-dialeto; usado_em é gravado em UTC nos dois bancos. A regeneração só
-vale para o MESMO atleta (nome normalizado igual ao gravado na queima
-original): outro nome dentro da janela recebe False em `queimar()` e
-None em `validar(codigo, atleta)` quando o nome é informado.
+Regeneração do PDF (janela de 30 minutos): um código continua válido
+por 30 minutos após a PRIMEIRA GERAÇÃO do PDF — `validar()` aceita o
+código se usado=0, se foi reservado por uma venda mas ainda não gerou
+o PDF (usado_em NULL: a reserva não é o primeiro uso), ou se usado_em
+estiver dentro dos últimos 30 minutos; `queimar()` carimba usado_em
+na primeira geração de um código reservado e devolve True sem tocar
+em usado_em nas regenerações dentro da janela (a janela não se estende
+a cada regeneração). A comparação é feita no SQL de cada dialeto;
+usado_em é gravado em UTC nos dois bancos. A regeneração só vale para
+o MESMO atleta (nome normalizado igual ao gravado na queima original):
+outro nome dentro da janela recebe False em `queimar()` e None em
+`validar(codigo, atleta)` quando o nome é informado.
 
 Vendas (webhooks Hotmart/Asaas): a tabela `vendas` registra cada venda
 que reservou um código (email, nome, codigo, produto, transacao,
@@ -236,9 +239,14 @@ def _dentro_janela_sql():
     Comparação feita no SQL de cada dialeto (nunca por parsing de string
     em Python). usado_em é gravado em UTC nos dois bancos (ver
     _agora_sql), então a comparação é consistente.
+
+    No Postgres, usado_em é coluna TEXT (mesmo DDL do SQLite) e precisa
+    do cast ::timestamptz: sem ele o Postgres rejeita a comparação
+    `text > timestamptz` com UndefinedFunction e TODA validação de
+    código quebra com HTTP 500 (foi o que travou a geração em produção).
     """
     if _usar_postgres():
-        return "usado_em > NOW() - INTERVAL '30 minutes'"
+        return "usado_em::timestamptz > NOW() - INTERVAL '30 minutes'"
     return "datetime(usado_em, '+30 minutes') > datetime('now')"
 
 
@@ -356,10 +364,13 @@ def popular_se_vazio(codigos):
 def validar(codigo, atleta=None):
     """Devolve o código limpo se ele existe e ainda pode gerar o PDF.
 
-    Aceita o código se ainda não foi usado, ou se foi usado há menos de
-    30 minutos (janela de regeneração: o aluno pode gerar o PDF de novo
-    sem gastar outro código). A comparação é feita no SQL de cada
-    dialeto; usado_em é gravado em UTC nos dois bancos.
+    Aceita o código se ainda não foi usado, ou se foi reservado por uma
+    venda mas ainda não gerou o PDF (usado_em NULL: a reserva NÃO é o
+    primeiro uso — o código vale até a primeira geração, sem prazo a
+    partir da compra), ou se foi usado há menos de 30 minutos (janela
+    de regeneração: o aluno pode gerar o PDF de novo sem gastar outro
+    código). A comparação é feita no SQL de cada dialeto; usado_em é
+    gravado em UTC nos dois bancos.
 
     Quando `atleta` é informado e o código já foi usado, a regeneração
     só vale para o mesmo atleta (M1): outro nome devolve None.
@@ -371,7 +382,7 @@ def validar(codigo, atleta=None):
         with _cursor(conn) as cur:
             cur.execute(
                 f"SELECT usado, atleta FROM codigos WHERE codigo = {_ph()} "
-                f"AND (usado = 0 OR {_dentro_janela_sql()})",
+                f"AND (usado = 0 OR usado_em IS NULL OR {_dentro_janela_sql()})",
                 (codigo,),
             )
             row = cur.fetchone()
@@ -390,11 +401,16 @@ def queimar(codigo, atleta):
     dois pedidos simultâneos com o mesmo código só conseguem queimar um:
     o primeiro recebe True, o segundo recebe False.
 
-    Janela de regeneração (30 min): se o código já foi usado há menos
+    Código reservado por uma venda (usado=1, usado_em NULL): a primeira
+    geração carimba usado_em com a hora atual — é a PRIMEIRA geração que
+    abre a janela de 30 minutos, não a compra. Só o atleta da reserva
+    gera (M1).
+
+    Janela de regeneração (30 min): se o código já foi gerado há menos
     de 30 minutos, devolve True SEM alterar usado_em — a janela NÃO se
     estende a cada regeneração — mas só para o MESMO atleta (M1): o
     nome normalizado precisa ser igual ao gravado na queima original.
-    Se já foi usado há mais de 30 minutos, ou por outro atleta,
+    Se já foi gerado há mais de 30 minutos, ou por outro atleta,
     devolve False.
 
     O nome gravado é normalizado (maiúsculas, sem espaços nas pontas).
@@ -411,6 +427,18 @@ def queimar(codigo, atleta):
                 f"UPDATE codigos SET usado = 1, usado_em = {_agora_sql()},"
                 f" atleta = {_ph()} WHERE codigo = {_ph()} AND usado = 0",
                 (atleta_norm, codigo),
+            )
+            if cur.rowcount == 1:
+                return True
+            # Primeira geração de um código reservado por uma venda
+            # (usado=1, usado_em NULL): carimba a hora da geração —
+            # a janela de 30 min corre a partir daqui, não da compra.
+            # Só o atleta da reserva gera; o UPDATE é atômico.
+            cur.execute(
+                f"UPDATE codigos SET usado_em = {_agora_sql()}"
+                f" WHERE codigo = {_ph()} AND usado = 1"
+                f" AND usado_em IS NULL AND atleta = {_ph()}",
+                (codigo, atleta_norm),
             )
             if cur.rowcount == 1:
                 return True
@@ -442,6 +470,12 @@ def reservar_codigo(email, nome, produto, transacao):
     Devolve o código reservado, ou None se não houver código disponível
     (ou se a transação estiver vazia).
     O código devolvido aqui é interno: nunca vá para a resposta do webhook.
+
+    A reserva marca usado=1 (o código sai do estoque) mas NÃO carimba
+    usado_em: usado_em NULL significa "reservado, nunca gerado". É a
+    primeira geração (queimar) que carimba usado_em e abre a janela de
+    30 minutos — o comprador NÃO tem prazo de 30 minutos a partir da
+    compra para gerar a planilha.
     """
     email = (email or "").strip()
     nome = (nome or "").strip()
@@ -460,7 +494,7 @@ def reservar_codigo(email, nome, produto, transacao):
                 if row:
                     return row[0]
             cur.execute(
-                f"UPDATE codigos SET usado = 1, usado_em = {_agora_sql()},"
+                f"UPDATE codigos SET usado = 1,"
                 f" atleta = {_ph()} WHERE codigo = (SELECT codigo FROM codigos"
                 f" WHERE usado = 0 ORDER BY codigo LIMIT 1) RETURNING codigo",
                 (_normalizar_atleta(nome),),

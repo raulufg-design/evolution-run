@@ -186,3 +186,72 @@ def test_reservar_codigo_registra_venda():
 
 def test_reservar_codigo_sem_disponivel_retorna_none():
     assert cs.reservar_codigo("a@teste.com", "Comprador A", "Planilha", "tx-1") is None
+
+
+# --- SQL do Postgres: cast de usado_em (regressão do 500 em produção) ------
+# Em produção, validar() quebrava com UndefinedFunction porque usado_em é
+# TEXT e a comparação era `usado_em > NOW() - INTERVAL`: o Postgres não
+# tem operador text > timestamptz. O cast ::timestamptz é obrigatório.
+# Estes testes só verificam a string SQL gerada (sem conectar no Postgres).
+
+def test_dentro_janela_sql_postgres_tem_cast_timestamptz(monkeypatch):
+    monkeypatch.setenv(
+        "DATABASE_URL", "postgresql://usuario:senha@localhost:5432/banco"
+    )
+    assert cs._dentro_janela_sql() == (
+        "usado_em::timestamptz > NOW() - INTERVAL '30 minutes'"
+    )
+
+
+def test_dentro_janela_sql_sqlite_sem_cast(monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    assert cs._dentro_janela_sql() == (
+        "datetime(usado_em, '+30 minutes') > datetime('now')"
+    )
+
+
+# --- reserva não é o primeiro uso -------------------------------------------
+# A reserva (webhook) marca usado=1 mas NÃO carimba usado_em: o código
+# reservado vale até a primeira geração, sem prazo a partir da compra.
+# É a primeira geração que carimba usado_em e abre a janela de 30 min.
+
+def test_reservar_nao_carimba_usado_em_e_validar_aceita():
+    cs.inserir_codigos(CODIGOS)
+    codigo = cs.reservar_codigo("a@teste.com", "Comprador A", "Planilha", "tx-1")
+    assert _usado_em(codigo) == (1, None)
+    # Mesmo atleta: vale (reservado, nunca gerado).
+    assert cs.validar(codigo, "Comprador A") == codigo
+    # Outro atleta: não vale.
+    assert cs.validar(codigo, "Outra Pessoa") is None
+
+
+def test_reservar_primeira_geracao_carimba_usado_em_e_abre_janela():
+    cs.inserir_codigos(CODIGOS)
+    codigo = cs.reservar_codigo("a@teste.com", "Comprador A", "Planilha", "tx-1")
+    # Primeira geração: True e carimba usado_em (antes era NULL).
+    assert cs.queimar(codigo, "Comprador A") is True
+    usado_em_geracao = _usado_em(codigo)[1]
+    assert usado_em_geracao is not None
+    # Regeneração dentro da janela: True, sem estender a janela.
+    assert cs.queimar(codigo, "Comprador A") is True
+    assert _usado_em(codigo)[1] == usado_em_geracao
+    assert cs.validar(codigo, "Comprador A") == codigo
+
+
+def test_reservar_primeira_geracao_outro_atleta_rejeita():
+    cs.inserir_codigos(CODIGOS)
+    codigo = cs.reservar_codigo("a@teste.com", "Comprador A", "Planilha", "tx-1")
+    assert cs.queimar(codigo, "Outra Pessoa") is False
+    # O código continua reservado (usado_em NULL) para o comprador.
+    assert _usado_em(codigo) == (1, None)
+    assert cs.validar(codigo, "Comprador A") == codigo
+
+
+def test_reservar_janela_corre_a_partir_da_geracao_nao_da_compra():
+    cs.inserir_codigos(CODIGOS)
+    codigo = cs.reservar_codigo("a@teste.com", "Comprador A", "Planilha", "tx-1")
+    assert cs.queimar(codigo, "Comprador A") is True
+    # Simula primeira geração há 31 minutos: fora da janela.
+    _retroceder_usado_em(codigo, 31)
+    assert cs.validar(codigo, "Comprador A") is None
+    assert cs.queimar(codigo, "Comprador A") is False
