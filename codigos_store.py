@@ -22,6 +22,7 @@ Uso:
 
 import os
 import sqlite3
+from contextlib import contextmanager
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 DB_PATH = os.environ.get("CODIGOS_DB_PATH", "codes.db")
@@ -73,14 +74,43 @@ def _conectar():
         import psycopg
 
         conn = psycopg.connect(_preparar_conninfo(url))
-        conn.execute(_SCHEMA)
-        conn.commit()
-        return conn
-    conn = sqlite3.connect(DB_PATH)
-    conn.execute("PRAGMA journal_mode=WAL;")
-    conn.execute(_SCHEMA)
+    else:
+        conn = sqlite3.connect(DB_PATH)
+        conn.execute("PRAGMA journal_mode=WAL;")
+    with _cursor(conn) as cur:
+        cur.execute(_SCHEMA)
     conn.commit()
     return conn
+
+
+@contextmanager
+def _cursor(conn):
+    """Cursor que funciona nos dois drivers (o cursor do sqlite3 não
+    suporta o protocolo de context manager, o do psycopg sim)."""
+    cur = conn.cursor()
+    try:
+        yield cur
+    finally:
+        cur.close()
+
+
+@contextmanager
+def _banco():
+    """Entrega uma conexão com o banco e a fecha no fim (com commit).
+
+    Usa cursor explícito em todas as operações: o psycopg 3 não tem
+    executemany na conexão (só no cursor), então nada aqui chama
+    métodos de execução direto na conexão.
+    """
+    conn = _conectar()
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 def _inserir_sql():
@@ -100,26 +130,31 @@ def inserir_codigos(codigos):
     codigos = [c.strip().upper() for c in codigos if c and c.strip()]
     if not codigos:
         return 0
-    with _conectar() as conn:
-        cur = conn.executemany(
-            _inserir_sql(),
-            [(c,) for c in codigos],
-        )
-        return cur.rowcount
+    with _banco() as conn:
+        with _cursor(conn) as cur:
+            cur.executemany(
+                _inserir_sql(),
+                [(c,) for c in codigos],
+            )
+            return cur.rowcount
 
 
 def contar_disponiveis():
     """Quantos códigos ainda não foram usados."""
-    with _conectar() as conn:
-        row = conn.execute("SELECT COUNT(*) FROM codigos WHERE usado = 0").fetchone()
-        return row[0] if row else 0
+    with _banco() as conn:
+        with _cursor(conn) as cur:
+            cur.execute("SELECT COUNT(*) FROM codigos WHERE usado = 0")
+            row = cur.fetchone()
+            return row[0] if row else 0
 
 
 def contar_total():
     """Quantos códigos existem no banco (usados ou não)."""
-    with _conectar() as conn:
-        row = conn.execute("SELECT COUNT(*) FROM codigos").fetchone()
-        return row[0] if row else 0
+    with _banco() as conn:
+        with _cursor(conn) as cur:
+            cur.execute("SELECT COUNT(*) FROM codigos")
+            row = cur.fetchone()
+            return row[0] if row else 0
 
 
 def popular_se_vazio(codigos):
@@ -139,10 +174,12 @@ def validar(codigo):
     codigo = (codigo or "").strip().upper()
     if not codigo:
         return None
-    with _conectar() as conn:
-        row = conn.execute(
-            f"SELECT usado FROM codigos WHERE codigo = {_ph()}", (codigo,)
-        ).fetchone()
+    with _banco() as conn:
+        with _cursor(conn) as cur:
+            cur.execute(
+                f"SELECT usado FROM codigos WHERE codigo = {_ph()}", (codigo,)
+            )
+            row = cur.fetchone()
     if row is None or row[0]:
         return None
     return codigo
@@ -159,10 +196,11 @@ def queimar(codigo, atleta):
     codigo = (codigo or "").strip().upper()
     if not codigo:
         return False
-    with _conectar() as conn:
-        cur = conn.execute(
-            f"UPDATE codigos SET usado = 1, usado_em = {_agora_sql()},"
-            f" atleta = {_ph()} WHERE codigo = {_ph()} AND usado = 0",
-            (atleta, codigo),
-        )
-        return cur.rowcount == 1
+    with _banco() as conn:
+        with _cursor(conn) as cur:
+            cur.execute(
+                f"UPDATE codigos SET usado = 1, usado_em = {_agora_sql()},"
+                f" atleta = {_ph()} WHERE codigo = {_ph()} AND usado = 0",
+                (atleta, codigo),
+            )
+            return cur.rowcount == 1
