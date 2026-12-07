@@ -203,9 +203,24 @@ def gerar_grafico_fisico(dados_pdf):
 # ==========================================
 # ROTA PRINCIPAL: GERADOR DE PLANILHA
 # ==========================================
-# Os códigos vivem no banco SQLite (codigos_store.py). Nada de JSON no repo.
+# Os códigos de venda (EVO-...) vivem no banco (codigos_store.py). Nada de JSON no repo.
+# Os códigos VIP vivem na variável de ambiente CODIGOS_VIP (mesma lista da
+# calculadora-paces) e NÃO queimam: valem para quantas planilhas forem geradas.
+
+def _carregar_codigos_vip():
+    """Códigos VIP reutilizáveis, lidos de CODIGOS_VIP (separados por vírgula)."""
+    valores = os.environ.get("CODIGOS_VIP", "")
+    return {c.strip().upper() for c in valores.split(",") if c.strip()}
+
+
+def _eh_vip(codigo: str):
+    return (codigo or "").strip().upper() in _carregar_codigos_vip()
+
 
 def validar_codigo_acesso(codigo: str):
+    codigo_limpo = (codigo or "").strip().upper()
+    if _eh_vip(codigo_limpo):
+        return codigo_limpo
     codigo_limpo = _validar_codigo(codigo)
     if codigo_limpo is None:
         raise HTTPException(
@@ -216,7 +231,10 @@ def validar_codigo_acesso(codigo: str):
 
 
 def queimar_codigo_acesso(cod_limpo: str, nome_atleta: str):
-    # A queima é atômica no SQLite: se outro pedido usar o mesmo código
+    # Códigos VIP não queimam: valem para quantas planilhas forem geradas.
+    if _eh_vip(cod_limpo):
+        return
+    # A queima é atômica no banco: se outro pedido usar o mesmo código
     # ao mesmo tempo, só um consegue; o outro recebe 401.
     if not _queimar_codigo(cod_limpo, nome_atleta):
         raise HTTPException(

@@ -81,6 +81,10 @@ python gerar_codigos.py --import-url https://...
    - `CODIGOS_SEED` com o segredo dos códigos (o mesmo já entregue;
      nunca commite esse valor). Sem ele, o banco nasce vazio e nenhum
      código valida.
+   - (Opcional) `CODIGOS_VIP` com os códigos VIP reutilizáveis,
+     separados por vírgula (os mesmos da calculadora-paces).
+     Diferente dos códigos de venda (EVO-...), os VIP **não queimam**:
+     o mesmo código vale para quantas planilhas forem geradas.
    - (Opcional) `CODIGOS_DB_PATH` com o caminho do banco SQLite,
      usado só quando não há `DATABASE_URL`. O padrão é `codes.db`
      na raiz do serviço.
