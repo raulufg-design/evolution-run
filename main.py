@@ -4,10 +4,9 @@ from pydantic import BaseModel, field_validator, model_validator
 from contextlib import asynccontextmanager
 from datetime import datetime, date, timedelta
 import hmac
+import io
 import math
 import os
-import tempfile
-import uuid
 import matplotlib
 matplotlib.use('Agg') # Trava o gráfico para não abrir telas no servidor
 import matplotlib.pyplot as plt
@@ -51,6 +50,138 @@ def carregar_site():
 def carregar_logo():
     return FileResponse("RAUL ROMÃO PNG 2.png")
 
+# ==========================================
+# CONSTANTES DO MOTOR (decisões de treino)
+# ==========================================
+# Valores conservadores, documentados no README para validação do
+# treinador. Manter sincronizado com calculadora-paces/app.py, que tem
+# as mesmas constantes (o motor é duplicado nos dois apps; a unificação
+# num pacote evolution_core é um próximo passo — ver README).
+# Pace plausível por distância (min/km): 2:30 (próximo do recorde
+# mundial) a 12:00 (trote lento). Fora disso o tempo é rejeitado (F5).
+PACE_MIN_SEG_KM = 150   # 2:30 min/km
+PACE_MAX_SEG_KM = 720   # 12:00 min/km
+# Prazo mínimo (semanas) entre hoje e a prova, por distância (F9).
+PRAZO_MINIMO_SEMANAS = {"3 km": 4, "5 km": 4, "10 km": 4, "15 km": 8, "21 km": 8, "42 km": 12}
+# Teto de volume semanal (km/sem) por nível — a progressão nunca
+# passa disso, mesmo com a multiplicação de 1,15/1,25 (F4).
+TETO_VOLUME_SEMANAL = {"Iniciante": 80, "Intermediário": 120, "Avançado": 160}
+# Teto do treino longo num único dia (km), por distância da prova (F4).
+TETO_LONGAO_KM = {"3 km": 12, "5 km": 16, "10 km": 20, "15 km": 24, "21 km": 28, "42 km": 32}
+# A planilha exibe no máximo 24 semanas; ciclos mais longos mostram as
+# 24 primeiras e avisam que uma nova planilha deve ser gerada quando
+# faltarem 24 semanas para a prova. O polimento é sempre relativo à
+# data real da prova, nunca à 24ª semana exibida (F1).
+MAX_SEMANAS_EXIBIDAS = 24
+# Níveis de experiência aceitos (comparação EXATA — sem substring, para
+# que "Não sou Iniciante" não passe; inclui os rótulos com sufixo que o
+# formulário do site e a calculadora enviam) (F11).
+NIVEIS_EXPERIENCIA = (
+    "Iniciante", "Iniciante (Completar a Prova)", "Iniciante (Foco em Concluir)",
+    "Intermediário", "Intermediário (Melhorar Tempo)",
+    "Avançado", "Avançado (Alta Performance)",
+)
+
+distancias = {"3 km": 3, "5 km": 5, "10 km": 10, "15 km": 15, "21 km": 21.097, "42 km": 42.195}
+dias_semana_ordem = {"Segunda": 0, "Terça": 1, "Quarta": 2, "Quinta": 3, "Sexta": 4, "Sábado": 5, "Domingo": 6}
+
+# ==========================================
+# FUNÇÕES MATEMÁTICAS
+# ==========================================
+def converter_para_minutos(tempo_str):
+    """Converte um tempo para minutos (float).
+
+    Formatos aceitos (F6 — validação estrita):
+    - "MM:SS" (ex.: "50:00") e "HH:MM:SS" (ex.: "1:23:45");
+    - só dígitos, no formato compacto do app ("5000" = 50:00,
+      "12345" = 1:23:45, "50" = 50 min).
+    Regras: segundos e minutos de 00 a 59, sem sinal de menos, sem
+    ponto/vírgula decimal (nada de "50.5" virando 50:05) e sem partes
+    vazias. Qualquer outra coisa levanta ValueError.
+    """
+    t = str(tempo_str).strip()
+    if not t or "-" in t or "." in t or "," in t:
+        raise ValueError(f"Tempo inválido: {tempo_str!r}")
+    if ":" in t:
+        partes = t.split(":")
+        if len(partes) not in (2, 3) or not all(p.isdigit() for p in partes):
+            raise ValueError(f"Tempo inválido: {tempo_str!r}")
+        nums = [int(p) for p in partes]
+        if len(nums) == 2:
+            # MM:SS — os minutos não têm teto (ex.: "600:00" = 600 min);
+            # só os segundos vão de 00 a 59.
+            horas, minutos, segundos = 0, nums[0], nums[1]
+            if not 0 <= segundos <= 59:
+                raise ValueError(f"Tempo inválido: {tempo_str!r}")
+        else:
+            # HH:MM:SS — minutos e segundos de 00 a 59.
+            horas, minutos, segundos = nums
+            if not (0 <= segundos <= 59 and 0 <= minutos <= 59):
+                raise ValueError(f"Tempo inválido: {tempo_str!r}")
+        return horas * 60 + minutos + segundos / 60
+    if not t.isdigit() or len(t) > 6:
+        raise ValueError(f"Tempo inválido: {tempo_str!r}")
+    if len(t) <= 2:
+        return float(t)
+    if len(t) == 3:
+        partes = [t[0], t[1:]]            # M:SS
+    elif len(t) == 4:
+        partes = [t[:2], t[2:]]           # MM:SS
+    elif len(t) == 5:
+        partes = [t[0], t[1:3], t[3:]]    # H:MM:SS
+    else:
+        partes = [t[:2], t[2:4], t[4:]]   # HH:MM:SS
+    nums = [int(p) for p in partes]
+    if len(nums) == 2:
+        horas, minutos, segundos = 0, nums[0], nums[1]
+        if not 0 <= segundos <= 59:
+            raise ValueError(f"Tempo inválido: {tempo_str!r}")
+    else:
+        horas, minutos, segundos = nums
+        if not (0 <= segundos <= 59 and 0 <= minutos <= 59):
+            raise ValueError(f"Tempo inválido: {tempo_str!r}")
+    return horas * 60 + minutos + segundos / 60
+
+def formatar_pace(segundos_totais):
+    """Formata segundos como MM:SS (ou H:MM:SS a partir de 60 min).
+
+    Pace negativo é erro de cálculo e levanta ValueError (F5/F10).
+    """
+    if segundos_totais < 0:
+        raise ValueError("Pace negativo — tempo alvo/atual inválido.")
+    s_int = int(round(segundos_totais))
+    h, resto = divmod(s_int, 3600)
+    m, s = divmod(resto, 60)
+    if h > 0:
+        return f"{h}:{m:02d}:{s:02d}"
+    return f"{m:02d}:{s:02d}"
+
+def erro_tempo(tempo_str, dist_nome, rotulo):
+    """Devolve a mensagem de erro se o tempo for inválido para a
+    distância, ou None se estiver válido.
+
+    Valida o formato (converter_para_minutos) e a plausibilidade do
+    pace: entre 2:30 e 12:00 min/km (F5). Sem distância conhecida, usa
+    o intervalo global antigo (3–600 min) como fallback.
+    """
+    try:
+        minutos = converter_para_minutos(tempo_str)
+    except (ValueError, TypeError):
+        return f"{rotulo} inválido. Use o formato MM:SS (ex.: 50:00)."
+    dist_km = distancias.get(dist_nome)
+    if dist_km is None:
+        if not 3 <= minutos <= 600:
+            return f"{rotulo} deve estar entre 3 e 600 minutos."
+        return None
+    pace = (minutos / dist_km) * 60
+    if pace < PACE_MIN_SEG_KM or pace > PACE_MAX_SEG_KM:
+        return (
+            f"{rotulo} fora do plausível para {dist_nome}: pace de "
+            f"{formatar_pace(pace)} min/km "
+            f"(aceito entre 2:30 e 12:00 min/km)."
+        )
+    return None
+
 # O Formulário que o Bubble vai mandar pra gente
 class FichaAluno(BaseModel):
     codigo_acesso: str
@@ -91,18 +222,15 @@ class FichaAluno(BaseModel):
     @classmethod
     def _tempo_valido(cls, v, info):
         rotulo = "Tempo atual" if info.field_name == "tempo_atual" else "Tempo alvo"
-        try:
-            minutos = converter_para_minutos(v)
-        except (ValueError, TypeError):
-            raise ValueError(f"{rotulo} inválido. Use o formato MM:SS (ex.: 50:00).")
-        if not 3 <= minutos <= 600:
-            raise ValueError(f"{rotulo} deve estar entre 3 e 600 minutos.")
+        erro = erro_tempo(v, (info.data or {}).get("distancia"), rotulo)
+        if erro:
+            raise ValueError(erro)
         return v
 
     @field_validator("experiencia")
     @classmethod
     def _experiencia_valida(cls, v):
-        if not any(n in (v or "") for n in ("Iniciante", "Intermediário", "Avançado")):
+        if v not in NIVEIS_EXPERIENCIA:
             raise ValueError(
                 "Experiência inválida. Escolha Iniciante, Intermediário ou Avançado."
             )
@@ -132,7 +260,7 @@ class FichaAluno(BaseModel):
 
     @field_validator("data_prova")
     @classmethod
-    def _data_valida(cls, v):
+    def _data_valida(cls, v, info):
         try:
             data = datetime.strptime(v, "%Y-%m-%d").date()
         except (ValueError, TypeError):
@@ -141,6 +269,16 @@ class FichaAluno(BaseModel):
             )
         if data < date.today() + timedelta(days=7):
             raise ValueError("A data da prova deve ser ao menos 7 dias a partir de hoje.")
+        # Prazo mínimo por distância (F9): maratona exige mais semanas
+        # de preparação que uma prova curta.
+        dist_nome = (info.data or {}).get("distancia")
+        if dist_nome in PRAZO_MINIMO_SEMANAS:
+            minimo = date.today() + timedelta(weeks=PRAZO_MINIMO_SEMANAS[dist_nome])
+            if data < minimo:
+                raise ValueError(
+                    f"Para {dist_nome} a prova precisa ser daqui a pelo menos "
+                    f"{PRAZO_MINIMO_SEMANAS[dist_nome]} semanas."
+                )
         return v
 
     @model_validator(mode="after")
@@ -151,33 +289,36 @@ class FichaAluno(BaseModel):
             )
         return self
 
-distancias = {"3 km": 3, "5 km": 5, "10 km": 10, "15 km": 15, "21 km": 21.097, "42 km": 42.195}
-dias_semana_ordem = {"Segunda": 0, "Terça": 1, "Quarta": 2, "Quinta": 3, "Sexta": 4, "Sábado": 5, "Domingo": 6}
+    @model_validator(mode="after")
+    def _regras_cruzadas(self):
+        # Cada dia de treino precisa de ao menos 1 km: sem isso a soma
+        # dos dias não fecha com o volume semanal (F2).
+        n_dias = len(self.dias_treino or [])
+        if self.volume_semanal < n_dias:
+            raise ValueError(
+                f"Volume semanal ({self.volume_semanal} km) insuficiente para "
+                f"{n_dias} dias de treino (mínimo de 1 km/dia)."
+            )
+        # O alvo precisa ser mais rápido que o atual (F5).
+        try:
+            atual = converter_para_minutos(self.tempo_atual)
+            alvo = converter_para_minutos(self.tempo_alvo)
+        except (ValueError, TypeError):
+            return self
+        if alvo >= atual:
+            raise ValueError(
+                "O tempo alvo precisa ser mais rápido que o tempo atual "
+                "(um alvo mais lento não gera progressão)."
+            )
+        return self
+
+# (As constantes distancias/dias_semana_ordem e as funções
+# converter_para_minutos/formatar_pace/erro_tempo ficam ANTES da classe
+# FichaAluno, pois os validadores usam-nas — ver F11.)
 
 # ==========================================
-# FUNÇÕES MATEMÁTICAS 
+# FUNÇÕES MATEMÁTICAS (continuação)
 # ==========================================
-def converter_para_minutos(tempo_str):
-    t = str(tempo_str).replace('.', ':').replace(',', ':').strip()
-    if ':' in t:
-        partes = t.split(':')
-        if len(partes) == 1: return float(partes[0])
-        elif len(partes) == 2: return int(partes[0]) + int(partes[1])/60
-        elif len(partes) == 3: return int(partes[0])*60 + int(partes[1]) + int(partes[2])/60
-    numeros = "".join(filter(str.isdigit, t))
-    if len(numeros) <= 2: return float(numeros)
-    elif len(numeros) == 3: return int(numeros[0]) + int(numeros[1:])/60
-    elif len(numeros) == 4: return int(numeros[:2]) + int(numeros[2:])/60
-    elif len(numeros) == 5: return int(numeros[0])*60 + int(numeros[1:3]) + int(numeros[3:])/60
-    elif len(numeros) == 6: return int(numeros[:2])*60 + int(numeros[2:4]) + int(numeros[4:])/60
-    raise ValueError
-
-def formatar_pace(segundos_totais):
-    s_int = int(round(segundos_totais))
-    m = s_int // 60
-    s = s_int % 60
-    return f"{m:02d}:{s:02d}"
-
 def limpa_texto(texto):
     """Mantida por compatibilidade e para o nome do arquivo do PDF.
 
@@ -230,64 +371,260 @@ def semanas_polimento_por_distancia(dist_nome):
     else: return 4
 
 def escolher_estimulos_qualidade(sem, fase, dist_nome, experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6):
+    """Estímulos de qualidade da semana (versão canônica): pools de 5
+    primários + 2 secundários na Fase Específica, com anti-duplicata
+    (o secundário nunca repete o primário).
+    """
     is_curta_media = dist_nome in ["3 km", "5 km", "10 km"]
     is_iniciante = "Iniciante" in experiencia
 
     if "Polimento" in fase:
-        return {"dist_parte": 3, "desc_parte": f"Ativação: 2km ({p_Z4}) + 4x 200m ({p_Z6}) c/ 1' rec"}, {"dist_parte": 2, "desc_parte": f"Fartlek: 4x (300m [{p_Z5}] / 300m [{p_Z2}])"}
+        primario = {
+            "dist_parte": 3,
+            "desc_parte": f"Ativação de Ritmo: 2km Limiar ({p_Z4}) + 4x 200m Velocidade ({p_Z6}) c/ 1' rec"
+        }
+        secundario = {
+            "dist_parte": 2,
+            "desc_parte": f"Fartlek Leve de Reatividade: 4x (300m Z5 [{p_Z5}] / 300m Z2 [{p_Z2}])"
+        }
+        return primario, secundario
 
     if "Base" in fase:
         ciclo_base = [
-            {"dist_parte": 4, "desc_parte": f"Fartlek Aeróbico: 4km alternando 1km ({p_Z3}) / 1km ({p_Z2})"},
-            {"dist_parte": 2, "desc_parte": "Rampa de Força: 10x 100m subida firme c/ descida leve"},
-            {"dist_parte": 3, "desc_parte": f"Tiros Coordenação: 8x 200m ({p_Z5 if is_iniciante else p_Z6}) c/ 1' rec"},
-            {"dist_parte": 4, "desc_parte": f"Fartlek Progressivo: 4km (500m [{p_Z3} a {p_Z4}] / 500m [{p_Z2}])"}
+            {
+                "dist_parte": 4,
+                "desc_parte": f"Fartlek Aeróbico: 4km alternando 1km Moderado ({p_Z3}) / 1km Leve ({p_Z2})"
+            },
+            {
+                "dist_parte": 2,
+                "desc_parte": "Rampa de Força: 10x 100m subida firme (esforço forte) c/ descida leve"
+            },
+            {
+                "dist_parte": 3,
+                "desc_parte": f"Tiros de Coordenação: 8x 200m ({p_Z5 if is_iniciante else p_Z6}) c/ 1' rec"
+            },
+            {
+                "dist_parte": 4,
+                "desc_parte": f"Fartlek Progressivo: 4km com trechos de 500m em Z3/Z4 ({p_Z3} a {p_Z4}) / 500m Z2"
+            },
         ]
-        return ciclo_base[(sem - 1) % len(ciclo_base)], {"dist_parte": 2, "desc_parte": "Rampa Curta: 8x 100m subida controlada c/ descida leve"}
+        primario = ciclo_base[(sem - 1) % len(ciclo_base)]
+        secundario = {
+            "dist_parte": 2,
+            "desc_parte": "Rampa Curta: 8x 100m subida controlada c/ descida leve"
+        }
+        return primario, secundario
 
     if is_curta_media:
         pool_especifico = [
-            {"dist_parte": 4, "desc_parte": f"Tiros 400m: 8x 400m ({p_Z5}) c/ 1' rec"},
-            {"dist_parte": 4, "desc_parte": f"Limiar Contínuo: 4km Ritmo de Limiar ({p_Z4})"},
-            {"dist_parte": 3, "desc_parte": f"Tiros 200m + Rampa: 8x 200m ({p_Z6}) c/ 45\" rec + 6x 100m subida"}
+            {
+                "dist_parte": 4,
+                "desc_parte": f"Tiros 400m (VO2/Ritmo): 8x 400m ({p_Z5}) c/ 1' rec"
+            },
+            {
+                "dist_parte": 4,
+                "desc_parte": f"Limiar de Lactato: 4km contínuos em Ritmo de Limiar ({p_Z4})"
+            },
+            {
+                "dist_parte": 3,
+                "desc_parte": f"Tiros 200m + Rampa: 8x 200m ({p_Z6}) c/ 45\" rec + 6x 100m subida"
+            },
+            {
+                "dist_parte": 5,
+                "desc_parte": f"Tiros 1000m (Sustentação): 4x 1000m ({p_Z5 if not is_iniciante else p_Z4}) c/ 2' rec"
+            },
+            {
+                "dist_parte": 4,
+                "desc_parte": f"Fartlek Específico: 4km alternando 500m Z5 ({p_Z5}) / 500m Z2 ({p_Z2})"
+            },
         ]
-        sec_pool = [{"dist_parte": 3, "desc_parte": f"Tiros Curtos: 10x 200m ({p_Z6}) c/ 45\" rec"}]
+        sec_pool = [
+            {
+                "dist_parte": 3,
+                "desc_parte": f"Tiros Curtos 200m: 10x 200m ({p_Z6}) c/ 45\" rec"
+            },
+            {
+                "dist_parte": 3,
+                "desc_parte": f"Limiar Fracionado: 3x 1000m ({p_Z4}) c/ 1'30\" rec"
+            },
+        ]
     else:
         pool_especifico = [
-            {"dist_parte": 6, "desc_parte": f"Limiar Fracionado: 3x 2000m ({p_Z4}) c/ 2'30\" rec"},
-            {"dist_parte": 5, "desc_parte": f"Tiros 1000m: 5x 1000m ({p_Z5 if not is_iniciante else p_Z4}) c/ 2' rec"},
-            {"dist_parte": 6, "desc_parte": f"Tempo Run: 6km Ritmo de Limiar ({p_Z4})"}
+            {
+                "dist_parte": 6,
+                "desc_parte": f"Limiar Fracionado: 3x 2000m ({p_Z4}) c/ 2'30\" rec"
+            },
+            {
+                "dist_parte": 5,
+                "desc_parte": f"Tiros 1000m (VO2/Limiar): 5x 1000m ({p_Z5 if not is_iniciante else p_Z4}) c/ 2' rec"
+            },
+            {
+                "dist_parte": 6,
+                "desc_parte": f"Tempo Run (Limiar Contínuo): 6km em Ritmo de Limiar ({p_Z4})"
+            },
+            {
+                "dist_parte": 4,
+                "desc_parte": f"Tiros 400m + Rampa: 6x 400m ({p_Z5}) c/ 1' rec + 6x 100m subida"
+            },
+            {
+                "dist_parte": 5,
+                "desc_parte": f"Fartlek de Prova: 5km alternando 1km Z4 ({p_Z4}) / 1km Z2 ({p_Z2})"
+            },
         ]
-        sec_pool = [{"dist_parte": 4, "desc_parte": f"Tiros 400m: 8x 400m ({p_Z5}) c/ 1' rec"}]
+        sec_pool = [
+            {
+                "dist_parte": 4,
+                "desc_parte": f"Tiros 400m (Economia): 8x 400m ({p_Z5}) c/ 1' rec"
+            },
+            {
+                "dist_parte": 3,
+                "desc_parte": f"Tiros 200m + Rampa: 6x 200m ({p_Z6}) c/ 45\" rec + 6x 100m subida"
+            },
+        ]
 
-    return pool_especifico[(sem - 1) % len(pool_especifico)], sec_pool[(sem - 1) % len(sec_pool)]
+    primario = pool_especifico[(sem - 1) % len(pool_especifico)]
+    secundario = sec_pool[(sem - 1) % len(sec_pool)]
+    if secundario["desc_parte"][:10].lower() == primario["desc_parte"][:10].lower() and len(sec_pool) > 1:
+        secundario = sec_pool[sem % len(sec_pool)]
+
+    return primario, secundario
 
 def encontrar_dia_pre_longo(dias_ordenados, dia_longo):
     if len(dias_ordenados) < 3 or dia_longo not in dias_ordenados: return None
     idx = dias_ordenados.index(dia_longo)
     candidato = dias_ordenados[(idx - 1) % len(dias_ordenados)]
     outros = [d for d in dias_ordenados if d != dia_longo]
-    return candidato if len(outros) >= 2 and candidato != outros[0] else None
+    # Devolve o candidato mesmo quando ele é o dia forte (outros[0]):
+    # a precedência é decidida na montagem da tabela, onde o ramo do
+    # dia forte vem antes do pré-longo (F8).
+    return candidato if len(outros) >= 2 else None
 
-def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte, dia_qualidade_2, dia_pre_longo, experiencia, fase):
+def escolher_dia_qualidade_2(outros_dias, dia_pre_longo):
+    """Segundo dia de qualidade: nunca o dia pré-longo (F8) e nunca o
+    dia forte (outros_dias[0]). Devolve None se não houver dia livre."""
+    candidatos = [d for d in outros_dias[1:] if d != dia_pre_longo]
+    return candidatos[0] if candidatos else None
+
+def montar_estrutura_qualidade(vol_dia, dist_parte, desc_parte, p_Z2, p_Z1):
+    """Monta "aq + parte + desaq" somando EXATAMENTE vol_dia (F7).
+
+    vol_dia >= 3: desaq de 1 km, parte limitada a vol_dia-2, o resto é
+    aquecimento. vol_dia == 2: 1 km de aq + 1 km de parte, sem desaq
+    separado. vol_dia == 1: só a parte. Devolve (volume, estrutura).
+    """
+    if vol_dia >= 3:
+        desaq = 1
+        parte = min(dist_parte, vol_dia - 2)
+        aq = vol_dia - parte - desaq
+        return vol_dia, f"{aq}km Aq ({p_Z2}) + {desc_parte} + {desaq}km Desaq ({p_Z1})"
+    if vol_dia == 2:
+        return vol_dia, f"1km Aq ({p_Z2}) + {desc_parte}"
+    return vol_dia, f"{desc_parte}"
+
+def _nivel(experiencia):
+    if "Iniciante" in experiencia:
+        return "Iniciante"
+    if "Avançado" in experiencia:
+        return "Avançado"
+    return "Intermediário"
+
+def planejar_semanas(volume_semanal, semanas_totais, dist_nome, experiencia):
+    """Calcula fase e volume de cada semana do ciclo (1..semanas_totais).
+
+    - O polimento é relativo à data real da prova: semanas_faltando
+      conta a partir de semanas_totais, não das semanas exibidas (F1).
+    - O polimento nunca excede o volume base do atleta (F3).
+    - O volume semanal é travado no teto por nível (F4).
+    - Semana 4 de cada ciclo de 4 é deload: 0,90 na Base e 1,00 na
+      Fase Específica (0,90 + 0,10 — F14).
+    """
+    polimento_semanas = semanas_polimento_por_distancia(dist_nome)
+    teto = TETO_VOLUME_SEMANAL[_nivel(experiencia)]
+    base_fim = max(1, math.floor((semanas_totais - polimento_semanas) * 0.45))
+    semanas = []
+    for sem in range(1, semanas_totais + 1):
+        semanas_faltando = semanas_totais - sem
+        posicao_ciclo = (sem - 1) % 4
+        mult_vol = 1.05 if posicao_ciclo == 0 else (1.10 if posicao_ciclo == 1 else (1.15 if posicao_ciclo == 2 else 0.90))
+        if semanas_faltando < polimento_semanas:
+            fase = "Polimento (Tapering)"
+            f_pol = {1: 0.70, 2: 0.55, 3: 0.45, 4: 0.35}.get(polimento_semanas - semanas_faltando, 0.45)
+            v_sem = min(max(3, round(volume_semanal * f_pol)), volume_semanal, teto)
+        elif sem <= base_fim:
+            fase = "Base Aeróbica"
+            v_sem = min(round(volume_semanal * mult_vol), teto)
+        else:
+            fase = "Fase Específica"
+            v_sem = min(round(volume_semanal * (mult_vol + 0.10)), teto)
+        semanas.append({"semana": sem, "fase": fase, "volume": v_sem, "semanas_faltando": semanas_faltando})
+    return semanas
+
+def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte, dia_qualidade_2, dia_pre_longo, experiencia, fase, dist_nome=None):
+    """Distribui o volume semanal entre os dias de treino.
+
+    Invariante garantido: a soma dos dias é EXATAMENTE v_sem, em todos
+    os casos (método do maior resto). Quando o volume comporta (v_sem
+    >= nº de dias, garantido na entrada pelo validador), todo dia tem
+    ao menos 1 km; nas semanas de polimento de volumes muito baixos,
+    alguns dias ficam com 0 km e a tabela os exibe como Descanso. O
+    longo é travado no teto por distância (TETO_LONGAO_KM) quando
+    dist_nome é informado (F4). Pesos canônicos: peso do longo 0,36 (Iniciante/Intermediário) e
+    0,35 (Avançado); demais dias 0,95/0,82 alternados, forte 1,35
+    (1,15 no Polimento), qualidade 2 com 1,10 e pré-longo com 0,68.
+    """
     n = len(dias_ordenados)
-    if n == 1: return {dia_longo: max(3, v_sem)}
-    peso_longo = 0.35 if "Avançado" in experiencia else (0.38 if "Iniciante" in experiencia else 0.36)
-    if "Polimento" in fase: peso_longo = 0.32
-    vol_longo = max(4, round(v_sem * peso_longo))
-    restante = max(n - 1, v_sem - vol_longo)
+    if n == 1:
+        return {dia_longo: v_sem}
+    peso_longo = 0.35 if "Avançado" in experiencia else 0.36
+    if "Polimento" in fase:
+        peso_longo = 0.32
+    vol_longo = round(v_sem * peso_longo)
+    if dist_nome in TETO_LONGAO_KM:
+        vol_longo = min(vol_longo, TETO_LONGAO_KM[dist_nome])
+    # Reserva ao menos 1 km para cada outro dia e ao menos 1 km p/ o longo.
+    vol_longo = max(1, min(vol_longo, v_sem - (n - 1)))
+
     outros = [d for d in dias_ordenados if d != dia_longo]
-    pesos = {d: 1.35 if d == dia_forte else (1.10 if d == dia_qualidade_2 else (0.68 if d == dia_pre_longo else 0.90)) for d in outros}
+    pesos = {}
+    for idx, d in enumerate(outros):
+        if d == dia_forte:
+            pesos[d] = 1.15 if "Polimento" in fase else 1.35
+        elif d == dia_qualidade_2:
+            pesos[d] = 1.10
+        elif d == dia_pre_longo:
+            pesos[d] = 0.68
+        else:
+            pesos[d] = 0.95 if idx % 2 == 0 else 0.82
+
+    restante = v_sem - vol_longo
     soma_pesos = sum(pesos.values())
     vols = {dia_longo: vol_longo}
-    alocado = 0
-    for i, d in enumerate(outros):
-        if i < len(outros) - 1:
-            v_d = max(2, round(restante * (pesos[d] / soma_pesos)))
-            vols[d] = v_d
-            alocado += v_d
-        else:
-            vols[d] = max(2, restante - alocado)
+    # Maior resto: piso de cada parte + 1 km para os maiores restos.
+    brutos = {d: restante * (pesos[d] / soma_pesos) for d in outros}
+    pisos = {d: int(math.floor(brutos[d])) for d in outros}
+    sobra = restante - sum(pisos.values())
+    ordem = sorted(outros, key=lambda d: (brutos[d] - pisos[d], pesos[d]), reverse=True)
+    for d in ordem[:sobra]:
+        pisos[d] += 1
+    vols.update(pisos)
+    # Se v_sem < nº de dias (só acontece nas semanas de polimento de
+    # volumes muito baixos), alguns dias ficam com 0 km: a tabela os
+    # exibe como Descanso. A soma continua sendo exatamente v_sem.
+
+    # Ajustes finais (da calculadora; preservam a soma): evita dois dias
+    # leves com o mesmo volume e rebaixa o pré-longo para o menor leve.
+    leves = [d for d in outros if d not in (dia_forte, dia_qualidade_2, dia_pre_longo)]
+    if len(leves) >= 2:
+        d_a, d_b = leves[0], leves[1]
+        if vols[d_a] == vols[d_b] and vols[d_a] > 3:
+            vols[d_a] += 1
+            vols[d_b] -= 1
+    if dia_pre_longo and dia_pre_longo in vols and len(leves) >= 1:
+        menor_leve = min(vols[d] for d in leves)
+        if vols[dia_pre_longo] > menor_leve and menor_leve > 2:
+            diff = vols[dia_pre_longo] - menor_leve
+            vols[dia_pre_longo] -= diff
+            vols[leves[0]] += diff
     return vols
 
 def _garantir_fontes():
@@ -311,7 +648,10 @@ def _garantir_fontes():
     return pasta
 
 
-def gerar_grafico_fisico(dados_pdf):
+def gerar_grafico_bytes(dados_pdf):
+    """Gráfico de evolução semanal em memória (BytesIO), sem arquivo em
+    /tmp — mesma abordagem da calculadora (evita I/O em disco e a
+    limpeza em finally). Devolve um BytesIO posicionado no início."""
     semanas = [f"S{d['semana']}" for d in dados_pdf]
     volumes = [d['volume'] for d in dados_pdf]
     fases = [d['fase'] for d in dados_pdf]
@@ -342,14 +682,11 @@ def gerar_grafico_fisico(dados_pdf):
     ax.spines["left"].set_color("#cbd5e1")
     ax.spines["bottom"].set_color("#cbd5e1")
     plt.tight_layout()
-
-    # Arquivo único por requisição: o nome fixo "grafico_temp.png" fazia
-    # duas requisições simultâneas sobrescreverem o gráfico uma da outra.
-    # Quem chama apaga o arquivo depois de embuti-lo no PDF (try/finally).
-    nome_arquivo = os.path.join(tempfile.gettempdir(), f"grafico_{uuid.uuid4().hex}.png")
-    plt.savefig(nome_arquivo, format="png", dpi=180)
+    buf = io.BytesIO()
+    plt.savefig(buf, format="png", dpi=180)
     plt.close(fig)
-    return nome_arquivo
+    buf.seek(0)
+    return buf
 
 # ==========================================
 # ROTA PRINCIPAL: GERADOR DE PLANILHA
@@ -525,40 +862,42 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         dias_restantes = (data_prova - date.today()).days
         semanas_totais = max(1, math.ceil(dias_restantes / 7))
         polimento_semanas = semanas_polimento_por_distancia(ficha.distancia)
-        
+
         dias_ordenados = sorted(ficha.dias_treino, key=lambda x: dias_semana_ordem.get(x, 0))
         outros_dias = [d for d in dias_ordenados if d != ficha.dia_longo]
-        
+
+        # F1: o plano exibe no máximo 24 semanas (as primeiras); o
+        # polimento é calculado sobre a data real da prova (ver
+        # planejar_semanas). Ciclos mais longos avisam no PDF que uma
+        # nova planilha deve ser gerada quando faltarem 24 semanas.
+        semanas_planejadas = planejar_semanas(
+            ficha.volume_semanal, semanas_totais, ficha.distancia, ficha.experiencia
+        )
+        ciclo_exibicao = min(semanas_totais, MAX_SEMANAS_EXIBIDAS)
+        aviso_ciclo_longo = semanas_totais > MAX_SEMANAS_EXIBIDAS
+
         dados_pdf = []
-        ciclo_exibicao = min(semanas_totais, 24)
-        
-        for sem in range(1, ciclo_exibicao + 1):
-            semanas_faltando = ciclo_exibicao - sem
-            posicao_ciclo = (sem - 1) % 4
-            mult_vol = 1.05 if posicao_ciclo == 0 else (1.10 if posicao_ciclo == 1 else (1.15 if posicao_ciclo == 2 else 0.90))
-            
-            if semanas_faltando < polimento_semanas:
-                fase = "Polimento (Tapering)"
-                f_pol = {1: 0.70, 2: 0.55, 3: 0.45, 4: 0.35}.get(polimento_semanas - semanas_faltando, 0.45)
-                v_sem = max(10, round(ficha.volume_semanal * f_pol))
-            elif sem <= max(1, math.floor((ciclo_exibicao - polimento_semanas) * 0.45)):
-                fase = "Base Aeróbica"
-                v_sem = round(ficha.volume_semanal * mult_vol)
-            else:
-                fase = "Fase Específica"
-                v_sem = round(ficha.volume_semanal * (mult_vol + 0.10 if posicao_ciclo != 3 else 1.00))
+        for info_sem in semanas_planejadas[:ciclo_exibicao]:
+            sem = info_sem["semana"]
+            fase = info_sem["fase"]
+            v_sem = info_sem["volume"]
+            semanas_faltando = info_sem["semanas_faltando"]
 
             t_forte, t_sec = escolher_estimulos_qualidade(sem, fase, ficha.distancia, ficha.experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6)
             dia_f = outros_dias[0] if len(outros_dias) > 0 else None
-            dia_q2 = outros_dias[2] if len(outros_dias) > 2 else None
             dia_pre = encontrar_dia_pre_longo(dias_ordenados, ficha.dia_longo)
-            
-            vols_dias = distribuir_volumes_proporcionais(v_sem, dias_ordenados, ficha.dia_longo, dia_f, dia_q2, dia_pre, ficha.experiencia, fase)
+            dia_q2 = escolher_dia_qualidade_2(outros_dias, dia_pre)
+
+            vols_dias = distribuir_volumes_proporcionais(v_sem, dias_ordenados, ficha.dia_longo, dia_f, dia_q2, dia_pre, ficha.experiencia, fase, ficha.distancia)
             
             tabela = []
             for dia in dias_ordenados:
                 vol_dia = vols_dias[dia]
-                if dia == ficha.dia_longo:
+                if vol_dia == 0:
+                    # Semana de polimento com volume muito baixo: o dia
+                    # vira descanso (a soma da semana continua exata).
+                    tabela.append({"Dia": dia, "Treino": "0km", "Estrutura": "Descanso — recuperação"})
+                elif dia == ficha.dia_longo:
                     if fase in ["Fase Específica", "Polimento (Tapering)"] and semanas_faltando <= 6 and vol_dia >= 6:
                         b_prova = max(1, round(vol_dia * (0.25 if "Iniciante" not in ficha.experiencia else 0.20)))
                         desaq = max(1, math.floor((vol_dia - b_prova) * 0.15))
@@ -568,11 +907,12 @@ def gerar_planilha_pdf(ficha: FichaAluno):
                         estr = f"Endurance: Rodagem Leve ({p_Z2})"
                     tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": estr})
                 elif dia == dia_f:
-                    aq = max(1, vol_dia - min(t_forte["dist_parte"], max(1, vol_dia - 2)) - 1)
-                    tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": f"{aq}km Aq ({p_Z2}) + {t_forte['desc_parte']} + 1km Desaq"})
+                    # F7: aq + parte + desaq soma exatamente vol_dia.
+                    vol_exibido, estr_forte = montar_estrutura_qualidade(vol_dia, t_forte["dist_parte"], t_forte["desc_parte"], p_Z2, p_Z1)
+                    tabela.append({"Dia": dia, "Treino": f"{vol_exibido}km", "Estrutura": estr_forte})
                 elif dia == dia_q2:
-                    aq = max(1, vol_dia - min(t_sec["dist_parte"], max(1, vol_dia - 2)) - 1)
-                    tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": f"{aq}km Aq ({p_Z2}) + {t_sec['desc_parte']} + 1km Desaq"})
+                    vol_exibido, estr_q2 = montar_estrutura_qualidade(vol_dia, t_sec["dist_parte"], t_sec["desc_parte"], p_Z2, p_Z1)
+                    tabela.append({"Dia": dia, "Treino": f"{vol_exibido}km", "Estrutura": estr_q2})
                 else:
                     tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": f"Rodagem Leve ({p_Z2})" if dia != dia_pre else f"Soltura Leve Pré-Longo ({p_Z2})"})
             
@@ -621,6 +961,11 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             f"Prova Alvo: {ficha.distancia} | Data: {data_prova.strftime('%d/%m/%Y')} ({semanas_totais} sem. | Polimento: {polimento_semanas} sem.)\n"
             f"Tempo Atual: {ficha.tempo_atual}  >>>  Tempo Alvo: {ficha.tempo_alvo}"
         )
+        if aviso_ciclo_longo:
+            info_atleta += (
+                "\nATENÇÃO: esta planilha cobre as 24 primeiras semanas do ciclo. "
+                "Gere uma nova planilha quando faltarem 24 semanas para a prova."
+            )
         pdf.multi_cell(0, 6.5, info_atleta, border=1, align='L')
         pdf.ln(5)
 
@@ -649,24 +994,24 @@ def gerar_planilha_pdf(ficha: FichaAluno):
 
         pdf.ln(6)
 
-        # Gráfico (com quebra de página se necessário). O arquivo do
-        # gráfico é único por requisição e apagado logo após ser embutido.
-        nome_grafico = None
+        # Gráfico (com quebra de página se necessário), em memória
+        # (BytesIO). Se a geração falhar, o erro fica no log e o PDF
+        # avisa no lugar do gráfico — nada de falha silenciosa (F13).
         try:
-            nome_grafico = gerar_grafico_fisico(dados_pdf)
+            grafico_buf = gerar_grafico_bytes(dados_pdf)
             if pdf.get_y() > 215:
                 pdf.add_page()
             pdf.set_x(pdf.l_margin)
-            pdf.image(nome_grafico, x=pdf.l_margin, y=pdf.get_y(), w=190)
+            pdf.image(grafico_buf, x=pdf.l_margin, y=pdf.get_y(), w=190)
             pdf.ln(72)
         except Exception as e:
-            pdf.ln(10)
-        finally:
-            if nome_grafico:
-                try:
-                    os.remove(nome_grafico)
-                except OSError:
-                    pass
+            print(f"ERRO ao gerar o gráfico de evolução: {e!r}")
+            pdf.set_x(pdf.l_margin)
+            pdf.set_font("DejaVu", '', 9)
+            pdf.set_text_color(150, 25, 25)
+            pdf.cell(0, 6, "Gráfico de evolução indisponível nesta geração.", ln=True)
+            pdf.set_text_color(0, 0, 0)
+            pdf.ln(4)
         
         # Listagem dos Treinos
         for sem_info in dados_pdf:

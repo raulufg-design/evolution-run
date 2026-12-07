@@ -183,60 +183,74 @@ responde 503 (sem expor o código) para a plataforma tentar de novo.
 3. No Asaas, resolver o e-mail do comprador via `externalReference`
    ou consulta à API quando ele não vier no payload.
 
+## Constantes do motor (decisões de treino — validar com o treinador)
+
+Os valores abaixo são conservadores e vivem no topo de `main.py`
+(espelhados em `calculadora-paces/app.py`). Foram escolhidos na
+correção das falhas da auditoria de 07/12/2026 (F1–F14):
+
+| Constante | Valor | Falha |
+|---|---|---|
+| Pace plausível por distância | 2:30 a 12:00 min/km (alvo e atual) | F5 |
+| Prazo mínimo até a prova | 3/5/10 km: 4 sem.; 15/21 km: 8 sem.; 42 km: 12 sem. | F9 |
+| Teto de volume semanal | Iniciante 80, Intermediário 120, Avançado 160 km/sem | F4 |
+| Teto do longão (um dia) | 3 km: 12, 5 km: 16, 10 km: 20, 15 km: 24, 21 km: 28, 42 km: 32 km | F4 |
+| Semanas exibidas no máximo | 24 (as primeiras; com aviso no PDF para gerar outra quando faltarem 24 sem.) | F1 |
+| Polimento | nunca excede o volume base (piso 3 km, sem piso fixo de 10 km) | F3 |
+| Volume de entrada | 5–200 km/sem (unificado com a calculadora) | — |
+| Volume mínimo por nº de dias | volume >= nº de dias de treino (1 km/dia) | F2 |
+
+Outras regras do motor: a soma dos dias de treino é **exatamente** o
+volume semanal (método do maior resto); o dia de qualidade soma
+exatamente o volume exibido (aq + parte + desaq); o 2º dia de
+qualidade nunca cai no dia pré-longo; o tempo alvo precisa ser mais
+rápido que o atual; o parser de tempo é estrito (MM:SS ou HH:MM:SS,
+segundos 00–59, sem negativos nem decimais ambíguos).
+
 ## Unificação do motor de cálculo
 
 A API (`main.py`) e a calculadora (`calculadora-paces/app.py`) têm cada
-uma a sua cópia do motor de cálculo. A função
-`obter_recomendacao_dias` já foi copiada para `main.py` com **os mesmos
-textos** da calculadora, mas o resto do motor ainda diverge:
+uma a sua cópia do motor de cálculo. Em 07/12/2026 as cópias foram
+alinhadas (correção das falhas F1–F14 da auditoria), com a calculadora
+como versão canônica onde havia divergência:
 
 ### O que é idêntico hoje
 
 - `converter_para_minutos`, `formatar_pace`,
-  `semanas_polimento_por_distancia` e `encontrar_dia_pre_longo`:
-  mesma lógica nos dois apps.
-- `obter_recomendacao_dias`: textos idênticos (copiados em 06/12/2026).
+  `semanas_polimento_por_distancia`, `encontrar_dia_pre_longo`,
+  `escolher_estimulos_qualidade`, `distribuir_volumes_proporcionais`,
+  `planejar_semanas`, `montar_estrutura_qualidade`,
+  `escolher_dia_qualidade_2`: mesma lógica nos dois apps.
+- `obter_recomendacao_dias`: textos idênticos.
 - Zonas de pace e fatores por distância (`{3: 1.06, 5: 1.0, 10: 0.93,
   15: 0.90, 21.097: 0.88, 42.195: 0.84}`): iguais.
 - Regra do longo específico (bloco em pace de prova de 25% do volume,
   20% para iniciante; desaquecimento de 15%): igual — só o texto
   exibido difere ("Longo Esp." na API, "Longo Específico (Xkm)" na
   calculadora).
+- Limites de entrada: volume 5–200 km/sem nos dois apps.
+- Gráfico em `BytesIO` (memória) nos dois apps; PDF em fpdf2 + fonte
+  DejaVu nos dois (a calculadora também já usa fpdf2 + DejaVu).
+- Volume total exibido: soma do efetivamente prescrito nos dois apps
+  (depois da correção F7, é igual ao volume semanal planejado).
 
-### Divergências encontradas
+### O que foi alinhado para a calculadora (canônica)
 
-- **`escolher_estimulos_qualidade` — textos e tamanho dos pools:**
-  - Polimento e Base têm o mesmo ciclo, mas a redação das descrições
-    difere (ex.: API "Ativação: 2km..." / calculadora "Ativação de
-    Ritmo: 2km Limiar...").
-  - Fase Específica (3/5/10 km): a API tem 3 estímulos primários e 1
-    secundário; a calculadora tem 5 primários e 2 secundários (inclui
-    "Tiros 1000m (Sustentação)" e "Fartlek Específico", mais "Limiar
-    Fracionado 3x1000m") e evita repetir o secundário igual ao primário.
-  - Fase Específica (15/21/42 km): a API tem 3 + 1; a calculadora tem
-    5 + 2 (inclui "Tiros 400m + Rampa" e "Fartlek de Prova", mais
-    "Tiros 200m + Rampa").
-- **`distribuir_volumes_proporcionais` — travas e pesos:**
-  - Peso do longo: base igual (Avançado 0,35; Intermediário 0,36;
-    Iniciante até 0,38), mas a calculadora trava o longo do iniciante
-    em 44% do volume e garante ao menos 2 km para os demais dias; a
-    API não tem essas travas.
-  - Demais dias: a API usa peso fixo 0,90; a calculadora alterna
-    0,95/0,82 por posição e reduz o dia forte para 1,15 no Polimento.
-  - A calculadora ainda ajusta os volumes no fim (evita dois dias
-    leves com o mesmo volume; rebaixa o pré-longo para o menor volume
-    leve); a API não faz esses ajustes.
-- **Volume total:** a API soma os volumes planejados; a calculadora
-  recalcula o total após ajustar os volumes reais dos dias forte e de
-  qualidade 2 (aquecimento + parte + desaquecimento), então os totais
-  podem divergir entre os dois apps.
-- **Gráfico:** a API agora salva um arquivo único por requisição em
-  `/tmp` e o apaga depois de embutir no PDF; a calculadora usa
-  `BytesIO` em memória (abordagem melhor — a API deve migrar para ela).
-- **PDF:** mesmo layout; a API agora usa fpdf2 + fonte DejaVu (acentos
-  corretos) e a calculadora ainda usa fpdf clássico + `limpa_texto`.
+- **`escolher_estimulos_qualidade`:** pools de 5 primários + 2
+  secundários na Fase Específica, com anti-duplicata, e os textos da
+  calculadora no Polimento e na Base.
+- **`distribuir_volumes_proporcionais`:** peso do longo 0,36 para
+  Iniciante (antes 0,38 na API); demais dias com pesos 0,95/0,82
+  alternados, dia forte 1,35 (1,15 no Polimento); ajustes finais
+  (evita dois leves iguais; rebaixa o pré-longo).
+- **Gráfico:** a API migrou do arquivo único em `/tmp` para `BytesIO`.
+
+### O que continua diferente (intencional)
+
 - **Códigos VIP:** a API lê só a variável `CODIGOS_VIP`; a calculadora
   lê a variável e depois `st.secrets`.
+- **Projeção de tempos (Riegel):** só existe na seção gratuita da
+  calculadora.
 
 ### Plano (próximo passo — NÃO feito agora)
 
@@ -244,11 +258,25 @@ Extrair um pacote compartilhado **`evolution_core`** com as funções
 puras e as constantes (`converter_para_minutos`, `formatar_pace`,
 `obter_recomendacao_dias`, `semanas_polimento_por_distancia`,
 `escolher_estimulos_qualidade`, `encontrar_dia_pre_longo`,
-`distribuir_volumes_proporcionais`, `distancias`, fatores de pace) e
-usá-lo nos dois apps. Antes de extrair, decidir qual versão de cada
-divergência é a canônica — a recomendação é a da calculadora, mais
-completa nos pools de estímulos e nas travas de volume. Os dois apps
+`distribuir_volumes_proporcionais`, `planejar_semanas`, `distancias`,
+fatores de pace) e usá-lo nos dois apps. **Por que depois e não agora:**
+a auditoria de 07/12/2026 recomendou corrigir primeiro as falhas
+altas (F1–F5) nas duas cópias — feito nesta versão — e só então
+extrair o core, para não congelar os bugs num pacote compartilhado
+(um bug no core quebraria os dois deploys ao mesmo tempo). Os dois apps
 fazem deploy independente, então a extração não foi feita agora.
+
+## Testes
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest tests/ -q
+```
+
+213 testes (dez/2026): códigos, VIP, validação, seed, recomendação,
+motor (força bruta do invariante soma = volume, tetos, polimento,
+prazos, paces) e geração real do PDF. Os testes nunca tocam no
+Postgres de produção nem em códigos reais (ver `tests/conftest.py`).
 
 ## Aviso sobre os códigos antigos
 
@@ -260,10 +288,12 @@ para gerar planilhas.
 ## Arquivos
 
 - `main.py` — API FastAPI e geração do PDF (fpdf2 + fonte DejaVu em
-  `fonts/`, com acentos; gráfico em arquivo único por requisição).
+  `fonts/`, com acentos; gráfico em `BytesIO`, sem arquivo em disco).
 - `fonts/` — fontes DejaVu Sans (regular e bold) embutidas no repo
   para o PDF Unicode. Não remover: sem elas o PDF não é gerado.
 - `index.html` — formulário do site.
 - `codigos_store.py` — banco de códigos (Postgres via `DATABASE_URL` ou SQLite local) e tabela `vendas` dos webhooks.
 - `gerar_codigos.py` — geração/importação de códigos.
 - `requirements.txt` — dependências (fpdf2 2.8.x, pydantic v2, FastAPI).
+- `requirements-dev.txt` — só para testes (pytest, httpx).
+- `tests/` — suíte pytest (ver seção Testes).
