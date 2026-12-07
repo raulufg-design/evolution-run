@@ -44,7 +44,7 @@
                 <label class="block text-xs font-semibold uppercase tracking-wider text-[#00AEEF] mb-1.5">Código de Acesso Único (Pós-Compra)</label>
                 <input type="text" id="codigo_acesso" required placeholder="Ex: EVO-XXXX-XXXX"
                     class="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl px-4 py-3 text-white uppercase placeholder-zinc-500 focus:outline-none focus:border-[#00AEEF]">
-                <span class="block text-[11px] text-zinc-400 mt-1">Código enviado após a compra. Códigos de venda valem 1 geração; códigos VIP valem sempre.</span>
+                <span class="block text-[11px] text-zinc-400 mt-1">Código enviado após a compra. Códigos de venda valem 1 geração; códigos VIP valem sempre. Se a geração falhar ou você fechar a página, o mesmo código vale por 30 minutos para gerar o PDF de novo (mesmo atleta).</span>
             </div>
 
             <!-- Bloco 1: Identificação e Prova -->
@@ -71,6 +71,7 @@
                     <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Data da Prova</label>
                     <input type="date" id="data_prova" required
                         class="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#00AEEF]">
+                    <div id="aviso-ciclo-longo" class="hidden mt-2 p-3 rounded-xl text-xs font-medium bg-amber-500/10 border border-amber-500/30 text-amber-300"></div>
                 </div>
             </div>
 
@@ -78,16 +79,16 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-zinc-800">
                 <div>
                     <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Tempo Atual</label>
-                    <input type="text" id="tempo_atual" required placeholder="Ex: 55:00 ou 01:50:00"
+                    <input type="text" id="tempo_atual" required placeholder="Ex: 50:00"
                         class="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl px-4 py-3 text-white placeholder-zinc-500 focus:outline-none focus:border-[#00AEEF]">
-                    <span class="block text-[11px] text-zinc-500 mt-1">Formato: Min:Seg ou Hora:Min:Seg</span>
+                    <span class="block text-[11px] text-zinc-500 mt-1">Formato MM:SS — ex.: 50:00 (ou HH:MM:SS — ex.: 1:50:00)</span>
                 </div>
 
                 <div>
                     <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Tempo Alvo</label>
-                    <input type="text" id="tempo_alvo" required placeholder="Ex: 49:30 ou 01:40:00"
+                    <input type="text" id="tempo_alvo" required placeholder="Ex: 45:00"
                         class="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl px-4 py-3 text-white placeholder-zinc-500 focus:outline-none focus:border-[#00AEEF]">
-                    <span class="block text-[11px] text-zinc-500 mt-1">Ex: 50:00 para 10 km</span>
+                    <span class="block text-[11px] text-zinc-500 mt-1">Formato MM:SS — ex.: 45:00 (ou HH:MM:SS — ex.: 1:40:00)</span>
                 </div>
 
                 <div>
@@ -163,10 +164,11 @@
 
             <!-- Mensagem de Erro / Status -->
             <div id="msg-alerta" class="hidden p-4 rounded-xl text-sm font-medium"></div>
+            <div id="msg-longao" class="hidden p-4 rounded-xl text-sm font-medium bg-amber-500/10 border border-amber-500/30 text-amber-300"></div>
 
             <!-- Botão de Ação -->
             <button type="submit" id="btn-gerar" class="w-full btn-cyan text-zinc-950 font-extrabold text-base py-4 rounded-xl shadow-lg cursor-pointer flex items-center justify-center gap-2">
-                <span>GERAR MINHA PLANILHA VIP (PDF)</span>
+                <span>GERAR MINHA PLANILHA (PDF)</span>
             </button>
         </form>
     </main>
@@ -223,12 +225,48 @@
         document.getElementById('experiencia').addEventListener('change', atualizarRecomendacao);
         atualizarRecomendacao();
 
+        // Aviso quando o plano passa de 24 semanas: a planilha cobre
+        // só as 24 primeiras semanas do ciclo (ver main.py, F1).
+        function atualizarAvisoCicloLongo() {
+            const aviso = document.getElementById('aviso-ciclo-longo');
+            const valor = dataInput.value;
+            if (!valor) { aviso.classList.add('hidden'); return; }
+            const hoje = new Date();
+            hoje.setHours(0, 0, 0, 0);
+            const prova = new Date(valor + 'T00:00:00');
+            const semanas = Math.ceil((prova - hoje) / (7 * 24 * 60 * 60 * 1000));
+            if (semanas > 24) {
+                aviso.textContent = `Atenção: sua prova está a ${semanas} semanas. Esta planilha cobre as 24 primeiras semanas do ciclo — gere uma nova planilha quando faltarem 24 semanas para a prova.`;
+                aviso.classList.remove('hidden');
+            } else {
+                aviso.classList.add('hidden');
+            }
+        }
+
+        dataInput.addEventListener('change', atualizarAvisoCicloLongo);
+        atualizarAvisoCicloLongo();
+
+        // Extrai a mensagem de erro da resposta da API. Erros de
+        // validação do FastAPI vêm como lista de objetos em
+        // detail — sem este tratamento a tela mostrava "[object Object]".
+        function extrairMensagemErro(errData) {
+            const d = errData && errData.detail;
+            if (typeof d === 'string') return d;
+            if (Array.isArray(d)) {
+                return d.map(e => (e && (e.msg || e.message)) || JSON.stringify(e)).join(' ');
+            }
+            if (d && typeof d === 'object') return d.msg || d.message || JSON.stringify(d);
+            return 'Erro ao gerar planilha.';
+        }
+
         document.getElementById('form-planilha').addEventListener('submit', async function(e) {
             e.preventDefault();
 
             const btn = document.getElementById('btn-gerar');
             const alerta = document.getElementById('msg-alerta');
+            const msgLongao = document.getElementById('msg-longao');
             alerta.classList.add('hidden');
+            msgLongao.classList.add('hidden');
 
             const checkboxes = document.querySelectorAll('input[type="checkbox"]:checked');
             const dias_treino = Array.from(checkboxes).map(cb => cb.value);
@@ -240,8 +278,14 @@
                 return;
             }
 
+            let avisoLongao = '';
             if (!dias_treino.includes(dia_longo)) {
+                // O longão entra na planilha mesmo sem estar marcado:
+                // avisa na tela em vez de incluir em silêncio.
                 dias_treino.push(dia_longo);
+                avisoLongao = `O dia do longão (${dia_longo}) não estava entre os dias escolhidos e foi incluído na planilha.`;
+                msgLongao.textContent = avisoLongao;
+                msgLongao.classList.remove('hidden');
             }
 
          const payload = {
@@ -268,12 +312,17 @@
                 });
 
                 if (!response.ok) {
-                    const errData = await response.json();
-                    throw new Error(errData.detail || "Erro ao gerar planilha.");
+                    let errData = {};
+                    try { errData = await response.json(); }
+                    catch (errJson) {
+                        try { errData = { detail: await response.text() }; }
+                        catch (errTxt) { errData = {}; }
+                    }
+                    throw new Error(extrairMensagemErro(errData));
                 }
 
                 const blob = await response.blob();
-                const nomeArquivo = `Planilha_Evolution_${payload.nome.replace(/\s+/g, '_')}.pdf`;
+                const nomeArquivo = `Planilha_Evolution_${payload.nome.replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 60) || 'Atleta'}.pdf`;
                 const url = window.URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
@@ -283,7 +332,9 @@
                 a.remove();
                 window.URL.revokeObjectURL(url);
 
-                alerta.textContent = `Pronto, ${payload.nome}! Sua planilha (${payload.distancia}) foi gerada e o download de "${nomeArquivo}" foi iniciado.`;
+                let textoSucesso = `Pronto, ${payload.nome}! Sua planilha (${payload.distancia}) foi gerada e o download de "${nomeArquivo}" foi iniciado. O que fazer agora: 1) confira se o PDF baixou (pasta Downloads do navegador); 2) abra o PDF e confira suas zonas de treino e a Semana 1; 3) salve o arquivo — se precisar gerar de novo, o mesmo código vale por 30 minutos (mesmo atleta).`;
+                if (avisoLongao) textoSucesso += ' ' + avisoLongao;
+                alerta.textContent = textoSucesso;
                 alerta.className = "p-4 rounded-xl text-sm font-medium bg-emerald-500/10 border border-emerald-500/30 text-emerald-400";
 
             } catch (error) {
@@ -291,7 +342,7 @@
                 alerta.className = "p-4 rounded-xl text-sm font-medium bg-red-500/10 border border-red-500/30 text-red-400";
             } finally {
                 btn.disabled = false;
-                btn.innerHTML = `<span>GERAR MINHA PLANILHA VIP (PDF)</span>`;
+                btn.innerHTML = `<span>GERAR MINHA PLANILHA (PDF)</span>`;
             }
         });
     </script>
