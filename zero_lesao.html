@@ -123,11 +123,6 @@ button.card{width:100%;text-align:left;font-size:inherit}
 .excard .frase{font-size:14px;color:#c8d8e6}
 .excard .src{font-size:11.5px;color:var(--mut)}
 .excard .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
-.watch{display:inline-flex;align-items:center;gap:7px;background:var(--cy);color:var(--cy-d);font-weight:800;font-size:14.5px;padding:11px 16px;border-radius:11px;text-decoration:none}
-.watch:active{transform:scale(.98)}
-.herebtn{display:inline-flex;align-items:center;gap:6px;background:var(--card2);border:1px solid var(--line);color:var(--txt);font-weight:700;font-size:14px;padding:11px 14px;border-radius:11px}
-.embed{position:relative;width:100%;padding-top:56.25%;border-radius:12px;overflow:hidden;background:#000}
-.embed iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .soon{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--mut);border:1px dashed var(--line);padding:10px 14px;border-radius:11px}
 
 /* bloco de ênfase */
@@ -231,11 +226,58 @@ button.card{width:100%;text-align:left;font-size:inherit}
 .excard h4{font-size:19px}
 .excard .dose{font-size:22px}
 .excard .frase{font-size:14.5px}
-.ytlink{display:inline-flex;align-items:center;font-size:13.5px;font-weight:700;color:var(--cy);padding:11px 6px;text-decoration:none}
-.embfb{font-size:12.5px;color:var(--mut);margin-top:7px}
-.embfb a{color:var(--cy);font-weight:700}
 .starblock .cards{margin-top:14px}
 @media(max-width:700px){.ns-name{font-size:26px}.sc-name{font-size:23px}.ss-name{font-size:26px}}
+
+/* ===== rodada 3: modo treino guiado + vídeos por thumbnail ===== */
+#sess-start{margin:14px 0 2px}
+#sess-start .btn{width:100%;padding:19px;font-size:18.5px;border-radius:16px}
+/* cartão de vídeo: capa (thumbnail) que abre o YouTube — sempre funciona */
+.vidcard{position:relative;display:block;border-radius:14px;overflow:hidden;background:#000;border:1px solid var(--line);text-decoration:none;margin-top:2px}
+.vidcard img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;opacity:.92}
+.vidcard .vplay{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:62px;height:62px;border-radius:50%;background:rgba(0,174,239,.95);color:#03222f;font-size:26px;display:flex;align-items:center;justify-content:center;padding-left:4px;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+.vidcard .vsrc{position:absolute;left:10px;bottom:10px;background:rgba(5,10,16,.82);color:#eaf4fc;font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px}
+.vidcard.page{aspect-ratio:16/7;background:linear-gradient(135deg,#12283d,#0c1826);display:flex;align-items:center;justify-content:center}
+.vidcard.page .vplay{position:static;transform:none;flex-shrink:0}
+.vidcard.page .vpage-t{font-size:17px;font-weight:800;color:var(--txt);margin-left:14px}
+.vidcard.page .vsrc{left:auto;right:10px}
+.vidcard.big .vplay{width:78px;height:78px;font-size:33px}
+.vnote{font-size:12.5px;color:var(--mut);margin-top:6px}
+/* anel de progresso */
+.ringwrap{position:relative;width:74px;height:74px;flex-shrink:0}
+.ringwrap svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring-bg{fill:none;stroke:#0a1420;stroke-width:6}
+.ring-fg{fill:none;stroke:var(--cy);stroke-width:6;stroke-linecap:round}
+.ring-pct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;color:var(--cy2)}
+.ns-flex{display:flex;gap:18px;align-items:flex-start}
+.ns-flex .ns-main{flex:1;min-width:0}
+/* modo treino guiado */
+.wko-top{display:flex;align-items:center;gap:12px;margin-top:6px}
+.wko-top .crumb{font-size:12px;color:var(--cy);font-weight:800;letter-spacing:1px}
+.wko-exit{margin-left:auto;background:var(--card2);border:1px solid var(--line);color:var(--txt);font-weight:700;font-size:14px;padding:9px 15px;border-radius:99px}
+.wko-count{font-size:14px;color:var(--mut);font-weight:700;margin-top:12px}
+.wko-bar{height:10px;background:#0a1420;border-radius:99px;overflow:hidden;margin:8px 0 18px}
+.wko-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--cy),var(--grn));transition:width .3s}
+.wko-card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px}
+.wko-tag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.6px;color:var(--cy2);background:rgba(0,174,239,.13);border:1px solid rgba(0,174,239,.35);padding:4px 11px;border-radius:99px;text-transform:uppercase}
+.wko-tag.star{background:rgba(255,176,46,.15);color:var(--amb);border-color:rgba(255,176,46,.5)}
+.wko-name{font-size:30px;line-height:1.15;margin:12px 0 4px}
+.wko-dose{font-size:27px;font-weight:800;color:var(--cy2);line-height:1.25}
+.wko-dose small{font-size:15px;color:var(--mut);font-weight:600}
+.wko-tempo{font-size:15.5px;color:var(--yel);font-weight:700;margin-top:4px}
+.wko-frase{font-size:16.5px;color:#d7e5f0;margin-top:10px;line-height:1.5}
+.wko-vid{margin-bottom:16px}
+.wko-src{font-size:12px;color:var(--mut);margin-top:10px}
+.restbtn{margin-top:16px;display:inline-flex;align-items:center;gap:8px;background:var(--card2);border:1px solid var(--line);color:var(--txt);font-weight:800;font-size:15.5px;padding:13px 18px;border-radius:12px}
+.restbtn.run{border-color:var(--yel);color:var(--yel)}
+.wko-actions{margin-top:22px;display:flex;flex-direction:column;gap:10px}
+.btn-done{background:var(--grn);color:#05270f;width:100%;padding:20px;font-size:19px;border-radius:16px}
+.wko-sub{display:flex;gap:10px}
+.wko-sub .btn{flex:1;padding:14px;font-size:15px}
+.wko-done-wrap{text-align:center;padding:26px 10px}
+.wko-done-wrap .big{font-size:34px;font-weight:800;line-height:1.15}
+.wko-done-wrap .bar{max-width:520px;margin:18px auto 6px}
+@media(max-width:700px){.wko-name{font-size:26px}.wko-dose{font-size:24px}.ns-flex{gap:12px}.ringwrap{width:62px;height:62px}.ring-pct{font-size:14px}}
 
 </style>
 </head>
@@ -333,8 +375,14 @@ button.card{width:100%;text-align:left;font-size:inherit}
     <p class="ss-sub" id="ss-sub"></p>
     <div class="sess-head"><span class="time" id="ss-time"></span><span class="prog" id="sess-prog"></span></div>
     <div class="sess-bar"><i id="sess-bar-fill"></i></div>
+    <div id="sess-start"></div>
     <div id="sess-body"></div>
     <button class="semalink" id="btn-sema-sess">🚦 Semáforo da dor — o que fazer se doer</button>
+  </section>
+
+  <!-- ============ MODO TREINO (guiado, 1 exercício por vez) ============ -->
+  <section id="view-workout" class="hidden">
+    <div id="wkout-body"></div>
   </section>
 
   <!-- ============ SEMÁFORO ============ -->
@@ -795,13 +843,10 @@ var YTSRC = {
   "BZYaCzbP09M":"E3 Rehab",
   "ZXahSiV_d-M":"Bulletproof Runners · com James Dunne"
 };
-/* Só entram aqui os vídeos cuja incorporação o YouTube confirmou (oEmbed 200).
-   Vídeo fora desta lista vira botão "Assistir no YouTube" — nunca player preto. */
-var EMBED_OK = {
-  "8OughJl0WAo":1, "G9bLN1olZYk":1, "7Zs4hh4cp98":1, "cO_puTNyX14":1,
-  "kD1t1hWzIDE":1, "U9M8dsoRYzU":1, "U7fM_XEC0mM":1, "0m9Xuq4q6W4":1,
-  "pGRbtmijGgc":1, "BZYaCzbP09M":1, "ZXahSiV_d-M":1
-};
+/* Vídeos: a apresentação é SEMPRE o cartão com a capa (thumbnail) do YouTube,
+   que abre o vídeo no YouTube em nova aba — caminho que funciona em qualquer
+   navegador. Nada de iframe embutido: no teste real (Chrome do Raul, 09/12)
+   os embeds abriram quadro branco "conteúdo bloqueado". */
 
 /* ================= APP ================= */
 var LS = "zl_proto_v2";
@@ -814,7 +859,7 @@ var curView = "home", semaFrom = "home", curSess = 1;
 
 function showView(v){
   curView = v;
-  ["home","av","week","session","sema"].forEach(function(x){ $("view-"+x).classList.toggle("hidden", x!==v); });
+  ["home","av","week","session","sema","workout"].forEach(function(x){ $("view-"+x).classList.toggle("hidden", x!==v); });
   window.scrollTo(0,0);
 }
 
@@ -853,6 +898,31 @@ function nextSess(){
 function doseHtml(d){ return esc(d).replace(/·\s*(descanso[^<]*)/, "<small>· $1</small>"); }
 function watchUrl(it){ if(it.yt) return "https://www.youtube.com/watch?v="+it.yt; return it.u||""; }
 function srcLabel(it){ if(it.src) return it.src; if(it.yt) return YTSRC[it.yt]||"YouTube"; return "Kinetic Revolution"; }
+/* Cartão de vídeo: capa do YouTube (imagem, sempre carrega) + play por cima.
+   Tocar abre o vídeo no YouTube em nova aba — o caminho que funciona. */
+function vidHtml(it, big){
+  var wu = watchUrl(it);
+  if(it.yt){
+    return '<a class="vidcard'+(big?' big':'')+'" href="'+wu+'" target="_blank" rel="noopener" aria-label="Assistir à demonstração no YouTube">'
+      + '<img src="https://img.youtube.com/vi/'+it.yt+'/hqdefault.jpg" alt="" loading="lazy">'
+      + '<span class="vplay">▶</span>'
+      + '<span class="vsrc">'+esc(srcLabel(it))+'</span></a>'
+      + '<div class="vnote">Toque na capa para assistir no YouTube ↗</div>';
+  }
+  if(it.u){
+    return '<a class="vidcard page'+(big?' big':'')+'" href="'+wu+'" target="_blank" rel="noopener">'
+      + '<span class="vplay">▶</span>'
+      + '<span class="vpage-t">Ver demonstração</span>'
+      + '<span class="vsrc">'+esc(srcLabel(it))+'</span></a>';
+  }
+  return "";
+}
+function ringHtml(p){
+  var c = 2*Math.PI*19, off = (c*(1-p/100)).toFixed(1);
+  return '<div class="ringwrap"><svg viewBox="0 0 44 44"><circle class="ring-bg" cx="22" cy="22" r="19"></circle>'
+    + '<circle class="ring-fg" cx="22" cy="22" r="19" stroke-dasharray="'+c.toFixed(1)+'" stroke-dashoffset="'+off+'"></circle></svg>'
+    + '<span class="ring-pct">'+p+'%</span></div>';
+}
 function exCard(it, key, tagOverride){
   var done = !!state.done[key];
   var wu = watchUrl(it);
@@ -865,21 +935,12 @@ function exCard(it, key, tagOverride){
   h += '<div class="dose">'+doseHtml(it.d)+'</div>';
   if(it.t) h += '<div class="tempo">⏱ '+esc(it.t)+'</div>';
   if(it.f) h += '<div class="frase">'+esc(it.f)+'</div>';
-  h += '<div class="acts">';
   if(it.pendente && !wu){
     h += '<span class="soon">🔗 Demonstração em breve</span>';
   } else if(wu){
-    if(it.yt && EMBED_OK[it.yt]){
-      h += '<button class="watch" data-embed="'+it.yt+'" data-watch="'+wu+'">▶ Ver demonstração aqui</button>';
-      h += '<a class="ytlink" href="'+wu+'" target="_blank" rel="noopener">Assistir no YouTube ↗</a>';
-    } else if(it.yt){
-      h += '<a class="watch" href="'+wu+'" target="_blank" rel="noopener">▶ Assistir no YouTube</a>';
-    } else {
-      h += '<a class="watch" href="'+wu+'" target="_blank" rel="noopener">▶ Ver demonstração</a>';
-    }
-    if(it.pendente) h += '<span class="src">link direto em confirmação</span>';
+    h += vidHtml(it, false);
+    if(it.pendente) h += '<div class="vnote">link direto em confirmação</div>';
   }
-  h += '</div>';
   if(wu || it.pendente) h += '<div class="src">Demonstração: '+esc(srcLabel(it))+'</div>';
   h += '</div>';
   return h;
@@ -921,13 +982,15 @@ function renderHome(){
       + '<div class="ns-sub">Recomece o ciclo ou revise as sessões quando quiser, pela grade de semanas abaixo.</div>';
   } else {
     var wk = WEEKS[ns.w-1], m = sessMeta(wk, ns.s), d = sessDone(wk, ns.s), t = sessTotal(wk, ns.s);
-    box.innerHTML = '<div class="ns-label">SUA PRÓXIMA SESSÃO</div>'
+    box.innerHTML = '<div class="ns-flex"><div class="ns-main">'
+      + '<div class="ns-label">SUA PRÓXIMA SESSÃO</div>'
       + '<div class="ns-name">'+m.name+'</div>'
       + '<div class="ns-sub">'+esc(m.sub)+' · '+m.time+'</div>'
       + '<div class="ns-meta">Semana '+wk.w+' — '+esc(wk.title)+' · '+m.label+'</div>'
+      + '</div>'+ringHtml(pct(d,t))+'</div>'
       + '<div class="bar big"><i style="width:'+pct(d,t)+'%"></i></div>'
       + '<div class="ns-row"><span class="ns-pct">'+d+' de '+t+' feitos</span>'
-      + '<button class="btn btn-pri" data-gosess="'+wk.w+','+ns.s+'">Começar sessão →</button></div>';
+      + '<button class="btn btn-pri" data-gosess="'+wk.w+','+ns.s+'">▶ Começar sessão</button></div>';
   }
 
   var wg = "";
@@ -986,6 +1049,10 @@ function renderSession(){
   $("ss-name").textContent = m.name;
   $("ss-sub").textContent = m.sub;
   $("ss-time").textContent = m.time;
+  var dn0 = sessDone(wk,s), tt0 = sessTotal(wk,s);
+  var startLbl = dn0===0 ? "▶ Começar sessão" : (dn0<tt0 ? "▶ Continuar sessão — faltam "+(tt0-dn0) : "↻ Refazer sessão");
+  $("sess-start").innerHTML = '<button class="btn btn-pri" data-start="'+s+'">'+startLbl+'</button>'
+    + '<div class="vnote" style="text-align:center;margin-top:8px">Modo guiado: um exercício por vez, sem se perder. Ou marque direto na lista abaixo.</div>';
   var h = "";
   if(s===2 && state.region==="fascia"){
     h += '<div class="alertstrip">⭐ <b>Sua ênfase é Fáscia plantar:</b> nesta sessão, faça a Âncora 1 de panturrilha na versão do <b>Protocolo Rathleff</b> — toalha enrolada sob os dedos, tempo 3 s / 2 s / 3 s. Os detalhes estão no seu bloco de ênfase, na sessão Corpo Inteiro.</div>';
@@ -1013,6 +1080,82 @@ function renderEnfase(wk){
   }
   h += '</div>';
   return h;
+}
+
+/* ---------- MODO TREINO (guiado, 1 exercício por vez) ---------- */
+var wkList = [], wkIdx = 0, wkW = 1, wkS = 1, restTimer = null, restLeft = 0;
+function stopRest(){ if(restTimer){ clearInterval(restTimer); restTimer = null; } }
+function buildPlaylist(w, s){
+  var wk = WEEKS[w-1], list = [];
+  sessItems(wk, s).forEach(function(it, i){ list.push({it:it, key:dk(w,s,i), tag:it.tag||"Exercício"}); });
+  if(s===3){
+    enfProts().forEach(function(it, i){ list.push({it:it, key:epk(w,i), tag:"⭐ Protocolo"}); });
+    enfItems().forEach(function(it, i){ list.push({it:it, key:ek(w,i), tag:"⭐ Ênfase"}); });
+  }
+  return list;
+}
+function startWorkout(w, s){
+  stopRest();
+  wkW = w; wkS = s; state.week = w;
+  wkList = buildPlaylist(w, s);
+  wkIdx = wkList.length;
+  for(var i=0; i<wkList.length; i++){ if(!state.done[wkList[i].key]){ wkIdx = i; break; } }
+  if(wkIdx >= wkList.length) wkIdx = 0;
+  save();
+  renderWorkout(); showView("workout");
+}
+function restSeconds(it){
+  var m = /descanso\s*(?:de\s*)?(\d+)\s*s/.exec(it.d||"");
+  return m ? parseInt(m[1],10) : 0;
+}
+function renderWorkout(){
+  stopRest();
+  var box = $("wkout-body");
+  var wk = WEEKS[wkW-1], m = sessMeta(wk, wkS);
+  if(wkIdx >= wkList.length){ renderWorkoutDone(box, wk, m); return; }
+  var cur = wkList[wkIdx], it = cur.it;
+  var doneCount = 0;
+  wkList.forEach(function(x){ if(state.done[x.key]) doneCount++; });
+  var h = '<div class="wko-top"><span class="crumb">'+m.label+' · SEMANA '+wkW+' — '+esc(PHASES[wk.ph].t.toUpperCase())+'</span><button class="wko-exit" data-wk="exit">✕ Sair</button></div>';
+  h += '<div class="wko-count">Exercício '+(wkIdx+1)+' de '+wkList.length+' · '+doneCount+' feitos nesta sessão</div>';
+  h += '<div class="wko-bar"><i style="width:'+Math.round(doneCount/wkList.length*100)+'%"></i></div>';
+  h += '<div class="wko-card">';
+  var wu = watchUrl(it);
+  if(wu) h += '<div class="wko-vid">'+vidHtml(it, true)+'</div>';
+  else if(it.pendente) h += '<div class="wko-vid"><span class="soon">🔗 Demonstração em breve</span></div>';
+  h += '<span class="wko-tag'+(cur.tag.indexOf("⭐")===0?' star':'')+'">'+esc(cur.tag)+'</span>';
+  h += '<div class="wko-name">'+esc(it.n)+'</div>';
+  h += '<div class="wko-dose">'+doseHtml(it.d)+'</div>';
+  if(it.t) h += '<div class="wko-tempo">⏱ '+esc(it.t)+'</div>';
+  if(it.f) h += '<div class="wko-frase">'+esc(it.f)+'</div>';
+  if(wu || it.pendente) h += '<div class="wko-src">Demonstração: '+esc(srcLabel(it))+(it.pendente?' · link direto em confirmação':'')+'</div>';
+  var rs = restSeconds(it);
+  if(rs>0) h += '<button class="restbtn" id="rest-btn" data-rest="'+rs+'">⏱ Descanso de '+rs+'s — tocar para cronometrar</button>';
+  h += '<div class="wko-actions"><button class="btn btn-done" data-wk="done">✓ Feito — próximo</button>';
+  h += '<div class="wko-sub"><button class="btn btn-sec" data-wk="prev"'+(wkIdx===0?' disabled style="opacity:.45"':'')+'>← Anterior</button><button class="btn btn-sec" data-wk="skip">Pular →</button></div></div>';
+  h += '</div>';
+  box.innerHTML = h;
+  window.scrollTo(0,0);
+}
+function renderWorkoutDone(box, wk, m){
+  var total = wkList.length, doneCount = 0;
+  wkList.forEach(function(x){ if(state.done[x.key]) doneCount++; });
+  var wp = pct(weekDone(wk), weekTotal(wk));
+  var h = '<div class="wko-top"><span class="crumb">'+m.label+' · SEMANA '+wkW+'</span><button class="wko-exit" data-wk="week">✕ Sair</button></div>';
+  h += '<div class="wko-card wko-done-wrap">';
+  if(total>0 && doneCount>=total){
+    h += '<div class="big">🎉 Sessão concluída!</div><p class="mut" style="margin-top:8px;font-size:16px"><b style="color:var(--txt)">'+m.name+'</b> — todos os '+total+' exercícios feitos. Bom treino!</p>';
+  } else {
+    h += '<div class="big">Fim da lista por hoje 👍</div><p class="mut" style="margin-top:8px;font-size:16px">Você fez '+doneCount+' de '+total+' exercícios de <b style="color:var(--txt)">'+m.name+'</b>. Os que faltam continuam te esperando.</p>';
+  }
+  h += '<div class="bar big"><i style="width:'+wp+'%"></i></div><p class="small mut">Progresso da Semana '+wkW+': <b style="color:var(--cy2)">'+wp+'%</b></p>';
+  h += '<div class="wko-actions">';
+  if(doneCount<total) h += '<button class="btn btn-pri" data-wk="continue">▶ Continuar de onde parei</button>';
+  h += '<button class="btn '+(doneCount<total?'btn-sec':'btn-pri')+'" data-wk="week">← Voltar à semana</button>';
+  h += '<button class="btn btn-sec" data-wk="list">Ver a sessão em lista</button>';
+  h += '</div></div>';
+  box.innerHTML = h;
+  window.scrollTo(0,0);
 }
 
 /* ---------- AVALIAÇÃO (4 telas, ~2 min) ---------- */
@@ -1167,27 +1310,30 @@ document.addEventListener("input", function(ev){
   if(t.hasAttribute && t.hasAttribute("data-avnum")) avAns[t.getAttribute("data-avnum")] = t.value;
 });
 document.addEventListener("click", function(ev){
-  var emb = ev.target.closest("[data-embed]");
-  if(emb){
-    var card = emb.closest(".excard");
-    var box = card.querySelector(".embed");
-    if(box){ box.remove(); var fb0 = card.querySelector(".embfb"); if(fb0) fb0.remove(); emb.innerHTML = "▶ Ver demonstração aqui"; }
-    else {
-      var d = document.createElement("div"); d.className="embed";
-      d.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/'+emb.getAttribute("data-embed")+'?rel=0" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen title="Demonstração em vídeo"></iframe>';
-      var fb = document.createElement("div"); fb.className="embfb";
-      fb.innerHTML = 'Se o vídeo não carregar, <a href="'+emb.getAttribute("data-watch")+'" target="_blank" rel="noopener">assista no YouTube ↗</a>';
-      var acts = emb.closest(".acts");
-      acts.after(d); d.after(fb);
-      emb.innerHTML = "▾ Fechar vídeo";
-    }
-    return;
-  }
   var gs = ev.target.closest("[data-gosess]");
   if(gs){
     var parts = gs.getAttribute("data-gosess").split(",");
-    state.week = parseInt(parts[0],10); save();
-    openSession(parseInt(parts[1],10));
+    startWorkout(parseInt(parts[0],10), parseInt(parts[1],10));
+    return;
+  }
+  var stb = ev.target.closest("[data-start]");
+  if(stb){
+    startWorkout(state.week||1, parseInt(stb.getAttribute("data-start"),10));
+    return;
+  }
+  var wkb = ev.target.closest("[data-wk]");
+  if(wkb){
+    var wa = wkb.getAttribute("data-wk");
+    if(wa==="done"){
+      var cur2 = wkList[wkIdx];
+      if(cur2){ state.done[cur2.key] = 1; save(); }
+      wkIdx++; renderWorkout(); updateProgressUI();
+    }
+    else if(wa==="skip"){ wkIdx++; renderWorkout(); }
+    else if(wa==="prev"){ if(wkIdx>0){ wkIdx--; renderWorkout(); } }
+    else if(wa==="exit" || wa==="list"){ stopRest(); openSession(wkS); }
+    else if(wa==="week"){ stopRest(); openWeek(wkW); }
+    else if(wa==="continue"){ startWorkout(wkW, wkS); }
     return;
   }
   var chip = ev.target.closest(".chipbtn");
@@ -1220,7 +1366,30 @@ document.addEventListener("click", function(ev){
   var ss = ev.target.closest("[data-sess]");
   if(ss){ openSession(parseInt(ss.getAttribute("data-sess"),10)); return; }
   var id = ev.target.id;
-  if(id==="btn-avaliacao") startAv();
+  if(id==="rest-btn"){
+    var rbtn = ev.target;
+    if(restTimer){
+      stopRest();
+      rbtn.classList.remove("run");
+      rbtn.textContent = "⏱ Descanso de "+rbtn.getAttribute("data-rest")+"s — tocar para cronometrar";
+    } else {
+      restLeft = parseInt(rbtn.getAttribute("data-rest"),10) || 60;
+      rbtn.classList.add("run");
+      rbtn.textContent = "⏱ Descanso: "+restLeft+"s (tocar para parar)";
+      restTimer = setInterval(function(){
+        restLeft--;
+        if(restLeft<=0){
+          stopRest();
+          rbtn.classList.remove("run");
+          rbtn.textContent = "⏱ Descanso concluído! ✓";
+          if(navigator.vibrate) navigator.vibrate(200);
+        } else {
+          rbtn.textContent = "⏱ Descanso: "+restLeft+"s (tocar para parar)";
+        }
+      }, 1000);
+    }
+  }
+  else if(id==="btn-avaliacao") startAv();
   else if(id==="mais-toggle"){
     var mb = $("mais-body"); var open = mb.classList.toggle("hidden")===false;
     ev.target.textContent = (open?"▾":"▸")+" Mais: guia rápido, bônus e base científica";

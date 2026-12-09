@@ -2,10 +2,12 @@
 
 A rota serve o protótipo interativo do produto (fortalecimento específico
 para corrida) só para avaliação do formato: não pode estar linkada em
-nenhuma página pública. Os testes garantem a rota, os marcadores do novo
-layout (divulgação progressiva, sessões com nome) e que nenhum vídeo com
-ID morto/inválido voltou ao arquivo (os 5 IDs antigos retornavam 404 no
-oEmbed do YouTube e geravam player preto).
+nenhuma página pública. Os testes garantem a rota, os marcadores do layout
+(divulgação progressiva, sessões com nome, MODO TREINO guiado), que nenhum
+vídeo com ID morto/inválido voltou ao arquivo (os 5 IDs antigos retornavam
+404 no oEmbed do YouTube) e que os vídeos são apresentados por THUMBNAIL
+que abre o YouTube — sem iframe embutido (no teste real do Raul, 09/12,
+os embeds abriram quadro branco "conteúdo bloqueado").
 """
 
 import pytest
@@ -67,6 +69,33 @@ def test_zero_lesao_videos_verificados(client):
         "ZXahSiV_d-M",  # Bulletproof Runners com James Dunne (educativo)
     ):
         assert ok in html, ok
+
+
+def test_zero_lesao_modo_treino_guiado(client):
+    html = client.get("/zero-lesao").text
+    # A vista do modo treino existe e a sessão tem o botão grande de início
+    assert 'id="view-workout"' in html
+    assert 'id="sess-start"' in html
+    assert "Começar sessão" in html
+    # Fluxo guiado: 1 exercício por vez, Feito avança, Pular existe
+    assert "Feito — próximo" in html
+    assert "data-wk" in html
+    assert "Sessão concluída" in html
+    # Cronômetro de descanso simples embutido no modo treino
+    assert "rest-btn" in html
+
+
+def test_zero_lesao_videos_por_thumbnail_sem_iframe(client):
+    html = client.get("/zero-lesao").text
+    # Apresentação principal do vídeo = capa do YouTube (imagem) + play
+    assert "img.youtube.com/vi/" in html
+    assert "hqdefault.jpg" in html
+    assert "vidcard" in html
+    # NADA de player embutido: foi o que quebrou no navegador do Raul
+    assert "<iframe" not in html
+    assert "youtube-nocookie" not in html
+    assert "youtube.com/embed" not in html
+    assert "data-embed" not in html
 
 
 def test_zero_lesao_nao_listada_nas_paginas_publicas(client):
