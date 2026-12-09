@@ -37,6 +37,10 @@
         .btn-cyan:hover { transform: translateY(-2px); box-shadow: 0 10px 25px -5px rgba(0, 174, 239, 0.4); }
         .recorte { transition: all 0.15s ease; }
         .recorte.ativo { background-color: #00AEEF; color: #09090b; border-color: #00AEEF; font-weight: 700; }
+        .opcao { transition: all 0.15s ease; }
+        .opcao:hover { border-color: #00AEEF; background: rgba(0, 174, 239, 0.08); }
+        .barra-progresso { transition: width 0.35s ease; }
+        .bloqueado { filter: blur(3px); user-select: none; pointer-events: none; }
         details.faq summary { cursor: pointer; list-style: none; }
         details.faq summary::-webkit-details-marker { display: none; }
         details.faq[open ] summary .seta { transform: rotate(180deg); }
@@ -84,6 +88,64 @@
                 ou tirar uma dúvida no WhatsApp
             </a>
         </header>
+
+        <!-- BLOCO 1.5 — Quiz embutido + amostra real gerada pelo motor
+             5 perguntas sem sair da página (a 5ª, opcional, é o tempo real
+             da pessoa — com ele, os ritmos da amostra nascem do tempo dela
+             e o resultado traz o painel científico com VDOT). Ao concluir,
+             POST /amostra monta a semana 1 de verdade com o motor (mesmo
+             caminho do PDF de quem compra) e a seção exibe 2 sessões
+             visíveis + o restante bloqueado.
+             O quiz completo segue em /quiz como porta dos anúncios. -->
+        <section id="quiz-embutido" class="glass-card rounded-2xl p-6 sm:p-8 shadow-xl">
+            <p class="text-xs font-bold tracking-wider uppercase text-[#00AEEF] mb-2">Amostra real — não é ilustração</p>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-white mb-3">Veja a semana 1 do seu ciclo, gerada agora com os seus dados</h2>
+
+            <!-- Estado inicial -->
+            <div id="qe-inicial">
+                <p class="text-zinc-300 text-sm sm:text-[15px] mb-5">
+                    Responda 5 perguntas rápidas (menos de 1 minuto) e o mesmo sistema que gera a planilha de quem
+                    compra monta, na hora, a primeira semana do seu ciclo. Sem cadastro e sem custo.
+                </p>
+                <button id="qe-comecar" class="w-full sm:w-auto btn-cyan text-zinc-950 font-extrabold text-base px-8 py-4 rounded-xl shadow-lg cursor-pointer">
+                    Montar minha semana de exemplo →
+                </button>
+            </div>
+
+            <!-- Estado pergunta -->
+            <div id="qe-pergunta" class="hidden">
+                <div class="mb-5">
+                    <div class="flex justify-between text-[11px] text-zinc-400 mb-1.5">
+                        <span id="qe-progresso-texto">Pergunta 1 de 5</span>
+                        <span>menos de 1 min</span>
+                    </div>
+                    <div class="w-full h-2 rounded-full bg-zinc-800 overflow-hidden">
+                        <div id="qe-barra" class="barra-progresso h-full bg-[#00AEEF]" style="width: 0%"></div>
+                    </div>
+                </div>
+                <h3 id="qe-titulo" class="text-lg sm:text-xl font-bold text-white mb-4"></h3>
+                <div id="qe-opcoes" class="space-y-3"></div>
+                <button id="qe-voltar" class="hidden mt-5 text-sm text-zinc-400 hover:text-zinc-200 underline underline-offset-4 cursor-pointer">← Voltar</button>
+            </div>
+
+            <!-- Estado carregando -->
+            <div id="qe-carregando" class="hidden text-center py-8">
+                <p class="text-zinc-100 font-semibold">Montando a sua semana com o motor da Evolution Run…</p>
+                <p class="text-zinc-500 text-sm mt-1.5">Cruzando distância, nível, rotina e progressão.</p>
+            </div>
+
+            <!-- Estado erro -->
+            <div id="qe-erro" class="hidden">
+                <p class="text-sm text-red-300 bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-3 mb-4">
+                    Não consegui montar a sua amostra agora. Você pode tentar de novo — ou fazer o
+                    <a href="/quiz" class="underline underline-offset-2 text-[#00AEEF]">quiz completo</a>.
+                </p>
+                <button id="qe-tentar" class="py-3 px-6 rounded-xl border border-zinc-600 text-zinc-100 font-semibold hover:border-[#00AEEF] transition cursor-pointer">Tentar de novo</button>
+            </div>
+
+            <!-- Estado resultado (preenchido via JS com a resposta de /amostra) -->
+            <div id="qe-resultado" class="hidden"></div>
+        </section>
 
         <!-- BLOCO 2 — A objeção nomeada (anti-"planilha genérica") -->
         <section class="glass-card rounded-2xl p-6 sm:p-8 shadow-xl">
@@ -324,6 +386,399 @@
                 document.getElementById('hero-sub').textContent = r.sub;
             });
         });
+    </script>
+
+    <script>
+        // ============ Quiz embutido (Bloco 1.5) — 5 perguntas + amostra real via POST /amostra ============
+        (function () {
+            var PERGUNTAS_QE = [
+                { id: 'objetivo', titulo: 'Qual distância você quer mirar?', opcoes: [
+                    { v: '5 km', t: '5 km' },
+                    { v: '10 km', t: '10 km' },
+                    { v: '21 km', t: '21 km (meia maratona)' },
+                    { v: '42 km', t: '42 km (maratona)' } ] },
+                { id: 'nivel', titulo: 'Como você se descreve hoje?', opcoes: [
+                    { v: 'iniciante', t: 'Estou começando (ou voltando do zero)' },
+                    { v: 'intermediario', t: 'Já corro com regularidade' },
+                    { v: 'avancado', t: 'Corro há anos e busco performance' } ] },
+                { id: 'rotina', titulo: 'Como é a sua rotina de treino hoje?', opcoes: [
+                    { v: 'parado', t: 'Estou parado(a) no momento' },
+                    { v: 'leve', t: '3 dias por semana · até ~15 km/semana' },
+                    { v: 'moderada', t: '4 dias por semana · de 15 a 30 km/semana' },
+                    { v: 'forte', t: '5 dias por semana · de 30 a 50 km/semana' },
+                    { v: 'intensa', t: '5 dias por semana · mais de 50 km/semana' } ] },
+                { id: 'dor', titulo: 'Você sente alguma dor que atrapalha a sua corrida?', opcoes: [
+                    { v: 'nenhuma', t: 'Nunca tive problema' },
+                    { v: 'passada', t: 'Já tive, mas passou' },
+                    { v: 'atual', t: 'Sinto dor hoje' } ] },
+                { id: 'tempo', tipo: 'tempo', titulo: 'Qual o seu tempo mais recente numa distância que você já correu?' }
+            ];
+
+            var DISTANCIAS_TEMPO_QE = [
+                { v: '5 km', km: 5, t: '5 km' },
+                { v: '10 km', km: 10, t: '10 km' },
+                { v: '21 km', km: 21.097, t: '21 km' },
+                { v: '42 km', km: 42.195, t: '42 km' } ];
+
+            var respostasQE = {};
+            var indiceQE = 0;
+
+            var secao = document.getElementById('quiz-embutido');
+            if (!secao) return;
+            var elInicial = document.getElementById('qe-inicial');
+            var elPergunta = document.getElementById('qe-pergunta');
+            var elCarregando = document.getElementById('qe-carregando');
+            var elErro = document.getElementById('qe-erro');
+            var elResultado = document.getElementById('qe-resultado');
+            var elTitulo = document.getElementById('qe-titulo');
+            var elOpcoes = document.getElementById('qe-opcoes');
+            var elBarra = document.getElementById('qe-barra');
+            var elProgressoTexto = document.getElementById('qe-progresso-texto');
+            var btnVoltarQE = document.getElementById('qe-voltar');
+
+            function pixelQE(evento, params, custom) {
+                if (typeof fbq === 'function') {
+                    if (custom) fbq('trackCustom', evento, params || {});
+                    else fbq('track', evento, params || {});
+                }
+            }
+
+            function mostrarQE(el) {
+                [elInicial, elPergunta, elCarregando, elErro, elResultado].forEach(function (e) {
+                    e.classList.toggle('hidden', e !== el);
+                });
+            }
+
+            function mostrarPerguntaQE(i) {
+                indiceQE = i;
+                var p = PERGUNTAS_QE[i];
+                mostrarQE(elPergunta);
+                elBarra.style.width = Math.round((i / PERGUNTAS_QE.length) * 100) + '%';
+                elProgressoTexto.textContent = 'Pergunta ' + (i + 1) + ' de ' + PERGUNTAS_QE.length;
+                elTitulo.textContent = p.titulo;
+                elOpcoes.innerHTML = '';
+                if (p.tipo === 'tempo') {
+                    montarPerguntaTempoQE();
+                } else {
+                    p.opcoes.forEach(function (op) {
+                        var b = document.createElement('button');
+                        b.className = 'opcao block w-full text-left px-4 py-3.5 rounded-xl border border-zinc-700 bg-zinc-900/80 text-zinc-100 font-medium cursor-pointer';
+                        b.textContent = op.t;
+                        b.addEventListener('click', function () { responderQE(p.id, op.v); });
+                        elOpcoes.appendChild(b);
+                    });
+                }
+                btnVoltarQE.classList.toggle('hidden', i === 0);
+            }
+
+            // 5ª pergunta (tempo real): seletor de distância + campo de
+            // tempo com máscara simples (digita os números, os ":" entram
+            // sozinhos: 2500 -> 25:00; 14500 -> 1:45:00 — o mesmo formato
+            // que o formulário gerador aceita). A validação aqui espelha
+            // a do servidor (formato + pace entre 2:30 e 12:00 min/km);
+            // o servidor valida de novo e é a autoridade final.
+            function montarPerguntaTempoQE() {
+                var distSel = respostasQE.tempo_distancia || null;
+
+                var rotulo = document.createElement('p');
+                rotulo.className = 'text-sm text-zinc-400 mb-2';
+                rotulo.textContent = 'Distância que você correu:';
+                elOpcoes.appendChild(rotulo);
+
+                var grade = document.createElement('div');
+                grade.className = 'grid grid-cols-4 gap-2 mb-4';
+                var chips = [];
+                DISTANCIAS_TEMPO_QE.forEach(function (d) {
+                    var chip = document.createElement('button');
+                    chip.type = 'button';
+                    chip.textContent = d.t;
+                    chip.setAttribute('data-dist', d.v);
+                    chip.addEventListener('click', function () {
+                        distSel = d.v;
+                        respostasQE.tempo_distancia = d.v;
+                        chips.forEach(function (c) {
+                            var ativo = c.getAttribute('data-dist') === distSel;
+                            c.className = 'opcao px-2 py-3 rounded-xl border text-center font-semibold cursor-pointer ' +
+                                (ativo ? 'border-[#00AEEF] bg-[#00AEEF]/15 text-white' : 'border-zinc-700 bg-zinc-900/80 text-zinc-100');
+                        });
+                    });
+                    chip.className = 'opcao px-2 py-3 rounded-xl border text-center font-semibold cursor-pointer ' +
+                        (distSel === d.v ? 'border-[#00AEEF] bg-[#00AEEF]/15 text-white' : 'border-zinc-700 bg-zinc-900/80 text-zinc-100');
+                    chips.push(chip);
+                    grade.appendChild(chip);
+                });
+                elOpcoes.appendChild(grade);
+
+                var input = document.createElement('input');
+                input.type = 'text';
+                input.id = 'qe-tempo-input';
+                input.inputMode = 'numeric';
+                input.autocomplete = 'off';
+                input.placeholder = 'Ex: 25:00';
+                input.value = respostasQE.tempo_recente || '';
+                input.className = 'w-full px-4 py-3.5 rounded-xl border border-zinc-700 bg-zinc-900/80 text-zinc-100 font-semibold text-lg tracking-wider placeholder:text-zinc-500 placeholder:font-normal focus:border-[#00AEEF] focus:outline-none';
+                input.addEventListener('input', function () {
+                    var dig = input.value.replace(/\D/g, '').slice(0, 6);
+                    var out = dig;
+                    if (dig.length > 4) out = dig.slice(0, dig.length - 4) + ':' + dig.slice(-4, -2) + ':' + dig.slice(-2);
+                    else if (dig.length > 2) out = dig.slice(0, -2) + ':' + dig.slice(-2);
+                    input.value = out;
+                });
+                elOpcoes.appendChild(input);
+
+                var dica = document.createElement('p');
+                dica.className = 'text-xs text-zinc-500 mt-2';
+                dica.textContent = 'Formato minutos:segundos (ou horas:minutos:segundos na maratona). Ex.: 25:00 nos 5 km, 1:45:00 na meia.';
+                elOpcoes.appendChild(dica);
+
+                var erro = document.createElement('p');
+                erro.id = 'qe-tempo-erro';
+                erro.className = 'hidden text-sm text-red-300 bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-3 mt-3';
+                elOpcoes.appendChild(erro);
+
+                var btnContinuar = document.createElement('button');
+                btnContinuar.type = 'button';
+                btnContinuar.className = 'btn-cyan w-full mt-4 text-zinc-950 font-extrabold text-base px-6 py-4 rounded-xl shadow-lg cursor-pointer';
+                btnContinuar.textContent = 'Ver minha semana e meu painel →';
+                btnContinuar.addEventListener('click', function () {
+                    var msg = validarTempoQE(input.value, distSel);
+                    if (msg) {
+                        erro.textContent = msg;
+                        erro.classList.remove('hidden');
+                        return;
+                    }
+                    erro.classList.add('hidden');
+                    respostasQE.tempo_distancia = distSel;
+                    respostasQE.tempo_recente = input.value.trim();
+                    gerarAmostraQE();
+                });
+                elOpcoes.appendChild(btnContinuar);
+
+                var btnNaoSei = document.createElement('button');
+                btnNaoSei.type = 'button';
+                btnNaoSei.className = 'block w-full text-center mt-3 text-sm text-zinc-400 underline underline-offset-4 hover:text-zinc-200 cursor-pointer';
+                btnNaoSei.textContent = 'Ainda não fiz prova / não sei meu tempo';
+                btnNaoSei.addEventListener('click', function () {
+                    respostasQE.tempo_distancia = null;
+                    respostasQE.tempo_recente = null;
+                    gerarAmostraQE();
+                });
+                elOpcoes.appendChild(btnNaoSei);
+            }
+
+            // Espelho client-side de converter_para_minutos + erro_tempo
+            // do servidor: devolve a mensagem de erro ou null se válido.
+            function validarTempoQE(valor, distSel) {
+                if (!distSel) return 'Escolha a distância que você correu.';
+                var partes = (valor || '').trim().split(':');
+                if (partes.length < 2 || partes.length > 3 || !partes.every(function (p) { return /^\d+$/.test(p); })) {
+                    return 'Use o formato MM:SS (ex.: 25:00).';
+                }
+                var nums = partes.map(Number);
+                var min;
+                if (nums.length === 2) {
+                    if (nums[1] > 59) return 'Use o formato MM:SS (ex.: 25:00) — os segundos vão de 00 a 59.';
+                    min = nums[0] + nums[1] / 60;
+                } else {
+                    if (nums[1] > 59 || nums[2] > 59) return 'Use o formato H:MM:SS (ex.: 1:45:00) — minutos e segundos de 00 a 59.';
+                    min = nums[0] * 60 + nums[1] + nums[2] / 60;
+                }
+                var km = 0;
+                DISTANCIAS_TEMPO_QE.forEach(function (d) { if (d.v === distSel) km = d.km; });
+                var pace = min / km;
+                if (pace < 2.5 || pace > 12) {
+                    var pm = Math.floor(pace), ps = Math.round((pace - pm) * 60);
+                    return 'Esse tempo dá um ritmo de ' + pm + ':' + ('0' + ps).slice(-2) + ' min/km — fora do plausível (entre 2:30 e 12:00 min/km). Confira o tempo e a distância.';
+                }
+                return null;
+            }
+
+            function responderQE(id, valor) {
+                respostasQE[id] = valor;
+                if (indiceQE < PERGUNTAS_QE.length - 1) {
+                    mostrarPerguntaQE(indiceQE + 1);
+                } else {
+                    gerarAmostraQE();
+                }
+            }
+
+            function gerarAmostraQE() {
+                mostrarQE(elCarregando);
+                fetch('/amostra', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(respostasQE)
+                }).then(function (resp) {
+                    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                    return resp.json();
+                }).then(function (dados) {
+                    montarResultadoQE(dados);
+                }).catch(function () {
+                    mostrarQE(elErro);
+                });
+            }
+
+            function linhaTreinoQE(tr) {
+                var wrap = document.createElement('div');
+                wrap.className = 'relative rounded-xl border border-zinc-800 bg-zinc-900/70 px-4 py-3 overflow-hidden';
+                var conteudo = document.createElement('div');
+                var cab = document.createElement('p');
+                cab.className = 'text-sm';
+                var dia = document.createElement('strong');
+                dia.className = 'text-white';
+                dia.textContent = tr.dia;
+                var vol = document.createElement('span');
+                vol.className = 'text-[#00AEEF] font-bold';
+                vol.textContent = ' · ' + tr.treino;
+                cab.appendChild(dia);
+                cab.appendChild(vol);
+                var estr = document.createElement('p');
+                estr.className = 'text-sm text-zinc-300 mt-0.5';
+                estr.textContent = tr.estrutura;
+                conteudo.appendChild(cab);
+                conteudo.appendChild(estr);
+                if (!tr.visivel) {
+                    conteudo.className = 'bloqueado';
+                    conteudo.setAttribute('aria-hidden', 'true');
+                    var cadeado = document.createElement('div');
+                    cadeado.className = 'absolute inset-0 flex items-center justify-center';
+                    var selo = document.createElement('span');
+                    selo.className = 'bg-zinc-950/85 border border-[#00AEEF]/40 text-[#00AEEF] text-[11px] font-bold px-3 py-1.5 rounded-full';
+                    selo.textContent = '🔒 NO SEU CICLO COMPLETO';
+                    cadeado.appendChild(selo);
+                    wrap.appendChild(conteudo);
+                    wrap.appendChild(cadeado);
+                } else {
+                    wrap.appendChild(conteudo);
+                }
+                return wrap;
+            }
+
+            function montarResultadoQE(d) {
+                elResultado.innerHTML = '';
+
+                var rotulo = document.createElement('p');
+                rotulo.className = 'text-xs font-bold tracking-wider uppercase text-[#00AEEF] mb-2';
+                rotulo.textContent = 'Seu perfil';
+                var titulo = document.createElement('h3');
+                titulo.className = 'text-2xl font-extrabold text-white mb-2.5';
+                titulo.textContent = d.perfil_titulo;
+                var desc = document.createElement('p');
+                desc.className = 'text-zinc-300 text-sm sm:text-[15px] mb-5';
+                desc.textContent = d.perfil_descricao;
+                elResultado.appendChild(rotulo);
+                elResultado.appendChild(titulo);
+                elResultado.appendChild(desc);
+
+                // Mini-painel científico: VDOT (Daniels & Gilbert) + nível.
+                if (d.painel) {
+                    var painel = document.createElement('div');
+                    painel.className = 'rounded-xl border border-[#00AEEF]/40 bg-[#00AEEF]/5 px-4 py-4 mb-4 grid grid-cols-2 gap-4';
+                    var celVdot = document.createElement('div');
+                    var labVdot = document.createElement('p');
+                    labVdot.className = 'text-[11px] font-bold tracking-wider uppercase text-zinc-400';
+                    labVdot.textContent = 'VO2max estimado (VDOT)';
+                    var valVdot = document.createElement('p');
+                    valVdot.className = 'text-3xl font-extrabold text-white leading-tight';
+                    valVdot.textContent = String(d.painel.vdot).replace('.', ',');
+                    var subVdot = document.createElement('p');
+                    subVdot.className = 'text-xs text-zinc-400';
+                    subVdot.textContent = d.painel.origem === 'informado'
+                        ? 'calculado do tempo que você informou'
+                        : 'estimativa pelo nível que você declarou';
+                    celVdot.appendChild(labVdot);
+                    celVdot.appendChild(valVdot);
+                    celVdot.appendChild(subVdot);
+                    var celNivel = document.createElement('div');
+                    var labNivel = document.createElement('p');
+                    labNivel.className = 'text-[11px] font-bold tracking-wider uppercase text-zinc-400';
+                    labNivel.textContent = 'Nível do corredor';
+                    var valNivel = document.createElement('p');
+                    valNivel.className = 'text-xl sm:text-2xl font-extrabold text-[#00AEEF] leading-tight pt-1';
+                    valNivel.textContent = d.painel.nivel_corredor;
+                    var subNivel = document.createElement('p');
+                    subNivel.className = 'text-xs text-zinc-400';
+                    subNivel.textContent = 'pelas tabelas de Daniels';
+                    celNivel.appendChild(labNivel);
+                    celNivel.appendChild(valNivel);
+                    celNivel.appendChild(subNivel);
+                    painel.appendChild(celVdot);
+                    painel.appendChild(celNivel);
+                    elResultado.appendChild(painel);
+                }
+
+                // Transparência: quando o tempo real foi informado, os
+                // ritmos da semana nasceram dele — e a página diz isso.
+                if (d.ritmo_base && d.ritmo_base.origem === 'informado') {
+                    var linhaRitmo = document.createElement('p');
+                    linhaRitmo.className = 'text-sm text-zinc-400 mb-5';
+                    linhaRitmo.textContent = 'Ritmos calculados do seu tempo de ' + d.ritmo_base.tempo + ' nos ' + d.ritmo_base.distancia + '.';
+                    elResultado.appendChild(linhaRitmo);
+                }
+
+                if (d.aviso_dor) {
+                    var aviso = document.createElement('p');
+                    aviso.className = 'text-sm text-amber-200 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3 mb-5';
+                    aviso.textContent = 'Você disse que sente dor hoje: esta amostra já usa progressão conservadora. Se a dor for persistente, procure um médico ou fisioterapeuta — planilha não trata dor.';
+                    elResultado.appendChild(aviso);
+                }
+
+                var cabSemana = document.createElement('p');
+                cabSemana.className = 'font-bold text-white text-sm sm:text-[15px] mb-3';
+                cabSemana.textContent = 'Semana ' + d.semana.numero + ' — ' + d.semana.fase + ' · Volume total: ' + d.semana.volume_km + ' km';
+                elResultado.appendChild(cabSemana);
+
+                var lista = document.createElement('div');
+                lista.className = 'space-y-2.5';
+                d.semana.treinos.forEach(function (tr) { lista.appendChild(linhaTreinoQE(tr)); });
+                elResultado.appendChild(lista);
+
+                var nota = document.createElement('p');
+                nota.className = 'text-sm text-zinc-400 mt-4';
+                nota.textContent = 'Isto é a semana 1 de verdade, gerada agora pelo motor com as suas respostas. No ciclo completo, você recebe todas as semanas até a sua prova — com os ritmos de cada treino, a progressão e as semanas de descarga.';
+                elResultado.appendChild(nota);
+
+                var ctas = document.createElement('div');
+                ctas.className = 'mt-6 space-y-3';
+                var aCheckout = document.createElement('a');
+                aCheckout.href = d.checkout_url;
+                aCheckout.className = 'block w-full text-center btn-cyan text-zinc-950 font-extrabold text-base py-4 rounded-xl shadow-lg';
+                aCheckout.textContent = 'Gerar meu ciclo completo — R$ 97 →';
+                aCheckout.addEventListener('click', function () {
+                    pixelQE('InitiateCheckout', { value: 97.00, currency: 'BRL', content_name: 'Planilha Personalizada Evolution Run', content_category: d.arquetipo });
+                });
+                var aWhats = document.createElement('a');
+                aWhats.href = d.whatsapp_url;
+                aWhats.target = '_blank';
+                aWhats.rel = 'noopener';
+                aWhats.className = 'block w-full text-center py-3.5 rounded-xl border border-zinc-600 text-zinc-200 font-semibold hover:border-emerald-400 hover:text-emerald-300 transition';
+                aWhats.textContent = 'Tirar uma dúvida no WhatsApp antes';
+                var btnRefazer = document.createElement('button');
+                btnRefazer.className = 'block w-full text-center text-sm text-zinc-400 underline underline-offset-4 hover:text-zinc-200 cursor-pointer pt-1';
+                btnRefazer.textContent = 'Refazer o quiz';
+                btnRefazer.addEventListener('click', function () {
+                    respostasQE = {};
+                    mostrarPerguntaQE(0);
+                });
+                ctas.appendChild(aCheckout);
+                ctas.appendChild(aWhats);
+                ctas.appendChild(btnRefazer);
+                elResultado.appendChild(ctas);
+
+                mostrarQE(elResultado);
+                pixelQE('Lead', { content_name: 'Quiz Embutido — Arquétipo ' + d.arquetipo, content_category: d.arquetipo });
+                secao.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+
+            document.getElementById('qe-comecar').addEventListener('click', function () {
+                pixelQE('QuizStart', { origem: 'embutido' }, true);
+                mostrarPerguntaQE(0);
+            });
+            btnVoltarQE.addEventListener('click', function () {
+                if (indiceQE > 0) mostrarPerguntaQE(indiceQE - 1);
+            });
+            document.getElementById('qe-tentar').addEventListener('click', gerarAmostraQE);
+        })();
     </script>
 </body>
 </html>

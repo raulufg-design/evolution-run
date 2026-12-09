@@ -1,6 +1,9 @@
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
+from types import SimpleNamespace
+from typing import Literal
+from urllib.parse import quote as _urlquote
 from collections import deque
 from contextlib import asynccontextmanager
 from datetime import datetime, date, timedelta
@@ -70,7 +73,7 @@ app = FastAPI(
 # A1 — RATE LIMITING POR IP (em memória)
 # ==========================================
 # Sem dependência nova: dict + time.monotonic() com janela deslizante.
-# 10/min em /gerar_planilha, 30/min em /health, 20/min em /webhook/*;
+# 10/min em /gerar_planilha e /amostra, 30/min em /health, 20/min em /webhook/*;
 # acima disso, 429 com Retry-After. O IP vem do X-Forwarded-For (o
 # Render é um proxy reverso) ou do peer direto. O registro é limpo a
 # cada acesso (chaves vazias são removidas); _limpar_limites_taxa()
@@ -78,6 +81,9 @@ app = FastAPI(
 _LIMITES_TAXA = {
     "/gerar_planilha": (10, 60),
     "/health": (30, 60),
+    # Amostra do quiz embutido: mesmo teto do gerador — é geração real
+    # do motor, só que de 1 semana e sem código (ver /amostra).
+    "/amostra": (10, 60),
 }
 _LIMITE_WEBHOOK = (20, 60)  # prefixo /webhook/
 _REGISTROS_TAXA = {}
@@ -1241,6 +1247,84 @@ async def webhook_asaas(request: Request, token: str = ""):
     return {"status": "ok"}
 
 
+def _calcular_zonas_pace(tempo_alvo, dist_nome):
+    """Zonas de ritmo (Z1–Z6 e ritmo-alvo) a partir do tempo alvo.
+
+    Extraído de gerar_planilha_pdf para ser reutilizado pela amostra
+    do quiz embutido (/amostra) — mesma matemática, sem divergência
+    entre a amostra exibida na página e o PDF de quem compra.
+    """
+    min_alvo = converter_para_minutos(tempo_alvo)
+    dist_km = distancias[dist_nome]
+    pace_alvo_sec = (min_alvo / dist_km) * 60
+    fator = {3: 1.06, 5: 1.0, 10: 0.93, 15: 0.90, 21.097: 0.88, 42.195: 0.84}[dist_km]
+    ref_alvo = pace_alvo_sec * fator
+    return {
+        "Z1": f"{formatar_pace(ref_alvo + 70)} a {formatar_pace(ref_alvo + 90)}",
+        "Z2": f"{formatar_pace(ref_alvo + 45)} a {formatar_pace(ref_alvo + 65)}",
+        "Z3": f"{formatar_pace(ref_alvo + 25)} a {formatar_pace(ref_alvo + 45)}",
+        "Z4": f"{formatar_pace(ref_alvo + 5)} a {formatar_pace(ref_alvo + 25)}",
+        "Z5": f"{formatar_pace(ref_alvo - 15)} a {formatar_pace(ref_alvo + 5)}",
+        "Z6": f"{formatar_pace(ref_alvo - 35)} a {formatar_pace(ref_alvo - 15)}",
+        "Alvo": f"{formatar_pace(pace_alvo_sec - 10)} a {formatar_pace(pace_alvo_sec + 10)}",
+    }
+
+
+def montar_tabela_semana(info_sem, ficha, zonas):
+    """Monta a tabela de treinos de UMA semana do ciclo.
+
+    Extraído do laço de gerar_planilha_pdf: recebe a semana planejada
+    (item de planejar_semanas), os dados do atleta (objeto com os
+    atributos distancia, experiencia, dias_treino e dia_longo — uma
+    FichaAluno ou o namespace da amostra) e as zonas de ritmo de
+    _calcular_zonas_pace. Devolve (tabela, volume_total): a tabela é a
+    lista de {"Dia", "Treino", "Estrutura"} usada no PDF e na amostra.
+    """
+    sem = info_sem["semana"]
+    fase = info_sem["fase"]
+    v_sem = info_sem["volume"]
+    semanas_faltando = info_sem["semanas_faltando"]
+    p_Z1, p_Z2, p_Alvo = zonas["Z1"], zonas["Z2"], zonas["Alvo"]
+
+    dias_ordenados = sorted(ficha.dias_treino, key=lambda x: dias_semana_ordem.get(x, 0))
+    outros_dias = [d for d in dias_ordenados if d != ficha.dia_longo]
+
+    t_forte, t_sec = escolher_estimulos_qualidade(sem, fase, ficha.distancia, ficha.experiencia, zonas["Z2"], zonas["Z3"], zonas["Z4"], zonas["Z5"], zonas["Z6"])
+    dia_f = outros_dias[0] if len(outros_dias) > 0 else None
+    dia_pre = encontrar_dia_pre_longo(dias_ordenados, ficha.dia_longo)
+    dia_q2 = escolher_dia_qualidade_2(outros_dias, dia_pre)
+
+    vols_dias = distribuir_volumes_proporcionais(v_sem, dias_ordenados, ficha.dia_longo, dia_f, dia_q2, dia_pre, ficha.experiencia, fase, ficha.distancia)
+
+    tabela = []
+    for dia in dias_ordenados:
+        vol_dia = vols_dias[dia]
+        if vol_dia == 0:
+            # Semana de polimento com volume muito baixo: o dia
+            # vira descanso (a soma da semana continua exata).
+            tabela.append({"Dia": dia, "Treino": "0km", "Estrutura": "Descanso — recuperação"})
+        elif dia == ficha.dia_longo:
+            if fase in ["Fase Específica", "Polimento (Tapering)"] and semanas_faltando <= 6 and vol_dia >= 6:
+                b_prova = max(1, round(vol_dia * (0.25 if "Iniciante" not in ficha.experiencia else 0.20)))
+                desaq = max(1, math.floor((vol_dia - b_prova) * 0.15))
+                aq = (vol_dia - b_prova) - desaq
+                estr = f"Longo Esp.: {aq}km Aq ({p_Z2}) + {b_prova}km Pace Prova ({p_Alvo}) + {desaq}km Desaq ({p_Z1})"
+            else:
+                estr = f"Endurance: Rodagem Leve ({p_Z2})"
+            tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": estr})
+        elif dia == dia_f:
+            # F7: aq + parte + desaq soma exatamente vol_dia.
+            vol_exibido, estr_forte = montar_estrutura_qualidade(vol_dia, t_forte["dist_parte"], t_forte["desc_parte"], p_Z2, p_Z1)
+            tabela.append({"Dia": dia, "Treino": f"{vol_exibido}km", "Estrutura": estr_forte})
+        elif dia == dia_q2:
+            vol_exibido, estr_q2 = montar_estrutura_qualidade(vol_dia, t_sec["dist_parte"], t_sec["desc_parte"], p_Z2, p_Z1)
+            tabela.append({"Dia": dia, "Treino": f"{vol_exibido}km", "Estrutura": estr_q2})
+        else:
+            tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": f"Rodagem Leve ({p_Z2})" if dia != dia_pre else f"Soltura Leve Pré-Longo ({p_Z2})"})
+
+    return tabela, sum(vols_dias.values())
+
+
 @app.post("/gerar_planilha")
 def gerar_planilha_pdf(ficha: FichaAluno):
     # Validar o código uma única vez, antes de gerar o PDF. O nome vai
@@ -1248,27 +1332,17 @@ def gerar_planilha_pdf(ficha: FichaAluno):
     cod_validado = validar_codigo_acesso(ficha.codigo_acesso, ficha.nome)
 
     try:
-        min_alvo = converter_para_minutos(ficha.tempo_alvo)
         dist_km = distancias[ficha.distancia]
-        pace_alvo_sec = (min_alvo / dist_km) * 60
-        fator = {3: 1.06, 5: 1.0, 10: 0.93, 15: 0.90, 21.097: 0.88, 42.195: 0.84}[dist_km]
-        ref_alvo = pace_alvo_sec * fator
-        
-        p_Z1 = f"{formatar_pace(ref_alvo + 70)} a {formatar_pace(ref_alvo + 90)}" 
-        p_Z2 = f"{formatar_pace(ref_alvo + 45)} a {formatar_pace(ref_alvo + 65)}"
-        p_Z3 = f"{formatar_pace(ref_alvo + 25)} a {formatar_pace(ref_alvo + 45)}"
-        p_Z4 = f"{formatar_pace(ref_alvo + 5)} a {formatar_pace(ref_alvo + 25)}"
-        p_Z5 = f"{formatar_pace(ref_alvo - 15)} a {formatar_pace(ref_alvo + 5)}"
-        p_Z6 = f"{formatar_pace(ref_alvo - 35)} a {formatar_pace(ref_alvo - 15)}"
-        p_Alvo = f"{formatar_pace(pace_alvo_sec - 10)} a {formatar_pace(pace_alvo_sec + 10)}"
+        zonas = _calcular_zonas_pace(ficha.tempo_alvo, ficha.distancia)
+        p_Z1, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6, p_Alvo = (
+            zonas["Z1"], zonas["Z2"], zonas["Z3"], zonas["Z4"],
+            zonas["Z5"], zonas["Z6"], zonas["Alvo"],
+        )
 
         data_prova = datetime.strptime(ficha.data_prova, "%Y-%m-%d").date()
         dias_restantes = (data_prova - date.today()).days
         semanas_totais = max(1, math.ceil(dias_restantes / 7))
         polimento_semanas = semanas_polimento_por_distancia(ficha.distancia)
-
-        dias_ordenados = sorted(ficha.dias_treino, key=lambda x: dias_semana_ordem.get(x, 0))
-        outros_dias = [d for d in dias_ordenados if d != ficha.dia_longo]
 
         # F1: o plano exibe no máximo 24 semanas (as primeiras); o
         # polimento é calculado sobre a data real da prova (ver
@@ -1282,45 +1356,8 @@ def gerar_planilha_pdf(ficha: FichaAluno):
 
         dados_pdf = []
         for info_sem in semanas_planejadas[:ciclo_exibicao]:
-            sem = info_sem["semana"]
-            fase = info_sem["fase"]
-            v_sem = info_sem["volume"]
-            semanas_faltando = info_sem["semanas_faltando"]
-
-            t_forte, t_sec = escolher_estimulos_qualidade(sem, fase, ficha.distancia, ficha.experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6)
-            dia_f = outros_dias[0] if len(outros_dias) > 0 else None
-            dia_pre = encontrar_dia_pre_longo(dias_ordenados, ficha.dia_longo)
-            dia_q2 = escolher_dia_qualidade_2(outros_dias, dia_pre)
-
-            vols_dias = distribuir_volumes_proporcionais(v_sem, dias_ordenados, ficha.dia_longo, dia_f, dia_q2, dia_pre, ficha.experiencia, fase, ficha.distancia)
-            
-            tabela = []
-            for dia in dias_ordenados:
-                vol_dia = vols_dias[dia]
-                if vol_dia == 0:
-                    # Semana de polimento com volume muito baixo: o dia
-                    # vira descanso (a soma da semana continua exata).
-                    tabela.append({"Dia": dia, "Treino": "0km", "Estrutura": "Descanso — recuperação"})
-                elif dia == ficha.dia_longo:
-                    if fase in ["Fase Específica", "Polimento (Tapering)"] and semanas_faltando <= 6 and vol_dia >= 6:
-                        b_prova = max(1, round(vol_dia * (0.25 if "Iniciante" not in ficha.experiencia else 0.20)))
-                        desaq = max(1, math.floor((vol_dia - b_prova) * 0.15))
-                        aq = (vol_dia - b_prova) - desaq
-                        estr = f"Longo Esp.: {aq}km Aq ({p_Z2}) + {b_prova}km Pace Prova ({p_Alvo}) + {desaq}km Desaq ({p_Z1})"
-                    else:
-                        estr = f"Endurance: Rodagem Leve ({p_Z2})"
-                    tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": estr})
-                elif dia == dia_f:
-                    # F7: aq + parte + desaq soma exatamente vol_dia.
-                    vol_exibido, estr_forte = montar_estrutura_qualidade(vol_dia, t_forte["dist_parte"], t_forte["desc_parte"], p_Z2, p_Z1)
-                    tabela.append({"Dia": dia, "Treino": f"{vol_exibido}km", "Estrutura": estr_forte})
-                elif dia == dia_q2:
-                    vol_exibido, estr_q2 = montar_estrutura_qualidade(vol_dia, t_sec["dist_parte"], t_sec["desc_parte"], p_Z2, p_Z1)
-                    tabela.append({"Dia": dia, "Treino": f"{vol_exibido}km", "Estrutura": estr_q2})
-                else:
-                    tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": f"Rodagem Leve ({p_Z2})" if dia != dia_pre else f"Soltura Leve Pré-Longo ({p_Z2})"})
-            
-            dados_pdf.append({"semana": sem, "fase": fase, "volume": sum(vols_dias.values()), "treinos": tabela})
+            tabela, volume_semana = montar_tabela_semana(info_sem, ficha, zonas)
+            dados_pdf.append({"semana": info_sem["semana"], "fase": info_sem["fase"], "volume": volume_semana, "treinos": tabela})
 
         # =======================
         # GERAÇÃO SEGURA DO PDF COM IDENTIDADE VISUAL COMPLETA
@@ -1481,3 +1518,343 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         raise he
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Erro crítico no motor: {str(e)}")
+
+# ==========================================
+# AMOSTRA DO QUIZ EMBUTIDO — POST /amostra
+# ==========================================
+# O quiz curto embutido na /venda (5 perguntas) chama este endpoint
+# para gerar UMA semana de exemplo real do ciclo do visitante,
+# montada pelo próprio motor (planejar_semanas + montar_tabela_semana
+# + _calcular_zonas_pace — o mesmo caminho do PDF de quem compra).
+# A 5ª pergunta (opcional) traz o tempo real da pessoa numa distância
+# já corrida: quando informado, os ritmos da amostra nascem desse
+# tempo — e a resposta inclui um mini-painel científico (VO2max
+# estimado/VDOT de Daniels & Gilbert + classificação de nível).
+#
+# Limites de segurança (obrigatórios):
+# - NÃO recebe, NÃO valida, NÃO reserva e NÃO queima código de
+#   venda/VIP: a amostra não tem campo de código e nunca chama
+#   validar_codigo_acesso/queimar_codigo_acesso/reservar_codigo.
+# - NÃO cria venda nem registro de cliente: nada é persistido.
+# - Rate limiting por IP em _LIMITES_TAXA ("/amostra": 10/min, o
+#   mesmo teto do /gerar_planilha).
+# - Entradas são enums fechados (Literal) validados pelo Pydantic;
+#   qualquer valor fora das opções do quiz é rejeitado com 422.
+
+class RespostasQuizCurto(BaseModel):
+    """Respostas do quiz curto embutido na /venda (5 perguntas).
+
+    objetivo = distância-alvo (mesmas chaves de `distancias`);
+    nivel = experiência declarada; rotina = dias/semana + faixa de
+    volume combinados numa opção só; dor = situação atual de dor.
+    A 5ª pergunta é opcional: tempo_distancia + tempo_recente são o
+    tempo real da pessoa numa distância que ela já correu. Os dois
+    campos andam juntos — ambos vazios = "não sei" (a amostra usa o
+    pace de referência do nível); ambos presentes = tempo validado
+    com erro_tempo, a mesma régua do FichaAluno de quem compra
+    (formato + pace plausível de 2:30 a 12:00 min/km), e qualquer
+    problema rejeita o payload com 422, como no formulário gerador.
+    """
+    objetivo: Literal["5 km", "10 km", "21 km", "42 km"]
+    nivel: Literal["iniciante", "intermediario", "avancado"]
+    rotina: Literal["parado", "leve", "moderada", "forte", "intensa"]
+    dor: Literal["nenhuma", "passada", "atual"]
+    tempo_distancia: Literal["5 km", "10 km", "21 km", "42 km"] | None = None
+    tempo_recente: str | None = Field(default=None, max_length=10)
+
+    @field_validator("tempo_recente", mode="before")
+    @classmethod
+    def _tempo_vazio_vira_none(cls, v):
+        # Campo em branco no quiz = "não sei", não erro de formato.
+        if isinstance(v, str):
+            v = v.strip()
+            return v or None
+        return v
+
+    @model_validator(mode="after")
+    def _tempo_coerente(self):
+        if (self.tempo_distancia is None) != (self.tempo_recente is None):
+            raise ValueError(
+                "Informe a distância e o tempo juntos — ou deixe os "
+                "dois vazios se ainda não tiver um tempo para informar."
+            )
+        if self.tempo_recente is not None:
+            erro = erro_tempo(self.tempo_recente, self.tempo_distancia, "Tempo informado")
+            if erro:
+                raise ValueError(erro)
+        return self
+
+
+_NIVEL_EXPERIENCIA_QUIZ = {
+    "iniciante": "Iniciante",
+    "intermediario": "Intermediário",
+    "avancado": "Avançado",
+}
+
+# Rotina do quiz -> (nº de dias de treino/semana, volume de referência
+# em km/sem). O volume é o ponto de partida típico da faixa declarada;
+# o mapeamento ainda o ajusta ao teto por nível do motor e à dor.
+_ROTINA_QUIZ = {
+    "parado": (3, 10),     # não está correndo: 3 dias, volume mínimo seguro
+    "leve": (3, 12),       # 3 dias, até ~15 km/sem
+    "moderada": (4, 22),   # 4 dias, 15–30 km/sem
+    "forte": (5, 40),      # 5 dias, 30–50 km/sem
+    "intensa": (5, 55),    # 5 dias, mais de 50 km/sem
+}
+
+# Dias concretos por nº de dias/semana; o treino longo fecha a semana.
+_DIAS_POR_ROTINA_QUIZ = {
+    3: (["Terça", "Quinta", "Sábado"], "Sábado"),
+    4: (["Terça", "Quinta", "Sábado", "Domingo"], "Domingo"),
+    5: (["Terça", "Quarta", "Quinta", "Sábado", "Domingo"], "Domingo"),
+}
+
+# Pace de referência (seg/km) para estimar tempo atual/alvo de quem
+# respondeu "não sei" na 5ª pergunta do quiz curto. Fica dentro do
+# plausível do motor (2:30–12:00 min/km) para qualquer distância, e o
+# alvo é 5% mais rápido que o atual (regra cruzada do motor:
+# alvo < atual).
+_PACE_REFERENCIA_SEG_KM = {"iniciante": 450, "intermediario": 360, "avancado": 300}
+
+
+def _pace_informado_seg_km(respostas: RespostasQuizCurto):
+    """Pace real (seg/km) da 5ª pergunta, ou None no caminho "não sei".
+
+    A validação já aconteceu no modelo (erro_tempo), então aqui o
+    tempo sempre converte e está dentro do plausível do motor.
+    """
+    if respostas.tempo_recente is None or respostas.tempo_distancia is None:
+        return None
+    minutos = converter_para_minutos(respostas.tempo_recente)
+    return minutos * 60 / distancias[respostas.tempo_distancia]
+
+
+def _ritmo_base_amostra(respostas: RespostasQuizCurto):
+    """Transparência da amostra: de onde saíram os ritmos exibidos.
+
+    Com tempo informado, devolve o tempo normalizado e a distância
+    para a página exibir "Ritmos calculados do seu tempo de X nos
+    Y km"; no caminho "não sei", só a origem estimada.
+    """
+    if _pace_informado_seg_km(respostas) is None:
+        return {"origem": "estimado"}
+    segundos = converter_para_minutos(respostas.tempo_recente) * 60
+    return {
+        "origem": "informado",
+        "tempo": formatar_pace(segundos),
+        "distancia": respostas.tempo_distancia,
+    }
+
+
+def _calcular_vdot(dist_km, tempo_min):
+    """VO2max estimado (VDOT) pela fórmula de Daniels & Gilbert.
+
+    A partir de uma performance real (distância + tempo): velocidade
+    v em m/min; custo de oxigênio da corrida VO2 = -4,60 +
+    0,182258*v + 0,000104*v²; fração do VO2max sustentável por t
+    minutos = 0,8 + 0,1894393*e^(-0,012778*t) +
+    0,2989558*e^(-0,1932605*t); VDOT = VO2 / fração.
+    Conferido: 10 km em 50:00 -> 40,0; 5 km em 20:00 -> 49,8.
+    """
+    v = dist_km * 1000 / tempo_min
+    vo2 = -4.60 + 0.182258 * v + 0.000104 * v ** 2
+    fracao = (
+        0.8
+        + 0.1894393 * math.exp(-0.012778 * tempo_min)
+        + 0.2989558 * math.exp(-0.1932605 * tempo_min)
+    )
+    return vo2 / fracao
+
+
+# Faixas de classificação do corredor pelo VDOT (tabelas de Daniels):
+# < 35 Iniciante · 35–44,9 Intermediário · 45–55 Avançado ·
+# > 55 Elite amador. A classificação usa o VDOT já arredondado a
+# 1 casa, para o nível exibido sempre combinar com o número exibido.
+def _classificar_vdot(vdot):
+    if vdot < 35:
+        return "Iniciante"
+    if vdot < 45:
+        return "Intermediário"
+    if vdot <= 55:
+        return "Avançado"
+    return "Elite amador"
+
+
+def _painel_cientifico_amostra(respostas: RespostasQuizCurto):
+    """Mini-painel científico da amostra: VDOT + nível do corredor.
+
+    Com tempo informado, o VDOT nasce da performance real informada
+    (é a definição do VDOT — não do tempo projetado na distância-
+    objetivo). No caminho "não sei", nasce do pace de referência do
+    nível aplicado a 10 km (âncora fixa, igual para qualquer
+    objetivo) e a origem fica rotulada "estimado".
+    """
+    if _pace_informado_seg_km(respostas) is not None:
+        dist_km = distancias[respostas.tempo_distancia]
+        tempo_min = converter_para_minutos(respostas.tempo_recente)
+        origem = "informado"
+    else:
+        dist_km = 10.0
+        tempo_min = _PACE_REFERENCIA_SEG_KM[respostas.nivel] * 10 / 60
+        origem = "estimado"
+    vdot = round(_calcular_vdot(dist_km, tempo_min), 1)
+    return {
+        "vdot": vdot,
+        "origem": origem,
+        "nivel_corredor": _classificar_vdot(vdot),
+    }
+
+# Perfis do quiz curto: mesmos nomes do quiz completo (/quiz), com
+# descrições curtas próprias para a seção embutida da /venda.
+_PERFIS_QUIZ_CURTO = {
+    "A": ("Estreante em construção",
+          "Pelas suas respostas, o que você precisa não é de mais intensidade — é de uma progressão que o seu corpo acompanhe."),
+    "B": ("Retorno ao jogo",
+          "Você já correu antes: a volta precisa de rampa, não de atalho. A semana abaixo parte de onde você está hoje, não de onde você parou."),
+    "C": ("Rumo à primeira meia",
+          "A meia maratona pune quem improvisa. A semana abaixo é a base do ciclo que te leva aos 21 km com progressão de verdade."),
+    "D": ("Performance",
+          "Quem busca performance — ou os 42 km — precisa de distribuição certa entre treino leve, ritmo e longo. Não de volume aleatório."),
+    "E": ("Primeiro, correr sem dor",
+          "Planilha não trata dor. Mas a semana abaixo já nasce com progressão conservadora, que é como a carga deveria subir para não machucar."),
+    "F": ("Base e constância",
+          "Sem prova em vista, o que faz diferença é um ciclo com começo, meio e progressão — não treinos soltos que se repetem."),
+}
+
+
+def _arquetipo_quiz_curto(r: RespostasQuizCurto):
+    """Roteamento simplificado do quiz curto — mesma prioridade do
+    quiz completo (/quiz): dor atual primeiro; depois maratona
+    (performance), meia, retorno, estreante e, por fim, base."""
+    if r.dor == "atual":
+        return "E"
+    if r.objetivo == "42 km":
+        return "D"
+    if r.objetivo == "21 km":
+        return "C"
+    if r.rotina == "parado" and r.nivel != "iniciante":
+        return "B"
+    if r.nivel == "iniciante":
+        return "A"
+    return "F"
+
+
+def _formatar_tempo_total(segundos):
+    """Duração total em segundos -> "H:MM:SS" (formato aceito por
+    converter_para_minutos e pelos validadores de tempo do motor)."""
+    s = int(round(segundos))
+    h, resto = divmod(s, 3600)
+    m, seg = divmod(resto, 60)
+    return f"{h}:{m:02d}:{seg:02d}"
+
+
+def mapear_quiz_para_ficha(respostas: RespostasQuizCurto):
+    """Traduz as respostas do quiz curto para as entradas do motor.
+
+    Devolve um namespace com os atributos que o motor usa de
+    FichaAluno (distancia, experiencia, volume_semanal, dias_treino,
+    dia_longo, tempo_atual, tempo_alvo, data_prova) — SEM código de
+    acesso: a amostra nunca toca nos códigos. Os defaults respeitam
+    as validações do motor: prazo mínimo de preparação por distância
+    (data da prova = mínimo + 4 semanas), teto de volume por nível,
+    ao menos 1 km por dia de treino e tempo alvo mais rápido que o
+    atual, com paces dentro do plausível (2:30–12:00 min/km). Se a
+    5ª pergunta trouxe o tempo real, ele substitui o pace de
+    referência do nível (pace preservado entre distâncias).
+    """
+    experiencia = _NIVEL_EXPERIENCIA_QUIZ[respostas.nivel]
+    n_dias, volume = _ROTINA_QUIZ[respostas.rotina]
+    if respostas.dor == "atual":
+        # Quem sente dor hoje recebe progressão conservadora: a
+        # amostra parte de um volume 20% menor (é o que a página
+        # promete para quem tem histórico/atualidade de dor).
+        volume = round(volume * 0.8)
+    volume = min(volume, TETO_VOLUME_SEMANAL[_nivel(experiencia)])
+    volume = max(volume, n_dias)  # regra do motor: >= 1 km por dia de treino
+
+    dias_treino, dia_longo = _DIAS_POR_ROTINA_QUIZ[n_dias]
+
+    dist_km = distancias[respostas.objetivo]
+    pace_informado = _pace_informado_seg_km(respostas)
+    if pace_informado is not None:
+        # 5ª pergunta respondida: os ritmos da amostra nascem do
+        # tempo REAL da pessoa. O motor não tem equivalência pronta
+        # entre distâncias, então preservamos o pace: tempo atual na
+        # distância-objetivo = pace informado x distância-objetivo
+        # (na mesma distância, é o próprio tempo informado), e o
+        # alvo segue a regra de sempre (5% mais rápido). Como o pace
+        # já foi validado no plausível (2:30–12:00), atual e alvo
+        # também estão — em qualquer distância-objetivo.
+        pace_atual = pace_informado
+    else:
+        pace_atual = _PACE_REFERENCIA_SEG_KM[respostas.nivel]
+    tempo_atual = _formatar_tempo_total(pace_atual * dist_km)
+    tempo_alvo = _formatar_tempo_total(pace_atual * 0.95 * dist_km)
+
+    semanas = PRAZO_MINIMO_SEMANAS[respostas.objetivo] + 4
+    data_prova = (date.today() + timedelta(weeks=semanas)).strftime("%Y-%m-%d")
+
+    return SimpleNamespace(
+        distancia=respostas.objetivo,
+        experiencia=experiencia,
+        volume_semanal=volume,
+        dias_treino=list(dias_treino),
+        dia_longo=dia_longo,
+        tempo_atual=tempo_atual,
+        tempo_alvo=tempo_alvo,
+        data_prova=data_prova,
+    )
+
+
+@app.post("/amostra")
+def gerar_amostra(respostas: RespostasQuizCurto):
+    """Gera a semana 1 de exemplo do ciclo a partir do quiz embutido.
+
+    Sem código de acesso, sem persistência e sob o rate limiting de
+    /amostra. Devolve o perfil do corredor e a semana montada pelo
+    motor, com as 2 primeiras sessões visíveis e o restante marcado
+    como bloqueado (o blur é aplicado na página).
+    """
+    ficha = mapear_quiz_para_ficha(respostas)
+    zonas = _calcular_zonas_pace(ficha.tempo_alvo, ficha.distancia)
+
+    data_prova = datetime.strptime(ficha.data_prova, "%Y-%m-%d").date()
+    semanas_totais = max(1, math.ceil((data_prova - date.today()).days / 7))
+    planejadas = planejar_semanas(
+        ficha.volume_semanal, semanas_totais, ficha.distancia, ficha.experiencia
+    )
+    info_sem = planejadas[0]
+    tabela, volume_total = montar_tabela_semana(info_sem, ficha, zonas)
+
+    treinos = [
+        {
+            "dia": tr["Dia"],
+            "treino": tr["Treino"],
+            "estrutura": tr["Estrutura"],
+            "visivel": i < 2,
+        }
+        for i, tr in enumerate(tabela)
+    ]
+
+    arquetipo = _arquetipo_quiz_curto(respostas)
+    titulo, descricao = _PERFIS_QUIZ_CURTO[arquetipo]
+    return {
+        "arquetipo": arquetipo,
+        "perfil_titulo": titulo,
+        "perfil_descricao": descricao,
+        "distancia": ficha.distancia,
+        "nivel": ficha.experiencia,
+        "ritmo_base": _ritmo_base_amostra(respostas),
+        "painel": _painel_cientifico_amostra(respostas),
+        "semana": {
+            "numero": info_sem["semana"],
+            "fase": info_sem["fase"],
+            "volume_km": volume_total,
+            "treinos": treinos,
+        },
+        "aviso_dor": respostas.dor == "atual",
+        "checkout_url": "https://pay.hotmart.com/K108837364X",
+        "whatsapp_url": "https://wa.me/5562981045600?text=" + _urlquote(
+            "Oi, Raul! Fiz o quiz na página da Planilha, vi minha semana de exemplo e quero tirar uma dúvida."
+        ),
+    }
