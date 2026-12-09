@@ -214,6 +214,15 @@ def pagina_quiz():
     return FileResponse("quiz.html")
 
 
+@app.get("/zero-lesao")
+def pagina_zero_lesao():
+    # PRÉVIA NÃO LISTADA do produto Zero Lesão (protótipo interativo):
+    # rota sem link em nenhuma página pública e fora de qualquer menu —
+    # serve só para o Raul avaliar o formato. Não é a página oficial
+    # do produto (o acesso por código vem na implementação).
+    return FileResponse("zero_lesao.html")
+
+
 def _garantir_amostra_pdf():
     """Garante o PDF de exemplo, decodificando o .b64 do repo.
 
