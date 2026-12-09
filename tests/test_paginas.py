@@ -77,8 +77,6 @@ def test_venda_blocos_da_nova_embalagem(client):
     # Bloco 5/7 — oferta e garantia
     assert "Guia do Corredor" in html
     assert "Garantia incondicional de 7 dias" in html
-    # Bloco 6 — Zero Lesão presente como copy, sem link de compra inventado
-    assert "Zero Lesão" in html
     # Bloco 9 — FAQ
     assert "Perguntas frequentes" in html
 

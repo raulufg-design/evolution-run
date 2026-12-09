@@ -283,22 +283,16 @@
 
             if (arquetipo === 'E') {
                 var prevencao = (r.p6 !== 'c' && r.p6 !== 'd' && r.p6 !== 'e' && r.p6 !== 'f');
-                // ATIVAÇÃO ZERO LESÃO: enquanto o produto não estiver no ar na Hotmart,
-                // o CTA principal leva à conversa no WhatsApp. Quando o produto existir,
-                // trocar o href de #cta-zero-lesao pela página/checkout oficial do produto.
-                var waZL = linkWhatsApp('Oi, Raul! Fiz o quiz no site e quero conhecer o Zero Lesão.');
                 var waDuvida = linkWhatsApp('Oi, Raul! Fiz o quiz no site e fiquei com uma dúvida antes de decidir.');
                 html = '<p class="text-xs font-bold tracking-wider uppercase text-[#00AEEF] mb-2">Seu perfil</p>' +
                     '<h2 class="text-2xl sm:text-3xl font-extrabold text-white mb-3">Primeiro, correr sem dor</h2>' +
                     '<p class="text-zinc-300 text-sm sm:text-base">Vou ser direto com você: <strong class="text-white">planilha de corrida não trata dor.</strong> ' +
                     (prevencao ? 'Mesmo sem dor hoje, o seu objetivo passa por não se machucar — e isso se constrói, não se improvisa. ' : 'Se a dor é atual e persistente, o primeiro passo é avaliação de um médico ou fisioterapeuta — nenhum produto digital substitui isso. ') +
-                    'Dito isso, treinar com dor quase sempre tem relação com <strong class="text-white">como</strong> a carga sobe e com falta de fortalecimento específico. É para isso que existem dois caminhos aqui:</p>' +
+                    'Dito isso, treinar com dor quase sempre tem relação com <strong class="text-white">como</strong> a carga sobe. É por isso que o caminho aqui é a progressão bem feita:</p>' +
                     listaItens([
-                        '<strong class="text-white">Zero Lesão (recomendado para você):</strong> programa de fortalecimento de 12 semanas feito para corredores — joelho, canela, panturrilha, quadril e pé — para você construir a base que sustenta a corrida. <strong class="text-white">R$ 97.</strong>',
                         '<strong class="text-white">Planilha Personalizada com progressão conservadora:</strong> se você for montar seu ciclo de corrida, o sistema parte do seu volume atual (baixo) e sobe sem saltos — e seu histórico de dor entra nos dados que geram o ciclo.'
                     ]) + extrasHtml(r, 'E') +
                     '<div class="mt-7 space-y-3">' +
-                    '<a id="cta-zero-lesao" href="' + waZL + '" target="_blank" rel="noopener" data-cta="zero-lesao" data-arquetipo="E" class="block w-full text-center btn-cyan text-zinc-950 font-extrabold text-base py-4 rounded-xl shadow-lg">Conhecer o Zero Lesão — R$ 97 →</a>' +
                     '<a href="' + waDuvida + '" target="_blank" rel="noopener" data-cta="whatsapp" data-arquetipo="E" class="block w-full text-center py-3.5 rounded-xl border border-zinc-600 text-zinc-200 font-semibold hover:border-emerald-400 hover:text-emerald-300 transition">Falar comigo no WhatsApp antes de decidir</a>' +
                     '<a href="' + CHECKOUT_HOTMART + '" data-cta="checkout" data-arquetipo="E" class="block w-full text-center text-sm text-zinc-400 underline underline-offset-4 hover:text-zinc-200 pt-1">Mesmo assim, quero ver a Planilha Personalizada</a>' +
                     '</div>';
@@ -386,7 +380,7 @@
                     var arq = el.getAttribute('data-arquetipo');
                     if (tipo === 'checkout') {
                         pixel('InitiateCheckout', { value: 97.00, currency: 'BRL', content_name: 'Planilha Personalizada Evolution Run', content_category: arq });
-                    } else if (tipo === 'whatsapp' || tipo === 'zero-lesao') {
+                    } else if (tipo === 'whatsapp') {
                         pixel('QuizWhatsAppClick', { arquetipo: arq, tipo: tipo }, true);
                     } else if (tipo === 'perfil-whatsapp') {
                         var msg = 'Oi, Raul! Fiz o quiz no site e meu perfil foi o arquétipo ' + arq + '. Quero receber o perfil completo.';
