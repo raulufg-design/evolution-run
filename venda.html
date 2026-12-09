@@ -3,23 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Planilha Personalizada Evolution Run: um ciclo inteiro de treino montado para o seu objetivo e a sua prova, gerado na hora em PDF. De R$ 147 por R$ 97.">
-    <title>Planilha Personalizada Evolution Run | Raul Romão Assessoria Esportiva</title>
+    <title>Planilha Personalizada Evolution Run — R$ 97 | Raul Romão</title>
+    <meta name="description" content="Ciclo de corrida personalizado de até ~5 meses, gerado dos seus dados: ritmos, volume, dias disponíveis e distância-alvo de 3 a 42 km. R$ 97, pagamento único, garantia de 7 dias.">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
-    <style>
-        body { font-family: 'Inter', sans-serif; background-color: #09090b; color: #f4f4f5; }
-        .glass-card { background: rgba(24, 24, 27, 0.88); border: 1px solid rgba(63, 63, 70, 0.65); backdrop-filter: blur(12px); }
-        .btn-cyan { background: linear-gradient(135deg, #00AEEF 0%, #0077b6 100%); transition: all 0.2s ease; }
-        .btn-cyan:hover { transform: translateY(-2px); box-shadow: 0 10px 25px -5px rgba(0, 174, 239, 0.4); }
-        .btn-green { background: linear-gradient(135deg, #22c55e 0%, #15803d 100%); transition: all 0.2s ease; }
-        .btn-green:hover { transform: translateY(-2px); box-shadow: 0 10px 25px -5px rgba(34, 197, 94, 0.4); }
-        details summary::-webkit-details-marker { display: none; }
-        details summary { cursor: pointer; }
-        details summary::after { content: "+"; float: right; color: #00AEEF; font-weight: 800; }
-        details[open ] summary::after { content: "−"; }
-    </style>
-    <!-- Meta Pixel: Evolution Run (conta de anúncios 102735150059880) -->
+    <!-- Meta Pixel Code -->
     <script>
         !function(f,b,e,v,n,t,s)
         {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
@@ -39,146 +27,303 @@
             });
         });
     </script>
-    <noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1836124327624056&ev=PageView&noscript=1" alt=""></noscript>
+    <noscript><img height="1" width="1" style="display:none"
+        src="https://www.facebook.com/tr?id=1836124327624056&ev=PageView&noscript=1"/></noscript>
+    <!-- End Meta Pixel Code -->
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #09090b; color: #f4f4f5; }
+        .glass-card { background: rgba(24, 24, 27, 0.88); border: 1px solid rgba(63, 63, 70, 0.65); backdrop-filter: blur(12px); }
+        .btn-cyan { background: linear-gradient(135deg, #00AEEF 0%, #0077b6 100%); transition: all 0.2s ease; }
+        .btn-cyan:hover { transform: translateY(-2px); box-shadow: 0 10px 25px -5px rgba(0, 174, 239, 0.4); }
+        .recorte { transition: all 0.15s ease; }
+        .recorte.ativo { background-color: #00AEEF; color: #09090b; border-color: #00AEEF; font-weight: 700; }
+        details.faq summary { cursor: pointer; list-style: none; }
+        details.faq summary::-webkit-details-marker { display: none; }
+        details.faq[open ] summary .seta { transform: rotate(180deg); }
+        details.faq summary .seta { transition: transform 0.2s ease; display: inline-block; }
+    </style>
 </head>
-<body class="min-h-screen flex flex-col items-center py-8 px-4">
+<body class="min-h-screen flex flex-col items-center">
 
-    <!-- CABEÇALHO / MARCA -->
-    <header class="w-full max-w-2xl text-center mb-8">
-        <div class="flex justify-center mb-4">
-            <img src="/logo.png" alt="Raul Romão Assessoria Esportiva" class="h-20 object-contain" onerror="this.style.display='none'; document.getElementById('fallback-logo').style.display='block';">
-            <div id="fallback-logo" style="display:none;" class="text-2xl font-extrabold tracking-wider text-[#00AEEF]">
-                RAUL ROMÃO <span class="block text-xs tracking-widest text-zinc-400 font-semibold">ASSESSORIA ESPORTIVA</span>
+    <!-- BLOCO 0 — Barra de autoridade -->
+    <div class="w-full bg-zinc-900 border-b border-zinc-800 py-2 px-4 text-center text-[11px] sm:text-xs font-semibold tracking-wider text-zinc-300">
+        RAUL ROMÃO · TREINADOR DE CORRIDA · MARATONA EM 2:56:12 · CREF 12582-G/GO
+    </div>
+
+    <div class="w-full max-w-3xl px-4 py-8 flex flex-col gap-6">
+
+        <!-- BLOCO 1 — Hero (promessa estreita, com seletor de recorte) -->
+        <header class="glass-card rounded-2xl p-6 sm:p-10 shadow-2xl text-center">
+            <div class="flex justify-center mb-5">
+                <img src="/logo.png" alt="Raul Romão Assessoria Esportiva" class="h-16 object-contain" onerror="this.style.display='none'; document.getElementById('fallback-logo').style.display='block';">
+                <div id="fallback-logo" style="display:none;" class="text-2xl font-extrabold tracking-wider text-[#00AEEF]">
+                    RAUL ROMÃO <span class="block text-xs tracking-widest text-zinc-400 font-semibold">ASSESSORIA ESPORTIVA</span>
+                </div>
             </div>
-        </div>
-        <span class="inline-block py-1 px-3 rounded-full bg-[#00AEEF]/10 border border-[#00AEEF]/30 text-[#00AEEF] text-xs font-bold tracking-wider uppercase mb-3">
-            Periodização Científica 80/20
-        </span>
-        <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white mb-3">
-            Planilha Personalizada <span class="text-[#00AEEF]">Evolution Run</span>
-        </h1>
-        <p class="text-zinc-300 text-base sm:text-lg max-w-lg mx-auto">
-            Um ciclo inteiro de treino montado para <strong class="text-white">o seu objetivo e a sua prova</strong> — não é uma planilha pronta.
-        </p>
-        <p class="text-zinc-400 text-sm sm:text-base max-w-lg mx-auto mt-2">
-            Você informa sua prova, seus tempos e seus dias disponíveis. O sistema calcula suas zonas de treino, monta a progressão semana a semana e gera seu PDF na hora. Um ciclo de até 5 meses, por um pagamento único.
-        </p>
-        <div class="mt-6">
-            <a href="https://pay.hotmart.com/K108837364X" target="_blank" rel="noopener" class="inline-block btn-green text-white font-extrabold text-base px-8 py-4 rounded-xl shadow-lg">
-                QUERO MINHA PLANILHA — R$ 97
+
+            <p class="text-xs font-bold tracking-wider uppercase text-zinc-400 mb-3">Qual é o seu momento?</p>
+            <div class="flex flex-wrap justify-center gap-2 mb-7" role="tablist" aria-label="Escolha o seu momento">
+                <button class="recorte ativo px-4 py-2 rounded-full border border-zinc-600 text-sm text-zinc-200 cursor-pointer" data-recorte="meia" role="tab">Minha primeira meia</button>
+                <button class="recorte px-4 py-2 rounded-full border border-zinc-600 text-sm text-zinc-200 cursor-pointer" data-recorte="maratona" role="tab">Maratona / performance</button>
+                <button class="recorte px-4 py-2 rounded-full border border-zinc-600 text-sm text-zinc-200 cursor-pointer" data-recorte="retorno" role="tab">Voltar a correr</button>
+            </div>
+
+            <h1 id="hero-titulo" class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white mb-3">
+                Sua primeira meia maratona, com um ciclo montado para a sua rotina — não para a de todo mundo.
+            </h1>
+            <p id="hero-sub" class="text-zinc-400 text-sm sm:text-base max-w-xl mx-auto mb-8">
+                Você responde um questionário rápido, informa seus ritmos e seus dias disponíveis, e o sistema monta
+                seu ciclo completo até os 21 km: semana a semana, treino a treino, por até ~5 meses.
+            </p>
+
+            <a href="/quiz" class="inline-block w-full sm:w-auto btn-cyan text-zinc-950 font-extrabold text-base px-8 py-4 rounded-xl shadow-lg">
+                Descobrir meu ciclo no quiz (2 min) →
             </a>
-            <p class="text-zinc-500 text-xs mt-2">De <s>R$ 147</s> por <strong class="text-white">R$ 97</strong> · pagamento único · garantia de 7 dias</p>
-            <p class="text-zinc-500 text-xs mt-1">Pagamento seguro pela Hotmart. Após a confirmação, o código de acesso chega por e-mail.</p>
-        </div>
-    </header>
+            <p class="text-xs text-zinc-500 mt-3">R$ 97, pagamento único · Garantia de 7 dias · Sem mensalidade</p>
+            <a href="https://wa.me/5562981045600?text=Oi%2C%20Raul!%20Vim%20pelo%20site%20e%20fiquei%20com%20uma%20d%C3%BAvida%20sobre%20a%20Planilha%20Personalizada." target="_blank" rel="noopener" class="inline-block mt-4 text-sm text-zinc-300 underline underline-offset-4 hover:text-emerald-300">
+                ou tirar uma dúvida no WhatsApp
+            </a>
+        </header>
 
-    <main class="w-full max-w-2xl space-y-6">
-
-        <!-- PARA QUEM É -->
-        <section class="glass-card rounded-2xl p-6 sm:p-8 shadow-2xl">
-            <h2 class="text-xl font-extrabold text-white mb-4">Para quem é</h2>
-            <div class="space-y-3 text-sm text-zinc-300">
-                <p><strong class="text-white">Iniciante —</strong> quer concluir a prova com segurança, do zero ou voltando a correr.</p>
-                <p><strong class="text-white">Intermediário —</strong> quer melhorar o tempo, com treinos de qualidade e progressão de volume.</p>
-                <p><strong class="text-white">Avançado —</strong> busca alta performance, com estímulos de VO2, limiar e ritmo de prova.</p>
-            </div>
-            <p class="text-sm text-zinc-400 mt-4">Para provas de <strong class="text-zinc-200">3 km a 42 km</strong> — 5 km, 10 km, 15 km, meia maratona e maratona.</p>
-        </section>
-
-        <!-- O QUE VOCÊ RECEBE -->
-        <section class="glass-card rounded-2xl p-6 sm:p-8 shadow-2xl">
-            <h2 class="text-xl font-extrabold text-white mb-4">O que você recebe</h2>
-            <ul class="space-y-2.5 text-sm text-zinc-300">
-                <li>✓ <strong class="text-white">Planilha completa em PDF</strong> para o seu ciclo, com todas as semanas até a prova</li>
-                <li>✓ <strong class="text-white">Zonas de treino (Z1 a Z6)</strong> calculadas a partir do seu tempo atual e do seu tempo alvo</li>
-                <li>✓ <strong class="text-white">Progressão de volume semana a semana</strong>, com longão, treinos de qualidade e polimento (tapering)</li>
-                <li>✓ <strong class="text-white">Gráfico de evolução do volume</strong> do ciclo</li>
-                <li>✓ <strong class="text-white">Orientações de treino</strong> e sinais de atenção no PDF</li>
-                <li>✓ <strong class="text-white">Bônus: e-book de corrida</strong> com orientações para corredores</li>
+        <!-- BLOCO 2 — A objeção nomeada (anti-"planilha genérica") -->
+        <section class="glass-card rounded-2xl p-6 sm:p-8 shadow-xl">
+            <h2 class="text-xl sm:text-2xl font-extrabold text-white mb-3">"Personalizada" que é igual para todo mundo, você já viu por aí.</h2>
+            <p class="text-zinc-300 text-sm sm:text-[15px] mb-4">
+                Planilha genérica com nome trocado é a reclamação número 1 de quem compra treino online.
+                Aqui, "personalizada" tem mecanismo — e você pode conferir antes de pagar:
+            </p>
+            <ul class="space-y-2.5 text-sm sm:text-[15px] text-zinc-300">
+                <li class="flex gap-2.5"><span class="text-[#00AEEF] font-bold">▸</span><span>Dois corredores com o mesmo objetivo recebem ciclos <strong class="text-white">diferentes</strong> se tiverem ritmos, volumes ou dias disponíveis diferentes.</span></li>
+                <li class="flex gap-2.5"><span class="text-[#00AEEF] font-bold">▸</span><span>O <a href="/quiz" class="text-[#00AEEF] underline underline-offset-2">quiz desta página</a> já usa as mesmas perguntas que alimentam a geração do seu ciclo.</span></li>
+                <li class="flex gap-2.5"><span class="text-[#00AEEF] font-bold">▸</span><span>Abaixo, na caixa de transparência, está dado por dado o que muda no seu ciclo.</span></li>
             </ul>
-            <div class="mt-5 bg-[#00AEEF]/5 border border-[#00AEEF]/25 rounded-xl p-4">
-                <p class="text-sm text-zinc-200">📄 <strong>Veja um exemplo real:</strong> <a href="/amostra-planilha.pdf" target="_blank" rel="noopener" class="text-[#00AEEF] font-bold underline">abrir a planilha de exemplo (PDF)</a> — gerada para um atleta fictício, prova de 10 km.</p>
+            <!-- [COLETAR] Exemplo real de semana gerada pelo sistema (print/PDF da amostra):
+                 inserir aqui quando o arquivo de exemplo estiver conferido/atualizado com o motor atual.
+                 NÃO publicar exemplo fabricado. -->
+        </section>
+
+        <!-- BLOCO 3 — Como funciona (3 passos) + caixa de transparência -->
+        <section class="glass-card rounded-2xl p-6 sm:p-8 shadow-xl">
+            <h2 class="text-xl sm:text-2xl font-extrabold text-white mb-6">Como funciona</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+                <div class="bg-zinc-900/70 border border-zinc-800 rounded-xl p-4">
+                    <p class="text-[#00AEEF] font-extrabold text-lg mb-1.5">1</p>
+                    <h3 class="font-bold text-white text-sm mb-1.5">Você responde e informa seus dados</h3>
+                    <p class="text-zinc-400 text-sm">Objetivo, distância, ritmo/tempo atual, volume semanal, dias que consegue treinar e histórico. Leva poucos minutos.</p>
+                </div>
+                <div class="bg-zinc-900/70 border border-zinc-800 rounded-xl p-4">
+                    <p class="text-[#00AEEF] font-extrabold text-lg mb-1.5">2</p>
+                    <h3 class="font-bold text-white text-sm mb-1.5">O sistema monta o seu ciclo</h3>
+                    <p class="text-zinc-400 text-sm">Um software criado por um treinador de corrida cruza os seus dados e gera o ciclo completo: até ~5 meses de treinos, semana a semana, com ritmos calculados para você — não copiados de uma tabela.</p>
+                </div>
+                <div class="bg-zinc-900/70 border border-zinc-800 rounded-xl p-4">
+                    <p class="text-[#00AEEF] font-extrabold text-lg mb-1.5">3</p>
+                    <h3 class="font-bold text-white text-sm mb-1.5">Você recebe e treina</h3>
+                    <p class="text-zinc-400 text-sm">Após a compra, você recebe seu código por e-mail, acessa o sistema e gera sua planilha personalizada em PDF. É baixar e começar.</p>
+                </div>
+            </div>
+
+            <h3 class="font-bold text-white mb-3">O que muda o seu ciclo</h3>
+            <div class="overflow-x-auto rounded-xl border border-zinc-800">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-zinc-900 text-left">
+                            <th class="px-4 py-3 font-bold text-zinc-200">Dado que você informa</th>
+                            <th class="px-4 py-3 font-bold text-zinc-200">O que ele muda no ciclo</th>
+                        </tr>
+                    </thead>
+                    <tbody class="text-zinc-300">
+                        <tr class="border-t border-zinc-800"><td class="px-4 py-3">Distância-alvo (3 a 42 km)</td><td class="px-4 py-3">Estrutura e duração do ciclo</td></tr>
+                        <tr class="border-t border-zinc-800"><td class="px-4 py-3">Seu tempo/ritmo atual</td><td class="px-4 py-3">Os ritmos de cada tipo de treino</td></tr>
+                        <tr class="border-t border-zinc-800"><td class="px-4 py-3">Volume semanal atual</td><td class="px-4 py-3">O ponto de partida e o tamanho dos degraus de progressão</td></tr>
+                        <tr class="border-t border-zinc-800"><td class="px-4 py-3">Dias disponíveis por semana</td><td class="px-4 py-3">A distribuição dos treinos na sua semana</td></tr>
+                        <tr class="border-t border-zinc-800"><td class="px-4 py-3">Data da prova (se tiver)</td><td class="px-4 py-3">O ciclo é montado de trás para frente, terminando na prova</td></tr>
+                        <tr class="border-t border-zinc-800"><td class="px-4 py-3">Histórico de dor/parada</td><td class="px-4 py-3">Progressão mais conservadora</td></tr>
+                    </tbody>
+                </table>
             </div>
         </section>
 
-        <!-- COMO FUNCIONA -->
-        <section class="glass-card rounded-2xl p-6 sm:p-8 shadow-2xl">
-            <h2 class="text-xl font-extrabold text-white mb-4">Como funciona</h2>
-            <ol class="space-y-3 text-sm text-zinc-300 list-decimal list-inside">
-                <li><strong class="text-white">Compre e receba o código:</strong> após a confirmação do pagamento, você recebe o código de acesso por e-mail.</li>
-                <li><strong class="text-white">Preencha seus dados:</strong> prova, data, tempos, volume semanal, nível e dias disponíveis.</li>
-                <li><strong class="text-white">Baixe o PDF na hora:</strong> sua planilha é gerada em segundos, pronta para treinar.</li>
-            </ol>
-            <p class="text-sm text-zinc-400 mt-4">1 código = 1 planilha completa. Códigos de venda valem 1 geração; códigos VIP valem sempre. Se você errar algum dado, o mesmo código vale por 30 minutos para gerar o PDF de novo (mesmo atleta).</p>
+        <!-- BLOCO 4 — Prova social
+             REGRA: só entra material REAL e coletado. Hoje a seção exibe apenas o caso
+             do próprio Raul (fatos públicos e verificáveis). Os slots abaixo ficam FORA
+             da renderização até serem preenchidos:
+             [COLETAR] 3 depoimentos curtos de alunos atuais (nome, cidade, objetivo, resultado; autorização por escrito)
+             [COLETAR] 1 depoimento em vídeo de 30–60s de aluno
+             [COLETAR] prints de 2–3 semanas reais geradas pelo sistema (dados pessoais ocultados)
+             [COLETAR] quando houver vendas reais, depoimentos de compradores do produto
+             PROIBIDO: número de alunos, média de resultado ou estatística que não exista. -->
+        <section class="glass-card rounded-2xl p-6 sm:p-8 shadow-xl">
+            <h2 class="text-xl sm:text-2xl font-extrabold text-white mb-5">Quem criou o sistema, corre com ele</h2>
+            <div class="bg-zinc-900/70 border border-zinc-800 rounded-xl p-5 flex flex-col sm:flex-row gap-5 items-start">
+                <div class="flex-shrink-0 w-14 h-14 rounded-full bg-[#00AEEF]/15 border border-[#00AEEF]/40 flex items-center justify-center text-[#00AEEF] font-extrabold text-lg">RR</div>
+                <div>
+                    <p class="font-bold text-white">Raul Romão — o caso nº 1 do método</p>
+                    <p class="text-zinc-300 text-sm sm:text-[15px] mt-1.5">
+                        6 maratonas completadas e melhor marca de <strong class="text-white">2:56:12</strong> na Maratona Internacional
+                        de São Paulo. Os ciclos que o sistema gera seguem a mesma lógica de periodização que ele usa nos
+                        próprios treinos: base, construção, ritmo específico e polimento — calculados dos números de quem vai correr.
+                    </p>
+                    <p class="text-zinc-500 text-xs mt-2">Treinador de corrida · CREF 12582-G/GO · Pesquisador no LAMOVH/UFG</p>
+                </div>
+            </div>
         </section>
 
-        <!-- QUEM É O TREINADOR -->
-        <section class="glass-card rounded-2xl p-6 sm:p-8 shadow-2xl">
-            <h2 class="text-xl font-extrabold text-white mb-4">Quem monta a sua planilha</h2>
-            <p class="text-sm text-zinc-300"><strong class="text-white">Raul Romão</strong> — treinador de corrida e personal trainer, graduado em Educação Física e cofundador da Evolution Run. Maratonista, com melhor tempo de <strong class="text-white">2:56:12</strong> na Maratona Internacional de São Paulo (abril de 2026). Quem monta o método é quem vive a corrida todos os dias.</p>
+        <!-- BLOCO 5 — O que você recebe -->
+        <section class="glass-card rounded-2xl p-6 sm:p-8 shadow-xl">
+            <h2 class="text-xl sm:text-2xl font-extrabold text-white mb-5">O que você recebe</h2>
+            <ul class="space-y-3 text-sm sm:text-[15px] text-zinc-300">
+                <li class="flex gap-2.5"><span class="text-[#00AEEF] font-bold">▸</span><span><strong class="text-white">Seu ciclo personalizado completo</strong> — até ~5 meses de treinos, semana a semana, em PDF</span></li>
+                <li class="flex gap-2.5"><span class="text-[#00AEEF] font-bold">▸</span><span><strong class="text-white">Ritmos calculados dos seus dados</strong> — cada tipo de treino com o ritmo certo para o seu momento</span></li>
+                <li class="flex gap-2.5"><span class="text-[#00AEEF] font-bold">▸</span><span><strong class="text-white">E-book Guia do Corredor</strong> (bônus) — o guia prático para acompanhar o ciclo</span></li>
+                <li class="flex gap-2.5"><span class="text-[#00AEEF] font-bold">▸</span><span><strong class="text-white">Acesso imediato após a compra</strong> — código por e-mail, sem espera e sem mensalidade</span></li>
+                <li class="flex gap-2.5"><span class="text-[#00AEEF] font-bold">▸</span><span><strong class="text-white">Garantia de 7 dias</strong> — veja o bloco de preço e garantia</span></li>
+            </ul>
         </section>
 
-        <!-- PREÇO -->
-        <section class="glass-card rounded-2xl p-6 sm:p-8 shadow-2xl text-center">
-            <h2 class="text-xl font-extrabold text-white mb-2">Planilha Personalizada Evolution Run</h2>
-            <p class="text-zinc-400 text-sm mb-4">Um ciclo completo de até 5 meses + e-book de corrida</p>
-            <p class="text-zinc-500 text-sm">De <s class="text-lg">R$ 147</s></p>
-            <p class="text-5xl font-extrabold text-white my-1">R$ 97</p>
-            <p class="text-zinc-400 text-sm mb-5">pagamento único · garantia de 7 dias</p>
-            <a href="https://pay.hotmart.com/K108837364X" target="_blank" rel="noopener" class="inline-block btn-green text-white font-extrabold text-base px-8 py-4 rounded-xl shadow-lg">
-                QUERO MINHA PLANILHA — R$ 97
+        <!-- BLOCO 6 — Produto irmão: Zero Lesão (estrutura/copy)
+             ⚠️ ATIVAÇÃO PENDENTE: o Zero Lesão ainda NÃO existe na Hotmart.
+             - NÃO há link de compra deste produto nesta página (de propósito).
+             - Quando o produto estiver no ar: (1) trocar o botão abaixo pela página
+               oficial do Zero Lesão; (2) configurar o order bump de +R$ 47 no checkout
+               da Hotmart da Planilha; (3) revisar a resposta do FAQ sobre dor. -->
+        <section class="glass-card rounded-2xl p-6 sm:p-8 shadow-xl border-emerald-500/20">
+            <p class="text-xs font-bold tracking-wider uppercase text-emerald-400 mb-2">Produto irmão</p>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-white mb-3">Vai montar seu ciclo? Proteja o motor.</h2>
+            <p class="text-zinc-300 text-sm sm:text-[15px] mb-5">
+                A maioria dos ciclos não morre por falta de vontade — morre por dor. O <strong class="text-white">Zero Lesão</strong> é o
+                programa de fortalecimento de 12 semanas criado para corredores: joelho, canela, panturrilha, quadril e pé,
+                em sessões curtas que encaixam na sua semana de corrida.
+            </p>
+            <a href="https://wa.me/5562981045600?text=Oi%2C%20Raul!%20Vim%20pela%20p%C3%A1gina%20da%20Planilha%20e%20quero%20saber%20mais%20sobre%20o%20Zero%20Les%C3%A3o." target="_blank" rel="noopener" class="inline-block py-3 px-6 rounded-xl border border-emerald-500/50 text-emerald-300 font-semibold hover:bg-emerald-500/10 transition">
+                Conhecer o Zero Lesão
+            </a>
+            <p class="text-xs text-zinc-500 mt-3">No checkout da Planilha, ele poderá ser adicionado por +R$ 47 (preço cheio: R$ 97) — em breve.</p>
+        </section>
+
+        <!-- BLOCO 7 — Preço e garantia -->
+        <section class="glass-card rounded-2xl p-6 sm:p-8 shadow-xl text-center">
+            <h2 class="text-xl sm:text-2xl font-extrabold text-white mb-3">R$ 97 — pagamento único</h2>
+            <p class="text-zinc-300 text-sm sm:text-[15px] max-w-xl mx-auto mb-2">
+                Sem mensalidade, sem renovação automática, sem fidelidade.
+            </p>
+            <p class="text-zinc-400 text-sm max-w-xl mx-auto mb-6">
+                Para comparar: uma assessoria online com treinador custa, no mercado, de R$ 90 a R$ 220 <em>por mês</em>.
+                Aqui você paga uma vez pelo ciclo inteiro de até ~5 meses.
+            </p>
+            <div class="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-4 max-w-xl mx-auto mb-7">
+                <p class="text-emerald-300 text-sm sm:text-[15px]">
+                    <strong>Garantia incondicional de 7 dias.</strong> Se não for para você, peça o reembolso dentro de
+                    7 dias e devolvemos seu dinheiro. Simples assim — é o prazo da Hotmart e nós o honramos sem perguntas.
+                </p>
+            </div>
+            <a href="/quiz" class="inline-block w-full sm:w-auto btn-cyan text-zinc-950 font-extrabold text-base px-8 py-4 rounded-xl shadow-lg">
+                Fazer o quiz e gerar minha planilha →
             </a>
         </section>
 
-        <!-- GARANTIA -->
-        <section class="glass-card rounded-2xl p-6 sm:p-8 shadow-2xl">
-            <h2 class="text-xl font-extrabold text-white mb-3">Garantia de 7 dias</h2>
-            <p class="text-sm text-zinc-300">Você tem 7 dias para testar a planilha. Se não for para você, peça o reembolso total pela Hotmart dentro desse prazo, sem perguntas. O risco é nosso.</p>
+        <!-- BLOCO 8 — Quem monta (autoridade) -->
+        <section class="glass-card rounded-2xl p-6 sm:p-8 shadow-xl">
+            <h2 class="text-xl sm:text-2xl font-extrabold text-white mb-4">Quem monta</h2>
+            <p class="text-zinc-300 text-sm sm:text-[15px] mb-3">
+                <strong class="text-white">Raul Romão</strong> — treinador de corrida e personal trainer, <strong class="text-white">CREF 12582-G/GO</strong>.
+                Maratonista com <strong class="text-white">2:56:12</strong> e pesquisador no <strong class="text-white">LAMOVH/UFG</strong>
+                (Laboratório de Avaliação do Movimento Humano).
+            </p>
+            <p class="text-zinc-300 text-sm sm:text-[15px]">
+                Criei o sistema da Evolution Run porque cansei de ver corredor treinando com planilha copiada da internet:
+                cada ciclo que sai daqui é gerado dos dados de quem vai correr — porque é assim que eu treino, e é assim
+                que treino meus alunos.
+            </p>
+            <!-- [COLETAR] Foto real do Raul correndo/em prova (foto da maratona) para este bloco. -->
         </section>
 
-        <!-- FAQ -->
-        <section class="glass-card rounded-2xl p-6 sm:p-8 shadow-2xl">
-            <h2 class="text-xl font-extrabold text-white mb-4">Perguntas frequentes</h2>
-            <div class="space-y-3 text-sm text-zinc-300">
-                <details class="bg-zinc-900/60 border border-zinc-700 rounded-xl p-4">
-                    <summary class="font-bold text-white">Para quem serve a planilha?</summary>
-                    <p class="mt-2">Para corredores iniciantes, intermediários e avançados, em provas de 3 km a 42 km. O plano é montado a partir do seu nível, dos seus tempos e dos seus dias disponíveis.</p>
+        <!-- BLOCO 9 — FAQ (objeções reais da categoria) -->
+        <section class="glass-card rounded-2xl p-6 sm:p-8 shadow-xl">
+            <h2 class="text-xl sm:text-2xl font-extrabold text-white mb-5">Perguntas frequentes</h2>
+            <div class="divide-y divide-zinc-800">
+                <details class="faq py-4">
+                    <summary class="font-bold text-white text-sm sm:text-[15px]">Isso é só mais uma planilha genérica com meu nome? <span class="seta text-[#00AEEF]">▾</span></summary>
+                    <p class="text-zinc-300 text-sm mt-2.5">Não — e dá para verificar antes de comprar: faça o quiz desta página. As perguntas dele são as mesmas que alimentam a geração do ciclo. Seus ritmos, seu volume atual, seus dias disponíveis e sua distância-alvo mudam a estrutura, a progressão e os ritmos do ciclo. Dois corredores diferentes recebem ciclos diferentes.</p>
                 </details>
-                <details class="bg-zinc-900/60 border border-zinc-700 rounded-xl p-4">
-                    <summary class="font-bold text-white">O que vem no PDF?</summary>
-                    <p class="mt-2">Suas zonas de treino (Z1 a Z6), todas as semanas do ciclo com volume, treinos de qualidade, longão e polimento, gráfico de evolução do volume e orientações de treino.</p>
+                <details class="faq py-4">
+                    <summary class="font-bold text-white text-sm sm:text-[15px]">E se eu comprar e abandonar no meio, como sempre? <span class="seta text-[#00AEEF]">▾</span></summary>
+                    <p class="text-zinc-300 text-sm mt-2.5">Acontece com muita gente — geralmente porque a planilha não cabe na rotina real. Aqui o ciclo é montado <strong class="text-white">nos dias que você disse que consegue treinar</strong>, com progressão gradual em vez de saltos que desanimam. E você tem 7 dias de garantia total: se perceber que não é o seu momento, peça o reembolso.</p>
                 </details>
-                <details class="bg-zinc-900/60 border border-zinc-700 rounded-xl p-4">
-                    <summary class="font-bold text-white">Como recebo o código?</summary>
-                    <p class="mt-2">Após a confirmação do pagamento, você recebe o código de acesso por e-mail. Com ele, você abre o formulário, preenche seus dados e baixa o PDF na hora.</p>
+                <details class="faq py-4">
+                    <summary class="font-bold text-white text-sm sm:text-[15px]">E se eu sentir dor ou me machucar durante o ciclo? <span class="seta text-[#00AEEF]">▾</span></summary>
+                    <p class="text-zinc-300 text-sm mt-2.5">Planilha não trata dor — se a dor for persistente, o certo é procurar um médico ou fisioterapeuta. O que o ciclo faz é reduzir o erro mais comum por trás das dores de corredor: progressão de carga mal feita. Seu histórico entra nos dados da geração, e existe o <strong class="text-white">Zero Lesão</strong>, nosso programa de fortalecimento específico para corredores.</p>
                 </details>
-                <details class="bg-zinc-900/60 border border-zinc-700 rounded-xl p-4">
-                    <summary class="font-bold text-white">E se eu errar os dados?</summary>
-                    <p class="mt-2">Sem problema: o mesmo código vale por 30 minutos para gerar o PDF de novo, com os dados corrigidos (mesmo atleta).</p>
+                <details class="faq py-4">
+                    <summary class="font-bold text-white text-sm sm:text-[15px]">Serve para mim, que sou iniciante (ou estou voltando agora)? <span class="seta text-[#00AEEF]">▾</span></summary>
+                    <p class="text-zinc-300 text-sm mt-2.5">Serve. O sistema parte do seu volume e ritmo <strong class="text-white">atuais</strong> — inclusive se hoje você corre pouco ou está voltando. As distâncias vão de 3 a 42 km, e a progressão é calculada do seu ponto de partida, não de um padrão de atleta.</p>
                 </details>
-                <details class="bg-zinc-900/60 border border-zinc-700 rounded-xl p-4">
-                    <summary class="font-bold text-white">Preciso de relógio ou aplicativo?</summary>
-                    <p class="mt-2">Não. A planilha traz os ritmos por km de cada treino — basta um cronômetro ou o celular. Se você usa Garmin, COROS ou Strava, é só seguir os ritmos por lá.</p>
+                <details class="faq py-4">
+                    <summary class="font-bold text-white text-sm sm:text-[15px]">Preciso de relógio GPS ou academia? <span class="seta text-[#00AEEF]">▾</span></summary>
+                    <p class="text-zinc-300 text-sm mt-2.5">O ciclo é de corrida de rua, pensado para a sua rotina. Os ritmos são calculados a partir dos seus dados; qualquer relógio ou aplicativo de corrida serve para acompanhar. Nada além do seu tênis é obrigatório para começar.</p>
                 </details>
-                <details class="bg-zinc-900/60 border border-zinc-700 rounded-xl p-4">
-                    <summary class="font-bold text-white">Onde tiro dúvidas?</summary>
-                    <p class="mt-2">Pelo WhatsApp, falando direto com o Raul: <a href="https://api.whatsapp.com/send?phone=5562981045600" target="_blank" rel="noopener" class="text-[#00AEEF] font-bold underline">(62) 98104-5600</a>.</p>
+                <details class="faq py-4">
+                    <summary class="font-bold text-white text-sm sm:text-[15px]">Como recebo minha planilha depois de pagar? <span class="seta text-[#00AEEF]">▾</span></summary>
+                    <p class="text-zinc-300 text-sm mt-2.5">A compra é processada pela Hotmart. Com o pagamento aprovado, você recebe um <strong class="text-white">código por e-mail</strong>, acessa o sistema, confirma seus dados e <strong class="text-white">gera sua planilha personalizada em PDF</strong> na hora. Se errar algum dado na geração, há uma janela de correção para gerar novamente.</p>
+                </details>
+                <details class="faq py-4">
+                    <summary class="font-bold text-white text-sm sm:text-[15px]">E se eu quiser tirar uma dúvida antes de comprar? <span class="seta text-[#00AEEF]">▾</span></summary>
+                    <p class="text-zinc-300 text-sm mt-2.5">Chama no WhatsApp aqui da página. Quem responde é a nossa equipe de vendas — sem robô te empurrando para o checkout.</p>
                 </details>
             </div>
         </section>
 
-        <!-- CTA FINAL -->
-        <section class="text-center py-4">
-            <a href="https://pay.hotmart.com/K108837364X" target="_blank" rel="noopener" class="inline-block btn-cyan text-zinc-950 font-extrabold text-base px-8 py-4 rounded-xl shadow-lg">
-                QUERO MINHA PLANILHA — R$ 97
-            </a>
-            <p class="text-zinc-500 text-xs mt-2">De R$ 147 por R$ 97 · pagamento único · garantia de 7 dias</p>
+        <!-- BLOCO 10 — CTA final + WhatsApp -->
+        <section class="glass-card rounded-2xl p-6 sm:p-10 shadow-2xl text-center">
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-white mb-6">Pronto para treinar com um ciclo feito para você?</h2>
+            <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                <a href="/quiz" class="btn-cyan text-zinc-950 font-extrabold text-base px-8 py-4 rounded-xl shadow-lg">
+                    Fazer o quiz e gerar minha planilha →
+                </a>
+                <a href="https://wa.me/5562981045600?text=Oi%2C%20Raul!%20Vim%20pelo%20site%20e%20fiquei%20com%20uma%20d%C3%BAvida%20sobre%20a%20Planilha%20Personalizada." target="_blank" rel="noopener" class="py-4 px-8 rounded-xl border border-zinc-600 text-zinc-100 font-semibold hover:border-emerald-400 hover:text-emerald-300 transition">
+                    Tirar uma dúvida no WhatsApp
+                </a>
+            </div>
+            <p class="text-xs text-zinc-500 mt-5">R$ 97 único · Garantia de 7 dias · CREF 12582-G/GO</p>
         </section>
-    </main>
 
-    <footer class="mt-8 text-center text-xs text-zinc-500">
-        &copy; 2026 Raul Romão Assessoria Esportiva • Evolution Run System<br>
-        Dúvidas? WhatsApp <a href="https://api.whatsapp.com/send?phone=5562981045600" target="_blank" rel="noopener" class="text-[#00AEEF] underline">(62) 98104-5600</a>
-    </footer>
+        <footer class="text-center text-xs text-zinc-500 pb-4">
+            &copy; 2026 Raul Romão Assessoria Esportiva • Evolution Run System
+        </footer>
+    </div>
+
+    <!-- Botão flutuante de WhatsApp -->
+    <a href="https://wa.me/5562981045600?text=Oi%2C%20Raul!%20Vim%20pelo%20site%20e%20fiquei%20com%20uma%20d%C3%BAvida%20sobre%20a%20Planilha%20Personalizada." target="_blank" rel="noopener" aria-label="Falar no WhatsApp"
+       class="fixed bottom-5 right-5 z-50 w-14 h-14 rounded-full bg-[#25D366] shadow-2xl flex items-center justify-center hover:scale-105 transition">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#09090b" class="w-7 h-7"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22c5.46 0 9.9-4.45 9.9-9.91C21.95 6.45 17.5 2 12.04 2zm0 18.13a8.2 8.2 0 0 1-4.19-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.24-8.24 4.54 0 8.24 3.7 8.24 8.24 0 4.54-3.7 8.24-8.24 8.24zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.22-.08-.37-.12-.53.13-.16.24-.62.8-.76.97-.14.16-.28.18-.53.06-.25-.13-1.05-.38-1.99-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.01-.38.11-.51.11-.11.25-.28.37-.43.12-.14.16-.25.25-.41.08-.16.04-.31-.02-.43-.06-.13-.53-1.29-.74-1.74-.2-.43-.4-.37-.53-.38h-.45c-.16 0-.43.06-.68.31-.25.25-1.05 1.02-1.05 2.52 0 1.49 1.09 2.93 1.24 3.13.16.2 2.14 3.27 5.19 4.59.73.31 1.29.5 1.74.64.73.23 1.39.2 1.86.12.57-.08 1.74-.71 2.13-1.43.39-.72.39-1.34.27-1.47-.12-.13-.25-.19-.5-.31z"/></svg>
+    </a>
+
+    <script>
+        // Seletor de recorte do hero (Bloco 1): troca headline e subtítulo
+        var RECORTES = {
+            meia: {
+                titulo: 'Sua primeira meia maratona, com um ciclo montado para a sua rotina — não para a de todo mundo.',
+                sub: 'Você responde um questionário rápido, informa seus ritmos e seus dias disponíveis, e o sistema monta seu ciclo completo até os 21 km: semana a semana, treino a treino, por até ~5 meses.'
+            },
+            maratona: {
+                titulo: 'Maratona não se improvisa. Seu ciclo de 42 km, calculado dos seus números.',
+                sub: 'Um ciclo de até ~5 meses gerado a partir do seu tempo atual, do seu volume e dos dias que você realmente tem — pelo método de um treinador que já correu a maratona em 2:56:12.'
+            },
+            retorno: {
+                titulo: 'Voltar a correr sem repetir o erro que te parou.',
+                sub: 'Se você parou por dor ou por falta de progressão, o problema quase nunca é falta de esforço — é a carga subindo do jeito errado. Seu ciclo parte de onde você está hoje e sobe sem saltos.'
+            }
+        };
+
+        document.querySelectorAll('[data-recorte]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                document.querySelectorAll('[data-recorte]').forEach(function (b) { b.classList.remove('ativo'); });
+                btn.classList.add('ativo');
+                var r = RECORTES[btn.getAttribute('data-recorte')];
+                document.getElementById('hero-titulo').textContent = r.titulo;
+                document.getElementById('hero-sub').textContent = r.sub;
+            });
+        });
+    </script>
 </body>
 </html>

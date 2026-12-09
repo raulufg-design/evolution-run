@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz — Descubra seu ciclo de treino | Evolution Run</title>
+    <meta name="description" content="7 perguntas rápidas: descubra seu perfil de corredor e como ficaria a estrutura do seu ciclo personalizado de corrida.">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <!-- Meta Pixel Code -->
+    <script>
+        !function(f,b,e,v,n,t,s)
+        {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+        n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+        if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+        n.queue=[];t=b.createElement(e);t.async=!0;
+        t.src=v;s=b.getElementsByTagName(e)[0];
+        s.parentNode.insertBefore(t,s)}(window, document,'script',
+        'https://connect.facebook.net/en_US/fbevents.js');
+        fbq('init', '1836124327624056');
+        fbq('track', 'PageView');
+    </script>
+    <noscript><img height="1" width="1" style="display:none"
+        src="https://www.facebook.com/tr?id=1836124327624056&ev=PageView&noscript=1"/></noscript>
+    <!-- End Meta Pixel Code -->
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #09090b; color: #f4f4f5; }
+        .glass-card { background: rgba(24, 24, 27, 0.88); border: 1px solid rgba(63, 63, 70, 0.65); backdrop-filter: blur(12px); }
+        .btn-cyan { background: linear-gradient(135deg, #00AEEF 0%, #0077b6 100%); transition: all 0.2s ease; }
+        .btn-cyan:hover { transform: translateY(-2px); box-shadow: 0 10px 25px -5px rgba(0, 174, 239, 0.4); }
+        .opcao { transition: all 0.15s ease; }
+        .opcao:hover { border-color: #00AEEF; background: rgba(0, 174, 239, 0.08); }
+        .barra-progresso { transition: width 0.35s ease; }
+        .bloqueado { filter: blur(3px); user-select: none; pointer-events: none; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center py-8 px-4">
+
+    <!-- CABEÇALHO / MARCA -->
+    <header class="w-full max-w-2xl text-center mb-6">
+        <div class="flex justify-center mb-3">
+            <img src="/logo.png" alt="Raul Romão Assessoria Esportiva" class="h-14 object-contain" onerror="this.style.display='none'; document.getElementById('fallback-logo').style.display='block';">
+            <div id="fallback-logo" style="display:none;" class="text-xl font-extrabold tracking-wider text-[#00AEEF]">
+                RAUL ROMÃO <span class="block text-[10px] tracking-widest text-zinc-400 font-semibold">ASSESSORIA ESPORTIVA</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="w-full max-w-2xl glass-card rounded-2xl p-6 sm:p-8 shadow-2xl">
+
+        <!-- Barra de progresso -->
+        <div id="wrap-progresso" class="hidden mb-6">
+            <div class="flex justify-between text-[11px] text-zinc-400 mb-1.5">
+                <span id="progresso-texto">Pergunta 1 de 7</span>
+                <span>leva menos de 2 min</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-zinc-800 overflow-hidden">
+                <div id="barra-progresso" class="barra-progresso h-full bg-[#00AEEF]" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <!-- TELA DE ABERTURA -->
+        <section id="tela-inicial">
+            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white mb-3">
+                Descubra qual ciclo de treino combina com você
+            </h1>
+            <p class="text-zinc-400 text-sm sm:text-base mb-8">
+                7 perguntas rápidas. No final, você vê o seu perfil de corredor e como ficaria a estrutura do seu
+                ciclo — montada pelo mesmo sistema que eu uso nos meus treinos e nos dos meus alunos.
+            </p>
+            <button id="btn-comecar" class="w-full btn-cyan text-zinc-950 font-extrabold text-base py-4 rounded-xl shadow-lg cursor-pointer">
+                Começar →
+            </button>
+            <p class="text-center text-xs text-zinc-500 mt-6">
+                Raul Romão · Treinador de corrida · Maratona em 2:56:12 · CREF 12582-G/GO
+            </p>
+        </section>
+
+        <!-- TELA DE PERGUNTA (preenchida via JS) -->
+        <section id="tela-pergunta" class="hidden">
+            <h2 id="pergunta-titulo" class="text-xl sm:text-2xl font-bold text-white mb-5"></h2>
+            <div id="pergunta-opcoes" class="space-y-3"></div>
+            <button id="btn-voltar" class="hidden mt-6 text-sm text-zinc-400 hover:text-zinc-200 underline underline-offset-4 cursor-pointer">
+                ← Voltar
+            </button>
+        </section>
+
+        <!-- TELA DE RESULTADO (preenchida via JS) -->
+        <section id="tela-resultado" class="hidden"></section>
+
+    </main>
+
+    <footer class="mt-8 text-center text-xs text-zinc-500">
+        &copy; 2026 Raul Romão Assessoria Esportiva • Evolution Run System
+    </footer>
+
+    <script>
+        // ============ Constantes do funil ============
+        var CHECKOUT_HOTMART = 'https://pay.hotmart.com/K108837364X';
+        var WHATSAPP_NUMERO = '5562981045600';
+
+        function linkWhatsApp(mensagem) {
+            return 'https://wa.me/' + WHATSAPP_NUMERO + '?text=' + encodeURIComponent(mensagem);
+        }
+
+        function pixel(evento, params, custom) {
+            if (typeof fbq === 'function') {
+                if (custom) fbq('trackCustom', evento, params || {});
+                else fbq('track', evento, params || {});
+            }
+        }
+
+        // ============ As 7 perguntas (quiz-planilha.md §3) ============
+        var PERGUNTAS = [
+            { id: 'p1', titulo: 'Qual é o seu objetivo principal com a corrida hoje?', opcoes: [
+                { v: 'a', t: 'Completar minha primeira prova' },
+                { v: 'b', t: 'Baixar meu tempo numa distância que já faço' },
+                { v: 'c', t: 'Voltar a correr depois de um tempo parado(a)' },
+                { v: 'd', t: 'Correr sem dor / parar de me machucar' },
+                { v: 'e', t: 'Manter a forma e a constância, sem prova em vista' } ] },
+            { id: 'p2', titulo: 'Qual distância você quer mirar?', opcoes: [
+                { v: 'a', t: '5 km' },
+                { v: 'b', t: '10 km' },
+                { v: 'c', t: '21 km (meia maratona)' },
+                { v: 'd', t: '42 km (maratona)' },
+                { v: 'e', t: 'Ainda não sei — quero uma base primeiro' } ] },
+            { id: 'p3', titulo: 'Há quanto tempo você corre (ou já correu) com alguma regularidade?', opcoes: [
+                { v: 'a', t: 'Estou começando do zero' },
+                { v: 'b', t: 'Menos de 6 meses' },
+                { v: 'c', t: 'De 6 meses a 2 anos' },
+                { v: 'd', t: 'Mais de 2 anos' },
+                { v: 'e', t: 'Já completei a distância que escolhi antes' } ] },
+            { id: 'p4', titulo: 'Quantos dias por semana você consegue treinar de verdade?', opcoes: [
+                { v: 'a', t: '3 dias' },
+                { v: 'b', t: '4 dias' },
+                { v: 'c', t: '5 dias' },
+                { v: 'd', t: '6 dias ou mais' },
+                { v: 'e', t: 'Minha rotina muda muito de semana para semana' } ] },
+            { id: 'p5', titulo: 'Quanto você corre por semana hoje, mais ou menos?', opcoes: [
+                { v: 'a', t: 'Não estou correndo no momento' },
+                { v: 'b', t: 'Até 15 km por semana' },
+                { v: 'c', t: 'De 15 a 30 km por semana' },
+                { v: 'd', t: 'De 30 a 50 km por semana' },
+                { v: 'e', t: 'Mais de 50 km por semana' } ] },
+            { id: 'p6', titulo: 'Você sente (ou já sentiu) alguma dor que atrapalha sua corrida?', opcoes: [
+                { v: 'a', t: 'Nunca tive problema' },
+                { v: 'b', t: 'Já tive, mas passou' },
+                { v: 'c', t: 'Sinto hoje — no joelho' },
+                { v: 'd', t: 'Sinto hoje — na canela ou na panturrilha' },
+                { v: 'e', t: 'Sinto hoje — no quadril ou no pé' },
+                { v: 'f', t: 'Sinto hoje — em outro lugar / mais de um lugar' } ] },
+            { id: 'p7', titulo: 'Você tem uma prova ou um prazo em vista?', opcoes: [
+                { v: 'a', t: 'Sim, tenho prova marcada' },
+                { v: 'b', t: 'Quero estar pronto(a) em 2 a 3 meses' },
+                { v: 'c', t: 'Quero estar pronto(a) em 4 a 5 meses' },
+                { v: 'd', t: 'Sem prazo — quero evoluir no meu ritmo' } ] }
+        ];
+
+        var DISTANCIAS = { a: '5 km', b: '10 km', c: '21 km', d: '42 km', e: 'a definir' };
+        var FREQUENCIAS = { a: '3', b: '4', c: '5', d: '6 ou mais' };
+
+        // ============ Roteamento (quiz-planilha.md §4 — primeira regra que casar) ============
+        function definirArquetipo(r) {
+            if (['c', 'd', 'e', 'f'].indexOf(r.p6) >= 0) return 'E';            // 1. dor atual
+            if (r.p1 === 'd') return 'E';                                        // 2. objetivo sem dor (prevenção)
+            if (r.p2 === 'd' || (r.p2 === 'c' && r.p1 === 'b')) return 'D';      // 3. performance / longa
+            if (r.p2 === 'c') return 'C';                                        // 4. primeira meia
+            if (r.p1 === 'c' || (r.p5 === 'a' && ['c', 'd', 'e'].indexOf(r.p3) >= 0)) return 'B'; // 5. retorno
+            if (r.p3 === 'a' || r.p3 === 'b' ||
+                ((r.p2 === 'a' || r.p2 === 'b') && r.p1 === 'a')) return 'A';    // 6. estreante
+            return 'F';                                                          // 7. base e constância
+        }
+
+        // Ajustes finos (§4): frases extras conforme rotina, prazo e histórico de dor
+        function frasesExtras(r, arquetipo) {
+            var frases = [];
+            if (r.p4 === 'a') frases.push('E cabe na sua rotina: a estrutura acima foi pensada para <strong>3 dias por semana</strong>.');
+            if (r.p4 === 'e') frases.push('Como sua rotina muda de semana para semana, a estrutura prioriza os <strong>treinos-chave</strong>: se uma semana apertar, você sabe exatamente quais treinos manter.');
+            if (r.p7 === 'a') frases.push('Como você já tem prova marcada, o ciclo é montado <strong>de trás para frente</strong>: da data da prova até hoje.');
+            if (r.p6 === 'b' && arquetipo !== 'E') frases.push('Seu <strong>histórico de dor entra no cálculo</strong> da progressão — a carga sobe respeitando o que você já viveu.');
+            return frases;
+        }
+
+        // ============ Telas de resultado (quiz-planilha.md §5) ============
+        function blocoBloqueado(texto) {
+            return '<div class="relative rounded-xl border border-zinc-700 bg-zinc-900/70 p-4 mt-5 overflow-hidden">' +
+                '<div class="bloqueado text-sm text-zinc-300 space-y-1.5" aria-hidden="true">' +
+                '<p>Ritmo leve: ••:•• /km &nbsp;·&nbsp; Ritmo de prova: ••:•• /km</p>' +
+                '<p>Semana 1: •• km &nbsp;·&nbsp; Semana 8: •• km &nbsp;·&nbsp; Pico: •• km</p>' +
+                '<p>Longo máximo: •• km &nbsp;·&nbsp; Treinos distribuídos nos seus dias</p></div>' +
+                '<div class="absolute inset-0 flex items-center justify-center">' +
+                '<span class="bg-zinc-950/85 border border-[#00AEEF]/40 text-[#00AEEF] text-xs font-bold px-3 py-1.5 rounded-full">🔒 DESBLOQUEADO NA GERAÇÃO DA PLANILHA</span></div></div>' +
+                '<p class="text-sm text-zinc-300 mt-4"><strong class="text-white">O que falta calcular:</strong> ' + texto + '</p>';
+        }
+
+        function ctasPadrao(arquetipo) {
+            var wa = linkWhatsApp('Oi, Raul! Fiz o quiz no site e fiquei com uma dúvida sobre a Planilha Personalizada.');
+            return '<div class="mt-7 space-y-3">' +
+                '<a href="' + CHECKOUT_HOTMART + '" data-cta="checkout" data-arquetipo="' + arquetipo + '" class="block w-full text-center btn-cyan text-zinc-950 font-extrabold text-base py-4 rounded-xl shadow-lg">Gerar minha planilha personalizada — R$ 97 →</a>' +
+                '<a href="' + wa + '" target="_blank" rel="noopener" data-cta="whatsapp" data-arquetipo="' + arquetipo + '" class="block w-full text-center py-3.5 rounded-xl border border-zinc-600 text-zinc-200 font-semibold hover:border-emerald-400 hover:text-emerald-300 transition">Prefiro tirar uma dúvida no WhatsApp antes</a>' +
+                '<button data-cta="perfil-whatsapp" data-arquetipo="' + arquetipo + '" class="block w-full text-center text-sm text-zinc-400 underline underline-offset-4 hover:text-zinc-200 cursor-pointer">Quer que eu te mande esse perfil completo no WhatsApp?</button>' +
+                '</div>';
+        }
+
+        function listaItens(itens) {
+            return '<ul class="space-y-2.5 mt-5">' + itens.map(function (i) {
+                return '<li class="flex gap-2.5 text-sm sm:text-[15px] text-zinc-300"><span class="text-[#00AEEF] font-bold">▸</span><span>' + i + '</span></li>';
+            }).join('') + '</ul>';
+        }
+
+        function extrasHtml(r, arquetipo) {
+            var f = frasesExtras(r, arquetipo);
+            if (!f.length) return '';
+            return '<div class="mt-5 space-y-2">' + f.map(function (x) {
+                return '<p class="text-sm text-zinc-300 bg-[#00AEEF]/5 border border-[#00AEEF]/25 rounded-xl px-4 py-3">' + x + '</p>';
+            }).join('') + '</div>';
+        }
+
+        function montarResultado(r) {
+            var arquetipo = definirArquetipo(r);
+            var dist = DISTANCIAS[r.p2];
+            var freq = FREQUENCIAS[r.p4] || 'nos dias que você tem';
+            var html = '';
+
+            if (arquetipo === 'A') {
+                var distA = (r.p2 === 'a' || r.p2 === 'b') ? dist : '5 km / 10 km, definida a partir do seu momento';
+                html = '<p class="text-xs font-bold tracking-wider uppercase text-[#00AEEF] mb-2">Seu perfil</p>' +
+                    '<h2 class="text-2xl sm:text-3xl font-extrabold text-white mb-3">Estreante em construção</h2>' +
+                    '<p class="text-zinc-300 text-sm sm:text-base">Pelas suas respostas, o que você precisa não é de mais intensidade — é de uma progressão que seu corpo acompanhe. É assim que o seu ciclo ficaria:</p>' +
+                    listaItens([
+                        '<strong class="text-white">Distância de partida:</strong> ' + distA,
+                        '<strong class="text-white">Frequência:</strong> ' + freq + 'x por semana, nos dias que você tem',
+                        '<strong class="text-white">Estrutura:</strong> treinos leves de base + 1 treino de ritmo por semana, com o volume subindo aos poucos — sem saltos',
+                        '<strong class="text-white">Duração do ciclo:</strong> até ~5 meses de treino planejado, semana a semana'
+                    ]) + extrasHtml(r, 'A') +
+                    blocoBloqueado('seus ritmos de treino (a partir do seu ritmo atual), a progressão exata de volume semana a semana e a distribuição dos treinos nos seus dias livres. É isso que o sistema monta quando você gera a sua planilha.') +
+                    ctasPadrao('A');
+            }
+
+            if (arquetipo === 'B') {
+                html = '<p class="text-xs font-bold tracking-wider uppercase text-[#00AEEF] mb-2">Seu perfil</p>' +
+                    '<h2 class="text-2xl sm:text-3xl font-extrabold text-white mb-3">Retorno ao jogo</h2>' +
+                    '<p class="text-zinc-300 text-sm sm:text-base">Você já correu antes — seu corpo lembra, mas a volta precisa de rampa, não de atalho. Voltar no ritmo antigo é o erro clássico de quem se machuca no retorno. Seu ciclo ficaria assim:</p>' +
+                    listaItens([
+                        '<strong class="text-white">Distância-alvo:</strong> ' + (r.p2 === 'e' ? 'definida a partir do seu momento atual' : dist),
+                        '<strong class="text-white">Frequência:</strong> ' + freq + 'x por semana',
+                        '<strong class="text-white">Estrutura:</strong> primeiras semanas de readaptação com volume reduzido, subindo conforme sua resposta — o sistema parte de onde você está <strong class="text-white">hoje</strong>, não de onde você parou',
+                        '<strong class="text-white">Duração do ciclo:</strong> até ~5 meses, com a fase de retorno embutida no começo'
+                    ]) + extrasHtml(r, 'B') +
+                    blocoBloqueado('seus ritmos atuais (não os de antes), o tamanho de cada degrau da progressão e os treinos de cada semana.') +
+                    ctasPadrao('B');
+            }
+
+            if (arquetipo === 'C') {
+                html = '<p class="text-xs font-bold tracking-wider uppercase text-[#00AEEF] mb-2">Seu perfil</p>' +
+                    '<h2 class="text-2xl sm:text-3xl font-extrabold text-white mb-3">Rumo à primeira meia</h2>' +
+                    '<p class="text-zinc-300 text-sm sm:text-base">A meia maratona é a distância que mais pune quem improvisa: 21 km não perdoam semana bagunçada. Seu ciclo ficaria assim:</p>' +
+                    listaItens([
+                        '<strong class="text-white">Distância-alvo:</strong> 21 km',
+                        '<strong class="text-white">Frequência:</strong> ' + freq + 'x por semana, com 1 treino longo semanal como peça central',
+                        '<strong class="text-white">Estrutura:</strong> base → construção → semanas específicas de ritmo de meia → redução antes da prova',
+                        '<strong class="text-white">Duração do ciclo:</strong> até ~5 meses' + (r.p7 === 'a' ? ', terminando na data da sua prova — ela entra como ponto de chegada do ciclo' : '')
+                    ]) + extrasHtml(r, 'C') +
+                    blocoBloqueado('seu ritmo-alvo de meia (a partir do seu desempenho atual), quanto o longo cresce por semana e como os treinos de ritmo se encaixam nos seus dias.') +
+                    ctasPadrao('C');
+            }
+
+            if (arquetipo === 'D') {
+                html = '<p class="text-xs font-bold tracking-wider uppercase text-[#00AEEF] mb-2">Seu perfil</p>' +
+                    '<h2 class="text-2xl sm:text-3xl font-extrabold text-white mb-3">Performance</h2>' +
+                    '<p class="text-zinc-300 text-sm sm:text-base">Quem já corre e quer baixar tempo (ou encarar os 42 km) não precisa de mais volume aleatório — precisa de distribuição certa entre treino leve, ritmo e longo. Seu ciclo ficaria assim:</p>' +
+                    listaItens([
+                        '<strong class="text-white">Distância-alvo:</strong> ' + (r.p2 === 'd' ? '42 km' : '21 km, com foco em baixar seu tempo'),
+                        '<strong class="text-white">Frequência:</strong> ' + freq + 'x por semana',
+                        '<strong class="text-white">Estrutura:</strong> semanas de base, blocos de ritmo específico da distância e fase de polimento antes da prova',
+                        '<strong class="text-white">Duração do ciclo:</strong> até ~5 meses'
+                    ]) +
+                    '<p class="text-sm sm:text-[15px] text-zinc-300 mt-5">Quem monta esse sistema é um treinador que já correu a maratona em <strong class="text-white">2:56:12</strong> — os ritmos não saem de uma tabela genérica, saem dos seus números.</p>' +
+                    extrasHtml(r, 'D') +
+                    blocoBloqueado('suas zonas de ritmo a partir do seu tempo atual, a carga de cada bloco e a progressão até a prova.') +
+                    ctasPadrao('D');
+            }
+
+            if (arquetipo === 'E') {
+                var prevencao = (r.p6 !== 'c' && r.p6 !== 'd' && r.p6 !== 'e' && r.p6 !== 'f');
+                // ATIVAÇÃO ZERO LESÃO: enquanto o produto não estiver no ar na Hotmart,
+                // o CTA principal leva à conversa no WhatsApp. Quando o produto existir,
+                // trocar o href de #cta-zero-lesao pela página/checkout oficial do produto.
+                var waZL = linkWhatsApp('Oi, Raul! Fiz o quiz no site e quero conhecer o Zero Lesão.');
+                var waDuvida = linkWhatsApp('Oi, Raul! Fiz o quiz no site e fiquei com uma dúvida antes de decidir.');
+                html = '<p class="text-xs font-bold tracking-wider uppercase text-[#00AEEF] mb-2">Seu perfil</p>' +
+                    '<h2 class="text-2xl sm:text-3xl font-extrabold text-white mb-3">Primeiro, correr sem dor</h2>' +
+                    '<p class="text-zinc-300 text-sm sm:text-base">Vou ser direto com você: <strong class="text-white">planilha de corrida não trata dor.</strong> ' +
+                    (prevencao ? 'Mesmo sem dor hoje, o seu objetivo passa por não se machucar — e isso se constrói, não se improvisa. ' : 'Se a dor é atual e persistente, o primeiro passo é avaliação de um médico ou fisioterapeuta — nenhum produto digital substitui isso. ') +
+                    'Dito isso, treinar com dor quase sempre tem relação com <strong class="text-white">como</strong> a carga sobe e com falta de fortalecimento específico. É para isso que existem dois caminhos aqui:</p>' +
+                    listaItens([
+                        '<strong class="text-white">Zero Lesão (recomendado para você):</strong> programa de fortalecimento de 12 semanas feito para corredores — joelho, canela, panturrilha, quadril e pé — para você construir a base que sustenta a corrida. <strong class="text-white">R$ 97.</strong>',
+                        '<strong class="text-white">Planilha Personalizada com progressão conservadora:</strong> se você for montar seu ciclo de corrida, o sistema parte do seu volume atual (baixo) e sobe sem saltos — e seu histórico de dor entra nos dados que geram o ciclo.'
+                    ]) + extrasHtml(r, 'E') +
+                    '<div class="mt-7 space-y-3">' +
+                    '<a id="cta-zero-lesao" href="' + waZL + '" target="_blank" rel="noopener" data-cta="zero-lesao" data-arquetipo="E" class="block w-full text-center btn-cyan text-zinc-950 font-extrabold text-base py-4 rounded-xl shadow-lg">Conhecer o Zero Lesão — R$ 97 →</a>' +
+                    '<a href="' + waDuvida + '" target="_blank" rel="noopener" data-cta="whatsapp" data-arquetipo="E" class="block w-full text-center py-3.5 rounded-xl border border-zinc-600 text-zinc-200 font-semibold hover:border-emerald-400 hover:text-emerald-300 transition">Falar comigo no WhatsApp antes de decidir</a>' +
+                    '<a href="' + CHECKOUT_HOTMART + '" data-cta="checkout" data-arquetipo="E" class="block w-full text-center text-sm text-zinc-400 underline underline-offset-4 hover:text-zinc-200 pt-1">Mesmo assim, quero ver a Planilha Personalizada</a>' +
+                    '</div>';
+            }
+
+            if (arquetipo === 'F') {
+                html = '<p class="text-xs font-bold tracking-wider uppercase text-[#00AEEF] mb-2">Seu perfil</p>' +
+                    '<h2 class="text-2xl sm:text-3xl font-extrabold text-white mb-3">Base e constância</h2>' +
+                    '<p class="text-zinc-300 text-sm sm:text-base">Sem prova em vista, o que faz diferença é um ciclo com começo, meio e progressão — não treinos soltos que se repetem. Seu ciclo ficaria assim:</p>' +
+                    listaItens([
+                        '<strong class="text-white">Frequência:</strong> ' + freq + 'x por semana',
+                        '<strong class="text-white">Estrutura:</strong> blocos de base com progressão gradual e semanas de descarga, para você evoluir sem depender de motivação',
+                        '<strong class="text-white">Duração do ciclo:</strong> até ~5 meses de treino organizado',
+                        '<strong class="text-white">Distância de referência:</strong> ' + (r.p2 === 'e' ? 'a estrutura serve de base para qualquer distância de 3 a 42 km quando você decidir' : dist)
+                    ]) + extrasHtml(r, 'F') +
+                    blocoBloqueado('seus ritmos, a progressão de volume e a montagem semana a semana nos seus dias livres.') +
+                    ctasPadrao('F');
+            }
+
+            return { arquetipo: arquetipo, html: html };
+        }
+
+        // ============ Fluxo do quiz ============
+        var respostas = {};
+        var indiceAtual = 0;
+
+        var telaInicial = document.getElementById('tela-inicial');
+        var telaPergunta = document.getElementById('tela-pergunta');
+        var telaResultado = document.getElementById('tela-resultado');
+        var wrapProgresso = document.getElementById('wrap-progresso');
+        var barra = document.getElementById('barra-progresso');
+        var progressoTexto = document.getElementById('progresso-texto');
+        var perguntaTitulo = document.getElementById('pergunta-titulo');
+        var perguntaOpcoes = document.getElementById('pergunta-opcoes');
+        var btnVoltar = document.getElementById('btn-voltar');
+
+        function mostrarPergunta(i) {
+            indiceAtual = i;
+            var p = PERGUNTAS[i];
+            telaInicial.classList.add('hidden');
+            telaResultado.classList.add('hidden');
+            telaPergunta.classList.remove('hidden');
+            wrapProgresso.classList.remove('hidden');
+            barra.style.width = Math.round((i / PERGUNTAS.length) * 100) + '%';
+            progressoTexto.textContent = 'Pergunta ' + (i + 1) + ' de ' + PERGUNTAS.length;
+            perguntaTitulo.textContent = p.titulo;
+            perguntaOpcoes.innerHTML = '';
+            p.opcoes.forEach(function (op) {
+                var b = document.createElement('button');
+                b.className = 'opcao block w-full text-left px-4 py-3.5 rounded-xl border border-zinc-700 bg-zinc-900/80 text-zinc-100 font-medium cursor-pointer';
+                b.textContent = op.t;
+                b.addEventListener('click', function () { responder(p.id, op.v); });
+                perguntaOpcoes.appendChild(b);
+            });
+            btnVoltar.classList.toggle('hidden', i === 0);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function responder(id, valor) {
+            respostas[id] = valor;
+            if (indiceAtual < PERGUNTAS.length - 1) {
+                mostrarPergunta(indiceAtual + 1);
+            } else {
+                mostrarResultado();
+            }
+        }
+
+        function mostrarResultado() {
+            var res = montarResultado(respostas);
+            telaPergunta.classList.add('hidden');
+            telaInicial.classList.add('hidden');
+            telaResultado.classList.remove('hidden');
+            barra.style.width = '100%';
+            progressoTexto.textContent = 'Seu perfil está pronto';
+            telaResultado.innerHTML = res.html;
+            pixel('Lead', { content_name: 'Quiz Planilha — Arquétipo ' + res.arquetipo, content_category: res.arquetipo });
+            ligarCtas(res);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function ligarCtas(res) {
+            telaResultado.querySelectorAll('[data-cta]').forEach(function (el) {
+                el.addEventListener('click', function () {
+                    var tipo = el.getAttribute('data-cta');
+                    var arq = el.getAttribute('data-arquetipo');
+                    if (tipo === 'checkout') {
+                        pixel('InitiateCheckout', { value: 97.00, currency: 'BRL', content_name: 'Planilha Personalizada Evolution Run', content_category: arq });
+                    } else if (tipo === 'whatsapp' || tipo === 'zero-lesao') {
+                        pixel('QuizWhatsAppClick', { arquetipo: arq, tipo: tipo }, true);
+                    } else if (tipo === 'perfil-whatsapp') {
+                        var msg = 'Oi, Raul! Fiz o quiz no site e meu perfil foi o arquétipo ' + arq + '. Quero receber o perfil completo.';
+                        window.open(linkWhatsApp(msg), '_blank');
+                    }
+                });
+            });
+        }
+
+        document.getElementById('btn-comecar').addEventListener('click', function () {
+            pixel('QuizStart', {}, true);
+            mostrarPergunta(0);
+        });
+
+        btnVoltar.addEventListener('click', function () {
+            if (indiceAtual > 0) mostrarPergunta(indiceAtual - 1);
+        });
+    </script>
+</body>
+</html>

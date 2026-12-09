@@ -196,7 +196,16 @@ def carregar_logo():
 
 @app.get("/venda")
 def pagina_venda():
+    # Página de vendas reformulada (Fase 0): promessa estreita, mecanismo
+    # de personalização e CTA principal para o quiz — não mais checkout frio.
     return FileResponse("venda.html")
+
+
+@app.get("/quiz")
+def pagina_quiz():
+    # Quiz pré-checkout: 7 perguntas, 6 arquétipos, resultado parcial
+    # (perfil + estrutura) que só se completa no checkout da Hotmart.
+    return FileResponse("quiz.html")
 
 
 def _garantir_amostra_pdf():
