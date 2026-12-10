@@ -53,7 +53,7 @@ def test_quiz_conteudo_essencial(client):
     # Eventos de Pixel: Lead na conclusão e InitiateCheckout no CTA de compra
     assert "'Lead'" in html
     assert "'InitiateCheckout'" in html
-    assert "1931654284882512" in html  # dataset Evolution Run
+    assert "1915602596523769" in html  # dataset Evolution Run
 
 
 def test_venda_responde_200(client):
