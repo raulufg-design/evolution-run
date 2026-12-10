@@ -117,7 +117,7 @@ def test_enviar_codigo_monta_email_com_ebook(smtp_falso, email_env):
     assert "EVO-TEST-EMAIL-1" in texto
     assert "https://evolution-run.onrender.com/" in texto
     assert "30 minutos" in texto
-    assert "7 dias" in texto
+    assert "15 dias" in texto
     assert "https://wa.me/5562981045600" in texto
     assert "https://exemplo.com/guia-do-corredor.pdf" in texto
     assert "EVO-TEST-EMAIL-1" in _corpo(mensagem, "html")

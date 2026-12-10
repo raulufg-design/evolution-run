@@ -192,7 +192,7 @@ envia o código ao comprador por Gmail SMTP (TLS 587, `main.py:
 enviar_codigo_por_email`). O e-mail traz o código em destaque, o link
 do gerador (`https://evolution-run.onrender.com/`), as instruções
 (código de uso único, janela de 30 min para corrigir erro de
-digitação, garantia de 7 dias, suporte no WhatsApp) e, quando
+digitação, garantia de 15 dias, suporte no WhatsApp) e, quando
 `EBOOK_URL` está definida, o link do e-book "Guia do Corredor". Se o
 envio falhar (ou não houver configuração/e-mail do comprador), a venda
 fica marcada como envio pendente (`email_enviado = 0`) e o webhook

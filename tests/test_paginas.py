@@ -76,7 +76,7 @@ def test_venda_blocos_da_nova_embalagem(client):
     assert "O que muda o seu ciclo" in html
     # Bloco 5/7 — oferta e garantia
     assert "Guia do Corredor" in html
-    assert "Garantia incondicional de 7 dias" in html
+    assert "Garantia incondicional de 15 dias" in html
     # Bloco 9 — FAQ
     assert "Perguntas frequentes" in html
 

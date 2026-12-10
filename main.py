@@ -1009,7 +1009,7 @@ def _corpo_email_texto(nome, codigo, ebook_url):
         "30 minutos após a primeira geração para gerar o PDF de novo com",
         "o mesmo código e o mesmo nome, sem gastar outro código.",
         "",
-        "Sua compra tem garantia incondicional de 7 dias.",
+        "Sua compra tem garantia incondicional de 15 dias.",
     ]
     if ebook_url:
         linhas += [
@@ -1051,7 +1051,7 @@ Aqui está o seu código de acesso único:</p>
 <p><strong>Atenção:</strong> o código é de uso único. Se errar algum dado, você tem
 <strong>30 minutos</strong> após a primeira geração para gerar o PDF de novo com
 o mesmo código e o mesmo nome, sem gastar outro código.</p>
-<p>Sua compra tem garantia incondicional de 7 dias.</p>
+<p>Sua compra tem garantia incondicional de 15 dias.</p>
 {ebook}
 <p>Dúvidas? Fale com a gente no WhatsApp:
 <a href="https://wa.me/{_WHATSAPP_SUPORTE}">+55 62 98104-5600</a></p>
