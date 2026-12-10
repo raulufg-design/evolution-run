@@ -341,6 +341,38 @@ def test_cabecalhos_tambem_no_429(cliente):
     assert r.headers["x-frame-options"] == "DENY"
 
 
+# --- B4b: regressão CSP × Meta Pixel (bloqueio descoberto em 09/12/2026) -----------
+#
+# Sem os domínios da Meta no CSP, o navegador bloqueia o fbevents.js e os
+# beacons do pixel e a medição morre em silêncio — foi o que zerou os
+# eventos de todos os pixels. Estes testes fixam a liberação por diretiva.
+
+
+def _diretivas_csp(cliente, rota="/health"):
+    politica = cliente.get(rota).headers["content-security-policy"]
+    diretivas = {}
+    for parte in politica.split(";"):
+        tokens = parte.split()
+        if tokens:
+            diretivas[tokens[0]] = tokens[1:]
+    return diretivas
+
+
+def test_csp_libera_script_do_meta_pixel(cliente):
+    diretivas = _diretivas_csp(cliente)
+    assert "https://connect.facebook.net" in diretivas["script-src"]
+
+
+def test_csp_libera_imagem_do_meta_pixel(cliente):
+    diretivas = _diretivas_csp(cliente)
+    assert "https://www.facebook.com" in diretivas["img-src"]
+
+
+def test_csp_libera_conexao_do_meta_pixel(cliente):
+    diretivas = _diretivas_csp(cliente)
+    assert "https://www.facebook.com" in diretivas["connect-src"]
+
+
 # --- M6a: falha sem DATABASE_URL ---------------------------------------------------
 
 def test_lifespan_falha_sem_database_url_nem_permitir_sqlite(monkeypatch):
