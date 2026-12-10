@@ -151,10 +151,12 @@ async def _limite_taxa(request: Request, call_next):
 # X-Frame-Options DENY precisará ser revisto.
 _CSP = (
     "default-src 'self'; "
-    "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com; "
+    "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://connect.facebook.net; "
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
     "font-src 'self' https://fonts.gstatic.com; "
-    "img-src 'self' data:; object-src 'none'; base-uri 'self'; "
+    "img-src 'self' data: https://www.facebook.com; "
+    "connect-src 'self' https://www.facebook.com; "
+    "object-src 'none'; base-uri 'self'; "
     "frame-ancestors 'none'"
 )
 
