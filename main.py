@@ -29,6 +29,7 @@ from codigos_store import (
     marcar_email_pendente,
 )
 from gerar_codigos import gerar_lote_deterministico
+import fundacao_store
 
 
 @asynccontextmanager
@@ -84,6 +85,8 @@ _LIMITES_TAXA = {
     # Amostra do quiz embutido: mesmo teto do gerador — é geração real
     # do motor, só que de 1 semana e sem código (ver /amostra).
     "/amostra": (10, 60),
+    "/eventos": (60, 60),
+    "/leads": (10, 60),
 }
 _LIMITE_WEBHOOK = (20, 60)  # prefixo /webhook/
 _REGISTROS_TAXA = {}
@@ -192,6 +195,141 @@ def codigos_disponiveis_admin(request: Request, token: str = ""):
     if not _token_confere(recebido, os.environ.get("ADMIN_TOKEN", "")):
         raise HTTPException(status_code=401, detail="Token inválido.")
     return {"status": "ok", "codigos_disponiveis": contar_disponiveis()}
+
+
+
+# ==========================================
+# FASE 0 — FUNDAÇÃO SILENCIOSA (roadmap além da planilha)
+# ==========================================
+# Memória e ouvido: plano gerado salvo, lead opcional com
+# consentimento, eventos do funil ligados por funil_id e desfechos
+# dos webhooks. Nada aqui bloqueia entrega: toda escrita em caminho
+# de aluno/comprador é envolvida em try/except (ver _fundacao_segura).
+
+import uuid as _uuid
+
+_CONSENTIMENTO_TEXTO = (
+    "Autorizo Raul Romão Assessoria Esportiva a usar meu nome, e-mail "
+    "e/ou WhatsApp para falar comigo sobre minha amostra e a Planilha "
+    "Personalizada. Posso pedir a exclusão dos meus dados a qualquer "
+    "momento pelo WhatsApp de suporte."
+)
+
+_EVENTOS_FUNIL = {
+    "quiz_iniciado", "quiz_concluido", "amostra_gerada",
+    "lead_capturado", "checkout_clicado", "whatsapp_clicado",
+    "planilha_gerada",
+}
+
+
+def _funil_id_valido(valor):
+    """Aceita UUID ou token curto seguro; qualquer outra coisa vira novo id."""
+    valor = (valor or "").strip()
+    if re.fullmatch(r"[A-Za-z0-9_-]{8,64}", valor):
+        return valor
+    return str(_uuid.uuid4())
+
+
+def _utms_limpos(utms):
+    """Só chaves utm_* conhecidas, valores curtos — nada de lixo no banco."""
+    if not isinstance(utms, dict):
+        return {}
+    permitidas = {"utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"}
+    return {
+        k: str(v)[:120]
+        for k, v in utms.items()
+        if k in permitidas and v not in (None, "")
+    }
+
+
+def _fundacao_segura(descricao, funcao, *args, **kwargs):
+    """Executa uma escrita da Fase 0 sem nunca bloquear a entrega."""
+    try:
+        return funcao(*args, **kwargs)
+    except Exception as exc:
+        print(f"AVISO Fase 0 ({descricao}): {type(exc).__name__}")
+        return None
+
+
+class EventoFunil(BaseModel):
+    funil_id: str = Field(default="", max_length=64)
+    evento: str = Field(max_length=40)
+    origem: str = Field(default="", max_length=40)
+    dados: dict = Field(default_factory=dict)
+    utms: dict = Field(default_factory=dict)
+
+
+@app.post("/eventos")
+def registrar_evento_funil(evento: EventoFunil):
+    """Evento do funil (quiz, amostra, checkout) ligado pelo funil_id."""
+    if evento.evento not in _EVENTOS_FUNIL:
+        raise HTTPException(status_code=422, detail="Evento desconhecido.")
+    funil_id = _funil_id_valido(evento.funil_id)
+    dados = {
+        k: str(v)[:120]
+        for k, v in (evento.dados or {}).items()
+        if isinstance(k, str) and len(k) <= 40
+    }
+    _fundacao_segura(
+        "evento", fundacao_store.registrar_evento,
+        funil_id, evento.evento, evento.origem, dados, _utms_limpos(evento.utms),
+    )
+    return {"status": "ok", "funil_id": funil_id}
+
+
+class LeadQuiz(BaseModel):
+    funil_id: str = Field(default="", max_length=64)
+    nome: str = Field(default="", max_length=80)
+    email: str = Field(default="", max_length=120)
+    whatsapp: str = Field(default="", max_length=30)
+    origem: str = Field(default="", max_length=40)
+    respostas: dict = Field(default_factory=dict)
+    utms: dict = Field(default_factory=dict)
+    consentimento: bool = False
+
+    @model_validator(mode="after")
+    def _contato_e_consentimento(self):
+        if not self.consentimento:
+            raise ValueError(
+                "Para salvar seu contato, confirme a autorização de uso."
+            )
+        email = (self.email or "").strip()
+        whats = re.sub(r"\D", "", self.whatsapp or "")
+        if email and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+            raise ValueError("E-mail inválido.")
+        if whats and not 10 <= len(whats) <= 13:
+            raise ValueError("WhatsApp inválido. Use DDD + número.")
+        if not email and not whats:
+            raise ValueError("Informe e-mail ou WhatsApp.")
+        return self
+
+
+@app.post("/leads")
+def capturar_lead(lead: LeadQuiz):
+    """Contato opcional do quiz/amostra, só com consentimento (LGPD)."""
+    funil_id = _funil_id_valido(lead.funil_id)
+    respostas = {
+        k: str(v)[:80]
+        for k, v in (lead.respostas or {}).items()
+        if isinstance(k, str) and len(k) <= 40
+    }
+    try:
+        lead_id = fundacao_store.salvar_lead(
+            lead.nome, lead.email, lead.whatsapp, lead.origem,
+            respostas, _utms_limpos(lead.utms), True,
+            _CONSENTIMENTO_TEXTO, funil_id,
+        )
+    except Exception as exc:
+        print(f"ERRO ao salvar lead: {type(exc).__name__}")
+        raise HTTPException(
+            status_code=503,
+            detail="Não consegui salvar agora. Tente de novo em instantes.",
+        )
+    _fundacao_segura(
+        "evento lead", fundacao_store.registrar_evento,
+        funil_id, "lead_capturado", lead.origem, {}, _utms_limpos(lead.utms),
+    )
+    return {"status": "ok", "funil_id": funil_id, "lead_id": lead_id}
 
 
 @app.get("/")
@@ -390,6 +528,7 @@ class FichaAluno(BaseModel):
     dias_treino: list[str]
     dia_longo: str
     dor_atual: bool = False  # dor hoje: progressão conservadora no motor
+    funil_id: str = Field(default="", max_length=64)  # Fase 0: liga quiz/amostra/checkout/plano
 
     @field_validator("codigo_acesso")
     @classmethod
@@ -1368,21 +1507,47 @@ def _extrair_comprador_hotmart(payload):
     return email, nome
 
 
+
+def _registrar_desfecho_seguro(provedor, transacao, evento, status="",
+                               email="", nome="", produto="", dados=None):
+    """Fase 0: desfecho do webhook (compra/reembolso/cancelamento).
+
+    Nunca bloqueia o webhook: falha de salvamento vira aviso no log.
+    Só metadados mínimos entram em `dados` — nunca o payload inteiro,
+    nunca código de acesso.
+    """
+    _fundacao_segura(
+        "desfecho", fundacao_store.registrar_desfecho,
+        provedor, str(transacao or ""), str(evento or ""), str(status or ""),
+        email or "", nome or "", produto or "", dados or {},
+    )
+
+
 @app.post("/webhook/hotmart")
 async def webhook_hotmart(request: Request, hottok: str = ""):
     # A Hotmart envia o hottok como parâmetro de query na URL do webhook.
     if not _token_confere(hottok, os.environ.get("HOTMART_HOTTOK", "")):
         raise HTTPException(status_code=401, detail="Token inválido.")
     payload = await _payload_json(request)
-    if not _eh_compra_aprovada_hotmart(payload):
-        # Eventos que não são compra aprovada: 200 sem reservar nada.
-        return {"status": "ignored"}
     data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
     purchase = data.get("purchase") if isinstance(data.get("purchase"), dict) else {}
     email, nome = _extrair_comprador_hotmart(payload)
     transacao = purchase.get("transaction") or data.get("transaction") or payload.get("transaction") or ""
     product = data.get("product") if isinstance(data.get("product"), dict) else {}
     produto = product.get("name") or purchase.get("product_name") or ""
+    evento_hotmart = str(payload.get("event") or data.get("event") or "").strip()
+    # Fase 0: todo desfecho autenticado fica registrado (compra,
+    # reembolso, cancelamento, chargeback), mesmo os ignorados.
+    _registrar_desfecho_seguro(
+        "hotmart", transacao,
+        evento_hotmart or ("PURCHASE_APPROVED" if _eh_compra_aprovada_hotmart(payload) else "EVENTO_SEM_NOME"),
+        purchase.get("status") or data.get("status") or "",
+        email, nome, produto,
+        {"utms": _utms_limpos(purchase.get("tracking") if isinstance(purchase.get("tracking"), dict) else {})},
+    )
+    if not _eh_compra_aprovada_hotmart(payload):
+        # Eventos que não são compra aprovada: 200 sem reservar nada.
+        return {"status": "ignored"}
     if not str(transacao).strip():
         # M2 — sem ID de transação não há como detectar reentrega: cada
         # reentrega reservaria um código novo. Ignora sem reservar.
@@ -1414,21 +1579,23 @@ async def webhook_asaas(request: Request, token: str = ""):
         raise HTTPException(status_code=401, detail="Token inválido.")
     payload = await _payload_json(request)
     evento = payload.get("event") or ""
-    if evento not in ("PAYMENT_RECEIVED", "PAYMENT_CONFIRMED"):
-        # Eventos que não são pagamento confirmado: 200 sem reservar nada.
-        return {"status": "ignored"}
     payment = payload.get("payment") if isinstance(payload.get("payment"), dict) else {}
     transacao = payment.get("id") or payload.get("id") or ""
     email = payment.get("email") or payload.get("email") or ""
     referencia = payment.get("externalReference") or ""
     if not email and "@" in str(referencia):
-        # O e-mail do comprador pode vir embutido no externalReference.
         email = str(referencia)
-    # O payload do Asaas traz o ID do cliente, não o nome: ele fica
-    # registrado no campo nome até que o nome venha via externalReference
-    # ou consulta à API (ver README).
     nome = payment.get("customer") or ""
     produto = payment.get("description") or ""
+    # Fase 0: desfecho registrado para todo evento autenticado
+    # (confirmado, estornado, vencido, cancelado...).
+    _registrar_desfecho_seguro(
+        "asaas", transacao, evento or "EVENTO_SEM_NOME",
+        payment.get("status") or "", email, nome, produto, {},
+    )
+    if evento not in ("PAYMENT_RECEIVED", "PAYMENT_CONFIRMED"):
+        # Eventos que não são pagamento confirmado: 200 sem reservar nada.
+        return {"status": "ignored"}
     if not str(transacao).strip():
         # M2 — sem ID de pagamento não há como detectar reentrega.
         print("ALERTA webhook Asaas: pagamento confirmado sem ID — ignorado.")
@@ -1844,6 +2011,33 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         # Marcar código como usado
         queimar_codigo_acesso(cod_validado, ficha.nome)
 
+        # Fase 0: memória do sistema — ficha (sem código), plano e
+        # versão do motor salvos a cada geração. Falha aqui NUNCA
+        # bloqueia a entrega do PDF.
+        _funil = _funil_id_valido(getattr(ficha, "funil_id", ""))
+        _fundacao_segura(
+            "plano gerado", fundacao_store.salvar_plano_gerado,
+            {
+                "nome": ficha.nome, "distancia": ficha.distancia,
+                "tempo_atual": ficha.tempo_atual, "tempo_alvo": ficha.tempo_alvo,
+                "experiencia": ficha.experiencia,
+                "volume_semanal": ficha.volume_semanal,
+                "data_prova": ficha.data_prova,
+                "dias_treino": ficha.dias_treino, "dia_longo": ficha.dia_longo,
+                "dor_atual": getattr(ficha, "dor_atual", False),
+            },
+            {
+                "zonas": zonas, "semanas_totais": semanas_totais,
+                "semanas_exibidas": ciclo_exibicao, "semanas": dados_pdf,
+            },
+            _funil,
+        )
+        _fundacao_segura(
+            "evento plano", fundacao_store.registrar_evento,
+            _funil, "planilha_gerada", "gerador",
+            {"distancia": ficha.distancia, "nivel": ficha.experiencia}, {},
+        )
+
         # O nome do arquivo vai no cabeçalho HTTP e precisa ser ASCII:
         # aqui os acentos do nome SÃO removidos (limpa_texto), só no
         # nome do arquivo — dentro do PDF os acentos são preservados.
@@ -1875,7 +2069,9 @@ def gerar_planilha_pdf(ficha: FichaAluno):
 # - NÃO recebe, NÃO valida, NÃO reserva e NÃO queima código de
 #   venda/VIP: a amostra não tem campo de código e nunca chama
 #   validar_codigo_acesso/queimar_codigo_acesso/reservar_codigo.
-# - NÃO cria venda nem registro de cliente: nada é persistido.
+# - NÃO cria venda nem registro de cliente. Fase 0: só o evento
+#   amostra_gerada (funil_id + arquétipo) é registrado; contato
+#   só entra pelo /leads, com consentimento explícito.
 # - Rate limiting por IP em _LIMITES_TAXA ("/amostra": 10/min, o
 #   mesmo teto do /gerar_planilha).
 # - Entradas são enums fechados (Literal) validados pelo Pydantic;
@@ -1901,6 +2097,9 @@ class RespostasQuizCurto(BaseModel):
     dor: Literal["nenhuma", "passada", "atual"]
     tempo_distancia: Literal["5 km", "10 km", "21 km", "42 km"] | None = None
     tempo_recente: str | None = Field(default=None, max_length=10)
+    # Fase 0: identificador do funil + UTMs (opcionais, não mudam a amostra)
+    funil_id: str = Field(default="", max_length=64)
+    utms: dict = Field(default_factory=dict)
 
     @field_validator("tempo_recente", mode="before")
     @classmethod
@@ -2151,8 +2350,8 @@ def mapear_quiz_para_ficha(respostas: RespostasQuizCurto):
 def gerar_amostra(respostas: RespostasQuizCurto):
     """Gera a semana 1 de exemplo do ciclo a partir do quiz embutido.
 
-    Sem código de acesso, sem persistência e sob o rate limiting de
-    /amostra. Devolve o perfil do corredor e a semana montada pelo
+    Sem código de acesso e sob o rate limiting de /amostra.
+    Fase 0: registra o evento amostra_gerada ligado ao funil_id. Devolve o perfil do corredor e a semana montada pelo
     motor, com as 2 primeiras sessões visíveis e o restante marcado
     como bloqueado (o blur é aplicado na página).
     """
@@ -2180,7 +2379,16 @@ def gerar_amostra(respostas: RespostasQuizCurto):
 
     arquetipo = _arquetipo_quiz_curto(respostas)
     titulo, descricao = _PERFIS_QUIZ_CURTO[arquetipo]
+    funil_id = _funil_id_valido(respostas.funil_id)
+    _fundacao_segura(
+        "evento amostra", fundacao_store.registrar_evento,
+        funil_id, "amostra_gerada", "quiz_embutido",
+        {"arquetipo": arquetipo, "distancia": ficha.distancia,
+         "nivel": ficha.experiencia},
+        _utms_limpos(respostas.utms),
+    )
     return {
+        "funil_id": funil_id,
         "arquetipo": arquetipo,
         "perfil_titulo": titulo,
         "perfil_descricao": descricao,
@@ -2195,7 +2403,7 @@ def gerar_amostra(respostas: RespostasQuizCurto):
             "treinos": treinos,
         },
         "aviso_dor": respostas.dor == "atual",
-        "checkout_url": "https://pay.hotmart.com/K108837364X?utm_source=site&utm_medium=venda&utm_campaign=quiz_embutido",
+        "checkout_url": "https://pay.hotmart.com/K108837364X?utm_source=site&utm_medium=venda&utm_campaign=quiz_embutido&utm_content=" + funil_id,
         "whatsapp_url": "https://wa.me/5562981045600?text=" + _urlquote(
             "Oi, Raul! Fiz o quiz na página da Planilha, vi minha semana de exemplo e quero tirar uma dúvida."
         ),

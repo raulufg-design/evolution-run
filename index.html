@@ -303,7 +303,9 @@
                 data_prova: document.getElementById('data_prova').value,
                 dias_treino: dias_treino,
                 dia_longo: dia_longo,
-                dor_atual: document.getElementById('dor_atual').checked
+                dor_atual: document.getElementById('dor_atual').checked,
+                funil_id: (new URLSearchParams(location.search).get('funil_id')
+                    || (function(){ try { return sessionStorage.getItem('funil_id') || ''; } catch(e){ return ''; } })())
             };
 
             btn.disabled = true;

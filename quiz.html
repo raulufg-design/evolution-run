@@ -115,6 +115,81 @@
             }
         }
 
+
+        // ===== Fase 0: funil_id + UTMs + eventos + lead opcional =====
+        function funilId() {
+            try {
+                var id = sessionStorage.getItem('funil_id');
+                if (!id) {
+                    id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+                        : 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+                    sessionStorage.setItem('funil_id', id);
+                }
+                return id;
+            } catch (e) { return ''; }
+        }
+        function utmsFunil() {
+            var q = new URLSearchParams(location.search), u = {};
+            ['utm_source','utm_medium','utm_campaign','utm_term','utm_content'].forEach(function (k) {
+                if (q.get(k)) u[k] = q.get(k);
+            });
+            return u;
+        }
+        function eventoFunil(evento, dados) {
+            try {
+                fetch('/eventos', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ funil_id: funilId(), evento: evento,
+                        origem: 'quiz_completo', dados: dados || {}, utms: utmsFunil() }),
+                    keepalive: true }).catch(function () {});
+            } catch (e) {}
+        }
+        function blocoLeadHtml() {
+            return '<div id="bloco-lead" class="mt-6 rounded-xl border border-zinc-700 bg-zinc-900/70 px-4 py-4 text-left">' +
+                '<p class="font-bold text-white text-sm mb-1">Quer que eu te mande os próximos passos? (opcional)</p>' +
+                '<p class="text-xs text-zinc-400 mb-3">Deixe seu contato se quiser receber orientação sobre o seu ciclo. Sem contato, seu perfil continua valendo do mesmo jeito.</p>' +
+                '<input id="lead-nome" type="text" autocomplete="name" placeholder="Seu nome" class="w-full mb-2.5 px-4 py-3 rounded-xl border border-zinc-700 bg-zinc-950/70 text-zinc-100 placeholder:text-zinc-500 focus:border-[#00AEEF] focus:outline-none">' +
+                '<input id="lead-email" type="email" autocomplete="email" placeholder="Seu e-mail" class="w-full mb-2.5 px-4 py-3 rounded-xl border border-zinc-700 bg-zinc-950/70 text-zinc-100 placeholder:text-zinc-500 focus:border-[#00AEEF] focus:outline-none">' +
+                '<input id="lead-whatsapp" type="tel" autocomplete="tel" placeholder="Seu WhatsApp com DDD" class="w-full mb-3 px-4 py-3 rounded-xl border border-zinc-700 bg-zinc-950/70 text-zinc-100 placeholder:text-zinc-500 focus:border-[#00AEEF] focus:outline-none">' +
+                '<label class="flex gap-2.5 text-xs text-zinc-400 leading-relaxed cursor-pointer">' +
+                '<input id="lead-consentimento" type="checkbox" class="mt-0.5 accent-[#00AEEF]">' +
+                '<span>Autorizo Raul Romão Assessoria Esportiva a usar meu nome, e-mail e/ou WhatsApp para falar comigo sobre minha amostra e a Planilha Personalizada. Posso pedir a exclusão dos meus dados a qualquer momento pelo WhatsApp de suporte.</span></label>' +
+                '<p id="lead-msg" class="hidden text-sm mt-3"></p>' +
+                '<button id="lead-salvar" type="button" class="w-full mt-3.5 py-3 rounded-xl border border-[#00AEEF] text-[#00AEEF] font-bold hover:bg-[#00AEEF]/10 transition cursor-pointer">Salvar meu contato</button>' +
+                '</div>';
+        }
+        function ligarLead(arquetipo) {
+            var btn = document.getElementById('lead-salvar');
+            if (!btn) return;
+            btn.addEventListener('click', function () {
+                var msg = document.getElementById('lead-msg');
+                msg.className = 'hidden text-sm mt-3';
+                if (!document.getElementById('lead-consentimento').checked) {
+                    msg.textContent = 'Para salvar, confirme a autorização acima.';
+                    msg.className = 'text-sm mt-3 text-red-300'; return;
+                }
+                btn.disabled = true; btn.textContent = 'Salvando…';
+                fetch('/leads', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ funil_id: funilId(),
+                        nome: document.getElementById('lead-nome').value,
+                        email: document.getElementById('lead-email').value,
+                        whatsapp: document.getElementById('lead-whatsapp').value,
+                        origem: 'quiz_completo',
+                        respostas: Object.assign({}, respostas, { arquetipo: arquetipo }),
+                        utms: utmsFunil(), consentimento: true }) })
+                .then(function (r) { if (!r.ok) return r.json().then(function (j) { throw new Error((j && j.detail) || 'erro'); }); return r.json(); })
+                .then(function () {
+                    document.getElementById('bloco-lead').innerHTML =
+                        '<p class="text-sm text-emerald-300 font-semibold">Contato salvo. Obrigado! Se quiser, é só seguir para o ciclo completo abaixo.</p>';
+                })
+                .catch(function (e) {
+                    btn.disabled = false; btn.textContent = 'Salvar meu contato';
+                    msg.textContent = (e && e.message && e.message !== 'erro') ? e.message
+                        : 'Não consegui salvar agora. Confira e-mail/WhatsApp e tente de novo.';
+                    msg.className = 'text-sm mt-3 text-red-300';
+                });
+            });
+        }
+
         // ============ As 7 perguntas (quiz-planilha.md §3) ============
         var PERGUNTAS = [
             { id: 'p1', titulo: 'Qual é o seu objetivo principal com a corrida hoje?', opcoes: [
@@ -372,7 +447,12 @@
             telaResultado.classList.remove('hidden');
             barra.style.width = '100%';
             progressoTexto.textContent = 'Seu perfil está pronto';
-            telaResultado.innerHTML = res.html;
+            telaResultado.innerHTML = res.html + blocoLeadHtml();
+            telaResultado.querySelectorAll('a[href*="pay.hotmart.com"]').forEach(function (a) {
+                if (a.href.indexOf('utm_content=') === -1) a.href += '&utm_content=' + encodeURIComponent(funilId());
+            });
+            ligarLead(res.arquetipo);
+            eventoFunil('quiz_concluido', { arquetipo: res.arquetipo });
             pixel('Lead', { content_name: 'Quiz Planilha — Arquétipo ' + res.arquetipo, content_category: res.arquetipo });
             ligarCtas(res);
             window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -385,6 +465,7 @@
                     var arq = el.getAttribute('data-arquetipo');
                     if (tipo === 'checkout') {
                         pixel('InitiateCheckout', { value: 97.00, currency: 'BRL', content_name: 'Planilha Personalizada Evolution Run', content_category: arq });
+                        eventoFunil('checkout_clicado', { arquetipo: arq });
                     } else if (tipo === 'whatsapp') {
                         pixel('QuizWhatsAppClick', { arquetipo: arq, tipo: tipo }, true);
                     } else if (tipo === 'perfil-whatsapp') {
@@ -397,6 +478,7 @@
 
         document.getElementById('btn-comecar').addEventListener('click', function () {
             pixel('QuizStart', {}, true);
+            eventoFunil('quiz_iniciado', {});
             mostrarPergunta(0);
         });
 

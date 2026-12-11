@@ -1,0 +1,297 @@
+"""Fundação silenciosa (Fase 0 do roadmap além da planilha).
+
+Memória e ouvido do sistema, sem mudar a experiência do aluno:
+
+- `planos_gerados`: ficha do comprador (SEM o código de acesso),
+  plano gerado e versão do motor, a cada geração de PDF.
+- `leads`: contato opcional deixado no quiz/amostra, só com
+  consentimento explícito, com origem e UTMs.
+- `eventos_funil`: eventos ligados por `funil_id` (quiz iniciado,
+  amostra gerada, clique no checkout, planilha gerada...).
+- `desfechos`: eventos de compra/reembolso/cancelamento vindos dos
+  webhooks Hotmart/Asaas, idempotentes por provedor+transação+evento.
+
+Mesmo banco dos códigos (Postgres/Supabase em produção, SQLite em
+dev/testes, via codigos_store). Todas as migrações são
+`CREATE TABLE/INDEX IF NOT EXISTS`: rodam a cada operação sem custo
+relevante e nunca apagam dado. JSON fica em TEXT nos dois dialetos
+(simples, portável e suficiente para a Fase 0).
+
+Regra de ouro: quem chama estas funções em caminho de entrega
+(gerar PDF, amostra, webhook) envolve a chamada em try/except —
+falha de salvamento NUNCA bloqueia a entrega ao aluno/comprador.
+"""
+
+import json
+
+import codigos_store as _cs
+
+# Versão do motor registrada em cada plano gerado. Suba a cada
+# mudança de prescrição, para saber qual motor gerou qual plano.
+VERSAO_MOTOR = "motor-2026-12-11-fase0"
+
+
+def _schema():
+    pg = _cs._usar_postgres()
+    id_col = "id SERIAL PRIMARY KEY" if pg else "id INTEGER PRIMARY KEY AUTOINCREMENT"
+    ts = "TIMESTAMPTZ" if pg else "TEXT"
+    return [
+        f"""
+        CREATE TABLE IF NOT EXISTS planos_gerados (
+            {id_col},
+            criado_em {ts},
+            funil_id TEXT NOT NULL DEFAULT '',
+            nome TEXT NOT NULL DEFAULT '',
+            ficha_json TEXT NOT NULL DEFAULT '{{}}',
+            plano_json TEXT NOT NULL DEFAULT '{{}}',
+            versao_motor TEXT NOT NULL DEFAULT ''
+        )
+        """,
+        f"""
+        CREATE TABLE IF NOT EXISTS leads (
+            {id_col},
+            criado_em {ts},
+            funil_id TEXT NOT NULL DEFAULT '',
+            nome TEXT NOT NULL DEFAULT '',
+            email TEXT NOT NULL DEFAULT '',
+            whatsapp TEXT NOT NULL DEFAULT '',
+            origem TEXT NOT NULL DEFAULT '',
+            respostas_json TEXT NOT NULL DEFAULT '{{}}',
+            utms_json TEXT NOT NULL DEFAULT '{{}}',
+            consentimento INTEGER NOT NULL DEFAULT 0,
+            consentimento_texto TEXT NOT NULL DEFAULT '',
+            consentimento_em {ts}
+        )
+        """,
+        f"""
+        CREATE TABLE IF NOT EXISTS eventos_funil (
+            {id_col},
+            criado_em {ts},
+            funil_id TEXT NOT NULL DEFAULT '',
+            evento TEXT NOT NULL DEFAULT '',
+            origem TEXT NOT NULL DEFAULT '',
+            dados_json TEXT NOT NULL DEFAULT '{{}}',
+            utms_json TEXT NOT NULL DEFAULT '{{}}'
+        )
+        """,
+        f"""
+        CREATE TABLE IF NOT EXISTS desfechos (
+            {id_col},
+            criado_em {ts},
+            provedor TEXT NOT NULL DEFAULT '',
+            transacao TEXT NOT NULL DEFAULT '',
+            evento TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT '',
+            email TEXT NOT NULL DEFAULT '',
+            nome TEXT NOT NULL DEFAULT '',
+            produto TEXT NOT NULL DEFAULT '',
+            dados_json TEXT NOT NULL DEFAULT '{{}}',
+            UNIQUE (provedor, transacao, evento)
+        )
+        """,
+        "CREATE INDEX IF NOT EXISTS idx_planos_funil ON planos_gerados (funil_id)",
+        "CREATE INDEX IF NOT EXISTS idx_leads_funil ON leads (funil_id)",
+        "CREATE INDEX IF NOT EXISTS idx_eventos_funil ON eventos_funil (funil_id, evento)",
+        "CREATE INDEX IF NOT EXISTS idx_desfechos_transacao ON desfechos (transacao)",
+    ]
+
+
+def _garantir_schema(conn):
+    with _cs._cursor(conn) as cur:
+        for ddl in _schema():
+            cur.execute(ddl)
+
+
+def _json(dados):
+    return json.dumps(dados or {}, ensure_ascii=False, default=str)
+
+
+def _ph():
+    return _cs._ph()
+
+
+def salvar_plano_gerado(ficha, plano, funil_id="", versao_motor=None):
+    """Salva ficha (sem código) + plano + versão do motor.
+
+    `ficha` e `plano` são dicts já sanitizados por quem chama
+    (o código de acesso nunca entra aqui). Devolve o id da linha.
+    """
+    ficha = dict(ficha or {})
+    ficha.pop("codigo_acesso", None)  # cinto e suspensório
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            cur.execute(
+                f"INSERT INTO planos_gerados"
+                f" (criado_em, funil_id, nome, ficha_json, plano_json, versao_motor)"
+                f" VALUES ({_cs._agora_sql()}, {_ph()}, {_ph()}, {_ph()}, {_ph()}, {_ph()})"
+                + (" RETURNING id" if _cs._usar_postgres() else ""),
+                (
+                    (funil_id or "").strip(),
+                    str(ficha.get("nome") or ""),
+                    _json(ficha),
+                    _json(plano),
+                    versao_motor or VERSAO_MOTOR,
+                ),
+            )
+            if _cs._usar_postgres():
+                row = cur.fetchone()
+                return row[0] if row else None
+            return cur.lastrowid
+
+
+def salvar_lead(nome, email, whatsapp, origem, respostas, utms,
+                consentimento, consentimento_texto, funil_id=""):
+    """Salva um lead do quiz/amostra. Só com consentimento explícito.
+
+    Devolve o id, ou None se o consentimento não veio (nada é salvo
+    sem consentimento — LGPD). Um mesmo funil_id pode atualizar o
+    contato se a pessoa enviar de novo: apaga o anterior do mesmo
+    funil e insere o novo, para não duplicar a mesma pessoa.
+    """
+    if not consentimento:
+        return None
+    funil_id = (funil_id or "").strip()
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            if funil_id:
+                cur.execute(
+                    f"DELETE FROM leads WHERE funil_id = {_ph()}",
+                    (funil_id,),
+                )
+            cur.execute(
+                f"INSERT INTO leads"
+                f" (criado_em, funil_id, nome, email, whatsapp, origem,"
+                f"  respostas_json, utms_json, consentimento,"
+                f"  consentimento_texto, consentimento_em)"
+                f" VALUES ({_cs._agora_sql()}, {_ph()}, {_ph()}, {_ph()}, {_ph()},"
+                f" {_ph()}, {_ph()}, {_ph()}, 1, {_ph()}, {_cs._agora_sql()})"
+                + (" RETURNING id" if _cs._usar_postgres() else ""),
+                (
+                    funil_id,
+                    (nome or "").strip(),
+                    (email or "").strip().lower(),
+                    (whatsapp or "").strip(),
+                    (origem or "").strip(),
+                    _json(respostas),
+                    _json(utms),
+                    (consentimento_texto or "").strip(),
+                ),
+            )
+            if _cs._usar_postgres():
+                row = cur.fetchone()
+                return row[0] if row else None
+            return cur.lastrowid
+
+
+def registrar_evento(funil_id, evento, origem="", dados=None, utms=None):
+    """Registra um evento do funil ligado pelo funil_id."""
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            cur.execute(
+                f"INSERT INTO eventos_funil"
+                f" (criado_em, funil_id, evento, origem, dados_json, utms_json)"
+                f" VALUES ({_cs._agora_sql()}, {_ph()}, {_ph()}, {_ph()}, {_ph()}, {_ph()})",
+                (
+                    (funil_id or "").strip(),
+                    (evento or "").strip(),
+                    (origem or "").strip(),
+                    _json(dados),
+                    _json(utms),
+                ),
+            )
+    return True
+
+
+def registrar_desfecho(provedor, transacao, evento, status="",
+                       email="", nome="", produto="", dados=None):
+    """Registra desfecho de venda (compra, reembolso, cancelamento...).
+
+    Idempotente: reentrega do mesmo provedor+transação+evento não
+    duplica (ON CONFLICT DO NOTHING / INSERT OR IGNORE). Devolve
+    True se inseriu agora, False se já existia.
+    """
+    transacao = (transacao or "").strip()
+    evento = (evento or "").strip()
+    if not transacao or not evento:
+        return False
+    conflito = (
+        " ON CONFLICT (provedor, transacao, evento) DO NOTHING"
+        if _cs._usar_postgres() else ""
+    )
+    verbo = "INSERT INTO" if _cs._usar_postgres() else "INSERT OR IGNORE INTO"
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            cur.execute(
+                f"{verbo} desfechos"
+                f" (criado_em, provedor, transacao, evento, status,"
+                f"  email, nome, produto, dados_json)"
+                f" VALUES ({_cs._agora_sql()}, {_ph()}, {_ph()}, {_ph()}, {_ph()},"
+                f" {_ph()}, {_ph()}, {_ph()}, {_ph()}){conflito}",
+                (
+                    (provedor or "").strip(),
+                    transacao,
+                    evento,
+                    (status or "").strip(),
+                    (email or "").strip(),
+                    (nome or "").strip(),
+                    (produto or "").strip(),
+                    _json(dados),
+                ),
+            )
+            return cur.rowcount == 1
+
+
+# --- Leituras (testes, suporte e análises futuras) --------------------------
+
+def _linhas(tabela, colunas, onde="", params=()):
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            cur.execute(
+                f"SELECT {colunas} FROM {tabela} {onde} ORDER BY id",
+                params,
+            )
+            nomes = [c.strip() for c in colunas.split(",")]
+            return [dict(zip(nomes, row)) for row in cur.fetchall()]
+
+
+def listar_planos_gerados():
+    return _linhas(
+        "planos_gerados",
+        "id, criado_em, funil_id, nome, ficha_json, plano_json, versao_motor",
+    )
+
+
+def listar_leads():
+    return _linhas(
+        "leads",
+        "id, criado_em, funil_id, nome, email, whatsapp, origem,"
+        " respostas_json, utms_json, consentimento, consentimento_texto,"
+        " consentimento_em",
+    )
+
+
+def listar_eventos(funil_id=None):
+    if funil_id:
+        return _linhas(
+            "eventos_funil",
+            "id, criado_em, funil_id, evento, origem, dados_json, utms_json",
+            f"WHERE funil_id = {_ph()}",
+            (funil_id,),
+        )
+    return _linhas(
+        "eventos_funil",
+        "id, criado_em, funil_id, evento, origem, dados_json, utms_json",
+    )
+
+
+def listar_desfechos():
+    return _linhas(
+        "desfechos",
+        "id, criado_em, provedor, transacao, evento, status, email,"
+        " nome, produto, dados_json",
+    )

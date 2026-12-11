@@ -421,6 +421,93 @@
             var elProgressoTexto = document.getElementById('qe-progresso-texto');
             var btnVoltarQE = document.getElementById('qe-voltar');
 
+
+            // ===== Fase 0: funil_id + UTMs + eventos + lead opcional =====
+            function funilIdQE() {
+                try {
+                    var id = sessionStorage.getItem('funil_id');
+                    if (!id) {
+                        id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+                            : 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+                        sessionStorage.setItem('funil_id', id);
+                    }
+                    return id;
+                } catch (e) { return ''; }
+            }
+            function utmsQE() {
+                var q = new URLSearchParams(location.search), u = {};
+                ['utm_source','utm_medium','utm_campaign','utm_term','utm_content'].forEach(function (k) {
+                    if (q.get(k)) u[k] = q.get(k);
+                });
+                return u;
+            }
+            function eventoQE(evento, dados) {
+                try {
+                    fetch('/eventos', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ funil_id: funilIdQE(), evento: evento,
+                            origem: 'quiz_embutido', dados: dados || {}, utms: utmsQE() }),
+                        keepalive: true }).catch(function () {});
+                } catch (e) {}
+            }
+            function blocoLeadQE(d) {
+                var wrap = document.createElement('div');
+                wrap.className = 'mt-6 rounded-xl border border-zinc-700 bg-zinc-900/70 px-4 py-4';
+                var t = document.createElement('p');
+                t.className = 'font-bold text-white text-sm mb-1';
+                t.textContent = 'Quer que eu te mande os próximos passos? (opcional)';
+                var sub = document.createElement('p');
+                sub.className = 'text-xs text-zinc-400 mb-3';
+                sub.textContent = 'Deixe seu contato se quiser receber orientação sobre o seu ciclo. Sem contato, sua amostra continua valendo do mesmo jeito.';
+                wrap.appendChild(t); wrap.appendChild(sub);
+                var campos = {};
+                [['nome','Seu nome','text','name'],['email','Seu e-mail','email','email'],
+                 ['whatsapp','Seu WhatsApp com DDD','tel','tel']].forEach(function (c) {
+                    var inp = document.createElement('input');
+                    inp.type = c[2]; inp.placeholder = c[1]; inp.autocomplete = c[3];
+                    inp.className = 'w-full mb-2.5 px-4 py-3 rounded-xl border border-zinc-700 bg-zinc-950/70 text-zinc-100 placeholder:text-zinc-500 focus:border-[#00AEEF] focus:outline-none';
+                    campos[c[0]] = inp; wrap.appendChild(inp);
+                });
+                var rot = document.createElement('label');
+                rot.className = 'flex gap-2.5 text-xs text-zinc-400 leading-relaxed cursor-pointer';
+                var chk = document.createElement('input');
+                chk.type = 'checkbox'; chk.className = 'mt-0.5 accent-[#00AEEF]';
+                var txt = document.createElement('span');
+                txt.textContent = 'Autorizo Raul Romão Assessoria Esportiva a usar meu nome, e-mail e/ou WhatsApp para falar comigo sobre minha amostra e a Planilha Personalizada. Posso pedir a exclusão dos meus dados a qualquer momento pelo WhatsApp de suporte.';
+                rot.appendChild(chk); rot.appendChild(txt); wrap.appendChild(rot);
+                var msg = document.createElement('p');
+                msg.className = 'hidden text-sm mt-3';
+                wrap.appendChild(msg);
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'w-full mt-3.5 py-3 rounded-xl border border-[#00AEEF] text-[#00AEEF] font-bold hover:bg-[#00AEEF]/10 transition cursor-pointer';
+                btn.textContent = 'Salvar meu contato';
+                btn.addEventListener('click', function () {
+                    msg.className = 'hidden text-sm mt-3';
+                    if (!chk.checked) {
+                        msg.textContent = 'Para salvar, confirme a autorização acima.';
+                        msg.className = 'text-sm mt-3 text-red-300'; return;
+                    }
+                    btn.disabled = true; btn.textContent = 'Salvando…';
+                    fetch('/leads', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ funil_id: funilIdQE(), nome: campos.nome.value,
+                            email: campos.email.value, whatsapp: campos.whatsapp.value,
+                            origem: 'quiz_embutido', respostas: respostasQE, utms: utmsQE(),
+                            consentimento: true }) })
+                    .then(function (r) { if (!r.ok) return r.json().then(function (j) { throw new Error((j && j.detail) || 'erro'); }); return r.json(); })
+                    .then(function () {
+                        wrap.innerHTML = '<p class="text-sm text-emerald-300 font-semibold">Contato salvo. Obrigado! Se quiser, é só seguir para o ciclo completo abaixo.</p>';
+                    })
+                    .catch(function (e) {
+                        btn.disabled = false; btn.textContent = 'Salvar meu contato';
+                        msg.textContent = (e && e.message && e.message !== 'erro') ? e.message
+                            : 'Não consegui salvar agora. Confira e-mail/WhatsApp e tente de novo.';
+                        msg.className = 'text-sm mt-3 text-red-300';
+                    });
+                });
+                wrap.appendChild(btn);
+                return wrap;
+            }
+
             function pixelQE(evento, params, custom) {
                 if (typeof fbq === 'function') {
                     if (custom) fbq('trackCustom', evento, params || {});
@@ -592,7 +679,7 @@
                 fetch('/amostra', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(respostasQE)
+                    body: JSON.stringify(Object.assign({}, respostasQE, { funil_id: funilIdQE(), utms: utmsQE() }))
                 }).then(function (resp) {
                     if (!resp.ok) throw new Error('HTTP ' + resp.status);
                     return resp.json();
@@ -723,6 +810,8 @@
                 nota.textContent = 'Isto é a semana 1 de verdade, gerada agora pelo motor com as suas respostas. No ciclo completo, você recebe todas as semanas até a sua prova — com os ritmos de cada treino, a progressão e as semanas de descarga.';
                 elResultado.appendChild(nota);
 
+                elResultado.appendChild(blocoLeadQE(d));
+
                 var ctas = document.createElement('div');
                 ctas.className = 'mt-6 space-y-3';
                 var aCheckout = document.createElement('a');
@@ -732,6 +821,7 @@
                 aCheckout.textContent = 'Gerar meu ciclo completo — R$ 97 no Pix ou 12x de R$ 10,03 →';
                 aCheckout.addEventListener('click', function () {
                     pixelQE('InitiateCheckout', { value: 97.00, currency: 'BRL', content_name: 'Planilha Personalizada Evolution Run', content_category: d.arquetipo });
+                    eventoQE('checkout_clicado', { arquetipo: d.arquetipo });
                 });
                 var aWhats = document.createElement('a');
                 aWhats.href = d.whatsapp_url;
@@ -758,6 +848,7 @@
 
             document.getElementById('qe-comecar').addEventListener('click', function () {
                 pixelQE('QuizStart', { origem: 'embutido' }, true);
+                eventoQE('quiz_iniciado', {});
                 mostrarPerguntaQE(0);
             });
             btnVoltarQE.addEventListener('click', function () {
