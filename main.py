@@ -294,7 +294,7 @@ def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False):
         f"<title>{html.escape(titulo)} — Painel Raul Romão</title>"
         "<style>"
         "*{box-sizing:border-box}"
-        "body{font-family:system-ui,-apple-system,sans-serif;margin:0;"
+        "body{font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;margin:0;line-height:1.5;letter-spacing:-.01em;"
         "background:#f4f6f8;color:#17202a}"
         "main{width:100%;padding:20px clamp(12px,3vw,36px) 56px}"
         "h1{font-size:clamp(22px,4vw,34px);margin:8px 0 4px}"
@@ -308,7 +308,7 @@ def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False):
         "font-weight:600;padding:8px 12px;border-radius:999px;font-size:14px}"
         ".cards{display:grid;grid-template-columns:"
         "repeat(auto-fit,minmax(170px,1fr));gap:12px}"
-        ".card{background:#fff;border:1px solid #dde3e8;border-radius:16px;"
+        ".card{background:#fff;border:1px solid #dde3e8;border-radius:16px;transition:transform .15s ease,box-shadow .15s ease;"
         "padding:16px;box-shadow:0 1px 4px rgba(20,40,60,.06)}"
         ".card .rot{color:#5b6b7a;font-size:13px;font-weight:600;"
         "text-transform:uppercase;letter-spacing:.04em}"
@@ -336,7 +336,7 @@ def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False):
         "color:#17202a;font-weight:700}"
         ".links a span{display:block;color:#5b6b7a;font-weight:400;"
         "font-size:13px;margin-top:3px}"
-        ".topo{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:#fff;border-bottom:3px solid #00aeef;padding:12px clamp(12px,3vw,36px)}.topo img{height:44px;width:auto}.topo .quem{margin-left:auto;display:flex;align-items:center;gap:10px;background:#eef7fc;border:1px solid #bfe6f8;border-radius:999px;padding:6px 8px 6px 16px;font-weight:700;color:#0b3556}.topo select{border:0;background:#00aeef;color:#fff;font-weight:700;border-radius:999px;padding:8px 12px;font-size:14px}nav a{border:1px solid #dde3e8}nav a:hover{background:#e3f4fd}.n-sair{background:#123a56;color:#fff}h2{display:flex;align-items:center;gap:10px}h2::before{content:'';width:6px;height:26px;border-radius:3px;background:#00aeef}.card{border-top:3px solid #00aeef}.login{display:grid;grid-template-columns:1.15fr .85fr;gap:0;border-radius:22px;overflow:hidden;background:#fff;border:1px solid #dde3e8;box-shadow:0 12px 36px rgba(11,53,86,.14);min-height:min(72vh,640px)}.login-foto{position:relative;min-height:300px}.login-foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.login-foto .selo{position:absolute;left:18px;bottom:18px;background:rgba(255,255,255,.94);border-radius:14px;padding:10px 16px;font-weight:800;color:#0b3556}.login-foto .selo span{display:block;font-weight:600;color:#5b6b7a;font-size:13px}.login-form{padding:clamp(24px,4vw,48px);display:flex;flex-direction:column;justify-content:center}.login-form .logo{height:56px;width:auto;align-self:flex-start;margin-bottom:18px}.login-form h1{margin:0 0 6px}.login-form label{font-weight:700;color:#0b3556;display:block;margin:14px 0 6px}.login-form input{width:100%;padding:14px}.login-form button{width:100%;padding:15px;margin-top:16px;background:#00aeef;font-size:17px;border-radius:12px;cursor:pointer}.login-form button:hover{background:#0095d1}.aviso{background:#fde8e8;border:1px solid #f2b8b8;color:#8a1f1f;border-radius:12px;padding:12px 14px;font-weight:600}@media(max-width:760px){.login{grid-template-columns:1fr}.login-foto{min-height:220px}.topo .quem{margin-left:0}}"
+        ".topo{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:#fff;border-bottom:3px solid #00aeef;padding:12px clamp(12px,3vw,36px)}.topo img{height:44px;width:auto}.topo .quem{margin-left:auto;display:flex;align-items:center;gap:10px;background:#eef7fc;border:1px solid #bfe6f8;border-radius:999px;padding:6px 8px 6px 16px;font-weight:700;color:#0b3556}.topo select{border:0;background:#00aeef;color:#fff;font-weight:700;border-radius:999px;padding:8px 12px;font-size:14px}nav a{border:1px solid #dde3e8}nav a:hover{background:#e3f4fd}.n-sair{background:#123a56;color:#fff}h2{display:flex;align-items:center;gap:10px}h2::before{content:'';width:6px;height:26px;border-radius:3px;background:#00aeef}.card{border-top:3px solid #00aeef}.login{display:grid;grid-template-columns:minmax(340px,.88fr) 1.12fr;gap:0;border-radius:22px;overflow:hidden;background:#fff;border:1px solid #dde3e8;box-shadow:0 12px 36px rgba(11,53,86,.14);min-height:min(74vh,660px)}.login-foto{position:relative;min-height:420px;background:#dcebf3}.login-foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 38%}.login-foto .selo{position:absolute;left:18px;bottom:18px;background:rgba(255,255,255,.94);border-radius:14px;padding:10px 16px;font-weight:800;color:#0b3556}.login-foto .selo span{display:block;font-weight:600;color:#5b6b7a;font-size:13px}.login-form{padding:clamp(24px,4vw,48px);display:flex;flex-direction:column;justify-content:center}.login-form .logo{height:56px;width:auto;align-self:flex-start;margin-bottom:18px}.login-form h1{margin:0 0 6px}.login-form label{font-weight:700;color:#0b3556;display:block;margin:14px 0 6px}.login-form input{width:100%;padding:14px}.login-form button{width:100%;padding:15px;margin-top:16px;background:#00aeef;font-size:17px;border-radius:12px;cursor:pointer}.login-form button:hover{background:#0095d1}.aviso{background:#fde8e8;border:1px solid #f2b8b8;color:#8a1f1f;border-radius:12px;padding:12px 14px;font-weight:600}.card:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(11,53,86,.10)}nav a:focus-visible,.login-form button:focus-visible,.login-form input:focus-visible{outline:3px solid rgba(0,174,239,.45);outline-offset:2px}@media(max-width:820px){.login{grid-template-columns:1fr}.login-foto{min-height:260px;order:-1}.topo .quem{margin-left:0}}"
         "</style></head><body>"
         + menu
         + "<main>"
@@ -364,12 +364,6 @@ def _admin_login(erro=""):
         )
     corpo = (
         "<div class='login'>"
-        "<div class='login-foto'>"
-        "<img src='/admin/foto-corrida.jpg' "
-        "alt='Raul Romão correndo em prova de rua'>"
-        "<div class='selo'>Raul Romão"
-        "<span>Treinador de corrida · maratona em 2:56:12</span></div>"
-        "</div>"
         "<div class='login-form'>"
         "<img class='logo' src='/logo.png' "
         "alt='Raul Romão Assessoria Esportiva'>"
@@ -388,6 +382,12 @@ def _admin_login(erro=""):
           "<button type='submit'>Entrar</button></form>"
           "<p class='sub'>Acesso somente para pessoas autorizadas. "
           "Ao sair, a sessão é encerrada neste navegador.</p>"
+        "</div>"
+        "<div class='login-foto'>"
+        "<img src='/admin/foto-corrida.jpg' "
+        "alt='Raul Romão correndo em prova de rua'>"
+        "<div class='selo'>Raul Romão"
+        "<span>Treinador de corrida · maratona em 2:56:12</span></div>"
         "</div></div>"
     )
     return _admin_pagina("Painel do Raul", corpo, sem_titulo=True)

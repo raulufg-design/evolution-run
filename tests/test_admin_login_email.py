@@ -24,3 +24,12 @@ def test_papeis_desenhados():
     assert main._PAPEIS["administrador"]["acesso_total"] is True
     assert main._PAPEIS["gerente"]["acesso_total"] is False
     assert main._PAPEIS["professor"]["acesso_total"] is False
+
+
+def test_login_formulario_antes_da_foto_proporcional(monkeypatch):
+    monkeypatch.setenv("ADMIN_TOKEN", "senha-teste")
+    r = TestClient(main.app).get("/admin")
+    assert r.status_code == 200
+    assert r.text.index("<div class='login-form'>") < r.text.index("<div class='login-foto'>")
+    assert "object-fit:cover" in r.text
+    assert "object-position:center 38%" in r.text
