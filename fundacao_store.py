@@ -93,6 +93,13 @@ def _schema():
         "CREATE INDEX IF NOT EXISTS idx_leads_funil ON leads (funil_id)",
         "CREATE INDEX IF NOT EXISTS idx_eventos_funil ON eventos_funil (funil_id, evento)",
         "CREATE INDEX IF NOT EXISTS idx_desfechos_transacao ON desfechos (transacao)",
+        f"""
+        CREATE TABLE IF NOT EXISTS metas_admin (
+            chave TEXT PRIMARY KEY,
+            valor INTEGER NOT NULL DEFAULT 0,
+            atualizado_em {ts}
+        )
+        """,
     ]
 
 
@@ -468,3 +475,103 @@ def admin_series(dias=30):
                 if d in base:
                     base[d]["vendas"] += 1
     return [base[d] for d in sorted(base)]
+
+
+# --- Metas do painel (editáveis pelo administrador) ------------------------
+
+METAS_CHAVES = ("vendas_mes", "leads_mes", "planilhas_mes")
+
+
+def admin_metas():
+    """Metas mensais definidas no painel; 0 = sem meta definida."""
+    metas = {chave: 0 for chave in METAS_CHAVES}
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            cur.execute("SELECT chave, valor FROM metas_admin")
+            for chave, valor in cur.fetchall():
+                if chave in metas:
+                    metas[chave] = max(0, int(valor or 0))
+    return metas
+
+
+def salvar_metas(valores):
+    """Salva metas mensais (só chaves conhecidas, 0 a 100.000)."""
+    limpos = {}
+    for chave in METAS_CHAVES:
+        if chave not in (valores or {}):
+            continue
+        try:
+            valor = int(valores[chave])
+        except (TypeError, ValueError):
+            continue
+        limpos[chave] = max(0, min(valor, 100000))
+    if not limpos:
+        return admin_metas()
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            for chave, valor in limpos.items():
+                cur.execute(
+                    f"INSERT INTO metas_admin (chave, valor, atualizado_em)"
+                    f" VALUES ({_ph()}, {_ph()}, {_cs._agora_sql()})"
+                    f" ON CONFLICT (chave) DO UPDATE SET"
+                    f" valor = EXCLUDED.valor,"
+                    f" atualizado_em = EXCLUDED.atualizado_em",
+                    (chave, valor),
+                )
+    return admin_metas()
+
+
+def admin_mes_atual():
+    """Contagens reais do mês corrente (horário de Brasília, UTC-3).
+
+    Vendas aprovadas (desfechos), leads e planilhas geradas desde o
+    dia 1º do mês. É a base do progresso das metas: dado real, sem
+    projeção misturada.
+    """
+    from datetime import datetime, timedelta, timezone
+
+    brasilia = timezone(timedelta(hours=-3))
+    agora = datetime.now(brasilia)
+    resultado = {"vendas": 0, "leads": 0, "planos": 0,
+                 "mes": agora.strftime("%m/%Y"),
+                 "dia": agora.day,
+                 "dias_no_mes": _dias_no_mes(agora.year, agora.month)}
+
+    def _no_mes(valor):
+        if valor is None:
+            return False
+        if isinstance(valor, str):
+            try:
+                valor = datetime.fromisoformat(
+                    valor.replace("Z", "+00:00"))
+            except ValueError:
+                return False
+        if valor.tzinfo is None:
+            valor = valor.replace(tzinfo=timezone.utc)
+        local = valor.astimezone(brasilia)
+        return local.year == agora.year and local.month == agora.month
+
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            for tabela, chave in (("leads", "leads"),
+                                  ("planos_gerados", "planos")):
+                cur.execute(f"SELECT criado_em FROM {tabela}")
+                resultado[chave] = sum(
+                    1 for (criado_em,) in cur.fetchall()
+                    if _no_mes(criado_em))
+            cur.execute("SELECT criado_em, evento, status FROM desfechos")
+            for criado_em, evento, status in cur.fetchall():
+                texto = f"{evento} {status}".upper()
+                if ("APPROVED" in texto or "COMPLETE" in texto
+                        or "PAID" in texto) and _no_mes(criado_em):
+                    resultado["vendas"] += 1
+    return resultado
+
+
+def _dias_no_mes(ano, mes):
+    import calendar
+
+    return calendar.monthrange(ano, mes)[1]

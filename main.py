@@ -283,6 +283,9 @@ _ICONES = {
     "links": "<path d='M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 1 0-5.7-5.7l-1.5 1.5'/><path d='M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 1 0 5.7 5.7l1.5-1.5'/>",
     "sair": "<path d='M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3'/><path d='M16 17l5-5-5-5M21 12H9'/>",
     "grafico": "<path d='M4 20V10M10 20V4M16 20v-7M22 20H2'/>",
+    "metas": "<circle cx='12' cy='12' r='9'/><circle cx='12' cy='12' r='5'/><circle cx='12' cy='12' r='1.4' fill='currentColor'/>",
+    "evolucao": "<path d='M3 17l6-6 4 4 8-8'/><path d='M15 7h6v6'/>",
+    "visao2": "",
 }
 
 
@@ -364,10 +367,58 @@ def _grafico_funil(etapas):
     return "<div class='grafico'>" + "".join(linhas) + "</div>"
 
 
+def _admin_papel(request: Request):
+    bruto = request.cookies.get(_ADMIN_COOKIE, "")
+    partes = bruto.split("|")
+    return partes[1] if len(partes) == 4 else ""
+
+
+def _meta_barra(rotulo, icone, atual, meta):
+    """Barra de progresso de uma meta mensal (dado real do mês)."""
+    if meta and meta > 0:
+        pct = min(atual / meta * 100, 100)
+        batida = atual >= meta
+        selo = ("<span class='selo-batida'>Meta batida ✓</span>"
+                if batida else
+                f"<span class='meta-falta'>faltam {meta - atual}</span>")
+        detalhe = f"{atual} de {meta} · {atual / meta * 100:.0f}%"
+    else:
+        pct = 0
+        selo = "<span class='meta-falta'>sem meta definida</span>"
+        detalhe = f"{atual} neste mês · defina a meta abaixo"
+    return (
+        "<div class='meta'>"
+        f"<div class='meta-topo'><span>{_icone(icone, 18)}"
+        f"<strong>{_esc(rotulo)}</strong></span>{selo}</div>"
+        "<div class='meta-trilho' role='progressbar' "
+        f"aria-valuenow='{atual}' aria-valuemax='{max(meta, atual, 1)}' "
+        f"aria-label='{_esc(rotulo)}: {_esc(detalhe)}'>"
+        f"<div class='meta-barra{' batida' if meta and atual >= meta else ''}'"
+        f" style='width:{pct:.1f}%'></div></div>"
+        f"<div class='meta-det'>{_esc(detalhe)}</div></div>"
+    )
+
+
+def _projecao(rotulo, total_30d, unidade=""):
+    """Projeção honesta: ritmo dos últimos 30 dias projetado p/ 30 dias."""
+    ritmo_dia = total_30d / 30 if total_30d else 0
+    estimado = round(ritmo_dia * 30)
+    if total_30d:
+        detalhe = (f"base: {total_30d} nos últimos 30 dias "
+                   f"({ritmo_dia:.2f}/dia). Estimativa se o ritmo "
+                   "se mantiver, não é promessa.")
+    else:
+        detalhe = ("sem registro nos últimos 30 dias: projeção só "
+                   "aparece quando houver dado real.")
+        estimado = "—"
+    return _card(rotulo, f"{estimado}{unidade}", detalhe)
+
+
 def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False):
     menu = ""
     if nav:
         itens = [("visao", "Visão geral"), ("evolucao", "Evolução"),
+                 ("metas", "Metas"),
                  ("codigos", "Códigos"),
                  ("vendas", "Vendas"), ("funil", "Funil"),
                  ("planilhas", "Planilhas"), ("leads", "Leads"),
@@ -435,6 +486,31 @@ def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False):
         ".links a span{display:block;color:#5b6b7a;font-weight:400;"
         "font-size:13px;margin-top:3px}"
         ".topo{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:#fff;border-bottom:3px solid #00aeef;padding:12px clamp(12px,3vw,36px)}.topo img{height:44px;width:auto}.topo .quem{margin-left:auto;display:flex;align-items:center;gap:10px;background:#eef7fc;border:1px solid #bfe6f8;border-radius:999px;padding:6px 8px 6px 16px;font-weight:700;color:#0b3556}.topo select{border:0;background:#00aeef;color:#fff;font-weight:700;border-radius:999px;padding:8px 12px;font-size:14px}nav a{border:1px solid #dde3e8}nav a:hover{background:#e3f4fd}.n-sair{background:#123a56;color:#fff}h2{display:flex;align-items:center;gap:10px}h2::before{content:'';width:6px;height:26px;border-radius:3px;background:#00aeef}.card{border-top:3px solid #00aeef}.login{display:grid;grid-template-columns:minmax(340px,1fr) .95fr;gap:0;border-radius:22px;overflow:hidden;background:#06283f;border:1px solid #0b4f7c;box-shadow:0 12px 36px rgba(11,53,86,.14);min-height:min(74vh,660px)}.login-foto{position:relative;min-height:420px;background:#dcebf3}.login-foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 32%}.login-foto .selo{position:absolute;left:18px;bottom:18px;background:rgba(255,255,255,.94);border-radius:14px;padding:10px 16px;font-weight:800;color:#0b3556}.login-foto .selo span{display:block;font-weight:600;color:#5b6b7a;font-size:13px}.login-form{padding:clamp(24px,4vw,48px);display:flex;flex-direction:column;justify-content:center;background:linear-gradient(160deg,#06283f 0%,#0b3d63 55%,#0b4f7c 100%);color:#fff}.login-form .sub{color:#cfe9f7}.login-form h1{color:#fff}.login-form .logo{height:56px;width:auto;align-self:flex-start;margin-bottom:18px}.login-form h1{margin:0 0 6px}.login-form label{font-weight:700;color:#fff;display:block;margin:14px 0 6px}.login-form input{width:100%;padding:14px;background:#fff;color:#17202a;border:1px solid #7fc7ea}.campo-senha{position:relative}.campo-senha input{padding-right:92px}.campo-senha .olho{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:auto;margin:0;padding:8px 10px;background:transparent;color:#0b4f7c;font-size:13px}.login-form .seguro{display:flex;gap:8px;align-items:center;color:#9fd8f5;font-size:13px;margin-top:18px}.login-form .olho:hover{background:#e3f4fd}.login-form button{width:100%;padding:15px;margin-top:16px;background:#00aeef;font-size:17px;border-radius:12px;cursor:pointer}.login-form button:hover{background:#0095d1}.aviso{background:#fde8e8;border:1px solid #f2b8b8;color:#8a1f1f;border-radius:12px;padding:12px 14px;font-weight:600}.card:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(11,53,86,.10)}nav a:focus-visible,.login-form button:focus-visible,.login-form input:focus-visible{outline:3px solid rgba(0,174,239,.45);outline-offset:2px}@media(max-width:820px){.login{grid-template-columns:1fr}.login-foto{min-height:360px;order:-1}.login-foto img{object-position:50% 22%}.topo .quem{margin-left:0}}"
+        ".graficos{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin:10px 0}"
+        ".grafico{background:#fff;border:1px solid #dde3e8;border-radius:16px;padding:16px;box-shadow:0 1px 4px rgba(20,40,60,.06);margin:10px 0}"
+        ".grafico svg{width:100%;height:auto;display:block}"
+        ".grafico-topo{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}"
+        ".grafico-topo span{color:#5b6b7a;font-size:13px}"
+        ".funil-linha{display:grid;grid-template-columns:minmax(130px,190px) 1fr auto;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid #eef2f5}"
+        ".funil-nome{font-weight:600}.funil-trilho{background:#e8eff5;border-radius:999px;height:16px;overflow:hidden}"
+        ".funil-barra{display:block;height:100%;background:linear-gradient(90deg,#0b4f7c,#00aeef);border-radius:999px}"
+        ".funil-conv{color:#5b6b7a;font-size:13px;grid-column:2}"
+        "nav a{display:inline-flex;align-items:center;gap:7px}"
+        "h2 .ico{color:#0b6ea8}h3{display:flex;align-items:center;gap:8px}"
+        ".metas{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:10px 0}"
+        ".meta{background:#fff;border:1px solid #dde3e8;border-top:3px solid #0b6ea8;border-radius:16px;padding:16px;box-shadow:0 1px 4px rgba(20,40,60,.06)}"
+        ".meta-topo{display:flex;justify-content:space-between;align-items:center;gap:10px}"
+        ".meta-topo span{display:inline-flex;align-items:center;gap:8px}.meta-topo .ico{color:#0b6ea8}"
+        ".meta-trilho{background:#e8eff5;border-radius:999px;height:18px;overflow:hidden;margin:12px 0 8px}"
+        ".meta-barra{height:100%;background:linear-gradient(90deg,#0b4f7c,#00aeef);border-radius:999px;min-width:0;transition:width .4s ease}"
+        ".meta-barra.batida{background:linear-gradient(90deg,#0e7c6b,#14a085)}"
+        ".meta-det{color:#5b6b7a;font-size:13px}.meta-falta{color:#5b6b7a;font-size:13px;font-weight:600}"
+        ".selo-batida{background:#e3f4ef;color:#0a5c4f;font-weight:800;font-size:13px;padding:4px 10px;border-radius:999px}"
+        ".metas-form{display:flex;gap:12px;flex-wrap:wrap;align-items:end;background:#fff;border:1px solid #dde3e8;border-radius:16px;padding:16px;margin:10px 0}"
+        ".metas-form label{font-weight:700;font-size:14px;display:block;margin-bottom:5px;color:#0b3556}"
+        ".metas-form input{width:130px}.metas-form button{background:#0b6ea8;cursor:pointer}"
+        ".metas-form button:hover{background:#0b4f7c}"
+        "@media(max-width:640px){.funil-linha{grid-template-columns:1fr auto}.funil-trilho{grid-column:1/-1;order:3}.funil-conv{grid-column:1/-1}}"
         "</style></head><body>"
         + menu
         + "<main>"
@@ -630,6 +706,61 @@ def admin_painel(request: Request, q: str = ""):
                           "#5b8db8")
         + "</div>"
     )
+    metas = fundacao_store.admin_metas()
+    mes = fundacao_store.admin_mes_atual()
+    tot30 = {chave: sum(int(d.get(chave) or 0) for d in serie)
+             for chave in ("vendas", "leads", "planos", "eventos")}
+    dias_restantes = max(mes["dias_no_mes"] - mes["dia"], 0)
+    if cod["semanas_restantes"] is not None:
+        proj_codigos = _card(
+            "Códigos: duração estimada",
+            f"~{cod['semanas_restantes']} semanas",
+            f"base: {cod['disponiveis']} válidos e ritmo de "
+            f"{cod['ritmo_semana']}/semana nos últimos 30 dias. "
+            "Estimativa, não é promessa.")
+    else:
+        proj_codigos = _card(
+            "Códigos: duração estimada", "—",
+            f"{cod['disponiveis']} válidos e sem consumo nos últimos "
+            "30 dias: sem ritmo para projetar.")
+    secao_metas = (
+        "<h2 id='metas'>" + _icone("metas", 22)
+        + f"Metas e projeções ({mes['mes']})</h2>"
+        "<p class='sub'>Progresso com dado real do mês corrente "
+        f"(dia {mes['dia']} de {mes['dias_no_mes']}, faltam "
+        f"{dias_restantes} dias). Projeção é estimativa pelo ritmo "
+        "recente, sempre rotulada com a base: nunca número inventado "
+        "como fato.</p>"
+        "<div class='metas'>"
+        + _meta_barra("Vendas no mês", "vendas",
+                      mes["vendas"], metas["vendas_mes"])
+        + _meta_barra("Leads no mês", "leads",
+                      mes["leads"], metas["leads_mes"])
+        + _meta_barra("Planilhas no mês", "planilhas",
+                      mes["planos"], metas["planilhas_mes"])
+        + "</div>"
+        "<form class='metas-form' method='post' action='/admin/metas'>"
+        "<div><label for='meta-vendas'>Meta de vendas/mês</label>"
+        f"<input id='meta-vendas' type='number' name='vendas_mes' min='0' "
+        f"max='100000' value='{metas['vendas_mes']}'></div>"
+        "<div><label for='meta-leads'>Meta de leads/mês</label>"
+        f"<input id='meta-leads' type='number' name='leads_mes' min='0' "
+        f"max='100000' value='{metas['leads_mes']}'></div>"
+        "<div><label for='meta-planilhas'>Meta de planilhas/mês</label>"
+        f"<input id='meta-planilhas' type='number' name='planilhas_mes' "
+        f"min='0' max='100000' value='{metas['planilhas_mes']}'></div>"
+        "<button type='submit'>Salvar metas</button>"
+        "<span class='sub'>0 = sem meta. Só o administrador altera.</span>"
+        "</form>"
+        "<h3>" + _icone("evolucao", 19)
+        + "Projeções para os próximos 30 dias (estimativa)</h3>"
+        "<div class='cards'>"
+        + _projecao("Vendas projetadas", tot30["vendas"])
+        + _projecao("Leads projetados", tot30["leads"])
+        + _projecao("Planilhas projetadas", tot30["planos"])
+        + proj_codigos
+        + "</div>"
+    )
     funil_visual = _grafico_funil([
         ("Quiz iniciado", ev("quiz_iniciado")),
         ("Amostra gerada", ev("amostra_gerada")),
@@ -659,6 +790,7 @@ def admin_painel(request: Request, q: str = ""):
                 "código vendido ainda não enviado", "c-roxo")
         + "</div>"
         + graficos
+        + secao_metas
         + "<h2 id='codigos'>" + _icone("codigos", 22) + "Controle de códigos</h2>"
         + aviso_codigos
         + "<div class='cards'>"
@@ -756,6 +888,23 @@ def admin_painel(request: Request, q: str = ""):
           "Links Importantes do Muse.</p>"
     )
     return _admin_pagina("Painel do Raul", corpo, nav=True)
+
+
+@app.post("/admin/metas")
+async def admin_metas_salvar(request: Request):
+    """Salva metas mensais. Só administrador autenticado altera."""
+    if not _admin_autenticado(request) or \
+            _admin_papel(request) != "administrador":
+        resposta = _admin_login(
+            "Entre como administrador para alterar as metas.")
+        resposta.status_code = 401
+        return resposta
+    corpo = (await request.body()).decode("utf-8", "ignore")
+    campos = _parse_qs(corpo)
+    valores = {chave: (campos.get(chave) or [""])[0]
+               for chave in fundacao_store.METAS_CHAVES}
+    fundacao_store.salvar_metas(valores)
+    return _RedirectResponse("/admin#metas", status_code=303)
 
 
 @app.post("/admin/entrar")
