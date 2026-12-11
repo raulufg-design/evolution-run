@@ -348,7 +348,7 @@ def test_peso_longo_iniciante_036():
         100, ["Terça", "Quinta", "Sábado"], "Sábado", "Terça", None, "Quinta",
         "Iniciante", "Base Aeróbica", "10 km",
     )
-    assert vols["Sábado"] == 20  # teto do longão de 10 km
+    assert vols["Sábado"] == 18  # teto do longão de 10 km (teste do motor 11/12)
     vols = distribuir_volumes_proporcionais(
         50, ["Terça", "Quinta", "Sábado"], "Sábado", "Terça", None, "Quinta",
         "Iniciante", "Base Aeróbica", "42 km",

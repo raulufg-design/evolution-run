@@ -256,7 +256,11 @@ PRAZO_MINIMO_SEMANAS = {"3 km": 4, "5 km": 4, "10 km": 4, "15 km": 8, "21 km": 8
 # passa disso, mesmo com a multiplicação de 1,15/1,25 (F4).
 TETO_VOLUME_SEMANAL = {"Iniciante": 80, "Intermediário": 120, "Avançado": 160}
 # Teto do treino longo num único dia (km), por distância da prova (F4).
-TETO_LONGAO_KM = {"3 km": 12, "5 km": 16, "10 km": 20, "15 km": 24, "21 km": 28, "42 km": 32}
+TETO_LONGAO_KM = {"3 km": 10, "5 km": 12, "10 km": 18, "15 km": 22, "21 km": 24, "42 km": 32}
+# Teto de uma sessão de qualidade (km no dia): sem isso, em semanas de
+# volume alto o dia de qualidade vira um segundo longão disfarçado
+# (teste do motor 11/12: segunda de 21 km + terça de 18 km).
+TETO_SESSAO_QUALIDADE_KM = {"3 km": 9, "5 km": 10, "10 km": 12, "15 km": 14, "21 km": 15, "42 km": 18}
 # A planilha exibe no máximo 24 semanas; ciclos mais longos mostram as
 # 24 primeiras e avisam que uma nova planilha deve ser gerada quando
 # faltarem 24 semanas para a prova. O polimento é sempre relativo à
@@ -693,9 +697,68 @@ def encontrar_dia_pre_longo(dias_ordenados, dia_longo):
 
 def escolher_dia_qualidade_2(outros_dias, dia_pre_longo):
     """Segundo dia de qualidade: nunca o dia pré-longo (F8) e nunca o
-    dia forte (outros_dias[0]). Devolve None se não houver dia livre."""
+    dia forte (outros_dias[0]). Devolve None se não houver dia livre.
+
+    Mantida por compatibilidade; a montagem da semana usa
+    escolher_dias_qualidade, que escolhe o PAR de dias de qualidade.
+    """
     candidatos = [d for d in outros_dias[1:] if d != dia_pre_longo]
     return candidatos[0] if candidatos else None
+
+
+def _distancia_circular_semana(dia_a, dia_b):
+    """Distância em dias entre dois dias da semana, com volta
+    domingo→segunda (0 = mesmo dia, 1 = dias consecutivos)."""
+    diff = abs(dias_semana_ordem[dia_a] - dias_semana_ordem[dia_b])
+    return min(diff, 7 - diff)
+
+
+def escolher_dias_qualidade(dias_ordenados, dia_longo):
+    """Escolhe (dia_forte, dia_qualidade_2) da semana.
+
+    Regras (teste do motor 11/12 — antes, com 6 dias, os dois
+    estímulos caíam segunda e terça, toda semana):
+    - qualidade NUNCA em dias consecutivos (inclui domingo→segunda);
+    - qualidade nunca na véspera do longo nem no dia seguinte a ele;
+    - entre os pares válidos, prefere o mais espaçado e mais cedo
+      na semana (ex.: Ter/Qui com longo no domingo);
+    - sem par válido, fica UM estímulo só — melhor um bem colocado
+      do que dois colados.
+    Devolve (None, None) se só houver o dia do longo.
+    """
+    outros = [d for d in dias_ordenados if d != dia_longo]
+    if not outros:
+        return None, None
+
+    def longe_do_longo(dia):
+        return _distancia_circular_semana(dia, dia_longo) >= 2
+
+    candidatos = [d for d in outros if longe_do_longo(d)] or list(outros)
+    pares = []
+    for i, d1 in enumerate(candidatos):
+        for d2 in candidatos[i + 1:]:
+            espaco = _distancia_circular_semana(d1, d2)
+            if espaco < 2:
+                continue  # dias consecutivos: proibido
+            # Pontuação: espaçamento entre estímulos e distância do
+            # longo contam a favor; começar cedo na semana desempata.
+            pontos = (
+                min(espaco, 2) * 10
+                + min(_distancia_circular_semana(d1, dia_longo), 3)
+                + min(_distancia_circular_semana(d2, dia_longo), 3)
+                - dias_semana_ordem[d1] * 0.1
+                - dias_semana_ordem[d2] * 0.01
+            )
+            pares.append((pontos, d1, d2))
+    if pares:
+        pares.sort(reverse=True)
+        return pares[0][1], pares[0][2]
+    # Sem par válido: um estímulo, o mais longe do longo e mais cedo.
+    unico = max(
+        candidatos,
+        key=lambda d: (_distancia_circular_semana(d, dia_longo), -dias_semana_ordem[d]),
+    )
+    return unico, None
 
 def montar_estrutura_qualidade(vol_dia, dist_parte, desc_parte, p_Z2, p_Z1):
     """Monta "aq + parte + desaq" somando EXATAMENTE vol_dia.
@@ -731,25 +794,57 @@ def _nivel(experiencia):
 # o ciclo progride do volume atual até esse pico de forma gradual.
 # Quem já treina acima da referência progride até 15% sobre o atual.
 PICO_VOLUME_REFERENCIA = {
-    "3 km": {"Iniciante": 35, "Intermediário": 55, "Avançado": 80},
-    "5 km": {"Iniciante": 35, "Intermediário": 55, "Avançado": 80},
-    "10 km": {"Iniciante": 40, "Intermediário": 60, "Avançado": 85},
-    "15 km": {"Iniciante": 45, "Intermediário": 65, "Avançado": 90},
-    "21 km": {"Iniciante": 50, "Intermediário": 70, "Avançado": 95},
+    "3 km": {"Iniciante": 28, "Intermediário": 50, "Avançado": 75},
+    "5 km": {"Iniciante": 28, "Intermediário": 55, "Avançado": 80},
+    "10 km": {"Iniciante": 38, "Intermediário": 60, "Avançado": 85},
+    "15 km": {"Iniciante": 45, "Intermediário": 62, "Avançado": 90},
+    # Meia do intermediário: 70 km/sem era dobrar o volume de quem
+    # parte de 35 (teste 11/12); 60 é o teto de referência.
+    "21 km": {"Iniciante": 48, "Intermediário": 60, "Avançado": 95},
     "42 km": {"Iniciante": 55, "Intermediário": 80, "Avançado": 110},
 }
+
+
+def _crescimento_semanal(dist_nome, nivel, dor_atual=False):
+    """Taxa de crescimento do volume por semana de construção.
+
+    Teste do motor 11/12: 7% para todo mundo dobrava o volume da
+    meia do intermediário (35→70) e pesava no iniciante de 5 km.
+    Curta/iniciante e meia/intermediário sobem mais devagar; a
+    maratona mantém fôlego porque o ciclo é longo e o pico de
+    referência exige. Com dor, sempre o ritmo mais conservador.
+    """
+    if dor_atual:
+        return 1.04
+    if nivel == "Iniciante" and dist_nome in ("3 km", "5 km", "10 km"):
+        return 1.05
+    if dist_nome == "21 km" and nivel == "Intermediário":
+        return 1.06
+    if nivel == "Iniciante" and dist_nome != "42 km":
+        return 1.06
+    return 1.07
 
 
 def planejar_semanas(volume_semanal, semanas_totais, dist_nome, experiencia, dor_atual=False):
     """Calcula fase e volume de cada semana do ciclo (1..semanas_totais).
 
-    Progressão real (auditoria 11/12): o volume sobe semana a semana
-    (até ~7% por semana de construção; ~5% com dor atual) do volume
-    atual até o pico de referência da distância/nível, com semana de
-    descarga a cada 4 (85% da anterior) e retomada do patamar. O
-    polimento é relativo à data real da prova e nunca excede o pico
-    alcançado nem o volume base em ciclos curtos. Teto por nível
-    continua valendo.
+    Progressão (auditoria + teste do motor, 11/12):
+    - crescimento semanal por distância/nível (_crescimento_semanal)
+      até o pico de referência;
+    - descarga a cada 4 semanas a 88% do patamar, com o longão
+      reduzido de verdade (fator_longao 0,65 — antes a descarga de
+      94 km mantinha longão de 32 km);
+    - semana de retorno pós-descarga sobe só metade do crescimento
+      (antes o salto era de ~26% sobre a semana de descarga);
+    - o longão progride dentro do bloco de 4 semanas (fator_longao
+      0,85→0,92→1,00 na específica), então o teto do longão não se
+      repete toda semana: pico de longão é exposição, não rotina;
+    - iniciante tem base mais longa (60% do ciclo sem polimento,
+      contra 45% dos demais);
+    - polimento relativo à data real da prova, nunca acima do pico
+      alcançado; a última semana é marcada semana_prova.
+    Cada semana traz também descarga/semana_prova/fator_longao para
+    a montagem da tabela.
     """
     polimento_semanas = semanas_polimento_por_distancia(dist_nome)
     nivel = _nivel(experiencia)
@@ -758,32 +853,58 @@ def planejar_semanas(volume_semanal, semanas_totais, dist_nome, experiencia, dor
     pico = min(teto, max(referencia, round(volume_semanal * 1.15)))
     if dor_atual:
         pico = min(pico, max(volume_semanal, round(pico * 0.85)))
-    crescimento = 1.05 if dor_atual else 1.07
-    base_fim = max(1, math.floor((semanas_totais - polimento_semanas) * 0.45))
+    crescimento = _crescimento_semanal(dist_nome, nivel, dor_atual)
+    retorno = 1 + (crescimento - 1) / 2  # volta suave pós-descarga
+    fracao_base = 0.60 if nivel == "Iniciante" else 0.45
+    base_fim = max(1, math.floor((semanas_totais - polimento_semanas) * fracao_base))
     semanas = []
     patamar = float(volume_semanal)  # volume da última semana de construção
     pico_alcancado = volume_semanal
     for sem in range(1, semanas_totais + 1):
         semanas_faltando = semanas_totais - sem
+        descarga = False
         if semanas_faltando < polimento_semanas:
             fase = "Polimento (Tapering)"
             f_pol = {1: 0.70, 2: 0.55, 3: 0.45, 4: 0.35}.get(polimento_semanas - semanas_faltando, 0.45)
             v_sem = min(max(3, round(pico_alcancado * f_pol)), pico_alcancado, teto)
+            # Longo do polimento cai de verdade conforme a prova
+            # chega (antes: 22/20/16 km nas 3 semanas pré-prova).
+            fator_longao = {0: 0.40, 1: 0.40, 2: 0.55}.get(semanas_faltando, 0.72)
         else:
             fase = "Base Aeróbica" if sem <= base_fim else "Fase Específica"
             if sem == 1:
                 v_sem = min(volume_semanal, teto)
                 patamar = float(v_sem)
             elif sem % 4 == 0:
-                v_sem = max(3, round(patamar * 0.85))
+                descarga = True
+                v_sem = max(3, round(patamar * 0.88))
+            elif sem % 4 == 1:
+                # Retorno da descarga: metade do crescimento, sem o
+                # salto de ~26% sobre a semana descarregada.
+                patamar = min(float(pico), patamar * retorno)
+                v_sem = min(round(patamar), teto)
             else:
                 patamar = min(float(pico), patamar * crescimento)
                 v_sem = min(round(patamar), teto)
             pico_alcancado = max(pico_alcancado, v_sem)
-        semanas.append({"semana": sem, "fase": fase, "volume": v_sem, "semanas_faltando": semanas_faltando})
+            if descarga:
+                fator_longao = 0.65
+            elif fase == "Base Aeróbica":
+                fator_longao = {1: 0.80, 2: 0.88, 3: 0.95}.get(sem % 4, 0.88)
+            else:
+                fator_longao = {1: 0.85, 2: 0.92, 3: 1.00}.get(sem % 4, 0.92)
+        semanas.append({
+            "semana": sem,
+            "fase": fase,
+            "volume": v_sem,
+            "semanas_faltando": semanas_faltando,
+            "descarga": descarga,
+            "semana_prova": semanas_faltando == 0,
+            "fator_longao": fator_longao,
+        })
     return semanas
 
-def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte, dia_qualidade_2, dia_pre_longo, experiencia, fase, dist_nome=None):
+def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte, dia_qualidade_2, dia_pre_longo, experiencia, fase, dist_nome=None, fator_longao=1.0, descarga=False):
     """Distribui o volume semanal entre os dias de treino.
 
     Invariante garantido: a soma dos dias é EXATAMENTE v_sem, em todos
@@ -792,7 +913,12 @@ def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte
     ao menos 1 km; nas semanas de polimento de volumes muito baixos,
     alguns dias ficam com 0 km e a tabela os exibe como Descanso. O
     longo é travado no teto por distância (TETO_LONGAO_KM) quando
-    dist_nome é informado (F4). Pesos canônicos: peso do longo 0,36 (Iniciante/Intermediário) e
+    dist_nome é informado (F4), multiplicado por fator_longao da
+    semana (descarga 0,65; progressão dentro do bloco — o teto do
+    longão não se repete toda semana). O dia de qualidade tem teto
+    próprio (TETO_SESSAO_QUALIDADE_KM e fração da semana): o
+    excedente vai para os dias leves, nunca vira segundo longão.
+    Pesos canônicos: peso do longo 0,36 (Iniciante/Intermediário) e
     0,35 (Avançado); demais dias 0,95/0,82 alternados, forte 1,35
     (1,15 no Polimento), qualidade 2 com 1,10 e pré-longo com 0,68.
     """
@@ -803,8 +929,14 @@ def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte
     if "Polimento" in fase:
         peso_longo = 0.32
     vol_longo = round(v_sem * peso_longo)
+    teto_longao = None
     if dist_nome in TETO_LONGAO_KM:
-        vol_longo = min(vol_longo, TETO_LONGAO_KM[dist_nome])
+        teto_longao = max(1, round(TETO_LONGAO_KM[dist_nome] * fator_longao))
+        vol_longo = min(vol_longo, teto_longao)
+        if fator_longao <= 0.65:
+            # Descarga: o longão também cai como fração da semana,
+            # não só pelo teto (meia: 14→11 km na descarga).
+            vol_longo = min(vol_longo, max(1, round(v_sem * 0.30)))
     # Reserva ao menos 1 km para cada outro dia e ao menos 1 km p/ o longo.
     vol_longo = max(1, min(vol_longo, v_sem - (n - 1)))
 
@@ -849,6 +981,40 @@ def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte
             diff = vols[dia_pre_longo] - menor_leve
             vols[dia_pre_longo] -= diff
             vols[leves[0]] += diff
+
+    # Teto da sessão de qualidade: o excedente é redistribuído para
+    # os dias leves (e, em último caso, para o longo até o teto dele),
+    # preservando a soma exata. Sem dia leve para receber (semana de
+    # 2–3 dias só com qualidade+longo), o excedente fica onde está:
+    # a soma da semana manda.
+    if dist_nome in TETO_SESSAO_QUALIDADE_KM:
+        fracao_max = 0.30
+        teto_qualidade = max(3, min(
+            TETO_SESSAO_QUALIDADE_KM[dist_nome],
+            math.ceil(v_sem * fracao_max),
+        ))
+        if descarga:
+            # Descarga também na intensidade: sessão de qualidade
+            # 15% menor que o teto normal.
+            teto_qualidade = max(3, round(teto_qualidade * 0.85))
+        receptores = [d for d in outros if d not in (dia_forte, dia_qualidade_2)]
+        for dia_q in (dia_forte, dia_qualidade_2):
+            if not dia_q or dia_q not in vols:
+                continue
+            excedente = vols[dia_q] - teto_qualidade
+            if excedente <= 0:
+                continue
+            if receptores:
+                vols[dia_q] = teto_qualidade
+                # Rodízio entre os dias leves, do menor para o maior.
+                while excedente > 0:
+                    destino = min(receptores, key=lambda d: vols[d])
+                    vols[destino] += 1
+                    excedente -= 1
+            elif teto_longao is not None and vols[dia_longo] < teto_longao:
+                mover = min(excedente, teto_longao - vols[dia_longo])
+                vols[dia_q] -= mover
+                vols[dia_longo] += mover
     return vols
 
 def _garantir_fontes():
@@ -1282,14 +1448,46 @@ async def webhook_asaas(request: Request, token: str = ""):
     return {"status": "ok"}
 
 
-def _calcular_zonas_pace(tempo_atual, dist_nome, tempo_alvo=None):
-    """Zonas de ritmo (Z1–Z6 e ritmo-alvo) a partir do tempo ATUAL.
+def _pace_para_fracao_vdot(vdot, fracao):
+    """Pace (s/km) correspondente a uma fração do VDOT.
 
-    Auditoria 11/12: zonas derivadas só do tempo-alvo faziam o Z2
-    (leve) sair igual ou mais rápido que o pace de prova. Agora a
-    base é a forma atual do corredor; o tempo-alvo só define a faixa
-    "Alvo" e um piso de segurança: o Z2 nunca é mais rápido que o
-    pace atual + 15 s/km nem que o pace-alvo + 20 s/km.
+    Inverte a equação de custo de oxigênio de Daniels & Gilbert
+    (VO2 = -4,60 + 0,182258*v + 0,000104*v², v em m/min): dado o
+    VO2-alvo = fracao * VDOT, resolve a velocidade por Bhaskara.
+    É a âncora dos ritmos de treino de Daniels (E/M/T/I/R).
+    """
+    alvo = fracao * vdot
+    a, b, c = 0.000104, 0.182258, -4.60 - alvo
+    v = (-b + math.sqrt(b * b - 4 * a * c)) / (2 * a)  # m/min
+    return 60000 / v  # s/km
+
+
+# Frações do VDOT de cada zona (Daniels): Z1 regenerativo, Z2 fácil
+# (E), Z3 moderado/marathon (M), Z4 limiar (T), Z5 VO2 (I),
+# Z6 velocidade/repetição (R). Faixa (fração rápida, fração lenta).
+_FRACOES_ZONAS_VDOT = {
+    "Z1": (0.65, 0.59),
+    "Z2": (0.74, 0.65),
+    "Z3": (0.82, 0.76),
+    "Z4": (0.88, 0.84),
+    "Z5": (0.99, 0.94),
+    "Z6": (1.07, 1.02),
+}
+
+
+def _calcular_zonas_pace(tempo_atual, dist_nome, tempo_alvo=None):
+    """Zonas de ritmo (Z1–Z6 e ritmo-alvo) ancoradas no VDOT atual.
+
+    Teste do motor 11/12: o fator fixo sobre o pace atual distorcia
+    as pontas — no iniciante de 5 km o tiro (Z5/Z6) nunca chegava
+    perto do ritmo de prova; no maratonista avançado o Z6 saía a
+    3:22/km, ritmo de 5 km em ~17 min. Agora cada zona é uma fração
+    do VDOT calculado da performance ATUAL (Daniels & Gilbert, a
+    mesma fórmula do painel da amostra): o tiro do iniciante fica
+    coerente com a forma dele e o do avançado volta a ser ritmo de
+    repetição de maratonista, não de fundista. O tempo-alvo só
+    define a faixa "Alvo". Z2 (fácil) continua, por construção,
+    bem mais lenta que o pace atual e que o pace de prova.
     """
     min_atual = converter_para_minutos(tempo_atual)
     dist_km = distancias[dist_nome]
@@ -1298,20 +1496,27 @@ def _calcular_zonas_pace(tempo_atual, dist_nome, tempo_alvo=None):
         pace_alvo_sec = (converter_para_minutos(tempo_alvo) / dist_km) * 60
     else:
         pace_alvo_sec = pace_atual_sec * 0.95
-    fator = {3: 1.06, 5: 1.0, 10: 0.93, 15: 0.90, 21.097: 0.88, 42.195: 0.84}[dist_km]
-    ref = pace_atual_sec * fator
-    piso_z2 = max(pace_atual_sec + 15, pace_alvo_sec + 20)
-    if ref + 45 < piso_z2:
-        ref = piso_z2 - 45
-    return {
-        "Z1": f"{formatar_pace(ref + 70)} a {formatar_pace(ref + 90)}",
-        "Z2": f"{formatar_pace(ref + 45)} a {formatar_pace(ref + 65)}",
-        "Z3": f"{formatar_pace(ref + 25)} a {formatar_pace(ref + 45)}",
-        "Z4": f"{formatar_pace(ref + 5)} a {formatar_pace(ref + 25)}",
-        "Z5": f"{formatar_pace(ref - 15)} a {formatar_pace(ref + 5)}",
-        "Z6": f"{formatar_pace(ref - 35)} a {formatar_pace(ref - 15)}",
-        "Alvo": f"{formatar_pace(pace_alvo_sec - 10)} a {formatar_pace(pace_alvo_sec + 10)}",
-    }
+    vdot = _calcular_vdot(dist_km, min_atual)
+    zonas = {}
+    for nome, (f_rapida, f_lenta) in _FRACOES_ZONAS_VDOT.items():
+        zonas[nome] = (
+            f"{formatar_pace(_pace_para_fracao_vdot(vdot, f_rapida))} a "
+            f"{formatar_pace(_pace_para_fracao_vdot(vdot, f_lenta))}"
+        )
+    zonas["Alvo"] = f"{formatar_pace(pace_alvo_sec - 10)} a {formatar_pace(pace_alvo_sec + 10)}"
+    return zonas
+
+
+def _dia_semana_da_prova(ficha):
+    """Nome do dia da semana da data da prova, ou None sem data."""
+    data_str = getattr(ficha, "data_prova", None)
+    if not data_str:
+        return None
+    try:
+        data = datetime.strptime(data_str, "%Y-%m-%d").date()
+    except (ValueError, TypeError):
+        return None
+    return [d for d, i in dias_semana_ordem.items() if i == data.weekday()][0]
 
 
 def montar_tabela_semana(info_sem, ficha, zonas):
@@ -1323,36 +1528,120 @@ def montar_tabela_semana(info_sem, ficha, zonas):
     FichaAluno ou o namespace da amostra) e as zonas de ritmo de
     _calcular_zonas_pace. Devolve (tabela, volume_total): a tabela é a
     lista de {"Dia", "Treino", "Estrutura"} usada no PDF e na amostra.
+    O volume_total é o volume de TREINO da semana; na semana da
+    prova, a distância da prova aparece na tabela mas não entra
+    nessa soma (é prova, não treino).
     """
     sem = info_sem["semana"]
     fase = info_sem["fase"]
     v_sem = info_sem["volume"]
     semanas_faltando = info_sem["semanas_faltando"]
+    descarga = info_sem.get("descarga", False)
+    semana_prova = info_sem.get("semana_prova", semanas_faltando == 0)
     p_Z1, p_Z2, p_Alvo = zonas["Z1"], zonas["Z2"], zonas["Alvo"]
 
     dias_ordenados = sorted(ficha.dias_treino, key=lambda x: dias_semana_ordem.get(x, 0))
-    outros_dias = [d for d in dias_ordenados if d != ficha.dia_longo]
 
     t_forte, t_sec = escolher_estimulos_qualidade(sem, fase, ficha.distancia, ficha.experiencia, zonas["Z2"], zonas["Z3"], zonas["Z4"], zonas["Z5"], zonas["Z6"])
-    dia_f = outros_dias[0] if len(outros_dias) > 0 else None
+    # Qualidade nunca em dias consecutivos nem colada no longo.
+    dia_f, dia_q2 = escolher_dias_qualidade(dias_ordenados, ficha.dia_longo)
     dia_pre = encontrar_dia_pre_longo(dias_ordenados, ficha.dia_longo)
-    dia_q2 = escolher_dia_qualidade_2(outros_dias, dia_pre)
+    if dia_pre in (dia_f, dia_q2):
+        dia_pre = None  # qualidade manda; pré-longo só rotula dia leve
 
-    vols_dias = distribuir_volumes_proporcionais(v_sem, dias_ordenados, ficha.dia_longo, dia_f, dia_q2, dia_pre, ficha.experiencia, fase, ficha.distancia)
+    # Na descarga (e com dor) o segundo estímulo vira rodagem leve:
+    # ele também não recebe peso de qualidade na distribuição.
+    q2_ativo = dia_q2 if not (descarga or getattr(ficha, "dor_atual", False)) else None
+    vols_dias = distribuir_volumes_proporcionais(
+        v_sem, dias_ordenados, ficha.dia_longo, dia_f, q2_ativo, dia_pre,
+        ficha.experiencia, fase, ficha.distancia,
+        fator_longao=info_sem.get("fator_longao", 1.0), descarga=descarga,
+    )
+
+    # Semana da prova: a semana culmina no dia da prova (teste
+    # 11/12 — antes a última semana era polimento genérico e o
+    # domingo da prova virava "longo" de 10/12 km).
+    dia_prova = _dia_semana_da_prova(ficha) if semana_prova else None
+    dias_exibidos = list(dias_ordenados)
+    if dia_prova:
+        idx_prova = dias_semana_ordem[dia_prova]
+        # Prova na segunda: a véspera (domingo) pertence à semana
+        # anterior, já em polimento; aqui entra só o dia da prova.
+        vespera = [d for d, i in dias_semana_ordem.items() if i == idx_prova - 1][0] if idx_prova > 0 else None
+        for extra in (vespera, dia_prova):
+            if extra is None:
+                continue
+            if extra not in dias_exibidos:
+                dias_exibidos.append(extra)
+        dias_exibidos.sort(key=lambda x: dias_semana_ordem[x])
 
     tabela = []
-    for dia in dias_ordenados:
-        vol_dia = vols_dias[dia]
+    volume_treino = 0
+    for dia in dias_exibidos:
+        vol_dia = vols_dias.get(dia, 0)
+        if dia_prova:
+            faltam = dias_semana_ordem[dia_prova] - dias_semana_ordem[dia]
+            if faltam == 0:
+                dist_txt = ficha.distancia.replace(" km", "km")
+                tabela.append({
+                    "Dia": dia,
+                    "Treino": f"{dist_txt} — PROVA",
+                    "Estrutura": (
+                        f"Dia da prova ({ficha.distancia}): aquecimento leve de 10–15 min "
+                        f"({p_Z1}) + educativos curtos; largue no ritmo-alvo ({p_Alvo}) "
+                        "sem forçar o primeiro terço. A distância da prova não entra "
+                        "no volume de treino da semana."
+                    ),
+                })
+                continue
+            if faltam < 0:
+                tabela.append({"Dia": dia, "Treino": "0km", "Estrutura": "Descanso pós-prova — recuperação"})
+                continue
+            if faltam == 1:
+                # Véspera: descanso ou soltura curtíssima, nunca treino.
+                vol_dia = min(vol_dia, 2)
+                volume_treino += vol_dia
+                if vol_dia == 0:
+                    tabela.append({"Dia": dia, "Treino": "0km", "Estrutura": "Descanso — véspera da prova"})
+                else:
+                    tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": f"Soltura de véspera ({p_Z1}) + 4x 80m educativos leves"})
+                continue
+            # Dias antes da prova: teto decrescente conforme a prova
+            # se aproxima; qualidade só como ativação, longe da prova.
+            teto_dia = {2: 4, 3: 5, 4: 7}.get(faltam, 10)
+            vol_dia = min(vol_dia, teto_dia)
+            if vol_dia == 0:
+                tabela.append({"Dia": dia, "Treino": "0km", "Estrutura": "Descanso — recuperação"})
+                continue
+            volume_treino += vol_dia
+            if dia in (dia_f, dia_q2) and faltam >= 4 and not getattr(ficha, "dor_atual", False):
+                vol_exibido, estr = montar_estrutura_qualidade(
+                    vol_dia, t_forte["dist_parte"], t_forte["desc_parte"], p_Z2, p_Z1)
+                tabela.append({"Dia": dia, "Treino": f"{vol_exibido}km", "Estrutura": estr})
+            else:
+                tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": f"Rodagem Leve ({p_Z2}) — semana da prova, sem forçar"})
+            continue
+
+        volume_treino += vol_dia
         if vol_dia == 0:
             # Semana de polimento com volume muito baixo: o dia
             # vira descanso (a soma da semana continua exata).
             tabela.append({"Dia": dia, "Treino": "0km", "Estrutura": "Descanso — recuperação"})
         elif dia == ficha.dia_longo:
-            if fase in ["Fase Específica", "Polimento (Tapering)"] and semanas_faltando <= 6 and vol_dia >= 6:
+            if (fase == "Fase Específica" and semanas_faltando <= 6
+                    and vol_dia >= 8 and not descarga):
+                # Rótulo honesto (teste 11/12): não é "21 km de
+                # aquecimento", é rodagem leve + bloco de prova.
                 b_prova = max(1, round(vol_dia * (0.25 if "Iniciante" not in ficha.experiencia else 0.20)))
                 desaq = max(1, math.floor((vol_dia - b_prova) * 0.15))
-                aq = (vol_dia - b_prova) - desaq
-                estr = f"Longo Esp.: {aq}km Aq ({p_Z2}) + {b_prova}km Pace Prova ({p_Alvo}) + {desaq}km Desaq ({p_Z1})"
+                leve = (vol_dia - b_prova) - desaq
+                estr = (
+                    f"Longo específico: {leve}km rodagem leve ({p_Z2}) + "
+                    f"{b_prova}km em pace de prova ({p_Alvo}) + "
+                    f"{desaq}km desaquecimento ({p_Z1})"
+                )
+            elif descarga:
+                estr = f"Longo de descarga: rodagem leve ({p_Z2}), sem bloco de prova"
             else:
                 estr = f"Endurance: Rodagem Leve ({p_Z2})"
             tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": estr})
@@ -1360,10 +1649,11 @@ def montar_tabela_semana(info_sem, ficha, zonas):
             # F7: aq + parte + desaq soma exatamente vol_dia.
             vol_exibido, estr_forte = montar_estrutura_qualidade(vol_dia, t_forte["dist_parte"], t_forte["desc_parte"], p_Z2, p_Z1)
             tabela.append({"Dia": dia, "Treino": f"{vol_exibido}km", "Estrutura": estr_forte})
-        elif dia == dia_q2 and getattr(ficha, "dor_atual", False):
-            # Com dor atual, só um estímulo de qualidade por semana:
-            # o segundo vira rodagem leve (progressão conservadora).
-            vol_exibido, estr_q2 = vol_dia, f"Rodagem Leve ({p_Z2}) — sem segundo estímulo enquanto houver dor"
+        elif dia == dia_q2 and (descarga or getattr(ficha, "dor_atual", False)):
+            # Descarga/dor: só um estímulo de qualidade na semana; o
+            # segundo vira rodagem leve (descarga que descarrega).
+            motivo = "semana de descarga" if descarga else "sem segundo estímulo enquanto houver dor"
+            vol_exibido, estr_q2 = vol_dia, f"Rodagem Leve ({p_Z2}) — {motivo}"
             tabela.append({"Dia": dia, "Treino": f"{vol_exibido}km", "Estrutura": estr_q2})
         elif dia == dia_q2:
             vol_exibido, estr_q2 = montar_estrutura_qualidade(vol_dia, t_sec["dist_parte"], t_sec["desc_parte"], p_Z2, p_Z1)
@@ -1371,7 +1661,7 @@ def montar_tabela_semana(info_sem, ficha, zonas):
         else:
             tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": f"Rodagem Leve ({p_Z2})" if dia != dia_pre else f"Soltura Leve Pré-Longo ({p_Z2})"})
 
-    return tabela, sum(vols_dias.values())
+    return tabela, volume_treino
 
 
 @app.post("/gerar_planilha")
