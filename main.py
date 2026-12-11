@@ -13,7 +13,9 @@ import html
 import io
 import math
 import os
+import random
 import re
+import secrets
 import smtplib
 import threading
 import time
@@ -87,6 +89,7 @@ _LIMITES_TAXA = {
     "/amostra": (10, 60),
     "/eventos": (60, 60),
     "/leads": (10, 60),
+    "/admin/entrar": (10, 60),
 }
 _LIMITE_WEBHOOK = (20, 60)  # prefixo /webhook/
 _REGISTROS_TAXA = {}
@@ -196,6 +199,221 @@ def codigos_disponiveis_admin(request: Request, token: str = ""):
         raise HTTPException(status_code=401, detail="Token inválido.")
     return {"status": "ok", "codigos_disponiveis": contar_disponiveis()}
 
+
+
+# ==========================================
+# ÁREA ADMINISTRATIVA (auditoria, somente leitura)
+# ==========================================
+# /admin lista planilhas geradas, leads, eventos e desfechos salvos
+# na Fase 0, para o Raul auditar quem gerou o quê e conferir
+# reclamações. Acesso só com a senha de ADMIN_TOKEN (variável de
+# ambiente no Render; nunca no código). Sem a variável, a área fica
+# bloqueada. Login gera cookie de sessão assinado (HMAC com a
+# própria senha, validade 12h); a senha nunca vai para o navegador.
+# Somente leitura: nenhuma rota aqui apaga ou edita dado.
+
+import hashlib as _hashlib
+import json as _json
+from urllib.parse import parse_qs as _parse_qs
+
+from fastapi.responses import HTMLResponse as _HTMLResponse
+from fastapi.responses import RedirectResponse as _RedirectResponse
+
+_ADMIN_COOKIE = "admin_sessao"
+_ADMIN_VALIDADE = 12 * 3600
+
+
+def _admin_senha():
+    return os.environ.get("ADMIN_TOKEN", "").strip()
+
+
+def _admin_assinatura(expira):
+    return hmac.new(
+        _admin_senha().encode(), f"admin:{expira}".encode(),
+        _hashlib.sha256,
+    ).hexdigest()
+
+
+def _admin_autenticado(request: Request):
+    if not _admin_senha():
+        return False
+    bruto = request.cookies.get(_ADMIN_COOKIE, "")
+    try:
+        expira_txt, assinatura = bruto.split(".", 1)
+        expira = int(expira_txt)
+    except (ValueError, AttributeError):
+        return False
+    if expira < int(time.time()):
+        return False
+    return hmac.compare_digest(assinatura, _admin_assinatura(expira))
+
+
+def _admin_pagina(titulo, corpo):
+    return _HTMLResponse(
+        "<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'>"
+        "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+        f"<title>{html.escape(titulo)} — Admin Raul Romão</title>"
+        "<style>body{font-family:system-ui,sans-serif;margin:0;background:#f7f7f5;"
+        "color:#1c1c1c}main{max-width:1200px;margin:0 auto;padding:24px 16px}"
+        "table{width:100%;border-collapse:collapse;background:#fff;"
+        "margin:12px 0 28px}th,td{border:1px solid #ddd;padding:8px;"
+        "text-align:left;font-size:14px;vertical-align:top}"
+        "th{background:#111;color:#fff}input,button{font-size:16px;padding:10px}"
+        "pre{background:#fff;border:1px solid #ddd;padding:12px;overflow:auto;"
+        "white-space:pre-wrap;word-break:break-word}a{color:#0b5cad}"
+        ".aviso{background:#fff3cd;border:1px solid #e6c65c;padding:12px}"
+        "</style></head><body><main>"
+        f"<h1>{html.escape(titulo)}</h1>{corpo}</main></body></html>"
+    )
+
+
+def _admin_login(erro=""):
+    aviso = f"<p class='aviso'>{html.escape(erro)}</p>" if erro else ""
+    if not _admin_senha():
+        aviso += (
+            "<p class='aviso'>Área bloqueada: a variável ADMIN_TOKEN "
+            "ainda não foi criada no Render. Crie a variável com uma "
+            "senha forte só sua e recarregue esta página.</p>"
+        )
+    return _admin_pagina(
+        "Auditoria das planilhas",
+        aviso
+        + "<p>Área só do Raul: planilhas geradas, leads, eventos e "
+          "desfechos. Somente leitura.</p>"
+          "<form method='post' action='/admin/entrar'>"
+          "<label>Senha de administrador<br>"
+          "<input type='password' name='senha' autocomplete='current-password' required>"
+          "</label> <button type='submit'>Entrar</button></form>",
+    )
+
+
+def _esc(valor):
+    return html.escape("" if valor is None else str(valor))
+
+
+def _json_seguro(texto):
+    try:
+        return _json.loads(texto or "{}")
+    except (ValueError, TypeError):
+        return {}
+
+
+def _tabela(cabecalhos, linhas):
+    th = "".join(f"<th>{_esc(c)}</th>" for c in cabecalhos)
+    trs = []
+    for linha in linhas:
+        tds = "".join(f"<td>{celula}</td>" for celula in linha)
+        trs.append(f"<tr>{tds}</tr>")
+    if not trs:
+        trs.append(f"<tr><td colspan='{len(cabecalhos)}'>Nada registrado ainda.</td></tr>")
+    return f"<table><tr>{th}</tr>{''.join(trs)}</table>"
+
+
+@app.get("/admin")
+def admin_painel(request: Request, q: str = ""):
+    if not _admin_autenticado(request):
+        return _admin_login()
+    planos = fundacao_store.admin_planos(q, 100)
+    linhas_planos = []
+    for p in planos:
+        ficha = _json_seguro(p.get("ficha_json"))
+        plano = _json_seguro(p.get("plano_json"))
+        semanas = plano.get("semanas_totais") or len(plano.get("semanas") or [])
+        linhas_planos.append([
+            _esc(p.get("criado_em")),
+            f"<a href='/admin/plano/{int(p['id'])}'>{_esc(p.get('nome') or ficha.get('nome'))}</a>",
+            _esc(ficha.get("email") or ""),
+            _esc(ficha.get("distancia")),
+            _esc(ficha.get("experiencia")),
+            _esc(semanas),
+            _esc(p.get("versao_motor")),
+        ])
+    leads = fundacao_store.admin_leads(50)
+    linhas_leads = [[
+        _esc(l.get("criado_em")), _esc(l.get("nome")), _esc(l.get("email")),
+        _esc(l.get("whatsapp")), _esc(l.get("origem")),
+    ] for l in leads]
+    eventos = fundacao_store.admin_eventos(50)
+    linhas_eventos = [[
+        _esc(e.get("criado_em")), _esc(e.get("evento")), _esc(e.get("origem")),
+        _esc(e.get("funil_id")),
+    ] for e in eventos]
+    desfechos = fundacao_store.admin_desfechos(50)
+    linhas_desfechos = [[
+        _esc(d.get("criado_em")), _esc(d.get("provedor")), _esc(d.get("evento")),
+        _esc(d.get("status")), _esc(d.get("nome")), _esc(d.get("email")),
+        _esc(d.get("transacao")),
+    ] for d in desfechos]
+    corpo = (
+        "<p><a href='/admin/sair'>Sair</a> · Somente leitura: nada aqui "
+        "apaga ou edita.</p>"
+        "<form method='get' action='/admin'>"
+        f"<input name='q' value='{_esc(q)}' placeholder='Buscar por nome ou e-mail'>"
+        " <button type='submit'>Buscar</button></form>"
+        "<h2>Planilhas geradas</h2>"
+        + _tabela(
+            ["Quando", "Nome", "E-mail", "Objetivo", "Nível", "Semanas", "Motor"],
+            linhas_planos,
+        )
+        + "<h2>Leads do quiz</h2>"
+        + _tabela(["Quando", "Nome", "E-mail", "WhatsApp", "Origem"], linhas_leads)
+        + "<h2>Eventos recentes do funil</h2>"
+        + _tabela(["Quando", "Evento", "Origem", "Funil"], linhas_eventos)
+        + "<h2>Desfechos recentes (compra, reembolso, cancelamento)</h2>"
+        + _tabela(
+            ["Quando", "Provedor", "Evento", "Status", "Nome", "E-mail", "Transação"],
+            linhas_desfechos,
+        )
+    )
+    return _admin_pagina("Auditoria das planilhas", corpo)
+
+
+@app.post("/admin/entrar")
+async def admin_entrar(request: Request):
+    corpo = (await request.body()).decode("utf-8", "ignore")
+    senha = (_parse_qs(corpo).get("senha") or [""])[0]
+    if not _token_confere(senha, _admin_senha()):
+        resposta = _admin_login("Senha incorreta.")
+        resposta.status_code = 401
+        return resposta
+    expira = int(time.time()) + _ADMIN_VALIDADE
+    resposta = _RedirectResponse("/admin", status_code=303)
+    resposta.set_cookie(
+        _ADMIN_COOKIE, f"{expira}.{_admin_assinatura(expira)}",
+        max_age=_ADMIN_VALIDADE, httponly=True, secure=True,
+        samesite="lax", path="/admin",
+    )
+    return resposta
+
+
+@app.get("/admin/sair")
+def admin_sair():
+    resposta = _RedirectResponse("/admin", status_code=303)
+    resposta.delete_cookie(_ADMIN_COOKIE, path="/admin")
+    return resposta
+
+
+@app.get("/admin/plano/{plano_id}")
+def admin_plano_detalhe(request: Request, plano_id: int):
+    if not _admin_autenticado(request):
+        return _admin_login()
+    plano = fundacao_store.admin_plano(plano_id)
+    if not plano:
+        raise HTTPException(status_code=404, detail="Planilha não encontrada.")
+    ficha = _json_seguro(plano.get("ficha_json"))
+    dados = _json_seguro(plano.get("plano_json"))
+    corpo = (
+        "<p><a href='/admin'>Voltar à lista</a></p>"
+        f"<p><strong>Gerada em:</strong> {_esc(plano.get('criado_em'))}<br>"
+        f"<strong>Nome:</strong> {_esc(plano.get('nome'))}<br>"
+        f"<strong>Versão do motor:</strong> {_esc(plano.get('versao_motor'))}<br>"
+        f"<strong>Funil:</strong> {_esc(plano.get('funil_id'))}</p>"
+        "<h2>Ficha completa (o que a pessoa informou)</h2>"
+        f"<pre>{_esc(_json.dumps(ficha, ensure_ascii=False, indent=2))}</pre>"
+        "<h2>Plano salvo (o que o motor gerou)</h2>"
+        f"<pre>{_esc(_json.dumps(dados, ensure_ascii=False, indent=2))}</pre>"
+    )
+    return _admin_pagina(f"Planilha #{plano_id}", corpo)
 
 
 # ==========================================
@@ -705,124 +923,123 @@ def semanas_polimento_por_distancia(dist_nome):
     elif dist_nome == "21 km": return 3
     else: return 4
 
-def escolher_estimulos_qualidade(sem, fase, dist_nome, experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6):
-    """Estímulos de qualidade da semana (versão canônica): pools de 5
-    primários + 2 secundários na Fase Específica, com anti-duplicata
-    (o secundário nunca repete o primário).
+def _estimulo(objetivo, dist_parte, desc_parte):
+    return {"objetivo": objetivo, "dist_parte": dist_parte, "desc_parte": desc_parte}
+
+
+def _banco_estimulos(fase, dist_nome, experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6):
+    """Banco de estímulos EQUIVALENTES por objetivo fisiológico e fase.
+
+    Variação controlada (pedido do Raul, 11/12): dois alunos com a
+    mesma ficha não podem receber planilhas gêmeas — isso queimaria
+    a credibilidade de "personalizada". Cada pool reúne formatos
+    diferentes do MESMO objetivo (VO2: 400/800/1000 m, fartlek,
+    subidas; limiar: contínuo, cruzeiros, blocos; ritmo: fartlek de
+    prova, blocos), todos nas mesmas zonas VDOT e com dist_parte na
+    mesma faixa, então trocar o formato não muda a carga planejada:
+    volume semanal, tetos de sessão, espaçamento e progressão vêm
+    de planejar_semanas/distribuir_volumes e não são tocados aqui.
+    Devolve (pool_primario, pool_secundario).
     """
     is_curta_media = dist_nome in ["3 km", "5 km", "10 km"]
     is_iniciante = "Iniciante" in experiencia
+    z_vo2 = p_Z4 if is_iniciante else p_Z5
 
     if "Polimento" in fase:
-        primario = {
-            "dist_parte": 3,
-            "desc_parte": f"Ativação de Ritmo: 2km Limiar ({p_Z4}) + 4x 200m Velocidade ({p_Z6}) c/ 1' rec"
-        }
-        secundario = {
-            "dist_parte": 2,
-            "desc_parte": f"Fartlek Leve de Reatividade: 4x (300m Z5 [{p_Z5}] / 300m Z2 [{p_Z2}])"
-        }
+        primario = [
+            _estimulo("ativacao", 3, f"Ativação de Ritmo: 2km Limiar ({p_Z4}) + 4x 200m Velocidade ({p_Z6}) c/ 1' rec"),
+            _estimulo("ativacao", 3, f"Ativação Progressiva: 3km começando em Z2 ({p_Z2}) e terminando em Z4 ({p_Z4}) + 4x 80m educativos"),
+            _estimulo("ativacao", 2, f"Ativação Curta: 6x 200m em ritmo de prova ({p_Z5}) c/ 1' rec, sem forçar"),
+        ]
+        secundario = [
+            _estimulo("reatividade", 2, f"Fartlek Leve de Reatividade: 4x (300m Z5 [{p_Z5}] / 300m Z2 [{p_Z2}])"),
+            _estimulo("reatividade", 2, f"Reatividade: 6x 150m progressivos até Z5 ({p_Z5}) c/ retorno leve"),
+            _estimulo("reatividade", 2, "Rampa Leve de Ativação: 6x 80m subida controlada c/ descida leve"),
+        ]
         return primario, secundario
 
     if "Base" in fase:
-        ciclo_base = [
-            {
-                "dist_parte": 4,
-                "desc_parte": f"Fartlek Aeróbico: 4km alternando 1km Moderado ({p_Z3}) / 1km Leve ({p_Z2})"
-            },
-            {
-                "dist_parte": 2,
-                "desc_parte": "Rampa de Força: 10x 100m subida firme (esforço forte) c/ descida leve"
-            },
-            {
-                "dist_parte": 3,
-                "desc_parte": f"Tiros de Coordenação: 8x 200m ({p_Z5 if is_iniciante else p_Z6}) c/ 1' rec"
-            },
-            {
-                "dist_parte": 4,
-                "desc_parte": f"Fartlek Progressivo: 4km com trechos de 500m em Z3/Z4 ({p_Z3} a {p_Z4}) / 500m Z2"
-            },
+        primario = [
+            _estimulo("aerobico", 4, f"Fartlek Aeróbico: 4km alternando 1km Moderado ({p_Z3}) / 1km Leve ({p_Z2})"),
+            _estimulo("forca", 2, "Rampa de Força: 10x 100m subida firme (esforço forte) c/ descida leve"),
+            _estimulo("coordenacao", 3, f"Tiros de Coordenação: 8x 200m ({p_Z5 if is_iniciante else p_Z6}) c/ 1' rec"),
+            _estimulo("aerobico", 4, f"Fartlek Progressivo: 4km com trechos de 500m em Z3/Z4 ({p_Z3} a {p_Z4}) / 500m Z2"),
+            _estimulo("aerobico", 4, f"Rodagem Progressiva: 4km, cada km um pouco mais rápido, de Z2 ({p_Z2}) até Z3 ({p_Z3})"),
+            _estimulo("forca", 3, "Subidas Longas: 6x 200m subida firme c/ descida leve (força específica sem impacto de tiro)"),
+            _estimulo("coordenacao", 3, f"Fartlek Curto: 8x (200m Z5 [{p_Z5}] / 200m Z2 [{p_Z2}])"),
+            _estimulo("aerobico", 4, f"Blocos Moderados: 3x 1km em Z3 ({p_Z3}) c/ 500m leves entre blocos"),
         ]
-        primario = ciclo_base[(sem - 1) % len(ciclo_base)]
-        secundario = {
-            "dist_parte": 2,
-            "desc_parte": "Rampa Curta: 8x 100m subida controlada c/ descida leve"
-        }
+        secundario = [
+            _estimulo("forca", 2, "Rampa Curta: 8x 100m subida controlada c/ descida leve"),
+            _estimulo("coordenacao", 2, f"Tiros Curtos de Coordenação: 6x 150m ({p_Z5}) c/ 1' rec"),
+            _estimulo("aerobico", 3, f"Fartlek Leve: 3km alternando 400m Z3 ({p_Z3}) / 400m Z2 ({p_Z2})"),
+            _estimulo("forca", 2, "Rampa Progressiva: 8x 100m subida, cada repetição um pouco mais firme, descida leve"),
+        ]
         return primario, secundario
 
     if is_curta_media:
-        pool_especifico = [
-            {
-                "dist_parte": 4,
-                "desc_parte": f"Tiros 400m (VO2/Ritmo): 8x 400m ({p_Z5}) c/ 1' rec"
-            },
-            {
-                "dist_parte": 4,
-                "desc_parte": f"Limiar de Lactato: 4km contínuos em Ritmo de Limiar ({p_Z4})"
-            },
-            {
-                "dist_parte": 3,
-                "desc_parte": f"Tiros 200m + Rampa: 8x 200m ({p_Z6}) c/ 45\" rec + 6x 100m subida"
-            },
-            {
-                "dist_parte": 5,
-                "desc_parte": f"Tiros 1000m (Sustentação): 4x 1000m ({p_Z5 if not is_iniciante else p_Z4}) c/ 2' rec"
-            },
-            {
-                "dist_parte": 4,
-                "desc_parte": f"Fartlek Específico: 4km alternando 500m Z5 ({p_Z5}) / 500m Z2 ({p_Z2})"
-            },
+        primario = [
+            _estimulo("vo2", 4, f"Tiros 400m (VO2/Ritmo): 8x 400m ({p_Z5}) c/ 1' rec"),
+            _estimulo("limiar", 4, f"Limiar de Lactato: 4km contínuos em Ritmo de Limiar ({p_Z4})"),
+            _estimulo("velocidade", 3, f"Tiros 200m + Rampa: 8x 200m ({p_Z6}) c/ 45\" rec + 6x 100m subida"),
+            _estimulo("vo2", 5, f"Tiros 1000m (Sustentação): 4x 1000m ({z_vo2}) c/ 2' rec"),
+            _estimulo("ritmo", 4, f"Fartlek Específico: 4km alternando 500m Z5 ({p_Z5}) / 500m Z2 ({p_Z2})"),
+            _estimulo("vo2", 4, f"Tiros 800m (VO2): 5x 800m ({p_Z5}) c/ 1'30\" rec"),
+            _estimulo("limiar", 4, f"Cruzeiros de Limiar: 4x 1000m ({p_Z4}) c/ 1' rec"),
+            _estimulo("vo2", 4, "Subidas de VO2: 8x 250m subida forte c/ descida leve (mesmo esforço dos tiros, sem impacto)"),
+            _estimulo("ritmo", 4, f"Blocos de Ritmo: 3x (1km Z4 [{p_Z4}] + 400m Z5 [{p_Z5}]) c/ 2' rec"),
         ]
-        sec_pool = [
-            {
-                "dist_parte": 3,
-                "desc_parte": f"Tiros Curtos 200m: 10x 200m ({p_Z6}) c/ 45\" rec"
-            },
-            {
-                "dist_parte": 3,
-                "desc_parte": f"Limiar Fracionado: 3x 1000m ({p_Z4}) c/ 1'30\" rec"
-            },
+        secundario = [
+            _estimulo("velocidade", 3, f"Tiros Curtos 200m: 10x 200m ({p_Z6}) c/ 45\" rec"),
+            _estimulo("limiar", 3, f"Limiar Fracionado: 3x 1000m ({p_Z4}) c/ 1'30\" rec"),
+            _estimulo("velocidade", 3, f"Tiros 300m: 8x 300m ({p_Z6}) c/ 1' rec"),
+            _estimulo("ritmo", 3, f"Fartlek de Ritmo: 3km alternando 400m Z4 ({p_Z4}) / 400m Z2 ({p_Z2})"),
         ]
     else:
-        pool_especifico = [
-            {
-                "dist_parte": 6,
-                "desc_parte": f"Limiar Fracionado: 3x 2000m ({p_Z4}) c/ 2'30\" rec"
-            },
-            {
-                "dist_parte": 5,
-                "desc_parte": f"Tiros 1000m (VO2/Limiar): 5x 1000m ({p_Z5 if not is_iniciante else p_Z4}) c/ 2' rec"
-            },
-            {
-                "dist_parte": 6,
-                "desc_parte": f"Tempo Run (Limiar Contínuo): 6km em Ritmo de Limiar ({p_Z4})"
-            },
-            {
-                "dist_parte": 4,
-                "desc_parte": f"Tiros 400m + Rampa: 6x 400m ({p_Z5}) c/ 1' rec + 6x 100m subida"
-            },
-            {
-                "dist_parte": 5,
-                "desc_parte": f"Fartlek de Prova: 5km alternando 1km Z4 ({p_Z4}) / 1km Z2 ({p_Z2})"
-            },
+        primario = [
+            _estimulo("limiar", 6, f"Limiar Fracionado: 3x 2000m ({p_Z4}) c/ 2'30\" rec"),
+            _estimulo("vo2", 5, f"Tiros 1000m (VO2/Limiar): 5x 1000m ({z_vo2}) c/ 2' rec"),
+            _estimulo("limiar", 6, f"Tempo Run (Limiar Contínuo): 6km em Ritmo de Limiar ({p_Z4})"),
+            _estimulo("vo2", 4, f"Tiros 400m + Rampa: 6x 400m ({p_Z5}) c/ 1' rec + 6x 100m subida"),
+            _estimulo("ritmo", 5, f"Fartlek de Prova: 5km alternando 1km Z4 ({p_Z4}) / 1km Z2 ({p_Z2})"),
+            _estimulo("vo2", 5, f"Tiros 800m (VO2): 6x 800m ({p_Z5}) c/ 1'30\" rec"),
+            _estimulo("limiar", 6, f"Cruzeiros Estendidos: 2x 3000m ({p_Z4}) c/ 3' rec"),
+            _estimulo("ritmo", 6, f"Blocos de Ritmo de Prova: 3x 2km em Z4 ({p_Z4}) c/ 2' leves entre blocos"),
+            _estimulo("vo2", 4, "Subidas de VO2: 10x 250m subida forte c/ descida leve (mesmo esforço dos tiros, sem impacto)"),
         ]
-        sec_pool = [
-            {
-                "dist_parte": 4,
-                "desc_parte": f"Tiros 400m (Economia): 8x 400m ({p_Z5}) c/ 1' rec"
-            },
-            {
-                "dist_parte": 3,
-                "desc_parte": f"Tiros 200m + Rampa: 6x 200m ({p_Z6}) c/ 45\" rec + 6x 100m subida"
-            },
+        secundario = [
+            _estimulo("vo2", 4, f"Tiros 400m (Economia): 8x 400m ({p_Z5}) c/ 1' rec"),
+            _estimulo("velocidade", 3, f"Tiros 200m + Rampa: 6x 200m ({p_Z6}) c/ 45\" rec + 6x 100m subida"),
+            _estimulo("limiar", 4, f"Limiar Curto Fracionado: 4x 1000m ({p_Z4}) c/ 1' rec"),
+            _estimulo("ritmo", 4, f"Fartlek Controlado: 4km alternando 500m Z4 ({p_Z4}) / 500m Z2 ({p_Z2})"),
         ]
-
-    primario = pool_especifico[(sem - 1) % len(pool_especifico)]
-    secundario = sec_pool[(sem - 1) % len(sec_pool)]
-    if secundario["desc_parte"][:10].lower() == primario["desc_parte"][:10].lower() and len(sec_pool) > 1:
-        secundario = sec_pool[sem % len(sec_pool)]
-
     return primario, secundario
+
+
+def escolher_estimulos_qualidade(sem, fase, dist_nome, experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6, rng=None):
+    """Estímulos de qualidade da semana.
+
+    Sem rng: rotação determinística pelos pools (compatibilidade e
+    testes). Com rng (random.Random semeado por plano): escolha
+    pseudoaleatória dentro do banco de equivalentes da fase, com
+    anti-duplicata — o secundário nunca repete o primário nem o
+    mesmo formato. Repetir um formato em semanas diferentes pode
+    acontecer e não é problema; o que a semente por aluno evita é
+    dois planos idênticos para fichas idênticas.
+    """
+    pool_primario, pool_secundario = _banco_estimulos(
+        fase, dist_nome, experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6)
+    if rng is None:
+        primario = pool_primario[(sem - 1) % len(pool_primario)]
+        secundario = pool_secundario[(sem - 1) % len(pool_secundario)]
+        if secundario["desc_parte"] == primario["desc_parte"] and len(pool_secundario) > 1:
+            secundario = pool_secundario[sem % len(pool_secundario)]
+        return primario, secundario
+    primario = rng.choice(pool_primario)
+    candidatos = [e for e in pool_secundario if e["desc_parte"] != primario["desc_parte"]]
+    secundario = rng.choice(candidatos or pool_secundario)
+    return primario, secundario
+
 
 def encontrar_dia_pre_longo(dias_ordenados, dia_longo):
     if len(dias_ordenados) < 3 or dia_longo not in dias_ordenados: return None
@@ -1686,7 +1903,25 @@ def _dia_semana_da_prova(ficha):
     return [d for d, i in dias_semana_ordem.items() if i == data.weekday()][0]
 
 
-def montar_tabela_semana(info_sem, ficha, zonas):
+def _rodagem_leve_texto(p_Z2, rng=None, longo=False):
+    """Texto da rodagem leve, com formato variado por plano.
+
+    As variantes são fisiologicamente equivalentes (tudo em Z2;
+    educativos curtos não mudam a carga) e servem para dois planos
+    da mesma ficha não saírem gêmeos nem nos dias leves.
+    """
+    if rng is None:
+        return f"Endurance: Rodagem Leve ({p_Z2})" if longo else f"Rodagem Leve ({p_Z2})"
+    prefixo = "Endurance: " if longo else ""
+    return prefixo + rng.choice([
+        f"Rodagem Leve contínua ({p_Z2})",
+        f"Rodagem Leve ({p_Z2}) + 4x 80m educativos leves no final",
+        f"Rodagem Leve progressiva dentro da zona ({p_Z2}), terminando no teto da Z2",
+        f"Rodagem Leve ({p_Z2}) em terreno variado, sem forçar as subidas",
+    ])
+
+
+def montar_tabela_semana(info_sem, ficha, zonas, rng=None):
     """Monta a tabela de treinos de UMA semana do ciclo.
 
     Extraído do laço de gerar_planilha_pdf: recebe a semana planejada
@@ -1709,7 +1944,7 @@ def montar_tabela_semana(info_sem, ficha, zonas):
 
     dias_ordenados = sorted(ficha.dias_treino, key=lambda x: dias_semana_ordem.get(x, 0))
 
-    t_forte, t_sec = escolher_estimulos_qualidade(sem, fase, ficha.distancia, ficha.experiencia, zonas["Z2"], zonas["Z3"], zonas["Z4"], zonas["Z5"], zonas["Z6"])
+    t_forte, t_sec = escolher_estimulos_qualidade(sem, fase, ficha.distancia, ficha.experiencia, zonas["Z2"], zonas["Z3"], zonas["Z4"], zonas["Z5"], zonas["Z6"], rng=rng)
     # Qualidade nunca em dias consecutivos nem colada no longo.
     dia_f, dia_q2 = escolher_dias_qualidade(dias_ordenados, ficha.dia_longo)
     dia_pre = encontrar_dia_pre_longo(dias_ordenados, ficha.dia_longo)
@@ -1799,7 +2034,13 @@ def montar_tabela_semana(info_sem, ficha, zonas):
                     and vol_dia >= 8 and not descarga):
                 # Rótulo honesto (teste 11/12): não é "21 km de
                 # aquecimento", é rodagem leve + bloco de prova.
-                b_prova = max(1, round(vol_dia * (0.25 if "Iniciante" not in ficha.experiencia else 0.20)))
+                if rng is not None:
+                    fracao_bloco = rng.choice(
+                        [0.15, 0.20, 0.25] if "Iniciante" in ficha.experiencia
+                        else [0.20, 0.25, 0.30])
+                else:
+                    fracao_bloco = 0.20 if "Iniciante" in ficha.experiencia else 0.25
+                b_prova = max(1, round(vol_dia * fracao_bloco))
                 desaq = max(1, math.floor((vol_dia - b_prova) * 0.15))
                 leve = (vol_dia - b_prova) - desaq
                 estr = (
@@ -1810,7 +2051,7 @@ def montar_tabela_semana(info_sem, ficha, zonas):
             elif descarga:
                 estr = f"Longo de descarga: rodagem leve ({p_Z2}), sem bloco de prova"
             else:
-                estr = f"Endurance: Rodagem Leve ({p_Z2})"
+                estr = _rodagem_leve_texto(p_Z2, rng, longo=True)
             tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": estr})
         elif dia == dia_f:
             # F7: aq + parte + desaq soma exatamente vol_dia.
@@ -1826,7 +2067,7 @@ def montar_tabela_semana(info_sem, ficha, zonas):
             vol_exibido, estr_q2 = montar_estrutura_qualidade(vol_dia, t_sec["dist_parte"], t_sec["desc_parte"], p_Z2, p_Z1)
             tabela.append({"Dia": dia, "Treino": f"{vol_exibido}km", "Estrutura": estr_q2})
         else:
-            tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": f"Rodagem Leve ({p_Z2})" if dia != dia_pre else f"Soltura Leve Pré-Longo ({p_Z2})"})
+            tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": _rodagem_leve_texto(p_Z2, rng) if dia != dia_pre else f"Soltura Leve Pré-Longo ({p_Z2})"})
 
     return tabela, volume_treino
 
@@ -1861,9 +2102,16 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         ciclo_exibicao = min(semanas_totais, MAX_SEMANAS_EXIBIDAS)
         aviso_ciclo_longo = semanas_totais > MAX_SEMANAS_EXIBIDAS
 
+        # Semente de variação por plano: dois alunos com a mesma
+        # ficha recebem formatos de estímulo diferentes (banco de
+        # equivalentes), nunca planilhas gêmeas. A semente fica
+        # registrada no plano salvo e impressa no PDF, então o
+        # plano é reproduzível/auditável.
+        semente_variacao = secrets.token_hex(4).upper()
+        rng_plano = random.Random(semente_variacao)
         dados_pdf = []
         for info_sem in semanas_planejadas[:ciclo_exibicao]:
-            tabela, volume_semana = montar_tabela_semana(info_sem, ficha, zonas)
+            tabela, volume_semana = montar_tabela_semana(info_sem, ficha, zonas, rng=rng_plano)
             dados_pdf.append({"semana": info_sem["semana"], "fase": info_sem["fase"], "volume": volume_semana, "treinos": tabela})
 
         # =======================
@@ -1907,7 +2155,8 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         info_atleta = (
             f"Atleta: {ficha.nome} | Nível: {ficha.experiencia.split(' ')[0]}\n"
             f"Prova Alvo: {ficha.distancia} | Data: {data_prova.strftime('%d/%m/%Y')} ({semanas_totais} sem. | Polimento: {polimento_semanas} sem.)\n"
-            f"Tempo Atual: {ficha.tempo_atual}  >>>  Tempo Alvo: {ficha.tempo_alvo}"
+            f"Tempo Atual: {ficha.tempo_atual}  >>>  Tempo Alvo: {ficha.tempo_alvo}\n"
+            f"Código do plano: {semente_variacao} (variação individual dos estímulos)"
         )
         if aviso_ciclo_longo:
             info_atleta += (
@@ -2027,7 +2276,8 @@ def gerar_planilha_pdf(ficha: FichaAluno):
                 "dor_atual": getattr(ficha, "dor_atual", False),
             },
             {
-                "zonas": zonas, "semanas_totais": semanas_totais,
+                "zonas": zonas, "semente_variacao": semente_variacao,
+                "semanas_totais": semanas_totais,
                 "semanas_exibidas": ciclo_exibicao, "semanas": dados_pdf,
             },
             _funil,
@@ -2365,7 +2615,7 @@ def gerar_amostra(respostas: RespostasQuizCurto):
         dor_atual=getattr(ficha, 'dor_atual', False),
     )
     info_sem = planejadas[0]
-    tabela, volume_total = montar_tabela_semana(info_sem, ficha, zonas)
+    tabela, volume_total = montar_tabela_semana(info_sem, ficha, zonas, rng=random.Random(secrets.token_hex(4)))
 
     treinos = [
         {

@@ -28,7 +28,7 @@ import codigos_store as _cs
 
 # Versão do motor registrada em cada plano gerado. Suba a cada
 # mudança de prescrição, para saber qual motor gerou qual plano.
-VERSAO_MOTOR = "motor-2026-12-11-fase0"
+VERSAO_MOTOR = "motor-2026-12-11-variacao-estimulos"
 
 
 def _schema():
@@ -294,4 +294,71 @@ def listar_desfechos():
         "desfechos",
         "id, criado_em, provedor, transacao, evento, status, email,"
         " nome, produto, dados_json",
+    )
+
+
+# --- Leituras da área administrativa (somente leitura) ---------------------
+
+def _linhas_desc(tabela, colunas, limite=100, onde="", params=()):
+    limite = max(1, min(int(limite or 100), 500))
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            cur.execute(
+                f"SELECT {colunas} FROM {tabela} {onde}"
+                f" ORDER BY id DESC LIMIT {limite}",
+                params,
+            )
+            nomes = [c.strip() for c in colunas.split(",")]
+            return [dict(zip(nomes, row)) for row in cur.fetchall()]
+
+
+def admin_planos(busca="", limite=100):
+    """Planilhas geradas, mais recentes primeiro; busca em nome/ficha."""
+    busca = (busca or "").strip()
+    colunas = "id, criado_em, funil_id, nome, ficha_json, plano_json, versao_motor"
+    if busca:
+        like = "ILIKE" if _cs._usar_postgres() else "LIKE"
+        termo = f"%{busca}%"
+        return _linhas_desc(
+            "planos_gerados", colunas, limite,
+            f"WHERE nome {like} {_ph()} OR ficha_json {like} {_ph()}"
+            f" OR funil_id {like} {_ph()}",
+            (termo, termo, termo),
+        )
+    return _linhas_desc("planos_gerados", colunas, limite)
+
+
+def admin_plano(plano_id):
+    linhas = _linhas_desc(
+        "planos_gerados",
+        "id, criado_em, funil_id, nome, ficha_json, plano_json, versao_motor",
+        1, f"WHERE id = {_ph()}", (int(plano_id),),
+    )
+    return linhas[0] if linhas else None
+
+
+def admin_leads(limite=50):
+    return _linhas_desc(
+        "leads",
+        "id, criado_em, funil_id, nome, email, whatsapp, origem,"
+        " respostas_json, utms_json",
+        limite,
+    )
+
+
+def admin_eventos(limite=50):
+    return _linhas_desc(
+        "eventos_funil",
+        "id, criado_em, funil_id, evento, origem, dados_json, utms_json",
+        limite,
+    )
+
+
+def admin_desfechos(limite=50):
+    return _linhas_desc(
+        "desfechos",
+        "id, criado_em, provedor, transacao, evento, status, email,"
+        " nome, produto",
+        limite,
     )
