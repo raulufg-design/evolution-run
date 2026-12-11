@@ -353,9 +353,9 @@ def test_venda_contem_quiz_embutido(client):
 
 def test_venda_quiz_embutido_tem_quinta_pergunta(client):
     html = client.get("/venda").text
-    # Fluxo de 5 perguntas e a pergunta de tempo com seus controles
-    assert "Pergunta 1 de 5" in html
-    assert "Responda 5 perguntas" in html
+    # Fluxo com lastro/idade (8 perguntas) e a pergunta de tempo
+    assert "Pergunta 1 de 8" in html
+    assert "idade_faixa" in html and "anos_corrida" in html
     assert "qe-tempo-input" in html
     assert "tempo_distancia" in html
     assert "Ainda não fiz prova / não sei meu tempo" in html

@@ -109,7 +109,7 @@
             <!-- Estado inicial -->
             <div id="qe-inicial">
                 <p class="text-zinc-300 text-sm sm:text-[15px] mb-5">
-                    Responda 5 perguntas rápidas (menos de 1 minuto) e o mesmo sistema que gera a planilha de quem
+                    Responda perguntas rápidas (cerca de 1 minuto) e o mesmo sistema que gera a planilha de quem
                     compra monta, na hora, a primeira semana do seu ciclo. Sem cadastro e sem custo.
                 </p>
                 <button id="qe-comecar" class="w-full sm:w-auto btn-cyan text-zinc-950 font-extrabold text-base px-8 py-4 rounded-xl shadow-lg cursor-pointer">
@@ -121,7 +121,7 @@
             <div id="qe-pergunta" class="hidden">
                 <div class="mb-5">
                     <div class="flex justify-between text-[11px] text-zinc-400 mb-1.5">
-                        <span id="qe-progresso-texto">Pergunta 1 de 5</span>
+                        <span id="qe-progresso-texto">Pergunta 1 de 8</span>
                         <span>menos de 1 min</span>
                     </div>
                     <div class="w-full h-2 rounded-full bg-zinc-800 overflow-hidden">
@@ -396,6 +396,17 @@
                     { v: 'nenhuma', t: 'Nunca tive problema' },
                     { v: 'passada', t: 'Já tive, mas passou' },
                     { v: 'atual', t: 'Sinto dor hoje' } ] },
+                { id: 'idade_faixa', titulo: 'Qual a sua faixa de idade? (ajusta progressão e recuperação)', opcoes: [
+                    { v: 'ate_29', t: 'Até 29 anos' }, { v: '30_39', t: '30 a 39 anos' },
+                    { v: '40_49', t: '40 a 49 anos' }, { v: '50_59', t: '50 a 59 anos' },
+                    { v: '60_mais', t: '60 anos ou mais' } ] },
+                { id: 'anos_corrida', titulo: 'Há quanto tempo você corre com regularidade?', opcoes: [
+                    { v: 'comecando', t: 'Estou começando agora' }, { v: 'menos_6m', t: 'Menos de 6 meses' },
+                    { v: '6m_2a', t: 'De 6 meses a 2 anos' }, { v: '2a_5a', t: 'De 2 a 5 anos' },
+                    { v: 'mais_5a', t: 'Mais de 5 anos' } ] },
+                { id: 'fortalecimento', titulo: 'Você faz fortalecimento ou musculação?', opcoes: [
+                    { v: 'nao', t: 'Não faço' }, { v: 'vezes', t: 'De vez em quando' },
+                    { v: '1x', t: '1 vez por semana' }, { v: '2x_mais', t: '2 ou mais vezes por semana' } ] },
                 { id: 'tempo', tipo: 'tempo', titulo: 'Qual o seu tempo mais recente numa distância que você já correu?' }
             ];
 
@@ -741,6 +752,21 @@
                 elResultado.appendChild(rotulo);
                 elResultado.appendChild(titulo);
                 elResultado.appendChild(desc);
+                if (d.perfil_corredor) {
+                    var pc = document.createElement('p');
+                    pc.className = 'text-sm text-zinc-200 bg-zinc-900/70 border border-zinc-800 rounded-xl px-4 py-3 mb-4';
+                    pc.textContent = 'Perfil indicado pelo seu lastro: ' + d.perfil_corredor.perfil_nome +
+                        ' · Metodologia: ' + d.perfil_corredor.metodologia +
+                        (d.perfil_corredor.travas && d.perfil_corredor.travas.length
+                            ? ' Ajuste de segurança: ' + d.perfil_corredor.travas.join('; ') + '.' : '');
+                    elResultado.appendChild(pc);
+                }
+                (d.avisos || []).forEach(function (av) {
+                    var pa = document.createElement('p');
+                    pa.className = 'text-sm text-amber-200 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3 mb-3';
+                    pa.textContent = av;
+                    elResultado.appendChild(pa);
+                });
 
                 // Mini-painel científico: VDOT (Daniels & Gilbert) + nível.
                 if (d.painel) {

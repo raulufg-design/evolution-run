@@ -98,6 +98,42 @@
                     <span class="block text-[11px] text-zinc-500 mt-1">Km rodados por semana hoje</span>
                 </div>
             </div>
+            <!-- Lastro/perfil: define metodologia indicada e ajustes de segurança -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-zinc-800">
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Idade</label>
+                    <input type="number" id="idade" min="10" max="90" placeholder="Ex: 38"
+                        class="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl px-4 py-3 text-white placeholder-zinc-500 focus:outline-none focus:border-[#00AEEF]">
+                    <span class="block text-[11px] text-zinc-500 mt-1">Ajusta progressão e recuperação com segurança</span>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Há quanto tempo corre?</label>
+                    <select id="anos_corrida" class="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#00AEEF]">
+                        <option value="comecando">Estou começando agora</option>
+                        <option value="menos_6m">Menos de 6 meses</option>
+                        <option value="6m_2a" selected>De 6 meses a 2 anos</option>
+                        <option value="2a_5a">De 2 a 5 anos</option>
+                        <option value="mais_5a">Mais de 5 anos</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Fortalecimento / musculação</label>
+                    <select id="fortalecimento" class="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#00AEEF]">
+                        <option value="nao">Não faço</option>
+                        <option value="vezes">De vez em quando</option>
+                        <option value="1x" selected>1 vez por semana</option>
+                        <option value="2x_mais">2 ou mais vezes por semana</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Lesão por corrida nos últimos 12 meses?</label>
+                    <select id="lesao_12m" class="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#00AEEF]">
+                        <option value="nao" selected>Não</option>
+                        <option value="voltou">Sim, mas já voltei a treinar normalmente</option>
+                        <option value="com_dor">Sim, e ainda sinto dor / estou voltando agora</option>
+                    </select>
+                </div>
+            </div>
             <label class="flex items-start gap-2.5 text-sm text-zinc-300 cursor-pointer">
                 <input type="checkbox" id="dor_atual" class="mt-0.5 accent-[#00AEEF]">
                 <span>Estou com dor ou voltando de lesão agora <span class="text-zinc-500">(o ciclo nasce com progressão mais conservadora)</span></span>
@@ -304,6 +340,10 @@
                 dias_treino: dias_treino,
                 dia_longo: dia_longo,
                 dor_atual: document.getElementById('dor_atual').checked,
+                idade: parseInt(document.getElementById('idade').value) || null,
+                anos_corrida: document.getElementById('anos_corrida').value,
+                fortalecimento: document.getElementById('fortalecimento').value,
+                lesao_12m: document.getElementById('lesao_12m').value,
                 funil_id: (new URLSearchParams(location.search).get('funil_id')
                     || (function(){ try { return sessionStorage.getItem('funil_id') || ''; } catch(e){ return ''; } })())
             };

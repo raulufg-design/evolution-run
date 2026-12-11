@@ -25,7 +25,7 @@ def test_progressao_maratonista_iniciante_25km():
     vols = [s["volume"] for s in semanas]
     construcao = [s["volume"] for s in semanas if "Polimento" not in s["fase"]]
     assert vols[0] == 25
-    assert max(construcao) >= 45  # pico coerente p/ maratona (antes: 31)
+    assert max(construcao) == 40  # teto relativo base 1,6x (calibração 11/12; antes 31, sem dobrar volume)
     # crescimento semanal contido (sem saltos absurdos fora da descarga)
     for a, b in zip(vols, vols[1:]):
         assert b <= max(a + 8, round(a * 1.35))  # retomada pós-descarga volta ao patamar
@@ -37,7 +37,7 @@ def test_longao_coerente_no_pico():
     vols = main.distribuir_volumes_proporcionais(
         pico, ["Terça", "Quinta", "Sábado", "Domingo"], "Domingo",
         "Terça", "Quinta", "Sábado", "Iniciante", "Fase Específica", "42 km")
-    assert vols["Domingo"] >= 16  # antes: longão máximo ~11 km
+    assert vols["Domingo"] == 12  # 30% do pico de 40 km (longão em %, calibração 11/12)
 
 
 def test_sem_aquecimento_absurdo():

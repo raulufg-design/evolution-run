@@ -343,7 +343,8 @@ def test_secundario_nunca_repete_primario():
 
 
 def test_peso_longo_iniciante_036():
-    # Alinhado à calculadora: Iniciante usa 0,36 (não 0,38).
+    # Calibração 11/12: longão em % — peso ~0,29 e teto de 30% da
+    # semana (antes 0,36 gerava longão >32% em 47/58 simulações).
     vols = distribuir_volumes_proporcionais(
         100, ["Terça", "Quinta", "Sábado"], "Sábado", "Terça", None, "Quinta",
         "Iniciante", "Base Aeróbica", "10 km",
@@ -353,4 +354,4 @@ def test_peso_longo_iniciante_036():
         50, ["Terça", "Quinta", "Sábado"], "Sábado", "Terça", None, "Quinta",
         "Iniciante", "Base Aeróbica", "42 km",
     )
-    assert vols["Sábado"] == 18  # 50 * 0,36
+    assert vols["Sábado"] == 14  # ~50 * 0,29, teto 30%
