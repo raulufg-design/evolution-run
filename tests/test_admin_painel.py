@@ -58,7 +58,7 @@ def test_login_bonito_sem_vazar_dado(monkeypatch):
     resp = client.get("/admin")
     assert resp.status_code == 200
     for trecho in ("Painel do Raul", "Raul Romão Assessoria",
-                   "E-mail", "/logo.png",
+                   "E-mail", "/admin/logo-clara.png",
                    "/admin/foto-corrida.jpg", ">Entrar<"):
         assert trecho in resp.text
     # Sem login, nenhum dado do painel aparece.

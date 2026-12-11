@@ -32,4 +32,14 @@ def test_login_formulario_antes_da_foto_proporcional(monkeypatch):
     assert r.status_code == 200
     assert r.text.index("<div class='login-form'>") < r.text.index("<div class='login-foto'>")
     assert "object-fit:cover" in r.text
-    assert "object-position:center 38%" in r.text
+    assert "object-position:center}" in r.text
+
+def test_login_fundo_azul_logo_clara_e_foto_porto_alegre(monkeypatch):
+    monkeypatch.setenv("ADMIN_TOKEN", "senha-teste")
+    c = TestClient(main.app)
+    r = c.get("/admin")
+    assert "linear-gradient(160deg,#06283f" in r.text
+    assert "/admin/logo-clara.png" in r.text
+    assert "Maratona Internacional de Porto Alegre" in r.text
+    assert c.get("/admin/logo-clara.png").status_code == 200
+    assert c.get("/admin/foto-corrida.jpg").status_code == 200
