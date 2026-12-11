@@ -31,6 +31,7 @@ from codigos_store import (
     marcar_email_pendente,
 )
 from gerar_codigos import gerar_lote_deterministico
+import codigos_store
 import fundacao_store
 
 
@@ -248,22 +249,77 @@ def _admin_autenticado(request: Request):
     return hmac.compare_digest(assinatura, _admin_assinatura(expira))
 
 
-def _admin_pagina(titulo, corpo):
+def _admin_pagina(titulo, corpo, nav=False):
+    menu = ""
+    if nav:
+        itens = [("visao", "Visão geral"), ("codigos", "Códigos"),
+                 ("vendas", "Vendas"), ("funil", "Funil"),
+                 ("planilhas", "Planilhas"), ("leads", "Leads"),
+                 ("anuncios", "Anúncios"), ("parceiros", "Parceiros"),
+                 ("links", "Links")]
+        menu = "<nav>" + "".join(
+            f"<a href='#{a}'>{t}</a>" for a, t in itens
+        ) + "<a href='/admin/sair'>Sair</a></nav>"
     return _HTMLResponse(
         "<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width, initial-scale=1'>"
-        f"<title>{html.escape(titulo)} — Admin Raul Romão</title>"
-        "<style>body{font-family:system-ui,sans-serif;margin:0;background:#f7f7f5;"
-        "color:#1c1c1c}main{max-width:1200px;margin:0 auto;padding:24px 16px}"
-        "table{width:100%;border-collapse:collapse;background:#fff;"
-        "margin:12px 0 28px}th,td{border:1px solid #ddd;padding:8px;"
-        "text-align:left;font-size:14px;vertical-align:top}"
-        "th{background:#111;color:#fff}input,button{font-size:16px;padding:10px}"
-        "pre{background:#fff;border:1px solid #ddd;padding:12px;overflow:auto;"
-        "white-space:pre-wrap;word-break:break-word}a{color:#0b5cad}"
-        ".aviso{background:#fff3cd;border:1px solid #e6c65c;padding:12px}"
-        "</style></head><body><main>"
-        f"<h1>{html.escape(titulo)}</h1>{corpo}</main></body></html>"
+        f"<title>{html.escape(titulo)} — Painel Raul Romão</title>"
+        "<style>"
+        "*{box-sizing:border-box}"
+        "body{font-family:system-ui,-apple-system,sans-serif;margin:0;"
+        "background:#f4f6f8;color:#17202a}"
+        "main{width:100%;padding:20px clamp(12px,3vw,36px) 56px}"
+        "h1{font-size:clamp(22px,4vw,34px);margin:8px 0 4px}"
+        "h2{font-size:20px;margin:36px 0 10px;scroll-margin-top:80px}"
+        ".sub{color:#5b6b7a;margin:0 0 16px}"
+        "nav{position:sticky;top:0;background:#fff;"
+        "border-bottom:1px solid #dde3e8;"
+        "padding:10px clamp(12px,3vw,36px);display:flex;gap:8px;"
+        "flex-wrap:wrap;z-index:5}"
+        "nav a{background:#eef3f7;color:#0b4f7c;text-decoration:none;"
+        "font-weight:600;padding:8px 12px;border-radius:999px;font-size:14px}"
+        ".cards{display:grid;grid-template-columns:"
+        "repeat(auto-fit,minmax(170px,1fr));gap:12px}"
+        ".card{background:#fff;border:1px solid #dde3e8;border-radius:16px;"
+        "padding:16px;box-shadow:0 1px 4px rgba(20,40,60,.06)}"
+        ".card .rot{color:#5b6b7a;font-size:13px;font-weight:600;"
+        "text-transform:uppercase;letter-spacing:.04em}"
+        ".card .num{font-size:34px;font-weight:800;margin:4px 0}"
+        ".card .det{color:#5b6b7a;font-size:13px}"
+        ".alerta{background:#fff3cd;border:1px solid #e6c65c;"
+        "border-radius:14px;padding:14px 16px;margin:12px 0}"
+        ".ok{background:#e7f6ec;border:1px solid #9fd3ae;"
+        "border-radius:14px;padding:14px 16px;margin:12px 0}"
+        ".rolagem{overflow-x:auto}"
+        "table{width:100%;border-collapse:collapse;background:#fff;margin:8px 0}"
+        "th,td{border-bottom:1px solid #e3e8ec;padding:9px 10px;"
+        "text-align:left;font-size:14px;vertical-align:top;white-space:nowrap}"
+        "th{background:#123a56;color:#fff}"
+        "input,button{font-size:16px;padding:10px 12px;border-radius:10px;"
+        "border:1px solid #c4ced6}"
+        "button{background:#0b6e4f;color:#fff;border:0;font-weight:700}"
+        "pre{background:#fff;border:1px solid #dde3e8;border-radius:12px;"
+        "padding:14px;overflow:auto;white-space:pre-wrap;word-break:break-word}"
+        "a{color:#0b5cad}"
+        ".links{display:grid;grid-template-columns:"
+        "repeat(auto-fit,minmax(210px,1fr));gap:12px}"
+        ".links a{display:block;background:#fff;border:1px solid #dde3e8;"
+        "border-radius:14px;padding:14px;text-decoration:none;"
+        "color:#17202a;font-weight:700}"
+        ".links a span{display:block;color:#5b6b7a;font-weight:400;"
+        "font-size:13px;margin-top:3px}"
+        "</style></head><body>"
+        + menu
+        + f"<main><h1>{html.escape(titulo)}</h1>{corpo}</main></body></html>"
+    )
+
+
+def _card(rotulo, numero, detalhe=""):
+    return (
+        "<div class='card'>"
+        f"<div class='rot'>{_esc(rotulo)}</div>"
+        f"<div class='num'>{_esc(numero)}</div>"
+        f"<div class='det'>{_esc(detalhe)}</div></div>"
     )
 
 
@@ -276,7 +332,7 @@ def _admin_login(erro=""):
             "senha forte só sua e recarregue esta página.</p>"
         )
     return _admin_pagina(
-        "Auditoria das planilhas",
+        "Painel do Raul",
         aviso
         + "<p>Área só do Raul: planilhas geradas, leads, eventos e "
           "desfechos. Somente leitura.</p>"
@@ -306,66 +362,222 @@ def _tabela(cabecalhos, linhas):
         trs.append(f"<tr>{tds}</tr>")
     if not trs:
         trs.append(f"<tr><td colspan='{len(cabecalhos)}'>Nada registrado ainda.</td></tr>")
-    return f"<table><tr>{th}</tr>{''.join(trs)}</table>"
+    return ("<div class='rolagem'><table><tr>" + th + "</tr>" + "".join(trs) + "</table></div>")
 
 
 @app.get("/admin")
 def admin_painel(request: Request, q: str = ""):
     if not _admin_autenticado(request):
         return _admin_login()
+    from datetime import datetime, timezone, timedelta
+
+    agora = datetime.now(timezone(timedelta(hours=-3)))
+    resumo = fundacao_store.admin_resumo()
+    cod = codigos_store.estatisticas_codigos()
+    eventos = resumo["eventos_por_tipo"]
+    eventos7 = resumo["eventos_7d_por_tipo"]
+
+    def ev(nome):
+        return eventos.get(nome, 0)
+
+    def ev7(nome):
+        return eventos7.get(nome, 0)
+
     planos = fundacao_store.admin_planos(q, 100)
     linhas_planos = []
-    for p in planos:
-        ficha = _json_seguro(p.get("ficha_json"))
-        plano = _json_seguro(p.get("plano_json"))
+    for pl in planos:
+        ficha = _json_seguro(pl.get("ficha_json"))
+        plano = _json_seguro(pl.get("plano_json"))
         semanas = plano.get("semanas_totais") or len(plano.get("semanas") or [])
         linhas_planos.append([
-            _esc(p.get("criado_em")),
-            f"<a href='/admin/plano/{int(p['id'])}'>{_esc(p.get('nome') or ficha.get('nome'))}</a>",
+            _esc(pl.get("criado_em")),
+            f"<a href='/admin/plano/{int(pl['id'])}'>"
+            f"{_esc(pl.get('nome') or ficha.get('nome') or 'sem nome')}</a>",
             _esc(ficha.get("email") or ""),
             _esc(ficha.get("distancia")),
             _esc(ficha.get("experiencia")),
             _esc(semanas),
-            _esc(p.get("versao_motor")),
+            _esc(pl.get("versao_motor")),
         ])
     leads = fundacao_store.admin_leads(50)
     linhas_leads = [[
         _esc(l.get("criado_em")), _esc(l.get("nome")), _esc(l.get("email")),
         _esc(l.get("whatsapp")), _esc(l.get("origem")),
     ] for l in leads]
-    eventos = fundacao_store.admin_eventos(50)
+    eventos_lista = fundacao_store.admin_eventos(50)
     linhas_eventos = [[
-        _esc(e.get("criado_em")), _esc(e.get("evento")), _esc(e.get("origem")),
-        _esc(e.get("funil_id")),
-    ] for e in eventos]
+        _esc(e.get("criado_em")), _esc(e.get("evento")),
+        _esc(e.get("origem")), _esc(e.get("funil_id")),
+    ] for e in eventos_lista]
     desfechos = fundacao_store.admin_desfechos(50)
     linhas_desfechos = [[
-        _esc(d.get("criado_em")), _esc(d.get("provedor")), _esc(d.get("evento")),
-        _esc(d.get("status")), _esc(d.get("nome")), _esc(d.get("email")),
-        _esc(d.get("transacao")),
+        _esc(d.get("criado_em")), _esc(d.get("provedor")),
+        _esc(d.get("evento")), _esc(d.get("status")), _esc(d.get("nome")),
+        _esc(d.get("email")), _esc(d.get("transacao")),
     ] for d in desfechos]
-    corpo = (
-        "<p><a href='/admin/sair'>Sair</a> · Somente leitura: nada aqui "
-        "apaga ou edita.</p>"
-        "<form method='get' action='/admin'>"
-        f"<input name='q' value='{_esc(q)}' placeholder='Buscar por nome ou e-mail'>"
-        " <button type='submit'>Buscar</button></form>"
-        "<h2>Planilhas geradas</h2>"
-        + _tabela(
-            ["Quando", "Nome", "E-mail", "Objetivo", "Nível", "Semanas", "Motor"],
-            linhas_planos,
+
+    if cod["alerta"]:
+        aviso_codigos = (
+            "<div class='alerta'><strong>Atenção aos códigos:</strong> "
+            f"restam {cod['disponiveis']} válidos"
+            + (f", ritmo de {cod['ritmo_semana']}/semana"
+               f" (cerca de {cod['semanas_restantes']} semanas)"
+               if cod["semanas_restantes"] is not None else "")
+            + ". Hora de gerar novos códigos antes de acabar.</div>"
         )
-        + "<h2>Leads do quiz</h2>"
-        + _tabela(["Quando", "Nome", "E-mail", "WhatsApp", "Origem"], linhas_leads)
-        + "<h2>Eventos recentes do funil</h2>"
-        + _tabela(["Quando", "Evento", "Origem", "Funil"], linhas_eventos)
-        + "<h2>Desfechos recentes (compra, reembolso, cancelamento)</h2>"
+    else:
+        aviso_codigos = (
+            "<div class='ok'><strong>Códigos saudáveis:</strong> "
+            f"{cod['disponiveis']} válidos restantes"
+            + (f", ritmo de {cod['ritmo_semana']}/semana"
+               f" (cerca de {cod['semanas_restantes']} semanas)"
+               if cod["semanas_restantes"] is not None
+               else ", sem consumo nos últimos 30 dias")
+            + ".</div>"
+        )
+
+    links = [
+        ("Página de vendas", "https://evolution-run.onrender.com/venda",
+         "O que o corredor vê primeiro"),
+        ("Quiz", "https://evolution-run.onrender.com/quiz",
+         "Quiz completo com amostra"),
+        ("Checkout Hotmart", "https://pay.hotmart.com/K108837364X",
+         "Pagamento da Planilha"),
+        ("Página Hotmart", "https://go.hotmart.com/K108837364X",
+         "Anúncio no marketplace"),
+        ("Hotmart (painel)", "https://app.hotmart.com/",
+         "Vendas, afiliados e produto"),
+        ("Gerenciador de Anúncios",
+         "https://business.facebook.com/adsmanager/manage/campaigns"
+         "?act=102735150059880",
+         "Campanha Quiz (Lead)"),
+        ("Instagram", "https://www.instagram.com/raulromao.personal/",
+         "@raulromao.personal"),
+        ("Site (início)", "https://evolution-run.onrender.com/",
+         "Gerador da planilha"),
+    ]
+    links_html = "<div class='links'>" + "".join(
+        f"<a href='{url}' target='_blank' rel='noopener'>{_esc(t)}"
+        f"<span>{_esc(d)}</span></a>" for t, url, d in links
+    ) + "</div>"
+
+    corpo = (
+        "<p class='sub'>Tudo do negócio num lugar só. Números lidos do "
+        f"banco em {agora.strftime('%d/%m/%Y às %H:%M')} (horário de "
+        "Brasília). Somente leitura: nada aqui apaga ou edita. "
+        "Recarregue a página para atualizar.</p>"
+
+        "<h2 id='visao'>Visão geral</h2><div class='cards'>"
+        + _card("Compras aprovadas", resumo["compras"],
+                f"{cod['vendas_7d']} vendas nos últimos 7 dias")
+        + _card("Planilhas geradas", resumo["planos_total"],
+                f"{resumo['planos_7d']} nos últimos 7 dias")
+        + _card("Leads do quiz", resumo["leads_total"],
+                f"{resumo['leads_7d']} nos últimos 7 dias")
+        + _card("Códigos válidos", cod["disponiveis"],
+                f"de {cod['total']} no total")
+        + _card("Reembolsos", resumo["reembolsos"],
+                "registrados pelos webhooks")
+        + _card("E-mails pendentes", cod["emails_pendentes"],
+                "código vendido ainda não enviado")
+        + "</div>"
+
+        "<h2 id='codigos'>Controle de códigos</h2>"
+        + aviso_codigos
+        + "<div class='cards'>"
+        + _card("Válidos restantes", cod["disponiveis"], "prontos para vender")
+        + _card("Usados", cod["usados"], f"de {cod['total']} gerados")
+        + _card("Usados em venda", cod["usados_venda"],
+                "ligados a uma compra")
+        + _card("Usados sem venda", cod["usados_sem_venda"],
+                "VIP/manual (aproximação: sem compra ligada)")
+        + _card("Reservados", cod["reservados"],
+                "vendidos, planilha ainda não gerada")
+        + _card("Consumo 7 dias", cod["consumo_7d"],
+                f"{cod['consumo_30d']} nos últimos 30 dias")
+        + "</div>"
+        "<p class='sub'>Por segurança, a lista de códigos nunca aparece "
+        "neste painel, só os números.</p>"
+
+        "<h2 id='vendas'>Vendas e desfechos</h2>"
+        "<p class='sub'>Fonte: webhooks da Hotmart e do Asaas salvos no "
+        "banco. Valores e extrato completos ficam no painel da Hotmart "
+        "(link na seção Links).</p>"
+        "<div class='cards'>"
+        + _card("Vendas registradas", cod["vendas_total"],
+                f"{cod['vendas_7d']} nos últimos 7 dias")
+        + _card("Compras aprovadas", resumo["compras"], "via webhook")
+        + _card("Reembolsos", resumo["reembolsos"], "via webhook")
+        + "</div>"
         + _tabela(
-            ["Quando", "Provedor", "Evento", "Status", "Nome", "E-mail", "Transação"],
+            ["Quando", "Provedor", "Evento", "Status", "Nome", "E-mail",
+             "Transação"],
             linhas_desfechos,
         )
+
+        + "<h2 id='funil'>Funil</h2>"
+        "<p class='sub'>Do clique à planilha, contado pelos eventos "
+        "salvos no banco (total e últimos 7 dias).</p>"
+        "<div class='cards'>"
+        + _card("Quiz iniciado", ev("quiz_iniciado"),
+                f"{ev7('quiz_iniciado')} nos últimos 7 dias")
+        + _card("Amostra gerada", ev("amostra_gerada"),
+                f"{ev7('amostra_gerada')} nos últimos 7 dias")
+        + _card("Contato deixado", ev("lead_capturado"),
+                f"{ev7('lead_capturado')} nos últimos 7 dias")
+        + _card("Clique no checkout", ev("checkout_clicado"),
+                f"{ev7('checkout_clicado')} nos últimos 7 dias")
+        + _card("Planilha gerada", ev("planilha_gerada"),
+                f"{ev7('planilha_gerada')} nos últimos 7 dias")
+        + "</div>"
+        "<h3>Eventos recentes</h3>"
+        + _tabela(["Quando", "Evento", "Origem", "Funil"], linhas_eventos)
+
+        + "<h2 id='planilhas'>Planilhas geradas (auditoria)</h2>"
+        "<p class='sub'>Clique no nome para ver a ficha completa e o "
+        "plano que o motor gerou. É aqui que se confere qualquer "
+        "reclamação.</p>"
+        "<form method='get' action='/admin'>"
+        f"<input name='q' value='{_esc(q)}' "
+        "placeholder='Buscar por nome ou e-mail'>"
+        " <button type='submit'>Buscar</button></form>"
+        + _tabela(
+            ["Quando", "Nome", "E-mail", "Objetivo", "Nível", "Semanas",
+             "Motor"],
+            linhas_planos,
+        )
+
+        + "<h2 id='leads'>Leads do quiz</h2>"
+        + _tabela(["Quando", "Nome", "E-mail", "WhatsApp", "Origem"],
+                  linhas_leads)
+
+        + "<h2 id='anuncios'>Anúncios Meta</h2>"
+        "<p class='sub'>Sem integração ao vivo ainda: abaixo, o último "
+        "número conhecido, rotulado com a data. O dado de agora está no "
+        "Gerenciador de Anúncios (link na seção Links).</p>"
+        "<div class='cards'>"
+        + _card("Gasto até 11/12/2026", "R$ 19,19",
+                "desde 09/12, campanha Quiz (Lead)")
+        + _card("Cliques até 11/12/2026", "34",
+                "30 eram Audience Network, excluída em 11/12")
+        + _card("Leads do anúncio", "0",
+                "até 11/12/2026; voo até 14/12, R$ 10/dia")
+        + "</div>"
+
+        + "<h2 id='parceiros'>Parceiros e afiliados</h2>"
+        "<p class='sub'>Último registro conhecido em 11/12/2026: "
+        "Corridas da Bahia respondeu e recebeu a proposta com código de "
+        "teste; outros 6 microparceiros sem resposta. Afiliados Hotmart "
+        "em 40%. Quando houver venda por parceiro, ela aparece em "
+        "Vendas e desfechos; o detalhe por afiliado fica no painel da "
+        "Hotmart.</p>"
+
+        + "<h2 id='links'>Links operacionais</h2>"
+        + links_html
+        + "<p class='sub'>Os demais links importantes ficam no espaço "
+          "Links Importantes do Muse.</p>"
     )
-    return _admin_pagina("Auditoria das planilhas", corpo)
+    return _admin_pagina("Painel do Raul", corpo, nav=True)
 
 
 @app.post("/admin/entrar")

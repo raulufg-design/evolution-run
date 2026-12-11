@@ -362,3 +362,60 @@ def admin_desfechos(limite=50):
         " nome, produto",
         limite,
     )
+
+
+def admin_resumo():
+    """Contagens reais do painel central (funil, leads, desfechos)."""
+    from datetime import datetime, timedelta, timezone
+
+    agora = datetime.now(timezone.utc)
+    resumo = {
+        "planos_total": 0, "planos_7d": 0,
+        "leads_total": 0, "leads_7d": 0,
+        "eventos_por_tipo": {}, "eventos_7d_por_tipo": {},
+        "desfechos_por_evento": {}, "compras": 0, "reembolsos": 0,
+    }
+
+    def _quando(valor):
+        if valor is None:
+            return None
+        if isinstance(valor, str):
+            try:
+                valor = datetime.fromisoformat(valor.replace("Z", "+00:00"))
+            except ValueError:
+                return None
+        if valor.tzinfo is None:
+            valor = valor.replace(tzinfo=timezone.utc)
+        return valor
+
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            for tabela, chave in (("planos_gerados", "planos"),
+                                  ("leads", "leads")):
+                cur.execute(f"SELECT criado_em FROM {tabela}")
+                for (criado_em,) in cur.fetchall():
+                    resumo[f"{chave}_total"] += 1
+                    quando = _quando(criado_em)
+                    if quando and quando >= agora - timedelta(days=7):
+                        resumo[f"{chave}_7d"] += 1
+            cur.execute("SELECT evento, criado_em FROM eventos_funil")
+            for evento, criado_em in cur.fetchall():
+                evento = evento or "(sem nome)"
+                resumo["eventos_por_tipo"][evento] = (
+                    resumo["eventos_por_tipo"].get(evento, 0) + 1)
+                quando = _quando(criado_em)
+                if quando and quando >= agora - timedelta(days=7):
+                    resumo["eventos_7d_por_tipo"][evento] = (
+                        resumo["eventos_7d_por_tipo"].get(evento, 0) + 1)
+            cur.execute("SELECT evento, status FROM desfechos")
+            for evento, status in cur.fetchall():
+                chave = evento or "(sem nome)"
+                resumo["desfechos_por_evento"][chave] = (
+                    resumo["desfechos_por_evento"].get(chave, 0) + 1)
+                texto = f"{evento} {status}".upper()
+                if "APPROVED" in texto or "COMPLETE" in texto or "PAID" in texto:
+                    resumo["compras"] += 1
+                if "REFUND" in texto or "REEMBOLSO" in texto:
+                    resumo["reembolsos"] += 1
+    return resumo

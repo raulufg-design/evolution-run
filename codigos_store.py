@@ -597,3 +597,84 @@ def listar_envios_pendentes():
                 " ORDER BY criado_em"
             )
             return [_venda_para_dict(row) for row in cur.fetchall()]
+
+
+def estatisticas_codigos():
+    """Números agregados dos códigos para o painel (nunca lista códigos).
+
+    Tipo venda x VIP não existe como coluna: código ligado a uma linha
+    em `vendas` é venda; usado sem venda é VIP/manual (aproximação
+    rotulada no painel). Consumo = usado_em nos últimos 7/30 dias.
+    """
+    from datetime import datetime, timedelta, timezone
+
+    agora = datetime.now(timezone.utc)
+    stats = {
+        "total": 0, "disponiveis": 0, "usados": 0, "reservados": 0,
+        "gerados": 0, "usados_venda": 0, "usados_sem_venda": 0,
+        "consumo_7d": 0, "consumo_30d": 0,
+        "vendas_total": 0, "vendas_7d": 0, "emails_pendentes": 0,
+    }
+    with _banco() as conn:
+        with _cursor(conn) as cur:
+            cur.execute(
+                "SELECT c.usado, c.usado_em, "
+                "EXISTS (SELECT 1 FROM vendas v WHERE v.codigo = c.codigo) "
+                "FROM codigos c"
+            )
+            for usado, usado_em, tem_venda in cur.fetchall():
+                stats["total"] += 1
+                if not usado:
+                    stats["disponiveis"] += 1
+                    continue
+                stats["usados"] += 1
+                if tem_venda:
+                    stats["usados_venda"] += 1
+                else:
+                    stats["usados_sem_venda"] += 1
+                if usado_em is None:
+                    stats["reservados"] += 1
+                    continue
+                stats["gerados"] += 1
+                quando = usado_em
+                if isinstance(quando, str):
+                    try:
+                        quando = datetime.fromisoformat(
+                            quando.replace("Z", "+00:00"))
+                    except ValueError:
+                        continue
+                if quando.tzinfo is None:
+                    quando = quando.replace(tzinfo=timezone.utc)
+                if quando >= agora - timedelta(days=7):
+                    stats["consumo_7d"] += 1
+                if quando >= agora - timedelta(days=30):
+                    stats["consumo_30d"] += 1
+            cur.execute("SELECT criado_em, email_enviado FROM vendas")
+            for criado_em, email_enviado in cur.fetchall():
+                stats["vendas_total"] += 1
+                if not email_enviado:
+                    stats["emails_pendentes"] += 1
+                quando = criado_em
+                if isinstance(quando, str):
+                    try:
+                        quando = datetime.fromisoformat(
+                            quando.replace("Z", "+00:00"))
+                    except ValueError:
+                        continue
+                if quando is None:
+                    continue
+                if quando.tzinfo is None:
+                    quando = quando.replace(tzinfo=timezone.utc)
+                if quando >= agora - timedelta(days=7):
+                    stats["vendas_7d"] += 1
+    # Ritmo e projeção simples, só com dado real de consumo.
+    stats["ritmo_semana"] = round(stats["consumo_30d"] / 30 * 7, 1)
+    stats["semanas_restantes"] = (
+        round(stats["disponiveis"] / stats["ritmo_semana"], 1)
+        if stats["ritmo_semana"] > 0 else None
+    )
+    stats["alerta"] = stats["disponiveis"] < 100 or (
+        stats["semanas_restantes"] is not None
+        and stats["semanas_restantes"] < 4
+    )
+    return stats

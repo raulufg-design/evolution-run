@@ -1,0 +1,52 @@
+"""Painel central /admin: seções, códigos agregados, sem vazar código."""
+
+from fastapi.testclient import TestClient
+
+import codigos_store as cs
+import fundacao_store as fs
+import main
+
+
+def _client_logado(monkeypatch):
+    monkeypatch.setenv("ADMIN_TOKEN", "senha-teste-painel")
+    client = TestClient(main.app, base_url="https://testserver")
+    resp = client.post("/admin/entrar", data={"senha": "senha-teste-painel"})
+    assert resp.status_code == 200
+    return client
+
+
+def test_painel_secoes_e_codigos_sem_listar(monkeypatch):
+    cs.inserir_codigos(["EVO-TESTE-PAINEL1", "EVO-TESTE-PAINEL2"])
+    fs.registrar_evento("funil-painel", "quiz_iniciado", "quiz", {}, {})
+    client = _client_logado(monkeypatch)
+    resp = client.get("/admin")
+    assert resp.status_code == 200
+    for secao in ("Visão geral", "Controle de códigos", "Vendas e desfechos",
+                  "Funil", "Planilhas geradas", "Leads do quiz",
+                  "Anúncios Meta", "Parceiros e afiliados",
+                  "Links operacionais"):
+        assert secao in resp.text
+    # Números agregados aparecem; a lista de códigos, nunca.
+    assert "Válidos restantes" in resp.text
+    assert "EVO-TESTE-PAINEL1" not in resp.text
+    assert "EVO-TESTE-PAINEL2" not in resp.text
+    # Dado de anúncio rotulado com data, sem fingir tempo real.
+    assert "11/12/2026" in resp.text
+
+
+def test_estatisticas_codigos_agregadas():
+    cs.inserir_codigos(["EVO-TESTE-STAT1"])
+    stats = cs.estatisticas_codigos()
+    assert stats["total"] >= 1
+    assert stats["disponiveis"] >= 1
+    assert stats["usados"] == (
+        stats["usados_venda"] + stats["usados_sem_venda"])
+    assert "alerta" in stats
+
+
+def test_painel_bloqueado_sem_login(monkeypatch):
+    monkeypatch.setenv("ADMIN_TOKEN", "senha-teste-painel")
+    client = TestClient(main.app, base_url="https://testserver")
+    resp = client.get("/admin")
+    assert "Senha de administrador" in resp.text
+    assert "Controle de códigos" not in resp.text
