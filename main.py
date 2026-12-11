@@ -249,7 +249,7 @@ def _admin_autenticado(request: Request):
     return hmac.compare_digest(assinatura, _admin_assinatura(expira))
 
 
-def _admin_pagina(titulo, corpo, nav=False):
+def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False):
     menu = ""
     if nav:
         itens = [("visao", "Visão geral"), ("codigos", "Códigos"),
@@ -257,9 +257,16 @@ def _admin_pagina(titulo, corpo, nav=False):
                  ("planilhas", "Planilhas"), ("leads", "Leads"),
                  ("anuncios", "Anúncios"), ("parceiros", "Parceiros"),
                  ("links", "Links")]
-        menu = "<nav>" + "".join(
-            f"<a href='#{a}'>{t}</a>" for a, t in itens
-        ) + "<a href='/admin/sair'>Sair</a></nav>"
+        menu = (
+            "<header class='topo'><img src='/logo.png' "
+            "alt='Raul Romão Assessoria Esportiva'>"
+            "<div class='quem'><span>Administrador</span>"
+            "<select aria-label='Selecionar administrador'>"
+            "<option selected>Raul Romão</option></select></div></header>"
+            "<nav>" + "".join(
+                f"<a class='n-{a}' href='#{a}'>{t}</a>" for a, t in itens
+            ) + "<a class='n-sair' href='/admin/sair'>Sair</a></nav>"
+        )
     return _HTMLResponse(
         "<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width, initial-scale=1'>"
@@ -308,15 +315,18 @@ def _admin_pagina(titulo, corpo, nav=False):
         "color:#17202a;font-weight:700}"
         ".links a span{display:block;color:#5b6b7a;font-weight:400;"
         "font-size:13px;margin-top:3px}"
+        ".topo{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:#fff;border-bottom:3px solid #00aeef;padding:12px clamp(12px,3vw,36px)}.topo img{height:44px;width:auto}.topo .quem{margin-left:auto;display:flex;align-items:center;gap:10px;background:#eef7fc;border:1px solid #bfe6f8;border-radius:999px;padding:6px 8px 6px 16px;font-weight:700;color:#0b3556}.topo select{border:0;background:#00aeef;color:#fff;font-weight:700;border-radius:999px;padding:8px 12px;font-size:14px}nav a{border:2px solid transparent;transition:transform .12s,box-shadow .12s}nav a:hover{transform:translateY(-1px);box-shadow:0 3px 8px rgba(11,53,86,.15)}.n-visao{background:#e3f4fd;color:#075a86}.n-codigos{background:#e7f6ec;color:#0b6e4f}.n-vendas{background:#fff3d6;color:#8a5a00}.n-funil{background:#efe7fb;color:#5b3a9e}.n-planilhas{background:#e0f2f1;color:#00695c}.n-leads{background:#fde7f0;color:#9e2a5b}.n-anuncios{background:#e8ecfb;color:#2f3f9e}.n-parceiros{background:#fdeee0;color:#9a4d00}.n-links{background:#eef3f7;color:#0b4f7c}.n-sair{background:#fde8e8;color:#9e2a2a}h2{display:flex;align-items:center;gap:10px}h2::before{content:'';width:14px;height:26px;border-radius:4px;background:#00aeef}#codigos::before{background:#0b6e4f}#vendas::before{background:#e6a817}#funil::before{background:#7c4dff}#planilhas::before{background:#009688}#leads::before{background:#d63384}#anuncios::before{background:#3f51b5}#parceiros::before{background:#ef6c00}#links::before{background:#607d8b}.card{border-top:5px solid #00aeef;transition:transform .12s,box-shadow .12s}.card:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(11,53,86,.12)}.c-verde{border-top-color:#0b6e4f}.c-amarelo{border-top-color:#e6a817}.c-roxo{border-top-color:#7c4dff}.c-rosa{border-top-color:#d63384}.c-laranja{border-top-color:#ef6c00}.c-azul{border-top-color:#3f51b5}.login{display:grid;grid-template-columns:1.15fr .85fr;gap:0;border-radius:22px;overflow:hidden;background:#fff;border:1px solid #dde3e8;box-shadow:0 12px 36px rgba(11,53,86,.14);min-height:min(72vh,640px)}.login-foto{position:relative;min-height:300px}.login-foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.login-foto .selo{position:absolute;left:18px;bottom:18px;background:rgba(255,255,255,.94);border-radius:14px;padding:10px 16px;font-weight:800;color:#0b3556}.login-foto .selo span{display:block;font-weight:600;color:#5b6b7a;font-size:13px}.login-form{padding:clamp(24px,4vw,48px);display:flex;flex-direction:column;justify-content:center}.login-form .logo{height:56px;width:auto;align-self:flex-start;margin-bottom:18px}.login-form h1{margin:0 0 6px}.login-form label{font-weight:700;color:#0b3556;display:block;margin:14px 0 6px}.login-form input{width:100%;padding:14px}.login-form button{width:100%;padding:15px;margin-top:16px;background:#00aeef;font-size:17px;border-radius:12px;cursor:pointer}.login-form button:hover{background:#0095d1}.aviso{background:#fde8e8;border:1px solid #f2b8b8;color:#8a1f1f;border-radius:12px;padding:12px 14px;font-weight:600}@media(max-width:760px){.login{grid-template-columns:1fr}.login-foto{min-height:220px}.topo .quem{margin-left:0}}"
         "</style></head><body>"
         + menu
-        + f"<main><h1>{html.escape(titulo)}</h1>{corpo}</main></body></html>"
+        + "<main>"
+        + ("" if sem_titulo else f"<h1>{html.escape(titulo)}</h1>")
+        + corpo + "</main></body></html>"
     )
 
 
-def _card(rotulo, numero, detalhe=""):
+def _card(rotulo, numero, detalhe="", cor=""):
     return (
-        "<div class='card'>"
+        f"<div class='card {cor}'>"
         f"<div class='rot'>{_esc(rotulo)}</div>"
         f"<div class='num'>{_esc(numero)}</div>"
         f"<div class='det'>{_esc(detalhe)}</div></div>"
@@ -331,16 +341,32 @@ def _admin_login(erro=""):
             "ainda não foi criada no Render. Crie a variável com uma "
             "senha forte só sua e recarregue esta página.</p>"
         )
-    return _admin_pagina(
-        "Painel do Raul",
-        aviso
-        + "<p>Área só do Raul: planilhas geradas, leads, eventos e "
-          "desfechos. Somente leitura.</p>"
-          "<form method='post' action='/admin/entrar'>"
-          "<label>Senha de administrador<br>"
-          "<input type='password' name='senha' autocomplete='current-password' required>"
-          "</label> <button type='submit'>Entrar</button></form>",
+    corpo = (
+        "<div class='login'>"
+        "<div class='login-foto'>"
+        "<img src='/admin/foto-corrida.jpg' "
+        "alt='Raul Romão correndo em prova de rua'>"
+        "<div class='selo'>Raul Romão"
+        "<span>Treinador de corrida · maratona em 2:56:12</span></div>"
+        "</div>"
+        "<div class='login-form'>"
+        "<img class='logo' src='/logo.png' "
+        "alt='Raul Romão Assessoria Esportiva'>"
+        "<h1>Painel do Raul</h1>"
+        "<p class='sub'>Acesso do <strong>administrador Raul Romão</strong>: "
+        "vendas, códigos, funil, planilhas e auditoria num lugar só. "
+        "Somente leitura. Não pede e-mail: é só a sua senha de "
+        "administrador.</p>"
+        + aviso
+        + "<form method='post' action='/admin/entrar'>"
+          "<label for='senha'>Senha de administrador</label>"
+          "<input id='senha' type='password' name='senha' "
+          "autocomplete='current-password' placeholder='Sua senha' required>"
+          "<button type='submit'>Entrar no painel</button></form>"
+          "<p class='sub'>Área restrita. Sem a senha, nenhum dado aparece.</p>"
+        "</div></div>"
     )
+    return _admin_pagina("Painel do Raul", corpo, sem_titulo=True)
 
 
 def _esc(valor):
@@ -469,17 +495,17 @@ def admin_painel(request: Request, q: str = ""):
 
         "<h2 id='visao'>Visão geral</h2><div class='cards'>"
         + _card("Compras aprovadas", resumo["compras"],
-                f"{cod['vendas_7d']} vendas nos últimos 7 dias")
+                f"{cod['vendas_7d']} vendas nos últimos 7 dias", "c-amarelo")
         + _card("Planilhas geradas", resumo["planos_total"],
-                f"{resumo['planos_7d']} nos últimos 7 dias")
+                f"{resumo['planos_7d']} nos últimos 7 dias", "c-verde")
         + _card("Leads do quiz", resumo["leads_total"],
-                f"{resumo['leads_7d']} nos últimos 7 dias")
+                f"{resumo['leads_7d']} nos últimos 7 dias", "c-rosa")
         + _card("Códigos válidos", cod["disponiveis"],
-                f"de {cod['total']} no total")
+                f"de {cod['total']} no total", "c-verde")
         + _card("Reembolsos", resumo["reembolsos"],
-                "registrados pelos webhooks")
+                "registrados pelos webhooks", "c-laranja")
         + _card("E-mails pendentes", cod["emails_pendentes"],
-                "código vendido ainda não enviado")
+                "código vendido ainda não enviado", "c-roxo")
         + "</div>"
 
         "<h2 id='codigos'>Controle de códigos</h2>"
@@ -765,6 +791,25 @@ def capturar_lead(lead: LeadQuiz):
 @app.get("/")
 def carregar_site():
     return FileResponse("index.html")
+
+@app.get("/admin/foto-corrida.jpg")
+def admin_foto_corrida():
+    """Foto do Raul correndo, usada na tela de login do painel.
+
+    O binário não vai para o Git pelo conector; o repo guarda o .b64
+    e a foto é gerada na primeira requisição (mesmo padrão do PDF
+    de amostra). Foto pública de prova, sem dado de aluno.
+    """
+    import base64
+
+    pasta = os.path.dirname(os.path.abspath(__file__))
+    caminho = os.path.join(pasta, "admin-corrida.jpg")
+    if not os.path.exists(caminho):
+        with open(caminho + ".b64", "r", encoding="ascii") as f:
+            dados = base64.b64decode(f.read())
+        with open(caminho, "wb") as f:
+            f.write(dados)
+    return FileResponse(caminho, media_type="image/jpeg")
 
 @app.get("/logo.png")
 def carregar_logo():

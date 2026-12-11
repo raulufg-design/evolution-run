@@ -50,3 +50,22 @@ def test_painel_bloqueado_sem_login(monkeypatch):
     resp = client.get("/admin")
     assert "Senha de administrador" in resp.text
     assert "Controle de códigos" not in resp.text
+
+
+def test_login_bonito_sem_vazar_dado(monkeypatch):
+    monkeypatch.setenv("ADMIN_TOKEN", "senha-teste-painel")
+    client = TestClient(main.app, base_url="https://testserver")
+    resp = client.get("/admin")
+    assert resp.status_code == 200
+    for trecho in ("Painel do Raul", "administrador Raul Romão",
+                   "Senha de administrador", "/logo.png",
+                   "/admin/foto-corrida.jpg", "Entrar no painel"):
+        assert trecho in resp.text
+    # Sem login, nenhum dado do painel aparece.
+    for dado in ("Controle de códigos", "Válidos restantes",
+                 "Leads do quiz", "senha-teste-painel"):
+        assert dado not in resp.text
+    foto = client.get("/admin/foto-corrida.jpg")
+    assert foto.status_code == 200
+    assert foto.headers["content-type"].startswith("image/jpeg")
+    assert len(foto.content) > 50000
