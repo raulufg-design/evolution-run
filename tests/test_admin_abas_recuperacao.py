@@ -71,3 +71,18 @@ def test_reenvio_sem_config_email_orienta_download(monkeypatch):
     detalhe = client.get(f"/admin/plano/{plano_id}")
     assert "Recuperar para o aluno" in detalhe.text
     assert "Reenviar PDF por e-mail" in detalhe.text
+
+
+def test_painel_celular_perfil_expansivel_sem_rolagem_lateral(monkeypatch):
+    client = _client_logado(monkeypatch)
+    resp = client.get("/admin")
+    assert resp.status_code == 200
+    for trecho in ("class='perfil-mobile'", "aria-expanded='false'",
+                   "aria-controls='painel-opcoes'",
+                   "id='painel-opcoes'", "class='perfil-atual'",
+                   ".lateral.menu-aberto .opcoes{display:flex}",
+                   "html,body{overflow-x:hidden",
+                   ".perfil-mobile{display:flex"):
+        assert trecho in resp.text
+    assert ".lateral nav{flex-direction:row;overflow-x:auto" not in resp.text
+    assert ".layout{display:grid;grid-template-columns:248px" in resp.text

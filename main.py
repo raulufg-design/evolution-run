@@ -442,14 +442,31 @@ _ADMIN_ABAS_JS = """<script>
       secoes[k].classList.toggle('aberta', k===id);
     });
     document.querySelectorAll('nav a[data-aba]').forEach(function(a){
-      a.classList.toggle('ativa', a.getAttribute('data-aba')===id);
+      var ativa=a.getAttribute('data-aba')===id;
+      a.classList.toggle('ativa', ativa);
+      if(ativa){
+        var rot=document.querySelector('.perfil-atual');
+        if(rot) rot.textContent=a.textContent.trim();
+      }
     });
     if(location.hash !== '#'+id) history.replaceState(null,'','#'+id);
     window.scrollTo(0,0);
   }
+  var perfil=document.querySelector('.perfil-mobile');
+  var lateral=document.querySelector('.lateral');
+  function fecharMenu(){
+    if(lateral) lateral.classList.remove('menu-aberto');
+    if(perfil) perfil.setAttribute('aria-expanded','false');
+  }
+  if(perfil && lateral){
+    perfil.addEventListener('click',function(){
+      var aberto=lateral.classList.toggle('menu-aberto');
+      perfil.setAttribute('aria-expanded', aberto ? 'true' : 'false');
+    });
+  }
   document.querySelectorAll('nav a[data-aba]').forEach(function(a){
     a.addEventListener('click',function(ev){
-      ev.preventDefault(); abrir(a.getAttribute('data-aba'));
+      ev.preventDefault(); abrir(a.getAttribute('data-aba')); fecharMenu();
     });
   });
   var q=new URLSearchParams(location.search).get('q');
@@ -475,6 +492,15 @@ def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False):
             "<div class='quem'><span>Administrador</span>"
             "<select aria-label='Selecionar administrador'>"
             "<option selected>Raul Romão</option></select></div></header>"
+            "<button class='perfil-mobile' type='button' "
+            "aria-expanded='false' aria-controls='painel-opcoes' "
+            "aria-label='Abrir opções do painel'>"
+            "<span class='perfil-avatar' aria-hidden='true'>RR</span>"
+            "<span class='perfil-texto'><strong>Raul Romão</strong>"
+            "<span>Administrador · <span class='perfil-atual'>"
+            "Visão geral</span></span></span>"
+            "<span class='perfil-seta' aria-hidden='true'>⌄</span></button>"
+            "<div class='opcoes' id='painel-opcoes'>"
             "<form class='busca-global' method='get' action='/admin'>"
             "<input name='q' type='search' "
             "placeholder='Buscar aluno, e-mail, venda…' "
@@ -487,7 +513,7 @@ def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False):
                 for a, t in itens
             ) + f"<a class='n-sair' href='/admin/sair' aria-label='Sair' "
                 f"title='Sair'>{_icone('sair')}<span>Sair</span></a></nav>"
-            "</aside>"
+            "</div></aside>"
         )
     return _HTMLResponse(
         "<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'>"
@@ -575,11 +601,14 @@ def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False):
         ".lateral nav a.ativa{background:#00aeef;color:#fff}"
         ".lateral nav .n-sair{margin-top:auto;background:rgba(255,255,255,.10);color:#fff}"
         ".aba{display:none}.aba.aberta{display:block}"
+        ".perfil-mobile{display:none}"
+        ".opcoes{display:flex;flex-direction:column;gap:14px;flex:1;min-height:0}"
+        ".lateral nav{flex:1}"
         ".atencao{background:#fff8e6;border:1px solid #e6c65c;border-left:6px solid #d9a400;border-radius:16px;padding:16px;margin:12px 0}"
         ".atencao ul{margin:8px 0 0;padding-left:20px}.atencao li{margin:5px 0}"
         ".acoes a,.acoes button{display:inline-block;margin:2px 4px 2px 0;padding:7px 11px;border-radius:999px;background:#0b6ea8;color:#fff;text-decoration:none;font-weight:700;font-size:13px;border:0;cursor:pointer}"
         ".acoes form{display:inline}.acoes input{padding:7px 9px;font-size:13px;width:190px}"
-        "@media(max-width:860px){.layout{grid-template-columns:1fr}.lateral{position:sticky;height:auto;z-index:9;padding:10px 12px}.lateral .topo{flex-direction:row;align-items:center}.lateral .topo img{height:34px}.lateral nav{flex-direction:row;overflow-x:auto;padding-bottom:2px}.lateral nav a{white-space:nowrap;padding:8px 10px}.lateral nav .n-sair{margin-top:0}.busca-global{order:3}}"
+        "@media(max-width:860px){html,body{overflow-x:hidden;max-width:100%}.layout{grid-template-columns:minmax(0,1fr)}.lateral{position:sticky;top:0;height:auto;z-index:9;padding:10px 12px;overflow:visible}.lateral .topo{flex-direction:row;align-items:center;justify-content:space-between}.lateral .topo img{height:34px}.lateral .quem{display:none}.perfil-mobile{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:16px;padding:10px 12px;cursor:pointer}.perfil-avatar{flex:0 0 42px;width:42px;height:42px;border-radius:50%;background:#00aeef;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800}.perfil-texto{display:flex;flex-direction:column;min-width:0;flex:1}.perfil-texto strong{font-size:16px}.perfil-texto span{font-size:13px;color:#cfe9f7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.perfil-seta{font-size:24px;line-height:1;transition:transform .2s ease}.lateral.menu-aberto .perfil-seta{transform:rotate(180deg)}.opcoes{display:none}.lateral.menu-aberto .opcoes{display:flex}.lateral nav{flex-direction:column;overflow:visible}.lateral nav a{white-space:normal;padding:12px;width:100%}.lateral nav .n-sair{margin-top:6px}.busca-global{width:100%}main{min-width:0;max-width:100vw;padding:16px 12px 44px}.cards,.graficos,.metas,.links{grid-template-columns:minmax(0,1fr)}.grafico,.card,.meta{min-width:0}.rolagem{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}table{min-width:560px}img,svg{max-width:100%}input,button,select{max-width:100%}.metas-form input{width:100%}.acoes input{width:100%;margin-bottom:6px}}"
         "</style></head><body>"
         + ("<div class='layout'>" + menu if nav else "")
         + "<main>"
@@ -2425,7 +2454,7 @@ def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte
     peso_longo = 0.29
     if "Polimento" in fase:
         peso_longo = 0.27
-    vol_longo = round(v_sem * peso_longo)  # fator_longao atua no teto absoluto, não duas vezes
+    vol_longo = round(v_sem * peso_longo * (fator_longao if fator_longao < 1 else 1.0))
     teto_longao = max(1, math.floor(v_sem * FRACAO_LONGAO_MAXIMA))
     if dist_nome in TETO_LONGAO_KM:
         teto_longao = min(teto_longao, max(1, round(TETO_LONGAO_KM[dist_nome] * fator_longao)))
