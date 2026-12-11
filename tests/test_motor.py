@@ -323,16 +323,16 @@ def test_semana_deload_especifica_igual_100_porcento():
 
 # ---------------------------------------------------------------- Alinhamento
 def test_pools_especificos_cinco_primarios():
-    # Alinhado à calculadora: 5 estímulos primários por grupo.
+    # Banco de equivalentes (variação 11/12): 9 primários por grupo.
     vistos_curta = set()
     vistos_longa = set()
-    for sem in range(1, 11):
+    for sem in range(1, 13):
         p, _ = escolher_estimulos_qualidade(sem, "Fase Específica", "10 km", "Intermediário", "05:00", "05:00", "05:00", "05:00", "05:00")
         vistos_curta.add(p["desc_parte"][:12])
         p, _ = escolher_estimulos_qualidade(sem, "Fase Específica", "42 km", "Intermediário", "05:00", "05:00", "05:00", "05:00", "05:00")
         vistos_longa.add(p["desc_parte"][:12])
-    assert len(vistos_curta) == 5
-    assert len(vistos_longa) == 5
+    assert len(vistos_curta) == 9
+    assert len(vistos_longa) == 9
 
 
 def test_secundario_nunca_repete_primario():
