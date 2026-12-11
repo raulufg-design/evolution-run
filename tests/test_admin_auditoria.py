@@ -33,7 +33,7 @@ def test_admin_bloqueado_sem_variavel(client, monkeypatch):
     assert resp.status_code == 200
     assert "ADMIN_TOKEN" in resp.text
     assert "Maria" not in resp.text
-    resp = client.post("/admin/entrar", data={"senha": "qualquer"})
+    resp = client.post("/admin/entrar", data={"email": "raul.ufg@gmail.com", "senha": "qualquer"})
     assert resp.status_code == 401
 
 
@@ -42,13 +42,13 @@ def test_admin_senha_errada_e_certa(client, monkeypatch):
     _semear()
     # Sem login: só a tela de senha, nenhum dado.
     resp = client.get("/admin")
-    assert "Senha de administrador" in resp.text
+    assert "E-mail" in resp.text
     assert "Maria Auditoria" not in resp.text
     # Senha errada: 401.
-    resp = client.post("/admin/entrar", data={"senha": "errada"})
+    resp = client.post("/admin/entrar", data={"email": "raul.ufg@gmail.com", "senha": "errada"})
     assert resp.status_code == 401
     # Senha certa: entra e vê planilha, lead, evento e desfecho.
-    resp = client.post("/admin/entrar", data={"senha": "senha-teste-admin"})
+    resp = client.post("/admin/entrar", data={"email": "raul.ufg@gmail.com", "senha": "senha-teste-admin"})
     assert resp.status_code == 200
     assert "Maria Auditoria" in resp.text
     assert "Meia maratona" in resp.text

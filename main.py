@@ -228,9 +228,26 @@ def _admin_senha():
     return os.environ.get("ADMIN_TOKEN", "").strip()
 
 
-def _admin_assinatura(expira):
+# Papéis futuros: hoje só o administrador total existe. Gerente e
+# professor entram depois com recursos limitados, sem mudar o login.
+_PAPEIS = {
+    "administrador": {"rotulo": "Administrador", "acesso_total": True},
+    "gerente": {"rotulo": "Gerente", "acesso_total": False},
+    "professor": {"rotulo": "Professor", "acesso_total": False},
+}
+_ADMIN_EMAIL = "raul.ufg@gmail.com"
+
+
+def _admin_usuarios():
+    """Usuários do painel. Senha vem só de ADMIN_TOKEN (ambiente)."""
+    if not _admin_senha():
+        return {}
+    return {_ADMIN_EMAIL: {"nome": "Raul Romão", "papel": "administrador"}}
+
+
+def _admin_assinatura(expira, email=_ADMIN_EMAIL, papel="administrador"):
     return hmac.new(
-        _admin_senha().encode(), f"admin:{expira}".encode(),
+        _admin_senha().encode(), f"admin:{email}:{papel}:{expira}".encode(),
         _hashlib.sha256,
     ).hexdigest()
 
@@ -240,13 +257,17 @@ def _admin_autenticado(request: Request):
         return False
     bruto = request.cookies.get(_ADMIN_COOKIE, "")
     try:
-        expira_txt, assinatura = bruto.split(".", 1)
+        email, papel, expira_txt, assinatura = bruto.split("|", 3)
         expira = int(expira_txt)
     except (ValueError, AttributeError):
         return False
+    usuario = _admin_usuarios().get(email)
+    if not usuario or usuario["papel"] != papel or papel not in _PAPEIS:
+        return False
     if expira < int(time.time()):
         return False
-    return hmac.compare_digest(assinatura, _admin_assinatura(expira))
+    return hmac.compare_digest(
+        assinatura, _admin_assinatura(expira, email, papel))
 
 
 def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False):
@@ -315,7 +336,7 @@ def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False):
         "color:#17202a;font-weight:700}"
         ".links a span{display:block;color:#5b6b7a;font-weight:400;"
         "font-size:13px;margin-top:3px}"
-        ".topo{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:#fff;border-bottom:3px solid #00aeef;padding:12px clamp(12px,3vw,36px)}.topo img{height:44px;width:auto}.topo .quem{margin-left:auto;display:flex;align-items:center;gap:10px;background:#eef7fc;border:1px solid #bfe6f8;border-radius:999px;padding:6px 8px 6px 16px;font-weight:700;color:#0b3556}.topo select{border:0;background:#00aeef;color:#fff;font-weight:700;border-radius:999px;padding:8px 12px;font-size:14px}nav a{border:2px solid transparent;transition:transform .12s,box-shadow .12s}nav a:hover{transform:translateY(-1px);box-shadow:0 3px 8px rgba(11,53,86,.15)}.n-visao{background:#e3f4fd;color:#075a86}.n-codigos{background:#e7f6ec;color:#0b6e4f}.n-vendas{background:#fff3d6;color:#8a5a00}.n-funil{background:#efe7fb;color:#5b3a9e}.n-planilhas{background:#e0f2f1;color:#00695c}.n-leads{background:#fde7f0;color:#9e2a5b}.n-anuncios{background:#e8ecfb;color:#2f3f9e}.n-parceiros{background:#fdeee0;color:#9a4d00}.n-links{background:#eef3f7;color:#0b4f7c}.n-sair{background:#fde8e8;color:#9e2a2a}h2{display:flex;align-items:center;gap:10px}h2::before{content:'';width:14px;height:26px;border-radius:4px;background:#00aeef}#codigos::before{background:#0b6e4f}#vendas::before{background:#e6a817}#funil::before{background:#7c4dff}#planilhas::before{background:#009688}#leads::before{background:#d63384}#anuncios::before{background:#3f51b5}#parceiros::before{background:#ef6c00}#links::before{background:#607d8b}.card{border-top:5px solid #00aeef;transition:transform .12s,box-shadow .12s}.card:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(11,53,86,.12)}.c-verde{border-top-color:#0b6e4f}.c-amarelo{border-top-color:#e6a817}.c-roxo{border-top-color:#7c4dff}.c-rosa{border-top-color:#d63384}.c-laranja{border-top-color:#ef6c00}.c-azul{border-top-color:#3f51b5}.login{display:grid;grid-template-columns:1.15fr .85fr;gap:0;border-radius:22px;overflow:hidden;background:#fff;border:1px solid #dde3e8;box-shadow:0 12px 36px rgba(11,53,86,.14);min-height:min(72vh,640px)}.login-foto{position:relative;min-height:300px}.login-foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.login-foto .selo{position:absolute;left:18px;bottom:18px;background:rgba(255,255,255,.94);border-radius:14px;padding:10px 16px;font-weight:800;color:#0b3556}.login-foto .selo span{display:block;font-weight:600;color:#5b6b7a;font-size:13px}.login-form{padding:clamp(24px,4vw,48px);display:flex;flex-direction:column;justify-content:center}.login-form .logo{height:56px;width:auto;align-self:flex-start;margin-bottom:18px}.login-form h1{margin:0 0 6px}.login-form label{font-weight:700;color:#0b3556;display:block;margin:14px 0 6px}.login-form input{width:100%;padding:14px}.login-form button{width:100%;padding:15px;margin-top:16px;background:#00aeef;font-size:17px;border-radius:12px;cursor:pointer}.login-form button:hover{background:#0095d1}.aviso{background:#fde8e8;border:1px solid #f2b8b8;color:#8a1f1f;border-radius:12px;padding:12px 14px;font-weight:600}@media(max-width:760px){.login{grid-template-columns:1fr}.login-foto{min-height:220px}.topo .quem{margin-left:0}}"
+        ".topo{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:#fff;border-bottom:3px solid #00aeef;padding:12px clamp(12px,3vw,36px)}.topo img{height:44px;width:auto}.topo .quem{margin-left:auto;display:flex;align-items:center;gap:10px;background:#eef7fc;border:1px solid #bfe6f8;border-radius:999px;padding:6px 8px 6px 16px;font-weight:700;color:#0b3556}.topo select{border:0;background:#00aeef;color:#fff;font-weight:700;border-radius:999px;padding:8px 12px;font-size:14px}nav a{border:1px solid #dde3e8}nav a:hover{background:#e3f4fd}.n-sair{background:#123a56;color:#fff}h2{display:flex;align-items:center;gap:10px}h2::before{content:'';width:6px;height:26px;border-radius:3px;background:#00aeef}.card{border-top:3px solid #00aeef}.login{display:grid;grid-template-columns:1.15fr .85fr;gap:0;border-radius:22px;overflow:hidden;background:#fff;border:1px solid #dde3e8;box-shadow:0 12px 36px rgba(11,53,86,.14);min-height:min(72vh,640px)}.login-foto{position:relative;min-height:300px}.login-foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.login-foto .selo{position:absolute;left:18px;bottom:18px;background:rgba(255,255,255,.94);border-radius:14px;padding:10px 16px;font-weight:800;color:#0b3556}.login-foto .selo span{display:block;font-weight:600;color:#5b6b7a;font-size:13px}.login-form{padding:clamp(24px,4vw,48px);display:flex;flex-direction:column;justify-content:center}.login-form .logo{height:56px;width:auto;align-self:flex-start;margin-bottom:18px}.login-form h1{margin:0 0 6px}.login-form label{font-weight:700;color:#0b3556;display:block;margin:14px 0 6px}.login-form input{width:100%;padding:14px}.login-form button{width:100%;padding:15px;margin-top:16px;background:#00aeef;font-size:17px;border-radius:12px;cursor:pointer}.login-form button:hover{background:#0095d1}.aviso{background:#fde8e8;border:1px solid #f2b8b8;color:#8a1f1f;border-radius:12px;padding:12px 14px;font-weight:600}@media(max-width:760px){.login{grid-template-columns:1fr}.login-foto{min-height:220px}.topo .quem{margin-left:0}}"
         "</style></head><body>"
         + menu
         + "<main>"
@@ -353,17 +374,20 @@ def _admin_login(erro=""):
         "<img class='logo' src='/logo.png' "
         "alt='Raul Romão Assessoria Esportiva'>"
         "<h1>Painel do Raul</h1>"
-        "<p class='sub'>Acesso do <strong>administrador Raul Romão</strong>: "
-        "vendas, códigos, funil, planilhas e auditoria num lugar só. "
-        "Somente leitura. Não pede e-mail: é só a sua senha de "
-        "administrador.</p>"
+        "<p class='sub'>Área restrita da <strong>Raul Romão Assessoria "
+        "Esportiva</strong>: vendas, códigos, funil, planilhas e auditoria "
+        "num lugar só. Entre com seu e-mail e senha de administrador.</p>"
         + aviso
         + "<form method='post' action='/admin/entrar'>"
-          "<label for='senha'>Senha de administrador</label>"
+          "<label for='email'>E-mail</label>"
+          "<input id='email' type='email' name='email' "
+          "autocomplete='username' placeholder='seu@email.com' required>"
+          "<label for='senha'>Senha</label>"
           "<input id='senha' type='password' name='senha' "
           "autocomplete='current-password' placeholder='Sua senha' required>"
-          "<button type='submit'>Entrar no painel</button></form>"
-          "<p class='sub'>Área restrita. Sem a senha, nenhum dado aparece.</p>"
+          "<button type='submit'>Entrar</button></form>"
+          "<p class='sub'>Acesso somente para pessoas autorizadas. "
+          "Ao sair, a sessão é encerrada neste navegador.</p>"
         "</div></div>"
     )
     return _admin_pagina("Painel do Raul", corpo, sem_titulo=True)
@@ -609,22 +633,27 @@ def admin_painel(request: Request, q: str = ""):
 @app.post("/admin/entrar")
 async def admin_entrar(request: Request):
     corpo = (await request.body()).decode("utf-8", "ignore")
-    senha = (_parse_qs(corpo).get("senha") or [""])[0]
-    if not _token_confere(senha, _admin_senha()):
-        resposta = _admin_login("Senha incorreta.")
+    campos = _parse_qs(corpo)
+    email = (campos.get("email") or [""])[0].strip().lower()
+    senha = (campos.get("senha") or [""])[0]
+    usuario = _admin_usuarios().get(email)
+    if not usuario or not _token_confere(senha, _admin_senha()):
+        resposta = _admin_login("E-mail ou senha incorretos.")
         resposta.status_code = 401
         return resposta
+    papel = usuario["papel"]
     expira = int(time.time()) + _ADMIN_VALIDADE
     resposta = _RedirectResponse("/admin", status_code=303)
     resposta.set_cookie(
-        _ADMIN_COOKIE, f"{expira}.{_admin_assinatura(expira)}",
+        _ADMIN_COOKIE,
+        f"{email}|{papel}|{expira}|{_admin_assinatura(expira, email, papel)}",
         max_age=_ADMIN_VALIDADE, httponly=True, secure=True,
         samesite="lax", path="/admin",
     )
     return resposta
 
 
-@app.get("/admin/sair")
+@app.api_route("/admin/sair", methods=["GET", "POST"])
 def admin_sair():
     resposta = _RedirectResponse("/admin", status_code=303)
     resposta.delete_cookie(_ADMIN_COOKIE, path="/admin")
