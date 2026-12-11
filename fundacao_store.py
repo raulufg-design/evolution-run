@@ -419,3 +419,52 @@ def admin_resumo():
                 if "REFUND" in texto or "REEMBOLSO" in texto:
                     resumo["reembolsos"] += 1
     return resumo
+
+
+def admin_series(dias=30):
+    """Séries diárias reais para os gráficos do painel (últimos N dias).
+
+    Devolve lista de dicts por dia (mais antigo primeiro) com vendas
+    aprovadas, leads, planilhas geradas e eventos do funil. Dia sem
+    registro entra com zero: gráfico honesto, nada inventado.
+    """
+    from datetime import datetime, timedelta, timezone
+
+    dias = max(7, min(int(dias or 30), 90))
+    hoje = datetime.now(timezone.utc).date()
+    base = {hoje - timedelta(days=i): {
+        "dia": (hoje - timedelta(days=i)).isoformat(),
+        "vendas": 0, "leads": 0, "planos": 0, "eventos": 0,
+    } for i in range(dias)}
+
+    def _data(valor):
+        if valor is None:
+            return None
+        if isinstance(valor, str):
+            try:
+                valor = datetime.fromisoformat(valor.replace("Z", "+00:00"))
+            except ValueError:
+                return None
+        return valor.date()
+
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            for tabela, chave in (("leads", "leads"),
+                                  ("planos_gerados", "planos"),
+                                  ("eventos_funil", "eventos")):
+                cur.execute(f"SELECT criado_em FROM {tabela}")
+                for (criado_em,) in cur.fetchall():
+                    d = _data(criado_em)
+                    if d in base:
+                        base[d][chave] += 1
+            cur.execute("SELECT criado_em, evento, status FROM desfechos")
+            for criado_em, evento, status in cur.fetchall():
+                texto = f"{evento} {status}".upper()
+                if not ("APPROVED" in texto or "COMPLETE" in texto
+                        or "PAID" in texto):
+                    continue
+                d = _data(criado_em)
+                if d in base:
+                    base[d]["vendas"] += 1
+    return [base[d] for d in sorted(base)]

@@ -270,10 +270,105 @@ def _admin_autenticado(request: Request):
         assinatura, _admin_assinatura(expira, email, papel))
 
 
+# Ícones das seções: símbolo clicável na frente do nome (menu e títulos).
+_ICONES = {
+    "visao": "<rect x='3' y='3' width='7' height='7' rx='1.5'/><rect x='14' y='3' width='7' height='7' rx='1.5'/><rect x='3' y='14' width='7' height='7' rx='1.5'/><rect x='14' y='14' width='7' height='7' rx='1.5'/>",
+    "codigos": "<path d='M3 9V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a3 3 0 0 0 0 6v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a3 3 0 0 0 0-6z'/><path d='M13 5v2M13 11v2M13 17v2'/>",
+    "vendas": "<circle cx='9' cy='20' r='1.6'/><circle cx='17' cy='20' r='1.6'/><path d='M3 3h2l2.4 12.2a1.5 1.5 0 0 0 1.5 1.2h7.9a1.5 1.5 0 0 0 1.5-1.2L20 7H6'/>",
+    "funil": "<path d='M4 4h16l-6.2 7.2V19l-3.6 2v-9.8L4 4z'/>",
+    "planilhas": "<path d='M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z'/><path d='M14 2v5h5M8 13h8M8 17h8'/>",
+    "leads": "<circle cx='9' cy='8' r='3.5'/><path d='M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5'/><path d='M16 5.2a3.5 3.5 0 0 1 0 5.9M18.5 14.9c1.7.8 2.8 2.5 2.8 5.1'/>",
+    "anuncios": "<path d='M3 11v3l4 .8V10.2L3 11z'/><path d='M7 10.2 19 5v13l-12-3.2'/><path d='M9 15.5V19a2 2 0 0 0 4 0v-2.6'/>",
+    "parceiros": "<circle cx='8' cy='8' r='3'/><circle cx='16.5' cy='9.5' r='2.5'/><path d='M3 19c.5-3 2.5-4.5 5-4.5s4.5 1.5 5 4.5M14.5 15c2.8-.3 5 1.2 5.5 4'/>",
+    "links": "<path d='M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 1 0-5.7-5.7l-1.5 1.5'/><path d='M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 1 0 5.7 5.7l1.5-1.5'/>",
+    "sair": "<path d='M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3'/><path d='M16 17l5-5-5-5M21 12H9'/>",
+    "grafico": "<path d='M4 20V10M10 20V4M16 20v-7M22 20H2'/>",
+}
+
+
+def _icone(nome, tamanho=18):
+    desenho = _ICONES.get(nome, "")
+    return (
+        f"<svg class='ico' width='{tamanho}' height='{tamanho}' "
+        "viewBox='0 0 24 24' fill='none' stroke='currentColor' "
+        "stroke-width='1.8' stroke-linecap='round' "
+        f"stroke-linejoin='round' aria-hidden='true'>{desenho}</svg>"
+    )
+
+
+def _grafico_barras(titulo, serie, chave, cor="#00aeef"):
+    """Gráfico de barras SVG com dados reais por dia (sem biblioteca)."""
+    valores = [int(d.get(chave) or 0) for d in serie]
+    total = sum(valores)
+    pico = max(valores) if valores else 0
+    largura, altura, base_y = 720, 170, 140
+    n = max(len(valores), 1)
+    passo = largura / n
+    barras = []
+    for i, (d, v) in enumerate(zip(serie, valores)):
+        h = (v / pico * 110) if pico else 0
+        x = i * passo + passo * 0.18
+        w = passo * 0.64
+        rotulo = d["dia"][8:10] + "/" + d["dia"][5:7]
+        barras.append(
+            f"<rect x='{x:.1f}' y='{base_y - h:.1f}' width='{w:.1f}' "
+            f"height='{max(h, 2):.1f}' rx='2' fill='{cor}'>"
+            f"<title>{rotulo}: {v}</title></rect>"
+        )
+        if i % 5 == 0 or i == n - 1:
+            barras.append(
+                f"<text x='{x + w / 2:.1f}' y='{base_y + 16}' "
+                f"text-anchor='middle' font-size='10' fill='#5b6b7a'>"
+                f"{rotulo}</text>"
+            )
+        if v and v == pico:
+            barras.append(
+                f"<text x='{x + w / 2:.1f}' y='{base_y - h - 5:.1f}' "
+                f"text-anchor='middle' font-size='11' font-weight='700' "
+                f"fill='#0b3556'>{v}</text>"
+            )
+    nota = (f"{total} no período" if total else
+            "Nada registrado ainda neste período. O gráfico enche "
+            "sozinho conforme os dados entram.")
+    return (
+        "<div class='grafico'><div class='grafico-topo'>"
+        f"<strong>{_esc(titulo)}</strong><span>{_esc(nota)}</span></div>"
+        f"<svg viewBox='0 0 {largura} {altura}' role='img' "
+        f"aria-label='{_esc(titulo)}: {total} no período'>"
+        f"<line x1='0' y1='{base_y}' x2='{largura}' y2='{base_y}' "
+        "stroke='#dde3e8' stroke-width='1'/>"
+        + "".join(barras) + "</svg></div>"
+    )
+
+
+def _grafico_funil(etapas):
+    """Barras horizontais do funil: etapa, total e conversão da anterior."""
+    maior = max([v for _, v in etapas] + [1])
+    linhas = []
+    anterior = None
+    for nome, valor in etapas:
+        pct = valor / maior * 100
+        conv = ""
+        if anterior:
+            conv = f" · {valor / anterior * 100:.0f}% da etapa anterior"
+        linhas.append(
+            "<div class='funil-linha'>"
+            f"<span class='funil-nome'>{_esc(nome)}</span>"
+            "<span class='funil-trilho'>"
+            f"<span class='funil-barra' style='width:{max(pct, 1.5):.1f}%'>"
+            "</span></span>"
+            f"<strong>{valor}</strong><span class='funil-conv'>"
+            f"{_esc(conv)}</span></div>"
+        )
+        anterior = valor
+    return "<div class='grafico'>" + "".join(linhas) + "</div>"
+
+
 def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False):
     menu = ""
     if nav:
-        itens = [("visao", "Visão geral"), ("codigos", "Códigos"),
+        itens = [("visao", "Visão geral"), ("evolucao", "Evolução"),
+                 ("codigos", "Códigos"),
                  ("vendas", "Vendas"), ("funil", "Funil"),
                  ("planilhas", "Planilhas"), ("leads", "Leads"),
                  ("anuncios", "Anúncios"), ("parceiros", "Parceiros"),
@@ -285,8 +380,11 @@ def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False):
             "<select aria-label='Selecionar administrador'>"
             "<option selected>Raul Romão</option></select></div></header>"
             "<nav>" + "".join(
-                f"<a class='n-{a}' href='#{a}'>{t}</a>" for a, t in itens
-            ) + "<a class='n-sair' href='/admin/sair'>Sair</a></nav>"
+                f"<a class='n-{a}' href='#{a}' aria-label='{t}' "
+                f"title='{t}'>{_icone(a)}<span>{t}</span></a>"
+                for a, t in itens
+            ) + f"<a class='n-sair' href='/admin/sair' aria-label='Sair' "
+                f"title='Sair'>{_icone('sair')}<span>Sair</span></a></nav>"
         )
     return _HTMLResponse(
         "<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'>"
@@ -336,7 +434,7 @@ def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False):
         "color:#17202a;font-weight:700}"
         ".links a span{display:block;color:#5b6b7a;font-weight:400;"
         "font-size:13px;margin-top:3px}"
-        ".topo{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:#fff;border-bottom:3px solid #00aeef;padding:12px clamp(12px,3vw,36px)}.topo img{height:44px;width:auto}.topo .quem{margin-left:auto;display:flex;align-items:center;gap:10px;background:#eef7fc;border:1px solid #bfe6f8;border-radius:999px;padding:6px 8px 6px 16px;font-weight:700;color:#0b3556}.topo select{border:0;background:#00aeef;color:#fff;font-weight:700;border-radius:999px;padding:8px 12px;font-size:14px}nav a{border:1px solid #dde3e8}nav a:hover{background:#e3f4fd}.n-sair{background:#123a56;color:#fff}h2{display:flex;align-items:center;gap:10px}h2::before{content:'';width:6px;height:26px;border-radius:3px;background:#00aeef}.card{border-top:3px solid #00aeef}.login{display:grid;grid-template-columns:minmax(340px,1fr) .95fr;gap:0;border-radius:22px;overflow:hidden;background:#06283f;border:1px solid #0b4f7c;box-shadow:0 12px 36px rgba(11,53,86,.14);min-height:min(74vh,660px)}.login-foto{position:relative;min-height:420px;background:#dcebf3}.login-foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}.login-foto .selo{position:absolute;left:18px;bottom:18px;background:rgba(255,255,255,.94);border-radius:14px;padding:10px 16px;font-weight:800;color:#0b3556}.login-foto .selo span{display:block;font-weight:600;color:#5b6b7a;font-size:13px}.login-form{padding:clamp(24px,4vw,48px);display:flex;flex-direction:column;justify-content:center;background:linear-gradient(160deg,#06283f 0%,#0b3d63 55%,#0b4f7c 100%);color:#fff}.login-form .sub{color:#cfe9f7}.login-form h1{color:#fff}.login-form .logo{height:56px;width:auto;align-self:flex-start;margin-bottom:18px}.login-form h1{margin:0 0 6px}.login-form label{font-weight:700;color:#fff;display:block;margin:14px 0 6px}.login-form input{width:100%;padding:14px;background:#fff;color:#17202a;border:1px solid #7fc7ea}.campo-senha{position:relative}.campo-senha input{padding-right:92px}.campo-senha .olho{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:auto;margin:0;padding:8px 10px;background:transparent;color:#0b4f7c;font-size:13px}.login-form .seguro{display:flex;gap:8px;align-items:center;color:#9fd8f5;font-size:13px;margin-top:18px}.login-form .olho:hover{background:#e3f4fd}.login-form button{width:100%;padding:15px;margin-top:16px;background:#00aeef;font-size:17px;border-radius:12px;cursor:pointer}.login-form button:hover{background:#0095d1}.aviso{background:#fde8e8;border:1px solid #f2b8b8;color:#8a1f1f;border-radius:12px;padding:12px 14px;font-weight:600}.card:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(11,53,86,.10)}nav a:focus-visible,.login-form button:focus-visible,.login-form input:focus-visible{outline:3px solid rgba(0,174,239,.45);outline-offset:2px}@media(max-width:820px){.login{grid-template-columns:1fr}.login-foto{min-height:260px;order:-1}.topo .quem{margin-left:0}}"
+        ".topo{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:#fff;border-bottom:3px solid #00aeef;padding:12px clamp(12px,3vw,36px)}.topo img{height:44px;width:auto}.topo .quem{margin-left:auto;display:flex;align-items:center;gap:10px;background:#eef7fc;border:1px solid #bfe6f8;border-radius:999px;padding:6px 8px 6px 16px;font-weight:700;color:#0b3556}.topo select{border:0;background:#00aeef;color:#fff;font-weight:700;border-radius:999px;padding:8px 12px;font-size:14px}nav a{border:1px solid #dde3e8}nav a:hover{background:#e3f4fd}.n-sair{background:#123a56;color:#fff}h2{display:flex;align-items:center;gap:10px}h2::before{content:'';width:6px;height:26px;border-radius:3px;background:#00aeef}.card{border-top:3px solid #00aeef}.login{display:grid;grid-template-columns:minmax(340px,1fr) .95fr;gap:0;border-radius:22px;overflow:hidden;background:#06283f;border:1px solid #0b4f7c;box-shadow:0 12px 36px rgba(11,53,86,.14);min-height:min(74vh,660px)}.login-foto{position:relative;min-height:420px;background:#dcebf3}.login-foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 32%}.login-foto .selo{position:absolute;left:18px;bottom:18px;background:rgba(255,255,255,.94);border-radius:14px;padding:10px 16px;font-weight:800;color:#0b3556}.login-foto .selo span{display:block;font-weight:600;color:#5b6b7a;font-size:13px}.login-form{padding:clamp(24px,4vw,48px);display:flex;flex-direction:column;justify-content:center;background:linear-gradient(160deg,#06283f 0%,#0b3d63 55%,#0b4f7c 100%);color:#fff}.login-form .sub{color:#cfe9f7}.login-form h1{color:#fff}.login-form .logo{height:56px;width:auto;align-self:flex-start;margin-bottom:18px}.login-form h1{margin:0 0 6px}.login-form label{font-weight:700;color:#fff;display:block;margin:14px 0 6px}.login-form input{width:100%;padding:14px;background:#fff;color:#17202a;border:1px solid #7fc7ea}.campo-senha{position:relative}.campo-senha input{padding-right:92px}.campo-senha .olho{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:auto;margin:0;padding:8px 10px;background:transparent;color:#0b4f7c;font-size:13px}.login-form .seguro{display:flex;gap:8px;align-items:center;color:#9fd8f5;font-size:13px;margin-top:18px}.login-form .olho:hover{background:#e3f4fd}.login-form button{width:100%;padding:15px;margin-top:16px;background:#00aeef;font-size:17px;border-radius:12px;cursor:pointer}.login-form button:hover{background:#0095d1}.aviso{background:#fde8e8;border:1px solid #f2b8b8;color:#8a1f1f;border-radius:12px;padding:12px 14px;font-weight:600}.card:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(11,53,86,.10)}nav a:focus-visible,.login-form button:focus-visible,.login-form input:focus-visible{outline:3px solid rgba(0,174,239,.45);outline-offset:2px}@media(max-width:820px){.login{grid-template-columns:1fr}.login-foto{min-height:360px;order:-1}.login-foto img{object-position:50% 22%}.topo .quem{margin-left:0}}"
         "</style></head><body>"
         + menu
         + "<main>"
@@ -515,13 +613,38 @@ def admin_painel(request: Request, q: str = ""):
         f"<span>{_esc(d)}</span></a>" for t, url, d in links
     ) + "</div>"
 
+    serie = fundacao_store.admin_series(30)
+    graficos = (
+        "<h2 id='evolucao'>" + _icone("grafico", 22)
+        + "Evolução (últimos 30 dias)</h2>"
+        "<p class='sub'>Dados reais do banco, dia a dia. "
+        "Passe o mouse ou toque numa barra para ver o número do dia.</p>"
+        "<div class='graficos'>"
+        + _grafico_barras("Vendas aprovadas por dia", serie, "vendas",
+                          "#0b6ea8")
+        + _grafico_barras("Leads do quiz por dia", serie, "leads",
+                          "#00aeef")
+        + _grafico_barras("Planilhas geradas por dia", serie, "planos",
+                          "#123a56")
+        + _grafico_barras("Eventos do funil por dia", serie, "eventos",
+                          "#5b8db8")
+        + "</div>"
+    )
+    funil_visual = _grafico_funil([
+        ("Quiz iniciado", ev("quiz_iniciado")),
+        ("Amostra gerada", ev("amostra_gerada")),
+        ("Contato deixado", ev("lead_capturado")),
+        ("Clique no checkout", ev("checkout_clicado")),
+        ("Planilha gerada", ev("planilha_gerada")),
+    ])
+
     corpo = (
         "<p class='sub'>Tudo do negócio num lugar só. Números lidos do "
         f"banco em {agora.strftime('%d/%m/%Y às %H:%M')} (horário de "
         "Brasília). Somente leitura: nada aqui apaga ou edita. "
         "Recarregue a página para atualizar.</p>"
 
-        "<h2 id='visao'>Visão geral</h2><div class='cards'>"
+        "<h2 id='visao'>" + _icone("visao", 22) + "Visão geral</h2><div class='cards'>"
         + _card("Compras aprovadas", resumo["compras"],
                 f"{cod['vendas_7d']} vendas nos últimos 7 dias", "c-amarelo")
         + _card("Planilhas geradas", resumo["planos_total"],
@@ -535,8 +658,8 @@ def admin_painel(request: Request, q: str = ""):
         + _card("E-mails pendentes", cod["emails_pendentes"],
                 "código vendido ainda não enviado", "c-roxo")
         + "</div>"
-
-        "<h2 id='codigos'>Controle de códigos</h2>"
+        + graficos
+        + "<h2 id='codigos'>" + _icone("codigos", 22) + "Controle de códigos</h2>"
         + aviso_codigos
         + "<div class='cards'>"
         + _card("Válidos restantes", cod["disponiveis"], "prontos para vender")
@@ -553,7 +676,7 @@ def admin_painel(request: Request, q: str = ""):
         "<p class='sub'>Por segurança, a lista de códigos nunca aparece "
         "neste painel, só os números.</p>"
 
-        "<h2 id='vendas'>Vendas e desfechos</h2>"
+        "<h2 id='vendas'>" + _icone("vendas", 22) + "Vendas e desfechos</h2>"
         "<p class='sub'>Fonte: webhooks da Hotmart e do Asaas salvos no "
         "banco. Valores e extrato completos ficam no painel da Hotmart "
         "(link na seção Links).</p>"
@@ -569,7 +692,7 @@ def admin_painel(request: Request, q: str = ""):
             linhas_desfechos,
         )
 
-        + "<h2 id='funil'>Funil</h2>"
+        + "<h2 id='funil'>" + _icone("funil", 22) + "Funil</h2>"
         "<p class='sub'>Do clique à planilha, contado pelos eventos "
         "salvos no banco (total e últimos 7 dias).</p>"
         "<div class='cards'>"
@@ -584,10 +707,11 @@ def admin_painel(request: Request, q: str = ""):
         + _card("Planilha gerada", ev("planilha_gerada"),
                 f"{ev7('planilha_gerada')} nos últimos 7 dias")
         + "</div>"
-        "<h3>Eventos recentes</h3>"
+        + funil_visual
+        + "<h3>Eventos recentes</h3>"
         + _tabela(["Quando", "Evento", "Origem", "Funil"], linhas_eventos)
 
-        + "<h2 id='planilhas'>Planilhas geradas (auditoria)</h2>"
+        + "<h2 id='planilhas'>" + _icone("planilhas", 22) + "Planilhas geradas (auditoria)</h2>"
         "<p class='sub'>Clique no nome para ver a ficha completa e o "
         "plano que o motor gerou. É aqui que se confere qualquer "
         "reclamação.</p>"
@@ -601,11 +725,11 @@ def admin_painel(request: Request, q: str = ""):
             linhas_planos,
         )
 
-        + "<h2 id='leads'>Leads do quiz</h2>"
+        + "<h2 id='leads'>" + _icone("leads", 22) + "Leads do quiz</h2>"
         + _tabela(["Quando", "Nome", "E-mail", "WhatsApp", "Origem"],
                   linhas_leads)
 
-        + "<h2 id='anuncios'>Anúncios Meta</h2>"
+        + "<h2 id='anuncios'>" + _icone("anuncios", 22) + "Anúncios Meta</h2>"
         "<p class='sub'>Sem integração ao vivo ainda: abaixo, o último "
         "número conhecido, rotulado com a data. O dado de agora está no "
         "Gerenciador de Anúncios (link na seção Links).</p>"
@@ -618,7 +742,7 @@ def admin_painel(request: Request, q: str = ""):
                 "até 11/12/2026; voo até 14/12, R$ 10/dia")
         + "</div>"
 
-        + "<h2 id='parceiros'>Parceiros e afiliados</h2>"
+        + "<h2 id='parceiros'>" + _icone("parceiros", 22) + "Parceiros e afiliados</h2>"
         "<p class='sub'>Último registro conhecido em 11/12/2026: "
         "Corridas da Bahia respondeu e recebeu a proposta com código de "
         "teste; outros 6 microparceiros sem resposta. Afiliados Hotmart "
@@ -626,7 +750,7 @@ def admin_painel(request: Request, q: str = ""):
         "Vendas e desfechos; o detalhe por afiliado fica no painel da "
         "Hotmart.</p>"
 
-        + "<h2 id='links'>Links operacionais</h2>"
+        + "<h2 id='links'>" + _icone("links", 22) + "Links operacionais</h2>"
         + links_html
         + "<p class='sub'>Os demais links importantes ficam no espaço "
           "Links Importantes do Muse.</p>"

@@ -32,7 +32,7 @@ def test_login_formulario_antes_da_foto_proporcional(monkeypatch):
     assert r.status_code == 200
     assert r.text.index("<div class='login-form'>") < r.text.index("<div class='login-foto'>")
     assert "object-fit:cover" in r.text
-    assert "object-position:center}" in r.text
+    assert "object-position:50% 32%}" in r.text
 
 def test_login_fundo_azul_logo_clara_e_foto_porto_alegre(monkeypatch):
     monkeypatch.setenv("ADMIN_TOKEN", "senha-teste")

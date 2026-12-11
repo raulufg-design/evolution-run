@@ -69,3 +69,22 @@ def test_login_bonito_sem_vazar_dado(monkeypatch):
     assert foto.status_code == 200
     assert foto.headers["content-type"].startswith("image/jpeg")
     assert len(foto.content) > 50000
+
+
+def test_painel_graficos_e_icones(monkeypatch):
+    fs.registrar_evento("funil-grafico", "quiz_iniciado", "quiz", {}, {})
+    serie = fs.admin_series(30)
+    assert len(serie) == 30
+    assert serie[-1]["eventos"] >= 1
+    assert all(set(d) == {"dia", "vendas", "leads", "planos", "eventos"}
+               for d in serie)
+    client = _client_logado(monkeypatch)
+    resp = client.get("/admin")
+    assert resp.status_code == 200
+    for trecho in ("Evolução (últimos 30 dias)",
+                   "Vendas aprovadas por dia", "Leads do quiz por dia",
+                   "Planilhas geradas por dia", "Eventos do funil por dia",
+                   "class='grafico'", "funil-barra",
+                   "aria-label='Visão geral'", "aria-label='Códigos'",
+                   "aria-label='Sair'", "class='ico'"):
+        assert trecho in resp.text, trecho
