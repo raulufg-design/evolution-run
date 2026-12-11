@@ -1,0 +1,73 @@
+"""Abas laterais, atenção, busca global e recuperação da planilha."""
+
+from fastapi.testclient import TestClient
+
+import fundacao_store as fs
+import main
+
+
+def _client_logado(monkeypatch):
+    monkeypatch.setenv("ADMIN_TOKEN", "senha-teste-abas")
+    client = TestClient(main.app, base_url="https://testserver")
+    resp = client.post(
+        "/admin/entrar",
+        data={"email": "raul.ufg@gmail.com", "senha": "senha-teste-abas"})
+    assert resp.status_code == 200
+    return client
+
+
+def _plano_salvo(nome="Maria Recuperação"):
+    return fs.salvar_plano_gerado(
+        {"nome": nome, "distancia": "10km", "tempo_atual": "55:00",
+         "tempo_alvo": "50:00", "experiencia": "intermediario",
+         "data_prova": "2027-03-07"},
+        {"zonas": {"Z2": "6:30-6:50"}, "semanas_totais": 1,
+         "semanas": [{"semana": 1, "fase": "Base", "volume": 20,
+                      "treinos": [["Segunda", "Rodagem leve 5 km"]]}]},
+        "funil-abas", "teste")
+
+
+def test_abas_laterais_atencao_e_busca_global(monkeypatch):
+    _plano_salvo()
+    fs.salvar_lead("Maria Recuperação", "maria@exemplo.com", "", "quiz",
+                   {}, {}, True, "consentimento", "funil-abas")
+    client = _client_logado(monkeypatch)
+    resp = client.get("/admin")
+    assert resp.status_code == 200
+    for trecho in ("class='lateral'", "data-aba='planilhas'",
+                   "data-aba='metas'", "Precisa de atenção",
+                   "Busca global", "Baixar PDF"):
+        assert trecho in resp.text
+    busca = client.get("/admin", params={"q": "maria@exemplo.com"})
+    assert "Maria Recuperação" in busca.text
+    assert "Limpar busca" in busca.text
+
+
+def test_download_pdf_recuperacao_exige_login(monkeypatch):
+    plano_id = _plano_salvo("João Download")
+    monkeypatch.setenv("ADMIN_TOKEN", "senha-teste-abas")
+    anonimo = TestClient(main.app, base_url="https://testserver")
+    resp = anonimo.get(f"/admin/plano/{plano_id}/pdf")
+    assert resp.headers["content-type"].startswith("text/html")
+    assert b"%PDF" not in resp.content
+
+    client = _client_logado(monkeypatch)
+    resp = client.get(f"/admin/plano/{plano_id}/pdf")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("application/pdf")
+    assert resp.content.startswith(b"%PDF")
+    assert "attachment" in resp.headers["content-disposition"]
+
+
+def test_reenvio_sem_config_email_orienta_download(monkeypatch):
+    plano_id = _plano_salvo("Ana Reenvio")
+    monkeypatch.delenv("EMAIL_REMETENTE", raising=False)
+    monkeypatch.delenv("GMAIL_APP_PASSWORD", raising=False)
+    client = _client_logado(monkeypatch)
+    resp = client.post(f"/admin/plano/{plano_id}/reenviar",
+                       data={"email": "ana@exemplo.com"})
+    assert resp.status_code == 200
+    assert "Não consegui enviar" in resp.text
+    detalhe = client.get(f"/admin/plano/{plano_id}")
+    assert "Recuperar para o aluno" in detalhe.text
+    assert "Reenviar PDF por e-mail" in detalhe.text

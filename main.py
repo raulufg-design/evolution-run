@@ -414,6 +414,50 @@ def _projecao(rotulo, total_30d, unidade=""):
     return _card(rotulo, f"{estimado}{unidade}", detalhe)
 
 
+
+_ADMIN_ABAS_JS = """<script>
+(function(){
+  var main=document.querySelector('main'); if(!main) return;
+  var secoes={}, atual=null;
+  Array.prototype.slice.call(main.childNodes).forEach(function(no){
+    if(no.nodeType===1 && no.tagName==='H2' && no.id){
+      atual=document.createElement('section');
+      atual.className='aba'; atual.id='aba-'+no.id;
+      main.insertBefore(atual,no); secoes[no.id]=atual;
+    }
+    if(atual){ atual.appendChild(no); }
+  });
+  // Conteúdo antes do primeiro título (introdução) vai para a visão geral.
+  var primeira=secoes['visao'];
+  if(primeira){
+    Array.prototype.slice.call(main.childNodes).forEach(function(no){
+      if(no!==primeira && !(no.nodeType===1 && no.classList.contains('aba'))){
+        primeira.insertBefore(no, primeira.firstChild);
+      }
+    });
+  }
+  function abrir(id){
+    if(!secoes[id]) id='visao';
+    Object.keys(secoes).forEach(function(k){
+      secoes[k].classList.toggle('aberta', k===id);
+    });
+    document.querySelectorAll('nav a[data-aba]').forEach(function(a){
+      a.classList.toggle('ativa', a.getAttribute('data-aba')===id);
+    });
+    if(location.hash !== '#'+id) history.replaceState(null,'','#'+id);
+    window.scrollTo(0,0);
+  }
+  document.querySelectorAll('nav a[data-aba]').forEach(function(a){
+    a.addEventListener('click',function(ev){
+      ev.preventDefault(); abrir(a.getAttribute('data-aba'));
+    });
+  });
+  var q=new URLSearchParams(location.search).get('q');
+  var inicial=(location.hash||'').slice(1);
+  abrir(secoes[inicial] ? inicial : (q ? 'planilhas' : 'visao'));
+})();
+</script>"""
+
 def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False):
     menu = ""
     if nav:
@@ -425,17 +469,25 @@ def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False):
                  ("anuncios", "Anúncios"), ("parceiros", "Parceiros"),
                  ("links", "Links")]
         menu = (
-            "<header class='topo'><img src='/logo.png' "
+            "<aside class='lateral'>"
+            "<header class='topo'><img src='/admin/logo-clara.png' "
             "alt='Raul Romão Assessoria Esportiva'>"
             "<div class='quem'><span>Administrador</span>"
             "<select aria-label='Selecionar administrador'>"
             "<option selected>Raul Romão</option></select></div></header>"
-            "<nav>" + "".join(
-                f"<a class='n-{a}' href='#{a}' aria-label='{t}' "
-                f"title='{t}'>{_icone(a)}<span>{t}</span></a>"
+            "<form class='busca-global' method='get' action='/admin'>"
+            "<input name='q' type='search' "
+            "placeholder='Buscar aluno, e-mail, venda…' "
+            "aria-label='Busca global'>"
+            "<button type='submit'>Buscar</button></form>"
+            "<nav aria-label='Seções do painel'>" + "".join(
+                f"<a class='n-{a}' href='#{a}' data-aba='{a}' "
+                f"aria-label='{t}' title='{t}'>"
+                f"{_icone(a)}<span>{t}</span></a>"
                 for a, t in itens
             ) + f"<a class='n-sair' href='/admin/sair' aria-label='Sair' "
                 f"title='Sair'>{_icone('sair')}<span>Sair</span></a></nav>"
+            "</aside>"
         )
     return _HTMLResponse(
         "<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'>"
@@ -511,11 +563,30 @@ def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False):
         ".metas-form input{width:130px}.metas-form button{background:#0b6ea8;cursor:pointer}"
         ".metas-form button:hover{background:#0b4f7c}"
         "@media(max-width:640px){.funil-linha{grid-template-columns:1fr auto}.funil-trilho{grid-column:1/-1;order:3}.funil-conv{grid-column:1/-1}}"
+        ".layout{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}"
+        ".lateral{background:linear-gradient(180deg,#06283f,#0b3d63);color:#fff;padding:18px 14px;display:flex;flex-direction:column;gap:14px;position:sticky;top:0;height:100vh;overflow:auto}"
+        ".lateral .topo{background:transparent;border:0;padding:0;flex-direction:column;align-items:flex-start;gap:10px}"
+        ".lateral .topo img{height:48px}.lateral .quem{margin:0;background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.25);color:#fff}"
+        ".busca-global{display:flex;gap:6px}.busca-global input{min-width:0;flex:1;padding:9px 10px;font-size:14px}"
+        ".busca-global button{background:#00aeef;padding:9px 12px;font-size:14px;cursor:pointer}"
+        ".lateral nav{position:static;background:transparent;border:0;padding:0;display:flex;flex-direction:column;gap:4px;flex-wrap:nowrap}"
+        ".lateral nav a{background:transparent;color:#d8ecf7;border:0;border-radius:12px;padding:11px 12px;display:flex;align-items:center;gap:10px}"
+        ".lateral nav a:hover{background:rgba(255,255,255,.12)}"
+        ".lateral nav a.ativa{background:#00aeef;color:#fff}"
+        ".lateral nav .n-sair{margin-top:auto;background:rgba(255,255,255,.10);color:#fff}"
+        ".aba{display:none}.aba.aberta{display:block}"
+        ".atencao{background:#fff8e6;border:1px solid #e6c65c;border-left:6px solid #d9a400;border-radius:16px;padding:16px;margin:12px 0}"
+        ".atencao ul{margin:8px 0 0;padding-left:20px}.atencao li{margin:5px 0}"
+        ".acoes a,.acoes button{display:inline-block;margin:2px 4px 2px 0;padding:7px 11px;border-radius:999px;background:#0b6ea8;color:#fff;text-decoration:none;font-weight:700;font-size:13px;border:0;cursor:pointer}"
+        ".acoes form{display:inline}.acoes input{padding:7px 9px;font-size:13px;width:190px}"
+        "@media(max-width:860px){.layout{grid-template-columns:1fr}.lateral{position:sticky;height:auto;z-index:9;padding:10px 12px}.lateral .topo{flex-direction:row;align-items:center}.lateral .topo img{height:34px}.lateral nav{flex-direction:row;overflow-x:auto;padding-bottom:2px}.lateral nav a{white-space:nowrap;padding:8px 10px}.lateral nav .n-sair{margin-top:0}.busca-global{order:3}}"
         "</style></head><body>"
-        + menu
+        + ("<div class='layout'>" + menu if nav else "")
         + "<main>"
         + ("" if sem_titulo else f"<h1>{html.escape(titulo)}</h1>")
-        + corpo + "</main></body></html>"
+        + corpo + "</main>"
+        + ("</div>" + _ADMIN_ABAS_JS if nav else "")
+        + "</body></html>"
     )
 
 
@@ -626,8 +697,18 @@ def admin_painel(request: Request, q: str = ""):
             _esc(ficha.get("experiencia")),
             _esc(semanas),
             _esc(pl.get("versao_motor")),
+            "<span class='acoes'>"
+            f"<a href='/admin/plano/{int(pl['id'])}'>Detalhe</a>"
+            f"<a href='/admin/plano/{int(pl['id'])}/pdf'>Baixar PDF</a>"
+            "</span>",
         ])
-    leads = fundacao_store.admin_leads(50)
+    termo = (q or "").strip().lower()
+    def _bate(*valores):
+        return not termo or any(termo in str(v or "").lower()
+                                for v in valores)
+    leads = [l for l in fundacao_store.admin_leads(200)
+             if _bate(l.get("nome"), l.get("email"),
+                      l.get("whatsapp"))][:50]
     linhas_leads = [[
         _esc(l.get("criado_em")), _esc(l.get("nome")), _esc(l.get("email")),
         _esc(l.get("whatsapp")), _esc(l.get("origem")),
@@ -637,7 +718,9 @@ def admin_painel(request: Request, q: str = ""):
         _esc(e.get("criado_em")), _esc(e.get("evento")),
         _esc(e.get("origem")), _esc(e.get("funil_id")),
     ] for e in eventos_lista]
-    desfechos = fundacao_store.admin_desfechos(50)
+    desfechos = [d for d in fundacao_store.admin_desfechos(200)
+                 if _bate(d.get("nome"), d.get("email"),
+                          d.get("transacao"), d.get("evento"))][:50]
     linhas_desfechos = [[
         _esc(d.get("criado_em")), _esc(d.get("provedor")),
         _esc(d.get("evento")), _esc(d.get("status")), _esc(d.get("nome")),
@@ -769,13 +852,44 @@ def admin_painel(request: Request, q: str = ""):
         ("Planilha gerada", ev("planilha_gerada")),
     ])
 
+    atencoes = []
+    if cod["alerta"]:
+        atencoes.append(
+            f"Códigos acabando: restam {cod['disponiveis']} válidos. "
+            "<a href='#codigos'>Ver códigos</a>")
+    if cod["emails_pendentes"]:
+        atencoes.append(
+            f"{cod['emails_pendentes']} e-mail(s) de código pendente(s) "
+            "de envio. <a href='#vendas'>Ver vendas</a>")
+    if cod["reservados"]:
+        atencoes.append(
+            f"{cod['reservados']} código(s) reservado(s): vendido, "
+            "planilha ainda não gerada.")
+    if resumo["reembolsos"]:
+        atencoes.append(
+            f"{resumo['reembolsos']} reembolso(s) registrado(s). "
+            "<a href='#vendas'>Conferir</a>")
+    if atencoes:
+        atencao_html = (
+            "<div class='atencao'><strong>⚠ Precisa de atenção</strong>"
+            "<ul>" + "".join(f"<li>{a}</li>" for a in atencoes)
+            + "</ul></div>")
+    else:
+        atencao_html = (
+            "<div class='ok'><strong>✓ Precisa de atenção:</strong> "
+            "nada pendente agora. Códigos, e-mails e reembolsos "
+            "sob controle.</div>")
+
     corpo = (
         "<p class='sub'>Tudo do negócio num lugar só. Números lidos do "
         f"banco em {agora.strftime('%d/%m/%Y às %H:%M')} (horário de "
         "Brasília). Somente leitura: nada aqui apaga ou edita. "
         "Recarregue a página para atualizar.</p>"
-
-        "<h2 id='visao'>" + _icone("visao", 22) + "Visão geral</h2><div class='cards'>"
+        + atencao_html
+        + (f"<div class='ok'><strong>Busca por “{_esc(q)}”:</strong> "
+           "planilhas, leads e vendas filtrados por esse termo. "
+           "<a href='/admin'>Limpar busca</a></div>" if q else "")
+        + "<h2 id='visao'>" + _icone("visao", 22) + "Visão geral</h2><div class='cards'>"
         + _card("Compras aprovadas", resumo["compras"],
                 f"{cod['vendas_7d']} vendas nos últimos 7 dias", "c-amarelo")
         + _card("Planilhas geradas", resumo["planos_total"],
@@ -846,14 +960,15 @@ def admin_painel(request: Request, q: str = ""):
         + "<h2 id='planilhas'>" + _icone("planilhas", 22) + "Planilhas geradas (auditoria)</h2>"
         "<p class='sub'>Clique no nome para ver a ficha completa e o "
         "plano que o motor gerou. É aqui que se confere qualquer "
-        "reclamação.</p>"
-        "<form method='get' action='/admin'>"
+        "reclamação e se recupera a planilha de quem perdeu: baixe o "
+        "PDF ou reenvie pelo detalhe.</p>"
+        "<form method='get' action='/admin#planilhas'>"
         f"<input name='q' value='{_esc(q)}' "
         "placeholder='Buscar por nome ou e-mail'>"
         " <button type='submit'>Buscar</button></form>"
         + _tabela(
             ["Quando", "Nome", "E-mail", "Objetivo", "Nível", "Semanas",
-             "Motor"],
+             "Motor", "Ações"],
             linhas_planos,
         )
 
@@ -946,8 +1061,20 @@ def admin_plano_detalhe(request: Request, plano_id: int):
         raise HTTPException(status_code=404, detail="Planilha não encontrada.")
     ficha = _json_seguro(plano.get("ficha_json"))
     dados = _json_seguro(plano.get("plano_json"))
+    email_ficha = _esc(ficha.get("email") or "")
     corpo = (
-        "<p><a href='/admin'>Voltar à lista</a></p>"
+        "<p><a href='/admin#planilhas'>← Voltar às planilhas</a></p>"
+        "<div class='acoes'>"
+        f"<a href='/admin/plano/{plano_id}/pdf'>Baixar PDF da planilha</a>"
+        "</div>"
+        "<h2>Recuperar para o aluno</h2>"
+        "<p class='sub'>Quem comprou não perde a planilha: reenvie o "
+        "PDF salvo para o e-mail do aluno.</p>"
+        f"<form class='acoes' method='post' "
+        f"action='/admin/plano/{plano_id}/reenviar'>"
+        f"<input type='email' name='email' value='{email_ficha}' "
+        "placeholder='e-mail do aluno' required> "
+        "<button type='submit'>Reenviar PDF por e-mail</button></form>"
         f"<p><strong>Gerada em:</strong> {_esc(plano.get('criado_em'))}<br>"
         f"<strong>Nome:</strong> {_esc(plano.get('nome'))}<br>"
         f"<strong>Versão do motor:</strong> {_esc(plano.get('versao_motor'))}<br>"
@@ -958,6 +1085,180 @@ def admin_plano_detalhe(request: Request, plano_id: int):
         f"<pre>{_esc(_json.dumps(dados, ensure_ascii=False, indent=2))}</pre>"
     )
     return _admin_pagina(f"Planilha #{plano_id}", corpo)
+
+
+def _pdf_recuperacao(plano):
+    """Reconstrói o PDF a partir do plano salvo (recuperação do aluno).
+
+    Não usa código de acesso (nunca salvo) nem regenera treino: imprime
+    exatamente as semanas salvas na geração, para auditoria/recuperação.
+    """
+    ficha = _json_seguro(plano.get("ficha_json"))
+    dados = _json_seguro(plano.get("plano_json"))
+    _fonts_dir = _garantir_fontes()
+    pdf = FPDF()
+    pdf.add_font("DejaVu", "", os.path.join(_fonts_dir, "DejaVuSans.ttf"))
+    pdf.add_font("DejaVu", "B",
+                 os.path.join(_fonts_dir, "DejaVuSans-Bold.ttf"))
+    pdf.set_auto_page_break(auto=True, margin=14)
+    pdf.add_page()
+    pdf.set_fill_color(6, 40, 63)
+    pdf.rect(0, 0, 210, 34, "F")
+    pdf.set_y(8)
+    pdf.set_font("DejaVu", "B", 17)
+    pdf.set_text_color(255, 255, 255)
+    pdf.cell(0, 9, "Planilha Personalizada de Corrida de Rua", ln=True,
+             align="C")
+    pdf.set_font("DejaVu", "", 11)
+    pdf.set_text_color(159, 216, 245)
+    pdf.cell(0, 7, "Raul Romão Assessoria Esportiva · cópia de recuperação",
+             ln=True, align="C")
+    pdf.set_y(42)
+    pdf.set_text_color(23, 32, 42)
+    pdf.set_font("DejaVu", "B", 13)
+    pdf.cell(0, 8, str(plano.get("nome") or ficha.get("nome") or "Aluno"),
+             ln=True)
+    pdf.set_font("DejaVu", "", 10.5)
+    detalhes = [
+        ("Objetivo", ficha.get("distancia")),
+        ("Tempo atual", ficha.get("tempo_atual")),
+        ("Tempo alvo", ficha.get("tempo_alvo")),
+        ("Nível", ficha.get("experiencia")),
+        ("Data da prova", ficha.get("data_prova")),
+        ("Gerada em", plano.get("criado_em")),
+        ("Versão do motor", plano.get("versao_motor")),
+    ]
+    for rotulo, valor in detalhes:
+        if valor not in (None, ""):
+            pdf.cell(0, 6, f"{rotulo}: {valor}", ln=True)
+    zonas = dados.get("zonas") or {}
+    if zonas:
+        pdf.ln(3)
+        pdf.set_font("DejaVu", "B", 11.5)
+        pdf.cell(0, 7, "Zonas de ritmo (min/km)", ln=True)
+        pdf.set_font("DejaVu", "", 10.5)
+        for nome_zona in ("Z1", "Z2", "Z3", "Z4", "Z5", "Z6", "Alvo"):
+            if zonas.get(nome_zona):
+                pdf.cell(0, 6, f"{nome_zona}: {zonas[nome_zona]}", ln=True)
+    for semana in dados.get("semanas") or []:
+        pdf.ln(4)
+        pdf.set_font("DejaVu", "B", 12.5)
+        titulo_sem = f"Semana {semana.get('semana', '')}"
+        if semana.get("fase"):
+            titulo_sem += f" · {semana['fase']}"
+        if semana.get("volume") is not None:
+            titulo_sem += f" · {semana['volume']} km"
+        pdf.cell(0, 8, titulo_sem, ln=True)
+        pdf.set_font("DejaVu", "", 10.5)
+        treinos = semana.get("treinos") or []
+        if isinstance(treinos, dict):
+            itens = list(treinos.items())
+        else:
+            itens = [(f"Treino {i + 1}", t) for i, t in enumerate(treinos)]
+        for dia, treino in itens:
+            if isinstance(treino, dict):
+                texto = " · ".join(
+                    f"{k}: {v}" for k, v in treino.items()
+                    if v not in (None, ""))
+            elif isinstance(treino, (list, tuple)):
+                texto = " · ".join(str(x) for x in treino if x)
+            else:
+                texto = str(treino)
+            pdf.multi_cell(0, 6, f"{dia}: {texto}")
+    pdf.ln(6)
+    pdf.set_font("DejaVu", "", 9.5)
+    pdf.set_text_color(91, 107, 122)
+    pdf.multi_cell(
+        0, 5.5,
+        "Cópia reconstruída do plano salvo no sistema, idêntica às "
+        "semanas geradas na compra. Dúvidas: WhatsApp de suporte da "
+        "Raul Romão Assessoria Esportiva.")
+    return bytes(pdf.output())
+
+
+@app.get("/admin/plano/{plano_id}/pdf")
+def admin_plano_pdf(request: Request, plano_id: int):
+    """Download da planilha salva (auditoria/recuperação). Só logado."""
+    if not _admin_autenticado(request):
+        return _admin_login()
+    plano = fundacao_store.admin_plano(plano_id)
+    if not plano:
+        raise HTTPException(status_code=404,
+                            detail="Planilha não encontrada.")
+    conteudo = _pdf_recuperacao(plano)
+    nome_arquivo = re.sub(
+        r"[^A-Za-z0-9_-]+", "-",
+        str(plano.get("nome") or "aluno")).strip("-") or "aluno"
+    return Response(
+        content=conteudo, media_type="application/pdf",
+        headers={"Content-Disposition":
+                 f'attachment; filename="planilha-{nome_arquivo}-'
+                 f'{plano_id}.pdf"'})
+
+
+@app.post("/admin/plano/{plano_id}/reenviar")
+async def admin_plano_reenviar(request: Request, plano_id: int):
+    """Reenvia o PDF salvo ao aluno. Só administrador; nunca código."""
+    if not _admin_autenticado(request) or \
+            _admin_papel(request) != "administrador":
+        resposta = _admin_login(
+            "Entre como administrador para reenviar a planilha.")
+        resposta.status_code = 401
+        return resposta
+    plano = fundacao_store.admin_plano(plano_id)
+    if not plano:
+        raise HTTPException(status_code=404,
+                            detail="Planilha não encontrada.")
+    corpo_req = (await request.body()).decode("utf-8", "ignore")
+    campos = _parse_qs(corpo_req)
+    email = (campos.get("email") or [""])[0].strip()
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        return _admin_pagina(
+            "Reenvio da planilha",
+            "<p class='aviso'>E-mail inválido. Confira e tente de "
+            f"novo.</p><p><a href='/admin/plano/{plano_id}'>"
+            "Voltar ao detalhe</a></p>")
+    config = _config_email()
+    enviado = False
+    if config is not None:
+        remetente, senha_app = config
+        mensagem = EmailMessage()
+        mensagem["Subject"] = ("Sua Planilha Personalizada — "
+                               "cópia de recuperação")
+        mensagem["From"] = remetente
+        mensagem["To"] = email
+        nome_aluno = plano.get("nome") or "corredor(a)"
+        mensagem.set_content(
+            f"Olá, {nome_aluno}!\n\n"
+            "Conforme solicitado, segue em anexo a cópia da sua "
+            "Planilha Personalizada de Corrida de Rua, exatamente como "
+            "foi gerada.\n\nBons treinos!\n"
+            "Raul Romão Assessoria Esportiva")
+        mensagem.add_attachment(
+            _pdf_recuperacao(plano), maintype="application",
+            subtype="pdf", filename=f"planilha-{plano_id}.pdf")
+        try:
+            with smtplib.SMTP("smtp.gmail.com", 587, timeout=30) as smtp:
+                smtp.starttls()
+                smtp.login(remetente, senha_app)
+                smtp.send_message(mensagem)
+            enviado = True
+        except Exception as exc:
+            print(f"ERRO reenvio planilha {plano_id}: "
+                  f"{type(exc).__name__}")
+    if enviado:
+        aviso = ("<div class='ok'><strong>Planilha reenviada</strong> "
+                 f"para {_esc(email)}.</div>")
+    else:
+        aviso = ("<div class='alerta'><strong>Não consegui enviar "
+                 "agora</strong> (e-mail de envio não configurado ou "
+                 "falha no servidor). Baixe o PDF pelo botão do "
+                 "detalhe e envie manualmente.</div>")
+    return _admin_pagina(
+        "Reenvio da planilha",
+        aviso + f"<p><a href='/admin/plano/{plano_id}'>"
+        "Voltar ao detalhe</a> · <a href='/admin#planilhas'>"
+        "Voltar às planilhas</a></p>")
 
 
 # ==========================================
