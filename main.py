@@ -829,6 +829,14 @@ TETO_LONGAO_KM = {"3 km": 10, "5 km": 12, "10 km": 18, "15 km": 22, "21 km": 24,
 # volume alto o dia de qualidade vira um segundo longão disfarçado
 # (teste do motor 11/12: segunda de 21 km + terça de 18 km).
 TETO_SESSAO_QUALIDADE_KM = {"3 km": 9, "5 km": 10, "10 km": 12, "15 km": 14, "21 km": 15, "42 km": 18}
+# Metodologia 80/20 (regra do Raul, 11/12): no máximo 20% do volume
+# semanal em intensidade de qualidade — parte principal dos estímulos
+# + bloco em pace de prova do longo específico. Aquecimento,
+# desaquecimento, rodagens e longão leve contam nos 80% leves.
+# Frequência: 2 estímulos/semana só com 5+ dias de treino; com 4 dias
+# ou menos, UM estímulo, dimensionado dentro do orçamento de 20%.
+FRACAO_QUALIDADE_MAXIMA = 0.20
+DIAS_MINIMOS_DOIS_ESTIMULOS = 5
 # A planilha exibe no máximo 24 semanas; ciclos mais longos mostram as
 # 24 primeiras e avisam que uma nova planilha deve ser gerada quando
 # faltarem 24 semanas para a prova. O polimento é sempre relativo à
@@ -1228,7 +1236,7 @@ def _banco_estimulos(fase, dist_nome, experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6)
     return primario, secundario
 
 
-def escolher_estimulos_qualidade(sem, fase, dist_nome, experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6, rng=None):
+def escolher_estimulos_qualidade(sem, fase, dist_nome, experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6, rng=None, max_dist_parte_primario=None, max_dist_parte_secundario=None):
     """Estímulos de qualidade da semana.
 
     Sem rng: rotação determinística pelos pools (compatibilidade e
@@ -1241,6 +1249,19 @@ def escolher_estimulos_qualidade(sem, fase, dist_nome, experiencia, p_Z2, p_Z3, 
     """
     pool_primario, pool_secundario = _banco_estimulos(
         fase, dist_nome, experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6)
+    # Orçamento 80/20: prefere formatos cuja parte principal cabe na
+    # alocação da semana (sem cortar o texto do estímulo no meio).
+    for nome_pool, teto in (("primario", max_dist_parte_primario),
+                            ("secundario", max_dist_parte_secundario)):
+        if teto is None:
+            continue
+        pool = pool_primario if nome_pool == "primario" else pool_secundario
+        cabem = [e for e in pool if e["dist_parte"] <= teto]
+        if cabem:
+            if nome_pool == "primario":
+                pool_primario = cabem
+            else:
+                pool_secundario = cabem
     if rng is None:
         primario = pool_primario[(sem - 1) % len(pool_primario)]
         secundario = pool_secundario[(sem - 1) % len(pool_secundario)]
@@ -1302,6 +1323,15 @@ def escolher_dias_qualidade(dias_ordenados, dia_longo):
         return _distancia_circular_semana(dia, dia_longo) >= 2
 
     candidatos = [d for d in outros if longe_do_longo(d)] or list(outros)
+    if len(dias_ordenados) < DIAS_MINIMOS_DOIS_ESTIMULOS:
+        # 80/20 (regra do Raul): com 4 dias ou menos, UM estímulo de
+        # qualidade por semana — dois em 4 dias seria metade da
+        # semana em qualidade. O volume dele é dimensionado dentro
+        # do orçamento de 20% na montagem da semana.
+        # Dia mais cedo bem espaçado do longo (ex.: terça com longo
+        # no domingo), não o mais perto do fim de semana.
+        unico = min(candidatos, key=lambda d: dias_semana_ordem[d])
+        return unico, None
     pares = []
     for i, d1 in enumerate(candidatos):
         for d2 in candidatos[i + 1:]:
@@ -1328,7 +1358,20 @@ def escolher_dias_qualidade(dias_ordenados, dia_longo):
     )
     return unico, None
 
-def montar_estrutura_qualidade(vol_dia, dist_parte, desc_parte, p_Z2, p_Z1):
+def _parte_qualidade_km(vol_dia, dist_parte, max_parte=None):
+    """Km de intensidade da sessão (parte principal), já com tetos."""
+    if vol_dia >= 3:
+        parte = min(dist_parte, vol_dia - 2)
+    elif vol_dia == 2:
+        parte = min(dist_parte, 1)
+    else:
+        parte = min(dist_parte, vol_dia)
+    if max_parte is not None:
+        parte = min(parte, max_parte)
+    return max(0, parte)
+
+
+def montar_estrutura_qualidade(vol_dia, dist_parte, desc_parte, p_Z2, p_Z1, max_parte=None):
     """Monta "aq + parte + desaq" somando EXATAMENTE vol_dia.
 
     Aquecimento limitado a 3 km e desaquecimento a 2 km: o excedente
@@ -1338,7 +1381,7 @@ def montar_estrutura_qualidade(vol_dia, dist_parte, desc_parte, p_Z2, p_Z1):
     """
     if vol_dia >= 3:
         desaq = min(2, max(1, vol_dia // 6))
-        parte = min(dist_parte, vol_dia - 2)
+        parte = _parte_qualidade_km(vol_dia, dist_parte, max_parte)
         resto = vol_dia - parte - desaq
         aq = min(3, resto)
         leve = resto - aq
@@ -2134,6 +2177,11 @@ def _rodagem_leve_texto(p_Z2, rng=None, longo=False):
 
 
 def montar_tabela_semana(info_sem, ficha, zonas, rng=None):
+    tabela, volume_total, _resumo = montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=rng)
+    return tabela, volume_total
+
+
+def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
     """Monta a tabela de treinos de UMA semana do ciclo.
 
     Extraído do laço de gerar_planilha_pdf: recebe a semana planejada
@@ -2144,7 +2192,9 @@ def montar_tabela_semana(info_sem, ficha, zonas, rng=None):
     lista de {"Dia", "Treino", "Estrutura"} usada no PDF e na amostra.
     O volume_total é o volume de TREINO da semana; na semana da
     prova, a distância da prova aparece na tabela mas não entra
-    nessa soma (é prova, não treino).
+    nessa soma (é prova, não treino). O terceiro retorno é o resumo
+    80/20: km leves, km de qualidade (parte principal dos estímulos
+    + bloco em pace de prova do longo) e os percentuais.
     """
     sem = info_sem["semana"]
     fase = info_sem["fase"]
@@ -2156,8 +2206,8 @@ def montar_tabela_semana(info_sem, ficha, zonas, rng=None):
 
     dias_ordenados = sorted(ficha.dias_treino, key=lambda x: dias_semana_ordem.get(x, 0))
 
-    t_forte, t_sec = escolher_estimulos_qualidade(sem, fase, ficha.distancia, ficha.experiencia, zonas["Z2"], zonas["Z3"], zonas["Z4"], zonas["Z5"], zonas["Z6"], rng=rng)
-    # Qualidade nunca em dias consecutivos nem colada no longo.
+    # Qualidade nunca em dias consecutivos nem colada no longo;
+    # 2 estímulos só com 5+ dias/semana (regra 80/20 do Raul).
     dia_f, dia_q2 = escolher_dias_qualidade(dias_ordenados, ficha.dia_longo)
     dia_pre = encontrar_dia_pre_longo(dias_ordenados, ficha.dia_longo)
     if dia_pre in (dia_f, dia_q2):
@@ -2189,8 +2239,56 @@ def montar_tabela_semana(info_sem, ficha, zonas, rng=None):
                 dias_exibidos.append(extra)
         dias_exibidos.sort(key=lambda x: dias_semana_ordem[x])
 
+    # ---- Orçamento 80/20 da semana ----
+    # Denominador: volume de treino que será exibido (na semana da
+    # prova, os tetos decrescentes e a véspera reduzem o total).
+    if dia_prova:
+        volume_base = 0
+        for dia in dias_exibidos:
+            faltam = dias_semana_ordem[dia_prova] - dias_semana_ordem[dia]
+            if faltam == 1:
+                volume_base += min(vols_dias.get(dia, 0), 2)
+            elif faltam >= 2:
+                volume_base += min(vols_dias.get(dia, 0), {2: 4, 3: 5, 4: 7}.get(faltam, 10))
+    else:
+        volume_base = v_sem
+    orcamento_qualidade = int(volume_base * FRACAO_QUALIDADE_MAXIMA)
+
+    # Bloco em pace de prova do longo específico também é qualidade:
+    # reserva no máximo 40% do orçamento para ele.
+    vol_longo = vols_dias.get(ficha.dia_longo, 0)
+    longo_especifico = (
+        not dia_prova and fase == "Fase Específica" and semanas_faltando <= 6
+        and vol_longo >= 8 and not descarga
+    )
+    b_prova = 0
+    if longo_especifico:
+        if rng is not None:
+            fracao_bloco = rng.choice(
+                [0.15, 0.20, 0.25] if "Iniciante" in ficha.experiencia
+                else [0.20, 0.25, 0.30])
+        else:
+            fracao_bloco = 0.20 if "Iniciante" in ficha.experiencia else 0.25
+        b_prova = max(1, round(vol_longo * fracao_bloco))
+        b_prova = min(b_prova, max(1, int(orcamento_qualidade * 0.4)))
+
+    restante = max(0, orcamento_qualidade - b_prova)
+    if q2_ativo:
+        aloc_primario = max(1, math.ceil(restante * 0.6)) if restante else 0
+        aloc_secundario = max(0, restante - aloc_primario)
+    else:
+        aloc_primario, aloc_secundario = restante, 0
+    t_forte, t_sec = escolher_estimulos_qualidade(
+        sem, fase, ficha.distancia, ficha.experiencia,
+        zonas["Z2"], zonas["Z3"], zonas["Z4"], zonas["Z5"], zonas["Z6"], rng=rng,
+        max_dist_parte_primario=aloc_primario or None,
+        max_dist_parte_secundario=aloc_secundario or None,
+    )
+
     tabela = []
     volume_treino = 0
+    qualidade_km = 0
+    estimulos_aplicados = 0
     for dia in dias_exibidos:
         vol_dia = vols_dias.get(dia, 0)
         if dia_prova:
@@ -2228,9 +2326,12 @@ def montar_tabela_semana(info_sem, ficha, zonas, rng=None):
                 tabela.append({"Dia": dia, "Treino": "0km", "Estrutura": "Descanso — recuperação"})
                 continue
             volume_treino += vol_dia
-            if dia in (dia_f, dia_q2) and faltam >= 4 and not getattr(ficha, "dor_atual", False):
+            if dia == dia_f and faltam >= 4 and not getattr(ficha, "dor_atual", False):
+                qualidade_km += _parte_qualidade_km(vol_dia, t_forte["dist_parte"], aloc_primario)
+                estimulos_aplicados += 1
                 vol_exibido, estr = montar_estrutura_qualidade(
-                    vol_dia, t_forte["dist_parte"], t_forte["desc_parte"], p_Z2, p_Z1)
+                    vol_dia, t_forte["dist_parte"], t_forte["desc_parte"], p_Z2, p_Z1,
+                    max_parte=aloc_primario)
                 tabela.append({"Dia": dia, "Treino": f"{vol_exibido}km", "Estrutura": estr})
             else:
                 tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": f"Rodagem Leve ({p_Z2}) — semana da prova, sem forçar"})
@@ -2242,17 +2343,11 @@ def montar_tabela_semana(info_sem, ficha, zonas, rng=None):
             # vira descanso (a soma da semana continua exata).
             tabela.append({"Dia": dia, "Treino": "0km", "Estrutura": "Descanso — recuperação"})
         elif dia == ficha.dia_longo:
-            if (fase == "Fase Específica" and semanas_faltando <= 6
-                    and vol_dia >= 8 and not descarga):
+            if longo_especifico:
                 # Rótulo honesto (teste 11/12): não é "21 km de
                 # aquecimento", é rodagem leve + bloco de prova.
-                if rng is not None:
-                    fracao_bloco = rng.choice(
-                        [0.15, 0.20, 0.25] if "Iniciante" in ficha.experiencia
-                        else [0.20, 0.25, 0.30])
-                else:
-                    fracao_bloco = 0.20 if "Iniciante" in ficha.experiencia else 0.25
-                b_prova = max(1, round(vol_dia * fracao_bloco))
+                # b_prova já vem limitado pelo orçamento 80/20.
+                qualidade_km += b_prova
                 desaq = max(1, math.floor((vol_dia - b_prova) * 0.15))
                 leve = (vol_dia - b_prova) - desaq
                 estr = (
@@ -2267,7 +2362,9 @@ def montar_tabela_semana(info_sem, ficha, zonas, rng=None):
             tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": estr})
         elif dia == dia_f:
             # F7: aq + parte + desaq soma exatamente vol_dia.
-            vol_exibido, estr_forte = montar_estrutura_qualidade(vol_dia, t_forte["dist_parte"], t_forte["desc_parte"], p_Z2, p_Z1)
+            qualidade_km += _parte_qualidade_km(vol_dia, t_forte["dist_parte"], aloc_primario)
+            estimulos_aplicados += 1
+            vol_exibido, estr_forte = montar_estrutura_qualidade(vol_dia, t_forte["dist_parte"], t_forte["desc_parte"], p_Z2, p_Z1, max_parte=aloc_primario)
             tabela.append({"Dia": dia, "Treino": f"{vol_exibido}km", "Estrutura": estr_forte})
         elif dia == dia_q2 and (descarga or getattr(ficha, "dor_atual", False)):
             # Descarga/dor: só um estímulo de qualidade na semana; o
@@ -2276,12 +2373,22 @@ def montar_tabela_semana(info_sem, ficha, zonas, rng=None):
             vol_exibido, estr_q2 = vol_dia, f"Rodagem Leve ({p_Z2}) — {motivo}"
             tabela.append({"Dia": dia, "Treino": f"{vol_exibido}km", "Estrutura": estr_q2})
         elif dia == dia_q2:
-            vol_exibido, estr_q2 = montar_estrutura_qualidade(vol_dia, t_sec["dist_parte"], t_sec["desc_parte"], p_Z2, p_Z1)
+            qualidade_km += _parte_qualidade_km(vol_dia, t_sec["dist_parte"], aloc_secundario)
+            estimulos_aplicados += 1
+            vol_exibido, estr_q2 = montar_estrutura_qualidade(vol_dia, t_sec["dist_parte"], t_sec["desc_parte"], p_Z2, p_Z1, max_parte=aloc_secundario)
             tabela.append({"Dia": dia, "Treino": f"{vol_exibido}km", "Estrutura": estr_q2})
         else:
             tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": _rodagem_leve_texto(p_Z2, rng) if dia != dia_pre else f"Soltura Leve Pré-Longo ({p_Z2})"})
 
-    return tabela, volume_treino
+    leve_km = max(0, volume_treino - qualidade_km)
+    resumo_8020 = {
+        "leve_km": leve_km,
+        "qualidade_km": qualidade_km,
+        "leve_pct": round(100 * leve_km / volume_treino) if volume_treino else 100,
+        "qualidade_pct": round(100 * qualidade_km / volume_treino) if volume_treino else 0,
+        "estimulos_qualidade": estimulos_aplicados,
+    }
+    return tabela, volume_treino, resumo_8020
 
 
 @app.post("/gerar_planilha")
@@ -2323,8 +2430,8 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         rng_plano = random.Random(semente_variacao)
         dados_pdf = []
         for info_sem in semanas_planejadas[:ciclo_exibicao]:
-            tabela, volume_semana = montar_tabela_semana(info_sem, ficha, zonas, rng=rng_plano)
-            dados_pdf.append({"semana": info_sem["semana"], "fase": info_sem["fase"], "volume": volume_semana, "treinos": tabela})
+            tabela, volume_semana, resumo_8020 = montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=rng_plano)
+            dados_pdf.append({"semana": info_sem["semana"], "fase": info_sem["fase"], "volume": volume_semana, "treinos": tabela, "resumo_8020": resumo_8020})
 
         # =======================
         # GERAÇÃO SEGURA DO PDF COM IDENTIDADE VISUAL COMPLETA
@@ -2429,6 +2536,9 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             pdf.set_fill_color(45, 45, 45)
             pdf.set_text_color(255, 255, 255)
             cab_sem = f" SEMANA {sem_info['semana']} - {sem_info['fase']} | Volume Total: {sem_info['volume']}km"
+            _r8020 = sem_info.get("resumo_8020") or {}
+            if _r8020:
+                cab_sem += f" | Leve {_r8020['leve_pct']}% / Qualidade {_r8020['qualidade_pct']}% (80/20)"
             pdf.cell(0, 7.5, cab_sem, ln=True, fill=True, align='L')
 
             pdf.set_text_color(0, 0, 0)
