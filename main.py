@@ -2425,7 +2425,7 @@ def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte
     peso_longo = 0.29
     if "Polimento" in fase:
         peso_longo = 0.27
-    vol_longo = round(v_sem * peso_longo * (fator_longao if fator_longao < 1 else 1.0))
+    vol_longo = round(v_sem * peso_longo)  # fator_longao atua no teto absoluto, não duas vezes
     teto_longao = max(1, math.floor(v_sem * FRACAO_LONGAO_MAXIMA))
     if dist_nome in TETO_LONGAO_KM:
         teto_longao = min(teto_longao, max(1, round(TETO_LONGAO_KM[dist_nome] * fator_longao)))
