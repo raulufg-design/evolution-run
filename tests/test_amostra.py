@@ -82,7 +82,7 @@ def test_amostra_gera_semana_real(client):
     assert soma == semana["volume_km"]
 
     # CTAs do funil
-    assert dados["checkout_url"] == "https://pay.hotmart.com/K108837364X"
+    assert dados["checkout_url"].startswith("https://pay.hotmart.com/K108837364X?utm_source=site")
     assert dados["whatsapp_url"].startswith("https://wa.me/5562981045600")
 
 
@@ -192,7 +192,7 @@ def test_mapeamento_respeita_validacoes_do_motor_em_todas_as_combinacoes():
                     alvo = main.converter_para_minutos(ficha.tempo_alvo)
                     assert alvo < atual
                     # E a semana 1 monta de verdade com o motor
-                    zonas = main._calcular_zonas_pace(ficha.tempo_alvo, ficha.distancia)
+                    zonas = main._calcular_zonas_pace(ficha.tempo_atual, ficha.distancia, ficha.tempo_alvo)
                     planejadas = main.planejar_semanas(
                         ficha.volume_semanal, 12, ficha.distancia, ficha.experiencia
                     )
@@ -280,7 +280,7 @@ def test_mapeamento_com_tempo_real_respeita_o_motor():
             atual = main.converter_para_minutos(ficha.tempo_atual)
             alvo = main.converter_para_minutos(ficha.tempo_alvo)
             assert alvo < atual
-            zonas = main._calcular_zonas_pace(ficha.tempo_alvo, ficha.distancia)
+            zonas = main._calcular_zonas_pace(ficha.tempo_atual, ficha.distancia, ficha.tempo_alvo)
             planejadas = main.planejar_semanas(
                 ficha.volume_semanal, 12, ficha.distancia, ficha.experiencia
             )

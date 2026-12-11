@@ -3,7 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Quiz — Descubra seu ciclo de treino | Evolution Run</title>
+    <title>Quiz de Corrida — Descubra seu ciclo de treino | Raul Romão</title>
+    <link rel="canonical" href="https://evolution-run.onrender.com/quiz">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Quiz de Corrida — Planilha Personalizada de Corrida de Rua">
+    <meta property="og:description" content="Descubra seu perfil de corredor e o ciclo ideal. Planilha personalizada: R$ 97 no Pix ou 12x de R$ 10,03, garantia de 15 dias.">
+    <meta property="og:url" content="https://evolution-run.onrender.com/quiz">
     <meta name="description" content="7 perguntas rápidas: descubra seu perfil de corredor e como ficaria a estrutura do seu ciclo personalizado de corrida.">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -96,7 +101,7 @@
 
     <script>
         // ============ Constantes do funil ============
-        var CHECKOUT_HOTMART = 'https://pay.hotmart.com/K108837364X';
+        var CHECKOUT_HOTMART = 'https://pay.hotmart.com/K108837364X?utm_source=site&utm_medium=quiz&utm_campaign=quiz_completo';
         var WHATSAPP_NUMERO = '5562981045600';
 
         function linkWhatsApp(mensagem) {
@@ -196,7 +201,7 @@
         function ctasPadrao(arquetipo) {
             var wa = linkWhatsApp('Oi, Raul! Fiz o quiz no site e fiquei com uma dúvida sobre a Planilha Personalizada.');
             return '<div class="mt-7 space-y-3">' +
-                '<a href="' + CHECKOUT_HOTMART + '" data-cta="checkout" data-arquetipo="' + arquetipo + '" class="block w-full text-center btn-cyan text-zinc-950 font-extrabold text-base py-4 rounded-xl shadow-lg">Gerar minha planilha personalizada — R$ 97 →</a>' +
+                '<a href="' + CHECKOUT_HOTMART + '" data-cta="checkout" data-arquetipo="' + arquetipo + '" class="block w-full text-center btn-cyan text-zinc-950 font-extrabold text-base py-4 rounded-xl shadow-lg">Gerar minha planilha personalizada — R$ 97 no Pix ou 12x de R$ 10,03 →</a>' +
                 '<a href="' + wa + '" target="_blank" rel="noopener" data-cta="whatsapp" data-arquetipo="' + arquetipo + '" class="block w-full text-center py-3.5 rounded-xl border border-zinc-600 text-zinc-200 font-semibold hover:border-emerald-400 hover:text-emerald-300 transition">Prefiro tirar uma dúvida no WhatsApp antes</a>' +
                 '<button data-cta="perfil-whatsapp" data-arquetipo="' + arquetipo + '" class="block w-full text-center text-sm text-zinc-400 underline underline-offset-4 hover:text-zinc-200 cursor-pointer">Quer que eu te mande esse perfil completo no WhatsApp?</button>' +
                 '</div>';

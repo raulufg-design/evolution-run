@@ -385,6 +385,7 @@ class FichaAluno(BaseModel):
     data_prova: str
     dias_treino: list[str]
     dia_longo: str
+    dor_atual: bool = False  # dor hoje: progressão conservadora no motor
 
     @field_validator("codigo_acesso")
     @classmethod
@@ -697,17 +698,24 @@ def escolher_dia_qualidade_2(outros_dias, dia_pre_longo):
     return candidatos[0] if candidatos else None
 
 def montar_estrutura_qualidade(vol_dia, dist_parte, desc_parte, p_Z2, p_Z1):
-    """Monta "aq + parte + desaq" somando EXATAMENTE vol_dia (F7).
+    """Monta "aq + parte + desaq" somando EXATAMENTE vol_dia.
 
-    vol_dia >= 3: desaq de 1 km, parte limitada a vol_dia-2, o resto é
-    aquecimento. vol_dia == 2: 1 km de aq + 1 km de parte, sem desaq
-    separado. vol_dia == 1: só a parte. Devolve (volume, estrutura).
+    Aquecimento limitado a 3 km e desaquecimento a 2 km: o excedente
+    de dias volumosos vira rodagem leve (Z2) depois da parte, nunca
+    um aquecimento absurdo (auditoria 11/12: 11 km de aq + 8x200 m).
+    vol_dia == 2: 1 km de aq + parte. vol_dia == 1: só a parte.
     """
     if vol_dia >= 3:
-        desaq = 1
+        desaq = min(2, max(1, vol_dia // 6))
         parte = min(dist_parte, vol_dia - 2)
-        aq = vol_dia - parte - desaq
-        return vol_dia, f"{aq}km Aq ({p_Z2}) + {desc_parte} + {desaq}km Desaq ({p_Z1})"
+        resto = vol_dia - parte - desaq
+        aq = min(3, resto)
+        leve = resto - aq
+        estr = f"{aq}km Aq ({p_Z2}) + {desc_parte}"
+        if leve > 0:
+            estr += f" + {leve}km Rodagem Leve ({p_Z2})"
+        estr += f" + {desaq}km Desaq ({p_Z1})"
+        return vol_dia, estr
     if vol_dia == 2:
         return vol_dia, f"1km Aq ({p_Z2}) + {desc_parte}"
     return vol_dia, f"{desc_parte}"
@@ -719,34 +727,59 @@ def _nivel(experiencia):
         return "Avançado"
     return "Intermediário"
 
-def planejar_semanas(volume_semanal, semanas_totais, dist_nome, experiencia):
+# Volume de pico de referência por distância e nível (km/semana):
+# o ciclo progride do volume atual até esse pico de forma gradual.
+# Quem já treina acima da referência progride até 15% sobre o atual.
+PICO_VOLUME_REFERENCIA = {
+    "3 km": {"Iniciante": 35, "Intermediário": 55, "Avançado": 80},
+    "5 km": {"Iniciante": 35, "Intermediário": 55, "Avançado": 80},
+    "10 km": {"Iniciante": 40, "Intermediário": 60, "Avançado": 85},
+    "15 km": {"Iniciante": 45, "Intermediário": 65, "Avançado": 90},
+    "21 km": {"Iniciante": 50, "Intermediário": 70, "Avançado": 95},
+    "42 km": {"Iniciante": 55, "Intermediário": 80, "Avançado": 110},
+}
+
+
+def planejar_semanas(volume_semanal, semanas_totais, dist_nome, experiencia, dor_atual=False):
     """Calcula fase e volume de cada semana do ciclo (1..semanas_totais).
 
-    - O polimento é relativo à data real da prova: semanas_faltando
-      conta a partir de semanas_totais, não das semanas exibidas (F1).
-    - O polimento nunca excede o volume base do atleta (F3).
-    - O volume semanal é travado no teto por nível (F4).
-    - Semana 4 de cada ciclo de 4 é deload: 0,90 na Base e 1,00 na
-      Fase Específica (0,90 + 0,10 — F14).
+    Progressão real (auditoria 11/12): o volume sobe semana a semana
+    (até ~7% por semana de construção; ~5% com dor atual) do volume
+    atual até o pico de referência da distância/nível, com semana de
+    descarga a cada 4 (85% da anterior) e retomada do patamar. O
+    polimento é relativo à data real da prova e nunca excede o pico
+    alcançado nem o volume base em ciclos curtos. Teto por nível
+    continua valendo.
     """
     polimento_semanas = semanas_polimento_por_distancia(dist_nome)
-    teto = TETO_VOLUME_SEMANAL[_nivel(experiencia)]
+    nivel = _nivel(experiencia)
+    teto = TETO_VOLUME_SEMANAL[nivel]
+    referencia = PICO_VOLUME_REFERENCIA.get(dist_nome, {}).get(nivel, volume_semanal)
+    pico = min(teto, max(referencia, round(volume_semanal * 1.15)))
+    if dor_atual:
+        pico = min(pico, max(volume_semanal, round(pico * 0.85)))
+    crescimento = 1.05 if dor_atual else 1.07
     base_fim = max(1, math.floor((semanas_totais - polimento_semanas) * 0.45))
     semanas = []
+    patamar = float(volume_semanal)  # volume da última semana de construção
+    pico_alcancado = volume_semanal
     for sem in range(1, semanas_totais + 1):
         semanas_faltando = semanas_totais - sem
-        posicao_ciclo = (sem - 1) % 4
-        mult_vol = 1.05 if posicao_ciclo == 0 else (1.10 if posicao_ciclo == 1 else (1.15 if posicao_ciclo == 2 else 0.90))
         if semanas_faltando < polimento_semanas:
             fase = "Polimento (Tapering)"
             f_pol = {1: 0.70, 2: 0.55, 3: 0.45, 4: 0.35}.get(polimento_semanas - semanas_faltando, 0.45)
-            v_sem = min(max(3, round(volume_semanal * f_pol)), volume_semanal, teto)
-        elif sem <= base_fim:
-            fase = "Base Aeróbica"
-            v_sem = min(round(volume_semanal * mult_vol), teto)
+            v_sem = min(max(3, round(pico_alcancado * f_pol)), pico_alcancado, teto)
         else:
-            fase = "Fase Específica"
-            v_sem = min(round(volume_semanal * (mult_vol + 0.10)), teto)
+            fase = "Base Aeróbica" if sem <= base_fim else "Fase Específica"
+            if sem == 1:
+                v_sem = min(volume_semanal, teto)
+                patamar = float(v_sem)
+            elif sem % 4 == 0:
+                v_sem = max(3, round(patamar * 0.85))
+            else:
+                patamar = min(float(pico), patamar * crescimento)
+                v_sem = min(round(patamar), teto)
+            pico_alcancado = max(pico_alcancado, v_sem)
         semanas.append({"semana": sem, "fase": fase, "volume": v_sem, "semanas_faltando": semanas_faltando})
     return semanas
 
@@ -1249,25 +1282,34 @@ async def webhook_asaas(request: Request, token: str = ""):
     return {"status": "ok"}
 
 
-def _calcular_zonas_pace(tempo_alvo, dist_nome):
-    """Zonas de ritmo (Z1–Z6 e ritmo-alvo) a partir do tempo alvo.
+def _calcular_zonas_pace(tempo_atual, dist_nome, tempo_alvo=None):
+    """Zonas de ritmo (Z1–Z6 e ritmo-alvo) a partir do tempo ATUAL.
 
-    Extraído de gerar_planilha_pdf para ser reutilizado pela amostra
-    do quiz embutido (/amostra) — mesma matemática, sem divergência
-    entre a amostra exibida na página e o PDF de quem compra.
+    Auditoria 11/12: zonas derivadas só do tempo-alvo faziam o Z2
+    (leve) sair igual ou mais rápido que o pace de prova. Agora a
+    base é a forma atual do corredor; o tempo-alvo só define a faixa
+    "Alvo" e um piso de segurança: o Z2 nunca é mais rápido que o
+    pace atual + 15 s/km nem que o pace-alvo + 20 s/km.
     """
-    min_alvo = converter_para_minutos(tempo_alvo)
+    min_atual = converter_para_minutos(tempo_atual)
     dist_km = distancias[dist_nome]
-    pace_alvo_sec = (min_alvo / dist_km) * 60
+    pace_atual_sec = (min_atual / dist_km) * 60
+    if tempo_alvo:
+        pace_alvo_sec = (converter_para_minutos(tempo_alvo) / dist_km) * 60
+    else:
+        pace_alvo_sec = pace_atual_sec * 0.95
     fator = {3: 1.06, 5: 1.0, 10: 0.93, 15: 0.90, 21.097: 0.88, 42.195: 0.84}[dist_km]
-    ref_alvo = pace_alvo_sec * fator
+    ref = pace_atual_sec * fator
+    piso_z2 = max(pace_atual_sec + 15, pace_alvo_sec + 20)
+    if ref + 45 < piso_z2:
+        ref = piso_z2 - 45
     return {
-        "Z1": f"{formatar_pace(ref_alvo + 70)} a {formatar_pace(ref_alvo + 90)}",
-        "Z2": f"{formatar_pace(ref_alvo + 45)} a {formatar_pace(ref_alvo + 65)}",
-        "Z3": f"{formatar_pace(ref_alvo + 25)} a {formatar_pace(ref_alvo + 45)}",
-        "Z4": f"{formatar_pace(ref_alvo + 5)} a {formatar_pace(ref_alvo + 25)}",
-        "Z5": f"{formatar_pace(ref_alvo - 15)} a {formatar_pace(ref_alvo + 5)}",
-        "Z6": f"{formatar_pace(ref_alvo - 35)} a {formatar_pace(ref_alvo - 15)}",
+        "Z1": f"{formatar_pace(ref + 70)} a {formatar_pace(ref + 90)}",
+        "Z2": f"{formatar_pace(ref + 45)} a {formatar_pace(ref + 65)}",
+        "Z3": f"{formatar_pace(ref + 25)} a {formatar_pace(ref + 45)}",
+        "Z4": f"{formatar_pace(ref + 5)} a {formatar_pace(ref + 25)}",
+        "Z5": f"{formatar_pace(ref - 15)} a {formatar_pace(ref + 5)}",
+        "Z6": f"{formatar_pace(ref - 35)} a {formatar_pace(ref - 15)}",
         "Alvo": f"{formatar_pace(pace_alvo_sec - 10)} a {formatar_pace(pace_alvo_sec + 10)}",
     }
 
@@ -1318,6 +1360,11 @@ def montar_tabela_semana(info_sem, ficha, zonas):
             # F7: aq + parte + desaq soma exatamente vol_dia.
             vol_exibido, estr_forte = montar_estrutura_qualidade(vol_dia, t_forte["dist_parte"], t_forte["desc_parte"], p_Z2, p_Z1)
             tabela.append({"Dia": dia, "Treino": f"{vol_exibido}km", "Estrutura": estr_forte})
+        elif dia == dia_q2 and getattr(ficha, "dor_atual", False):
+            # Com dor atual, só um estímulo de qualidade por semana:
+            # o segundo vira rodagem leve (progressão conservadora).
+            vol_exibido, estr_q2 = vol_dia, f"Rodagem Leve ({p_Z2}) — sem segundo estímulo enquanto houver dor"
+            tabela.append({"Dia": dia, "Treino": f"{vol_exibido}km", "Estrutura": estr_q2})
         elif dia == dia_q2:
             vol_exibido, estr_q2 = montar_estrutura_qualidade(vol_dia, t_sec["dist_parte"], t_sec["desc_parte"], p_Z2, p_Z1)
             tabela.append({"Dia": dia, "Treino": f"{vol_exibido}km", "Estrutura": estr_q2})
@@ -1335,7 +1382,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
 
     try:
         dist_km = distancias[ficha.distancia]
-        zonas = _calcular_zonas_pace(ficha.tempo_alvo, ficha.distancia)
+        zonas = _calcular_zonas_pace(ficha.tempo_atual, ficha.distancia, ficha.tempo_alvo)
         p_Z1, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6, p_Alvo = (
             zonas["Z1"], zonas["Z2"], zonas["Z3"], zonas["Z4"],
             zonas["Z5"], zonas["Z6"], zonas["Alvo"],
@@ -1351,7 +1398,8 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         # planejar_semanas). Ciclos mais longos avisam no PDF que uma
         # nova planilha deve ser gerada quando faltarem 24 semanas.
         semanas_planejadas = planejar_semanas(
-            ficha.volume_semanal, semanas_totais, ficha.distancia, ficha.experiencia
+            ficha.volume_semanal, semanas_totais, ficha.distancia, ficha.experiencia,
+            dor_atual=getattr(ficha, 'dor_atual', False),
         )
         ciclo_exibicao = min(semanas_totais, MAX_SEMANAS_EXIBIDAS)
         aviso_ciclo_longo = semanas_totais > MAX_SEMANAS_EXIBIDAS
@@ -1805,6 +1853,7 @@ def mapear_quiz_para_ficha(respostas: RespostasQuizCurto):
         tempo_atual=tempo_atual,
         tempo_alvo=tempo_alvo,
         data_prova=data_prova,
+        dor_atual=respostas.dor == "atual",
     )
 
 
@@ -1818,12 +1867,13 @@ def gerar_amostra(respostas: RespostasQuizCurto):
     como bloqueado (o blur é aplicado na página).
     """
     ficha = mapear_quiz_para_ficha(respostas)
-    zonas = _calcular_zonas_pace(ficha.tempo_alvo, ficha.distancia)
+    zonas = _calcular_zonas_pace(ficha.tempo_atual, ficha.distancia, ficha.tempo_alvo)
 
     data_prova = datetime.strptime(ficha.data_prova, "%Y-%m-%d").date()
     semanas_totais = max(1, math.ceil((data_prova - date.today()).days / 7))
     planejadas = planejar_semanas(
-        ficha.volume_semanal, semanas_totais, ficha.distancia, ficha.experiencia
+        ficha.volume_semanal, semanas_totais, ficha.distancia, ficha.experiencia,
+        dor_atual=getattr(ficha, 'dor_atual', False),
     )
     info_sem = planejadas[0]
     tabela, volume_total = montar_tabela_semana(info_sem, ficha, zonas)
@@ -1855,7 +1905,7 @@ def gerar_amostra(respostas: RespostasQuizCurto):
             "treinos": treinos,
         },
         "aviso_dor": respostas.dor == "atual",
-        "checkout_url": "https://pay.hotmart.com/K108837364X",
+        "checkout_url": "https://pay.hotmart.com/K108837364X?utm_source=site&utm_medium=venda&utm_campaign=quiz_embutido",
         "whatsapp_url": "https://wa.me/5562981045600?text=" + _urlquote(
             "Oi, Raul! Fiz o quiz na página da Planilha, vi minha semana de exemplo e quero tirar uma dúvida."
         ),

@@ -98,6 +98,10 @@
                     <span class="block text-[11px] text-zinc-500 mt-1">Km rodados por semana hoje</span>
                 </div>
             </div>
+            <label class="flex items-start gap-2.5 text-sm text-zinc-300 cursor-pointer">
+                <input type="checkbox" id="dor_atual" class="mt-0.5 accent-[#00AEEF]">
+                <span>Estou com dor ou voltando de lesão agora <span class="text-zinc-500">(o ciclo nasce com progressão mais conservadora)</span></span>
+            </label>
 
             <!-- Bloco 3: Experiência e Dia do Longo -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-zinc-800">
@@ -298,7 +302,8 @@
                 volume_semanal: parseInt(document.getElementById('volume_semanal').value),
                 data_prova: document.getElementById('data_prova').value,
                 dias_treino: dias_treino,
-                dia_longo: dia_longo
+                dia_longo: dia_longo,
+                dor_atual: document.getElementById('dor_atual').checked
             };
 
             btn.disabled = true;
