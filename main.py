@@ -3783,7 +3783,7 @@ _PERFIS_QUIZ_CURTO = {
     "E": ("Primeiro, correr sem dor",
           "Planilha não trata dor. Mas a semana abaixo já nasce com progressão conservadora, que é como a carga deveria subir para não machucar."),
     "F": ("Base e constância",
-          "Sem prova em vista, o que faz diferença é um ciclo com começo, meio e progressão — não treinos soltos que se repetem."),
+          "Com sua distância-alvo definida, o que faz diferença é um ciclo com começo, meio e progressão — não treinos soltos que se repetem."),
 }
 
 

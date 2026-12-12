@@ -245,6 +245,7 @@
             if (r.p1 === 'd') return 'E';                                        // 2. objetivo sem dor (prevenção)
             if (r.p2 === 'd' || (r.p2 === 'c' && r.p1 === 'b')) return 'D';      // 3. performance / longa
             if (r.p2 === 'c') return 'C';                                        // 4. primeira meia
+            if (r.p1 === 'b') return 'D';                                        // 4b. baixar tempo (qualquer distância) é performance, nunca "sem prova"
             if (r.p1 === 'c' || (r.p5 === 'a' && ['c', 'd', 'e'].indexOf(r.p3) >= 0)) return 'B'; // 5. retorno
             if (r.p3 === 'a' || r.p3 === 'b' ||
                 ((r.p2 === 'a' || r.p2 === 'b') && r.p1 === 'a')) return 'A';    // 6. estreante
@@ -257,6 +258,8 @@
             if (r.p4 === 'a') frases.push('E cabe na sua rotina: a estrutura acima foi pensada para <strong>3 dias por semana</strong>.');
             if (r.p4 === 'e') frases.push('Como sua rotina muda de semana para semana, a estrutura prioriza os <strong>treinos-chave</strong>: se uma semana apertar, você sabe exatamente quais treinos manter.');
             if (r.p7 === 'a') frases.push('Como você já tem prova marcada, o ciclo é montado <strong>de trás para frente</strong>: da data da prova até hoje.');
+            if (r.p7 === 'b') frases.push('Com seu prazo de <strong>2 a 3 meses</strong> em vista, o ciclo é montado para você chegar pronto(a) nesse período — base, construção e polimento cabem nesse prazo.');
+            if (r.p7 === 'c') frases.push('Com seu prazo de <strong>4 a 5 meses</strong> em vista, dá para fazer o ciclo completo com calma: base longa, construção e polimento antes do seu objetivo.');
             if (r.p6 === 'b' && arquetipo !== 'E') frases.push('Seu <strong>histórico de dor entra no cálculo</strong> da progressão — a carga sobe respeitando o que você já viveu.');
             return frases;
         }
@@ -277,6 +280,7 @@
             var wa = linkWhatsApp('Oi, Raul! Fiz o quiz no site e fiquei com uma dúvida sobre a Planilha Personalizada.');
             return '<div class="mt-7 space-y-3">' +
                 '<a href="' + CHECKOUT_HOTMART + '" data-cta="checkout" data-arquetipo="' + arquetipo + '" class="block w-full text-center btn-cyan text-zinc-950 font-extrabold text-base py-4 rounded-xl shadow-lg">Gerar minha planilha personalizada — R$ 97 no Pix ou 12x de R$ 10,03 →</a>' +
+                '<p class="text-center text-xs text-emerald-300">🛡️ Garantia incondicional de 15 dias pela Hotmart: se não for para você, peça o reembolso dentro do prazo. Pagamento único, sem mensalidade.</p>' +
                 '<a href="' + wa + '" target="_blank" rel="noopener" data-cta="whatsapp" data-arquetipo="' + arquetipo + '" class="block w-full text-center py-3.5 rounded-xl border border-zinc-600 text-zinc-200 font-semibold hover:border-emerald-400 hover:text-emerald-300 transition">Prefiro tirar uma dúvida no WhatsApp antes</a>' +
                 '<button data-cta="perfil-whatsapp" data-arquetipo="' + arquetipo + '" class="block w-full text-center text-sm text-zinc-400 underline underline-offset-4 hover:text-zinc-200 cursor-pointer">Quer que eu te mande esse perfil completo no WhatsApp?</button>' +
                 '</div>';
@@ -350,7 +354,7 @@
                     '<h2 class="text-2xl sm:text-3xl font-extrabold text-white mb-3">Performance</h2>' +
                     '<p class="text-zinc-300 text-sm sm:text-base">Quem já corre e quer baixar tempo (ou encarar os 42 km) não precisa de mais volume aleatório — precisa de distribuição certa entre treino leve, ritmo e longo. Seu ciclo ficaria assim:</p>' +
                     listaItens([
-                        '<strong class="text-white">Distância-alvo:</strong> ' + (r.p2 === 'd' ? '42 km' : '21 km, com foco em baixar seu tempo'),
+                        '<strong class="text-white">Distância-alvo:</strong> ' + (r.p2 === 'd' ? '42 km' : (r.p2 === 'e' ? 'a definir, com foco em baixar seu tempo' : dist + ', com foco em baixar seu tempo')),
                         '<strong class="text-white">Frequência:</strong> ' + freq + 'x por semana',
                         '<strong class="text-white">Estrutura:</strong> semanas de base, blocos de ritmo específico da distância e fase de polimento antes da prova',
                         '<strong class="text-white">Duração do ciclo:</strong> até ~5 meses'
@@ -381,7 +385,7 @@
             if (arquetipo === 'F') {
                 html = '<p class="text-xs font-bold tracking-wider uppercase text-[#00AEEF] mb-2">Seu perfil</p>' +
                     '<h2 class="text-2xl sm:text-3xl font-extrabold text-white mb-3">Base e constância</h2>' +
-                    '<p class="text-zinc-300 text-sm sm:text-base">Sem prova em vista, o que faz diferença é um ciclo com começo, meio e progressão — não treinos soltos que se repetem. Seu ciclo ficaria assim:</p>' +
+                    '<p class="text-zinc-300 text-sm sm:text-base">' + ((r.p1 === 'e' || r.p7 === 'd') ? 'Sem prova em vista, o que faz diferença é um ciclo com começo, meio e progressão — não treinos soltos que se repetem.' : 'Com seu objetivo e seu prazo em vista, o que faz diferença é um ciclo com começo, meio e progressão — não treinos soltos que se repetem.') + ' Seu ciclo ficaria assim:</p>' +
                     listaItens([
                         '<strong class="text-white">Frequência:</strong> ' + freq + 'x por semana',
                         '<strong class="text-white">Estrutura:</strong> blocos de base com progressão gradual e semanas de descarga, para você evoluir sem depender de motivação',

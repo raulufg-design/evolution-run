@@ -862,7 +862,11 @@
                     respostasQE = {};
                     mostrarPerguntaQE(0);
                 });
+                var notaGarantia = document.createElement('p');
+                notaGarantia.className = 'text-center text-xs text-emerald-300';
+                notaGarantia.textContent = '🛡️ Garantia incondicional de 15 dias pela Hotmart: se não for para você, peça o reembolso dentro do prazo. Pagamento único, sem mensalidade.';
                 ctas.appendChild(aCheckout);
+                ctas.appendChild(notaGarantia);
                 ctas.appendChild(aWhats);
                 ctas.appendChild(btnRefazer);
                 elResultado.appendChild(ctas);
