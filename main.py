@@ -1993,6 +1993,17 @@ def avisos_do_plano(ficha, semanas_totais=None):
         avisos.append("Ciclo maior que 24 semanas: esta planilha cobre as 24 primeiras; gere uma nova quando faltarem 24 semanas para a prova.")
     if len(getattr(ficha, "dias_treino", []) or []) < 3:
         avisos.append("Com menos de 3 dias por semana, o longão fica limitado a 30% do volume e a evolução é mais lenta; 3 dias ou mais distribui melhor a carga.")
+    n_dias = len(getattr(ficha, "dias_treino", []) or [])
+    if n_dias and dist in TETO_LONGAO_KM and volume:
+        capacidade = capacidade_semana_coerente(n_dias, dist)
+        pico_estimado = round(volume * 1.6)
+        if pico_estimado > capacidade:
+            avisos.append(
+                f"Volume alto para {n_dias} dias por semana: com hierarquia entre os dias "
+                f"(pré-longo leve de verdade e nenhum dia maior que o longo), o pico coerente "
+                f"fica perto de {capacidade} km/semana. Com um dia a mais de corrida o volume "
+                f"cabe melhor; com {n_dias} dias, o pico será limitado para não virar dois longões seguidos."
+            )
     perfil = calcular_perfil_corredor(ficha)
     if perfil["perfil"] == "experiente" and getattr(ficha, "fortalecimento", None) in (None, "nao"):
         avisos.append("Perfil experiente sem fortalecimento declarado: incluir força 1-2x/semana, longe do dia de qualidade, ajuda a sustentar o volume.")
@@ -2427,119 +2438,112 @@ def planejar_semanas(volume_semanal, semanas_totais, dist_nome, experiencia, dor
         })
     return semanas
 
-def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte, dia_qualidade_2, dia_pre_longo, experiencia, fase, dist_nome=None, fator_longao=1.0, descarga=False, pace_longo_seg_km=None):
-    """Distribui o volume semanal entre os dias de treino.
+def capacidade_semana_coerente(n_dias, dist_nome):
+    """Capacidade semanal (km) que cabe com hierarquia entre dias:
+    longo no teto da distância, qualidade no teto da sessão, leve
+    comum até 80% do longo e pré-longo até 60% do longo."""
+    longo = TETO_LONGAO_KM.get(dist_nome, 24)
+    qual = TETO_SESSAO_QUALIDADE_KM.get(dist_nome, 15)
+    n_qual = 2 if n_dias >= DIAS_MINIMOS_DOIS_ESTIMULOS else 1
+    n_pre = 1 if n_dias >= 3 else 0
+    n_leve = max(0, n_dias - 1 - n_qual - n_pre)
+    return (longo + n_qual * min(qual, longo)
+            + n_leve * math.floor(0.80 * longo)
+            + n_pre * math.floor(0.60 * longo))
 
-    Invariante garantido: a soma dos dias é EXATAMENTE v_sem, em todos
-    os casos (método do maior resto). Quando o volume comporta (v_sem
-    >= nº de dias, garantido na entrada pelo validador), todo dia tem
-    ao menos 1 km; nas semanas de polimento de volumes muito baixos,
-    alguns dias ficam com 0 km e a tabela os exibe como Descanso. O
-    longo é travado no teto por distância (TETO_LONGAO_KM) quando
-    dist_nome é informado (F4), multiplicado por fator_longao da
-    semana (descarga 0,65; progressão dentro do bloco — o teto do
-    longão não se repete toda semana). O dia de qualidade tem teto
-    próprio (TETO_SESSAO_QUALIDADE_KM e fração da semana): o
-    excedente vai para os dias leves, nunca vira segundo longão.
-    Pesos canônicos: peso do longo 0,36 (Iniciante/Intermediário) e
-    0,35 (Avançado); demais dias 0,95/0,82 alternados, forte 1,35
-    (1,15 no Polimento), qualidade 2 com 1,10 e pré-longo com 0,68.
+
+def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte, dia_qualidade_2, dia_pre_longo, experiencia, fase, dist_nome=None, fator_longao=1.0, descarga=False, pace_longo_seg_km=None):
+    """Distribui o volume semanal com HIERARQUIA DURA entre dias
+    (correção 12/12, teste do Raul: pré-longo de 22 km na véspera de
+    longo de 20 km).
+
+    Regras, fora da semana da prova:
+    - pré-longo <= 60% do longo e nunca maior que o menor dia leve;
+    - nenhum dia leve ou de qualidade maior que o longo;
+    - leve comum <= 80% do longo; qualidade <= teto da sessão e
+      <= longo (descarga: teto 15% menor);
+    - excedente NUNCA vai para o pré-longo;
+    - v_sem é TETO, não soma obrigatória: se o volume não cabe nos
+      dias com hierarquia, a soma fica abaixo de v_sem em vez de
+      inventar um segundo longão disfarçado de "soltura". O aviso
+      de capacidade (avisos_do_plano) explica isso ao aluno.
+    Longo: peso ~0,29, teto duro 30% da semana, teto absoluto por
+    distância x fator_longao e teto de duração 2h45 no pace leve.
     """
     n = len(dias_ordenados)
     if n == 1:
         return {dia_longo: v_sem}
-    # Longão em % (calibração 11/12): peso ~0,29 e teto duro de
-    # 30% do volume semanal, além do teto absoluto por distância e
-    # do teto de duração (2h45 no pace leve da pessoa).
-    peso_longo = 0.29
+    # Com poucos dias, o longo é naturalmente uma fatia maior da
+    # semana; manter 30% com 3 dias + hierarquia colapsaria o
+    # volume de quem já corre. Tetos absoluto/duração seguem valendo.
+    peso_longo = {2: 0.45, 3: 0.40, 4: 0.34}.get(n, 0.29)
     if "Polimento" in fase:
-        peso_longo = 0.27
+        peso_longo -= 0.02
+    fracao_maxima = {2: 0.50, 3: 0.42, 4: 0.36}.get(n, FRACAO_LONGAO_MAXIMA)
     vol_longo = round(v_sem * peso_longo * (fator_longao if fator_longao < 1 else 1.0))
-    teto_longao = max(1, math.floor(v_sem * FRACAO_LONGAO_MAXIMA))
+    teto_longao = max(1, math.floor(v_sem * fracao_maxima))
     if dist_nome in TETO_LONGAO_KM:
         teto_longao = min(teto_longao, max(1, round(TETO_LONGAO_KM[dist_nome] * fator_longao)))
     if pace_longo_seg_km:
         teto_duracao = max(1, math.floor(DURACAO_LONGAO_MAX_MIN * 60 / pace_longo_seg_km))
         teto_longao = min(teto_longao, teto_duracao)
-    vol_longo = min(vol_longo, teto_longao)
-    # Reserva ao menos 1 km para cada outro dia e ao menos 1 km p/ o longo.
-    vol_longo = max(1, min(vol_longo, v_sem - (n - 1)))
+    vol_longo = max(1, min(vol_longo, teto_longao, v_sem - (n - 1) if v_sem >= n else v_sem))
 
     outros = [d for d in dias_ordenados if d != dia_longo]
-    pesos = {}
+    teto_pre = math.floor(0.60 * vol_longo)
+    teto_leve = math.floor(0.80 * vol_longo)
+    if dist_nome in TETO_SESSAO_QUALIDADE_KM:
+        teto_qualidade = max(3, min(TETO_SESSAO_QUALIDADE_KM[dist_nome],
+                                    math.ceil(v_sem * 0.30)))
+        if descarga:
+            teto_qualidade = max(3, round(teto_qualidade * 0.85))
+    else:
+        teto_qualidade = vol_longo
+    teto_qualidade = min(teto_qualidade, vol_longo)
+
+    pesos, tetos = {}, {}
     for idx, d in enumerate(outros):
         if d == dia_forte:
             pesos[d] = 1.15 if "Polimento" in fase else 1.35
+            tetos[d] = teto_qualidade
         elif d == dia_qualidade_2:
             pesos[d] = 1.10
+            tetos[d] = teto_qualidade
         elif d == dia_pre_longo:
             pesos[d] = 0.68
+            tetos[d] = teto_pre
         else:
             pesos[d] = 0.95 if idx % 2 == 0 else 0.82
+            tetos[d] = teto_leve
 
-    restante = v_sem - vol_longo
-    soma_pesos = sum(pesos.values())
     vols = {dia_longo: vol_longo}
-    # Maior resto: piso de cada parte + 1 km para os maiores restos.
-    brutos = {d: restante * (pesos[d] / soma_pesos) for d in outros}
-    pisos = {d: int(math.floor(brutos[d])) for d in outros}
-    sobra = restante - sum(pisos.values())
-    ordem = sorted(outros, key=lambda d: (brutos[d] - pisos[d], pesos[d]), reverse=True)
-    for d in ordem[:sobra]:
-        pisos[d] += 1
-    vols.update(pisos)
-    # Se v_sem < nº de dias (só acontece nas semanas de polimento de
-    # volumes muito baixos), alguns dias ficam com 0 km: a tabela os
-    # exibe como Descanso. A soma continua sendo exatamente v_sem.
+    vols.update({d: 0 for d in outros})
+    restante = v_sem - vol_longo
+    # Alocação km a km pelo menor vols/peso entre dias abaixo do
+    # teto: proporcional aos pesos, sem nunca furar a hierarquia.
+    # Se todos batem no teto, o resto simplesmente não entra
+    # (volume semanal como teto).
+    while restante > 0:
+        candidatos = [d for d in outros if vols[d] < tetos[d]]
+        if not candidatos:
+            break
+        destino = min(candidatos, key=lambda d: vols[d] / pesos[d])
+        vols[destino] += 1
+        restante -= 1
 
-    # Ajustes finais (da calculadora; preservam a soma): evita dois dias
-    # leves com o mesmo volume e rebaixa o pré-longo para o menor leve.
+    # Pré-longo nunca maior que o menor dia leve comum: se ficou,
+    # devolve a diferença para o leve comum com mais folga (ou
+    # simplesmente reduz, mantendo o volume como teto).
     leves = [d for d in outros if d not in (dia_forte, dia_qualidade_2, dia_pre_longo)]
-    if len(leves) >= 2:
-        d_a, d_b = leves[0], leves[1]
-        if vols[d_a] == vols[d_b] and vols[d_a] > 3:
-            vols[d_a] += 1
-            vols[d_b] -= 1
-    if dia_pre_longo and dia_pre_longo in vols and len(leves) >= 1:
+    if dia_pre_longo and dia_pre_longo in vols and leves:
         menor_leve = min(vols[d] for d in leves)
-        if vols[dia_pre_longo] > menor_leve and menor_leve > 2:
+        if vols[dia_pre_longo] > menor_leve:
             diff = vols[dia_pre_longo] - menor_leve
             vols[dia_pre_longo] -= diff
-            vols[leves[0]] += diff
-
-    # Teto da sessão de qualidade: o excedente é redistribuído para
-    # os dias leves (e, em último caso, para o longo até o teto dele),
-    # preservando a soma exata. Sem dia leve para receber (semana de
-    # 2–3 dias só com qualidade+longo), o excedente fica onde está:
-    # a soma da semana manda.
-    if dist_nome in TETO_SESSAO_QUALIDADE_KM:
-        fracao_max = 0.30
-        teto_qualidade = max(3, min(
-            TETO_SESSAO_QUALIDADE_KM[dist_nome],
-            math.ceil(v_sem * fracao_max),
-        ))
-        if descarga:
-            # Descarga também na intensidade: sessão de qualidade
-            # 15% menor que o teto normal.
-            teto_qualidade = max(3, round(teto_qualidade * 0.85))
-        receptores = [d for d in outros if d not in (dia_forte, dia_qualidade_2)]
-        for dia_q in (dia_forte, dia_qualidade_2):
-            if not dia_q or dia_q not in vols:
-                continue
-            excedente = vols[dia_q] - teto_qualidade
-            if excedente <= 0:
-                continue
-            if receptores:
-                vols[dia_q] = teto_qualidade
-                # Rodízio entre os dias leves, do menor para o maior.
-                while excedente > 0:
-                    destino = min(receptores, key=lambda d: vols[d])
-                    vols[destino] += 1
-                    excedente -= 1
-            elif teto_longao is not None and vols[dia_longo] < teto_longao:
-                mover = min(excedente, teto_longao - vols[dia_longo])
-                vols[dia_q] -= mover
-                vols[dia_longo] += mover
+            folgas = [d for d in leves if vols[d] < tetos[d]]
+            if folgas:
+                destino = max(folgas, key=lambda d: tetos[d] - vols[d])
+                vols[destino] += min(diff, tetos[destino] - vols[destino])
     return vols
 
 def _garantir_fontes():
@@ -3173,7 +3177,7 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
             elif faltam >= 2:
                 volume_base += min(vols_dias.get(dia, 0), {2: 4, 3: 5, 4: 7}.get(faltam, 10))
     else:
-        volume_base = v_sem
+        volume_base = sum(vols_dias.values())
     fracao_q = perfil_info["fracao_qualidade"]
     if "Base" in fase and perfil_info["perfil"] != "experiente":
         fracao_q = min(fracao_q, 0.15)  # piramidal na base

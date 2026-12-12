@@ -188,7 +188,8 @@ def test_teto_longao_por_distancia():
 # ---------------------------------------------------------------- F2
 def test_distribuicao_soma_exata_forca_bruta():
     # Varredura completa: volumes 5–200, 2–7 dias, 3 fases × 3 níveis
-    # × 6 distâncias. O invariante é soma == v_sem em todos os casos.
+    # × 6 distâncias. Invariante desde 12/12: soma <= v_sem (volume é
+    # teto quando não cabe com hierarquia) e nenhum dia > longo.
     for v_sem, n_dias, fase, nivel, distancia in itertools.product(
         range(5, 201), range(2, 8), FASES, NIVEIS, DISTANCIAS
     ):
@@ -201,7 +202,8 @@ def test_distribuicao_soma_exata_forca_bruta():
         vols = distribuir_volumes_proporcionais(
             v_sem, dias, longo, dia_forte, dia_q2, dia_pre, nivel, fase, distancia
         )
-        assert sum(vols.values()) == v_sem, (v_sem, n_dias, fase, nivel, distancia, vols)
+        assert sum(vols.values()) <= v_sem, (v_sem, n_dias, fase, nivel, distancia, vols)
+        assert all(v <= vols[longo] for v in vols.values()), (v_sem, n_dias, vols)
         assert all(v >= 0 for v in vols.values())
         assert vols[longo] <= TETO_LONGAO_KM[distancia]
 
@@ -211,16 +213,16 @@ def test_distribuicao_casos_da_auditoria():
     vols = distribuir_volumes_proporcionais(
         5, DIAS_7, "Domingo", "Segunda", "Quarta", "Sábado", "Iniciante", "Base Aeróbica", "42 km"
     )
-    assert sum(vols.values()) == 5
+    assert sum(vols.values()) <= 5
     vols = distribuir_volumes_proporcionais(
         10, DIAS_7, "Domingo", "Segunda", "Quarta", "Sábado", "Intermediário", "Base Aeróbica", "10 km"
     )
-    assert sum(vols.values()) == 10
+    assert sum(vols.values()) <= 10
 
 
 def test_distribuicao_volume_comporta_minimo_1km_por_dia():
-    # Quando v_sem >= nº de dias, nenhum dia fica com 0 km.
-    for v_sem in range(7, 60):
+    # Volume comportável com hierarquia: nenhum dia fica com 0 km.
+    for v_sem in range(14, 60):
         vols = distribuir_volumes_proporcionais(
             v_sem, DIAS_7, "Domingo", "Segunda", "Quarta", "Sábado",
             "Intermediário", "Base Aeróbica", "21 km",
@@ -343,8 +345,8 @@ def test_secundario_nunca_repete_primario():
 
 
 def test_peso_longo_iniciante_036():
-    # Calibração 11/12: longão em % — peso ~0,29 e teto de 30% da
-    # semana (antes 0,36 gerava longão >32% em 47/58 simulações).
+    # Longão em %: 5+ dias peso ~0,29/teto 30%; com 3 dias a fatia
+    # sobe para ~40% para a hierarquia não colapsar o volume (12/12).
     vols = distribuir_volumes_proporcionais(
         100, ["Terça", "Quinta", "Sábado"], "Sábado", "Terça", None, "Quinta",
         "Iniciante", "Base Aeróbica", "10 km",
@@ -354,4 +356,4 @@ def test_peso_longo_iniciante_036():
         50, ["Terça", "Quinta", "Sábado"], "Sábado", "Terça", None, "Quinta",
         "Iniciante", "Base Aeróbica", "42 km",
     )
-    assert vols["Sábado"] == 14  # ~50 * 0,29, teto 30%
+    assert vols["Sábado"] == 20  # 3 dias: longo ~40% (hierarquia 12/12)

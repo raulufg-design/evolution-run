@@ -36,344 +36,151 @@
         src="https://www.facebook.com/tr?id=1915602596523769&ev=PageView&noscript=1"/></noscript>
     <!-- End Meta Pixel Code -->
     <style>
-        body { font-family: 'Inter', sans-serif; background-color: #09090b; color: #f4f4f5; }
-        .glass-card { background: rgba(24, 24, 27, 0.88); border: 1px solid rgba(63, 63, 70, 0.65); backdrop-filter: blur(12px); }
-        .btn-cyan { background: linear-gradient(135deg, #00AEEF 0%, #0077b6 100%); transition: all 0.2s ease; }
-        .btn-cyan:hover { transform: translateY(-2px); box-shadow: 0 10px 25px -5px rgba(0, 174, 239, 0.4); }
-        .recorte { transition: all 0.15s ease; }
-        .recorte.ativo { background-color: #00AEEF; color: #09090b; border-color: #00AEEF; font-weight: 700; }
-        .opcao { transition: all 0.15s ease; }
-        .opcao:hover { border-color: #00AEEF; background: rgba(0, 174, 239, 0.08); }
-        .barra-progresso { transition: width 0.35s ease; }
-        .bloqueado { filter: blur(3px); user-select: none; pointer-events: none; }
-        details.faq summary { cursor: pointer; list-style: none; }
-        details.faq summary::-webkit-details-marker { display: none; }
-        details.faq[open ] summary .seta { transform: rotate(180deg); }
-        details.faq summary .seta { transition: transform 0.2s ease; display: inline-block; }
-    </style>
+ body{font-family:'Inter',sans-serif;background:#f6f9fc;color:#0f172a}
+ .btn-cyan{background:linear-gradient(135deg,#00AEEF,#0077b6);transition:all .2s ease}
+ .btn-cyan:hover{transform:translateY(-2px);box-shadow:0 10px 25px -5px rgba(0,119,182,.45)}
+ .card{background:#fff;border:1px solid #e2e8f0;border-radius:1.25rem;box-shadow:0 8px 30px rgba(2,32,71,.06)}
+ .opcao{transition:all .15s ease;background:#fff}
+ .opcao:hover{border-color:#0077b6;background:rgba(0,174,239,.07)}
+ .barra-progresso{transition:width .35s ease}
+ .bloqueado{filter:blur(3px);user-select:none;pointer-events:none}
+ details.faq summary{cursor:pointer;list-style:none}
+ details.faq summary::-webkit-details-marker{display:none}
+ details.faq[open] summary .seta{transform:rotate(180deg)}
+ details.faq summary .seta{transition:transform .2s ease;display:inline-block}
+ .passo-num{width:2.25rem;height:2.25rem;border-radius:9999px;background:#0b2a4a;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}
+ @media(max-width:640px){body{padding-bottom:76px}}
+</style>
 </head>
-<body class="min-h-screen flex flex-col items-center">
+<body class="min-h-screen">
+<div class="w-full bg-[#0b2a4a] text-white sticky top-0 z-40 shadow">
+ <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+  <div class="font-extrabold tracking-wide text-sm sm:text-base">RAUL ROMÃO <span class="text-[#7dd3fc] font-semibold">• CORRIDA</span></div>
+  <a href="#quiz-embutido" class="btn-cyan text-white font-bold text-sm px-4 py-2.5 rounded-xl whitespace-nowrap">Ver minha semana 1 grátis</a>
+ </div>
+</div>
 
-    <!-- BLOCO 0 — Barra de autoridade -->
-    <div class="w-full bg-zinc-900 border-b border-zinc-800 py-2 px-4 text-center text-[11px] sm:text-xs font-semibold tracking-wider text-zinc-300">
-        RAUL ROMÃO · TREINADOR DE CORRIDA · MARATONA EM 2:56:12 · CREF 12582-G/GO
-    </div>
+<main class="max-w-6xl mx-auto px-4 py-8 sm:py-12 flex flex-col gap-8">
+ <header class="grid md:grid-cols-2 gap-8 items-center">
+  <div>
+   <p class="text-xs font-bold tracking-widest uppercase text-[#0077b6] mb-3">5 km • 10 km • 21 km • 42 km</p>
+   <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight text-[#0b2a4a] mb-4">Sua planilha de corrida, feita para o <span class="text-[#0077b6]">seu momento</span>.</h1>
+   <p class="text-slate-600 text-base sm:text-lg mb-5">Responda o quiz de 1 minuto, veja sua semana 1 de verdade e só depois decida. Sem planilha genérica, sem mensalidade.</p>
+   <div class="flex flex-wrap gap-2 mb-6 text-xs font-semibold text-[#0b2a4a]">
+    <span class="bg-white border border-slate-200 rounded-full px-3 py-1.5">Ciclo completo até 5 meses</span>
+    <span class="bg-white border border-slate-200 rounded-full px-3 py-1.5">Método com base científica</span>
+    <span class="bg-white border border-slate-200 rounded-full px-3 py-1.5">E-book Guia do Corredor</span>
+   </div>
+   <a href="#quiz-embutido" class="inline-block w-full sm:w-auto text-center btn-cyan text-white font-extrabold text-base px-8 py-4 rounded-xl shadow-lg">Ver minha semana 1 grátis no quiz →</a>
+   <p class="text-sm text-slate-700 mt-3"><strong>R$ 97 no Pix</strong> ou 12x de R$ 10,03 · Garantia de 15 dias</p>
+   <a href="https://wa.me/5562981045600?text=Oi%2C%20Raul!%20Vim%20pelo%20site%20e%20fiquei%20com%20uma%20d%C3%BAvida%20sobre%20a%20Planilha%20Personalizada." target="_blank" rel="noopener" class="inline-block mt-3 text-sm text-slate-500 underline underline-offset-4 hover:text-emerald-700">ou tirar uma dúvida no WhatsApp</a>
+  </div>
+  <figure class="relative">
+   <img src="/admin/foto-corrida.jpg" alt="Raul Romão correndo" class="w-full h-[420px] object-cover object-top rounded-3xl shadow-xl" onerror="this.style.display='none'">
+   <figcaption class="absolute bottom-4 left-4 bg-[#0b2a4a]/90 text-white text-xs font-semibold rounded-xl px-3 py-2">Maratona em 2:56:12 · CREF 12582-G/GO</figcaption>
+  </figure>
+ </header>
 
-    <div class="w-full max-w-3xl px-4 py-8 flex flex-col gap-6">
+ <section id="quiz-embutido" class="card p-6 sm:p-8 scroll-mt-24">
+  <p class="text-xs font-bold tracking-wider uppercase text-[#0077b6] mb-2">Amostra real — não é ilustração</p>
+  <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0b2a4a] mb-3">Veja a semana 1 do seu ciclo, gerada agora com os seus dados</h2>
+  <div id="qe-inicial">
+   <p class="text-slate-600 text-sm sm:text-base mb-5">Perguntas rápidas, cerca de 1 minuto. O mesmo sistema que gera a planilha de quem compra monta a primeira semana do seu ciclo. Sem cadastro e sem custo.</p>
+   <button id="qe-comecar" class="w-full sm:w-auto btn-cyan text-white font-extrabold text-base px-8 py-4 rounded-xl shadow-lg cursor-pointer">Montar minha semana de exemplo →</button>
+  </div>
+  <div id="qe-pergunta" class="hidden">
+   <div class="mb-5">
+    <div class="flex justify-between text-[11px] text-slate-500 mb-1.5"><span id="qe-progresso-texto">Pergunta 1 de 8</span><span>menos de 1 min</span></div>
+    <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden"><div id="qe-barra" class="barra-progresso h-full bg-[#00AEEF]" style="width:0%"></div></div>
+   </div>
+   <h3 id="qe-titulo" class="text-lg sm:text-xl font-bold text-slate-900 mb-4"></h3>
+   <div id="qe-opcoes" class="space-y-3"></div>
+   <button id="qe-voltar" class="hidden mt-5 text-sm text-slate-500 hover:text-slate-800 underline underline-offset-4 cursor-pointer">← Voltar</button>
+  </div>
+  <div id="qe-carregando" class="hidden text-center py-8">
+   <p class="text-slate-800 font-semibold">Montando a sua semana com o motor da Evolution Run…</p>
+   <p class="text-slate-500 text-sm mt-1.5">Cruzando distância, nível, rotina e progressão.</p>
+  </div>
+  <div id="qe-erro" class="hidden">
+   <p class="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-3 mb-4">Não consegui montar a sua amostra agora. Você pode tentar de novo — ou fazer o <a href="/quiz" class="underline underline-offset-2 text-[#0077b6]">quiz completo</a>.</p>
+   <button id="qe-tentar" class="py-3 px-6 rounded-xl border border-slate-300 text-slate-800 font-semibold hover:border-[#0077b6] transition cursor-pointer">Tentar de novo</button>
+  </div>
+  <div id="qe-resultado" class="hidden"></div>
+ </section>
 
-        <!-- BLOCO 1 — Hero (promessa estreita, com seletor de recorte) -->
-        <header class="glass-card rounded-2xl p-6 sm:p-10 shadow-2xl text-center">
-            <div class="flex justify-center mb-5">
-                <img src="/logo.png" alt="Raul Romão Assessoria Esportiva" class="h-16 object-contain" onerror="this.style.display='none'; document.getElementById('fallback-logo').style.display='block';">
-                <div id="fallback-logo" style="display:none;" class="text-2xl font-extrabold tracking-wider text-[#00AEEF]">
-                    RAUL ROMÃO <span class="block text-xs tracking-widest text-zinc-400 font-semibold">ASSESSORIA ESPORTIVA</span>
-                </div>
-            </div>
+ <section>
+  <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0b2a4a] mb-2">Um caminho, três passos</h2>
+  <p class="text-slate-600 mb-6">Você sempre sabe onde está e qual é o próximo passo.</p>
+  <div class="grid sm:grid-cols-3 gap-4">
+   <div class="card p-6"><div class="passo-num mb-4">1</div><h3 class="font-bold text-lg mb-2">Descubra seu perfil</h3><p class="text-slate-600 text-sm">Quiz rápido: objetivo, nível, rotina, dor e idade. O sistema recomenda o perfil certo para o seu lastro.</p></div>
+   <div class="card p-6 ring-2 ring-[#00AEEF]"><div class="passo-num mb-4">2</div><h3 class="font-bold text-lg mb-2">Receba seu ciclo</h3><p class="text-slate-600 text-sm">Compra única, código por e-mail e planilha completa em PDF, semana a semana, nos seus dias e ritmos.</p></div>
+   <div class="card p-6"><div class="passo-num mb-4">3</div><h3 class="font-bold text-lg mb-2">Evolua até a prova</h3><p class="text-slate-600 text-sm">Progressão com descarga e polimento: carga que sobe sem salto e chega inteira no dia da prova.</p></div>
+  </div>
+ </section>
 
-            <p class="text-xs font-bold tracking-wider uppercase text-zinc-400 mb-3">Qual é o seu momento?</p>
-            <div class="flex flex-wrap justify-center gap-2 mb-7" role="tablist" aria-label="Escolha o seu momento">
-                <button class="recorte ativo px-4 py-2 rounded-full border border-zinc-600 text-sm text-zinc-200 cursor-pointer" data-recorte="meia" role="tab">Minha primeira meia</button>
-                <button class="recorte px-4 py-2 rounded-full border border-zinc-600 text-sm text-zinc-200 cursor-pointer" data-recorte="maratona" role="tab">Maratona / performance</button>
-                <button class="recorte px-4 py-2 rounded-full border border-zinc-600 text-sm text-zinc-200 cursor-pointer" data-recorte="retorno" role="tab">Voltar a correr</button>
-            </div>
+ <section class="card p-6 sm:p-8">
+  <h2 class="text-2xl font-extrabold text-[#0b2a4a] mb-5">Por que não é genérica</h2>
+  <div class="grid sm:grid-cols-2 gap-4 text-sm sm:text-base">
+   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong class="text-[#0b2a4a]">Seu ritmo.</strong> <span class="text-slate-600">Zonas calculadas do seu tempo real, não de uma tabela única.</span></div>
+   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong class="text-[#0b2a4a]">Equilíbrio 80/20.</strong> <span class="text-slate-600">Cerca de 80% leve e 20% de qualidade, com tetos por zona.</span></div>
+   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong class="text-[#0b2a4a]">Seu nível, com trava.</strong> <span class="text-slate-600">Perfil recomendado pelo seu lastro; dor ou pouca experiência limitam a carga.</span></div>
+   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong class="text-[#0b2a4a]">Sem cópia.</strong> <span class="text-slate-600">Estímulos variam entre ciclos equivalentes: dois alunos, duas planilhas.</span></div>
+  </div>
+ </section>
 
-            <h1 id="hero-titulo" class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white mb-3">
-                Sua primeira meia maratona, com um ciclo montado para a sua rotina — não para a de todo mundo.
-            </h1>
-            <p id="hero-sub" class="text-zinc-400 text-sm sm:text-base max-w-xl mx-auto mb-8">
-                Você responde um questionário rápido, informa seus ritmos e seus dias disponíveis, e o sistema monta
-                seu ciclo completo até os 21 km: semana a semana, treino a treino, por até ~5 meses.
-            </p>
+ <section class="grid md:grid-cols-2 gap-8 items-center">
+  <img src="/admin/foto-corrida.jpg" alt="Raul Romão em prova de corrida" class="w-full h-80 object-cover object-top rounded-3xl shadow-lg" onerror="this.style.display='none'">
+  <div>
+   <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0b2a4a] mb-3">Quem monta é quem corre</h2>
+   <p class="text-slate-600 mb-4">Raul Romão, profissional de Educação Física (UFG), treinador de corrida e maratonista sub-3h, com 2:56:12 na Maratona Internacional de São Paulo. Pesquisa treinamento no LAMOVH/UFG e transformou esse método em um sistema que monta seu ciclo a partir das suas respostas.</p>
+   <p class="text-sm font-semibold text-[#0b2a4a]">CREF 12582-G/GO · Raul Romão Assessoria Esportiva</p>
+  </div>
+ </section>
 
-            <a href="#quiz-embutido" class="inline-block w-full sm:w-auto btn-cyan text-zinc-950 font-extrabold text-base px-8 py-4 rounded-xl shadow-lg">
-                Ver minha semana 1 grátis no quiz (1 min) →
-            </a>
-            <p class="text-xs text-zinc-500 mt-3">R$ 97 no Pix ou 12x de R$ 10,03 · Garantia de 15 dias · Sem mensalidade</p>
-            <a href="https://wa.me/5562981045600?text=Oi%2C%20Raul!%20Vim%20pelo%20site%20e%20fiquei%20com%20uma%20d%C3%BAvida%20sobre%20a%20Planilha%20Personalizada." target="_blank" rel="noopener" class="inline-block mt-4 text-sm text-zinc-300 underline underline-offset-4 hover:text-emerald-300">
-                ou tirar uma dúvida no WhatsApp
-            </a>
-        </header>
+ <section class="card p-6 sm:p-8">
+  <h2 class="text-2xl font-extrabold text-[#0b2a4a] mb-5">O que você recebe</h2>
+  <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong>Ciclo completo em PDF</strong><p class="text-slate-600 mt-1">Até ~5 meses, semana a semana, treino a treino.</p></div>
+   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong>Ritmos por zona</strong><p class="text-slate-600 mt-1">Paces calculados do seu tempo, com painel do seu perfil.</p></div>
+   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong>E-book Guia do Corredor</strong><p class="text-slate-600 mt-1">Bônus com os fundamentos para treinar com autonomia.</p></div>
+   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong>Janela de correção</strong><p class="text-slate-600 mt-1">Errou um dado na geração? Gere novamente dentro da janela.</p></div>
+  </div>
+ </section>
 
-        <!-- BLOCO 1.5 — Quiz embutido + amostra real gerada pelo motor
-             5 perguntas sem sair da página (a 5ª, opcional, é o tempo real
-             da pessoa — com ele, os ritmos da amostra nascem do tempo dela
-             e o resultado traz o painel científico com VDOT). Ao concluir,
-             POST /amostra monta a semana 1 de verdade com o motor (mesmo
-             caminho do PDF de quem compra) e a seção exibe 2 sessões
-             visíveis + o restante bloqueado.
-             O quiz completo segue em /quiz como porta dos anúncios. -->
-        <section id="quiz-embutido" class="glass-card rounded-2xl p-6 sm:p-8 shadow-xl">
-            <p class="text-xs font-bold tracking-wider uppercase text-[#00AEEF] mb-2">Amostra real — não é ilustração</p>
-            <h2 class="text-xl sm:text-2xl font-extrabold text-white mb-3">Veja a semana 1 do seu ciclo, gerada agora com os seus dados</h2>
+ <section class="bg-[#0b2a4a] text-white rounded-3xl p-6 sm:p-10 text-center shadow-xl">
+  <h2 class="text-2xl sm:text-3xl font-extrabold mb-3">Um pagamento. Sem mensalidade.</h2>
+  <p class="text-4xl font-extrabold mb-2">R$ 97 <span class="text-base font-semibold text-slate-300">no Pix</span></p>
+  <p class="text-slate-300 mb-6">ou 12x de R$ 10,03 no cartão · Garantia incondicional de 15 dias pela Hotmart</p>
+  <a href="#quiz-embutido" class="inline-block w-full sm:w-auto btn-cyan text-white font-extrabold text-base px-8 py-4 rounded-xl shadow-lg">Começar pelo quiz gratuito →</a>
+  <p class="text-xs text-slate-400 mt-4">Veja sua semana 1 antes de decidir. Se não for para você, peça o reembolso dentro do prazo.</p>
+ </section>
 
-            <!-- Estado inicial -->
-            <div id="qe-inicial">
-                <p class="text-zinc-300 text-sm sm:text-[15px] mb-5">
-                    Responda perguntas rápidas (cerca de 1 minuto) e o mesmo sistema que gera a planilha de quem
-                    compra monta, na hora, a primeira semana do seu ciclo. Sem cadastro e sem custo.
-                </p>
-                <button id="qe-comecar" class="w-full sm:w-auto btn-cyan text-zinc-950 font-extrabold text-base px-8 py-4 rounded-xl shadow-lg cursor-pointer">
-                    Montar minha semana de exemplo →
-                </button>
-            </div>
+ <section class="card p-6 sm:p-8">
+  <h2 class="text-2xl font-extrabold text-[#0b2a4a] mb-5">Perguntas rápidas</h2>
+  <div class="divide-y divide-slate-200">
+   <details class="faq py-4"><summary class="font-bold flex justify-between gap-3">É uma planilha genérica com meu nome? <span class="seta">▾</span></summary><p class="text-slate-600 text-sm mt-2">Não, e dá para verificar antes de comprar: faça o quiz desta página. Ritmos, volume, dias e distância mudam estrutura, progressão e ritmos do ciclo.</p></details>
+   <details class="faq py-4"><summary class="font-bold flex justify-between gap-3">Como recebo depois de comprar? <span class="seta">▾</span></summary><p class="text-slate-600 text-sm mt-2">A compra é processada pela Hotmart. Com o pagamento aprovado, você recebe um código por e-mail, confirma seus dados e gera sua planilha em PDF na hora.</p></details>
+   <details class="faq py-4"><summary class="font-bold flex justify-between gap-3">Serve para quem está começando? <span class="seta">▾</span></summary><p class="text-slate-600 text-sm mt-2">Sim. O quiz identifica seu perfil e trava a carga para o seu lastro: base primeiro, qualidade na dose certa.</p></details>
+   <details class="faq py-4"><summary class="font-bold flex justify-between gap-3">E se eu sentir dor? <span class="seta">▾</span></summary><p class="text-slate-600 text-sm mt-2">O plano usa progressão conservadora, mas planilha não trata dor. Dor persistente pede médico ou fisioterapeuta.</p></details>
+   <details class="faq py-4"><summary class="font-bold flex justify-between gap-3">Tem mensalidade? <span class="seta">▾</span></summary><p class="text-slate-600 text-sm mt-2">Não. Pagamento único de R$ 97 no Pix ou 12x de R$ 10,03, com garantia de 15 dias.</p></details>
+  </div>
+ </section>
 
-            <!-- Estado pergunta -->
-            <div id="qe-pergunta" class="hidden">
-                <div class="mb-5">
-                    <div class="flex justify-between text-[11px] text-zinc-400 mb-1.5">
-                        <span id="qe-progresso-texto">Pergunta 1 de 8</span>
-                        <span>menos de 1 min</span>
-                    </div>
-                    <div class="w-full h-2 rounded-full bg-zinc-800 overflow-hidden">
-                        <div id="qe-barra" class="barra-progresso h-full bg-[#00AEEF]" style="width: 0%"></div>
-                    </div>
-                </div>
-                <h3 id="qe-titulo" class="text-lg sm:text-xl font-bold text-white mb-4"></h3>
-                <div id="qe-opcoes" class="space-y-3"></div>
-                <button id="qe-voltar" class="hidden mt-5 text-sm text-zinc-400 hover:text-zinc-200 underline underline-offset-4 cursor-pointer">← Voltar</button>
-            </div>
+ <footer class="text-center pb-6">
+  <h2 class="text-2xl font-extrabold text-[#0b2a4a] mb-2">Sua semana 1 está a 1 minuto.</h2>
+  <p class="text-slate-600 mb-5">Veja antes de decidir. Sem compromisso.</p>
+  <a href="#quiz-embutido" class="inline-block btn-cyan text-white font-extrabold px-8 py-4 rounded-xl shadow-lg">Fazer o quiz gratuito →</a>
+  <p class="text-xs text-slate-500 mt-6">© 2026 Raul Romão Assessoria Esportiva • CREF 12582-G/GO</p>
+ </footer>
+</main>
 
-            <!-- Estado carregando -->
-            <div id="qe-carregando" class="hidden text-center py-8">
-                <p class="text-zinc-100 font-semibold">Montando a sua semana com o motor da Evolution Run…</p>
-                <p class="text-zinc-500 text-sm mt-1.5">Cruzando distância, nível, rotina e progressão.</p>
-            </div>
-
-            <!-- Estado erro -->
-            <div id="qe-erro" class="hidden">
-                <p class="text-sm text-red-300 bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-3 mb-4">
-                    Não consegui montar a sua amostra agora. Você pode tentar de novo — ou fazer o
-                    <a href="/quiz" class="underline underline-offset-2 text-[#00AEEF]">quiz completo</a>.
-                </p>
-                <button id="qe-tentar" class="py-3 px-6 rounded-xl border border-zinc-600 text-zinc-100 font-semibold hover:border-[#00AEEF] transition cursor-pointer">Tentar de novo</button>
-            </div>
-
-            <!-- Estado resultado (preenchido via JS com a resposta de /amostra) -->
-            <div id="qe-resultado" class="hidden"></div>
-        </section>
-
-        <!-- BLOCO 2 — A objeção nomeada (anti-"planilha genérica") -->
-        <section class="glass-card rounded-2xl p-6 sm:p-8 shadow-xl">
-            <h2 class="text-xl sm:text-2xl font-extrabold text-white mb-3">"Personalizada" que é igual para todo mundo, você já viu por aí.</h2>
-            <p class="text-zinc-300 text-sm sm:text-[15px] mb-4">
-                Planilha genérica com nome trocado é a reclamação número 1 de quem compra treino online.
-                Aqui, "personalizada" tem mecanismo — e você pode conferir antes de pagar:
-            </p>
-            <ul class="space-y-2.5 text-sm sm:text-[15px] text-zinc-300">
-                <li class="flex gap-2.5"><span class="text-[#00AEEF] font-bold">▸</span><span>Dois corredores com o mesmo objetivo recebem ciclos <strong class="text-white">diferentes</strong> se tiverem ritmos, volumes ou dias disponíveis diferentes.</span></li>
-                <li class="flex gap-2.5"><span class="text-[#00AEEF] font-bold">▸</span><span>O <a href="/quiz" class="text-[#00AEEF] underline underline-offset-2">quiz desta página</a> já usa as mesmas perguntas que alimentam a geração do seu ciclo.</span></li>
-                <li class="flex gap-2.5"><span class="text-[#00AEEF] font-bold">▸</span><span>Abaixo, na caixa de transparência, está dado por dado o que muda no seu ciclo.</span></li>
-            </ul>
-            <!-- [COLETAR] Exemplo real de semana gerada pelo sistema (print/PDF da amostra):
-                 inserir aqui quando o arquivo de exemplo estiver conferido/atualizado com o motor atual.
-                 NÃO publicar exemplo fabricado. -->
-        </section>
-
-        <!-- BLOCO 3 — Como funciona (3 passos) + caixa de transparência -->
-        <section class="glass-card rounded-2xl p-6 sm:p-8 shadow-xl">
-            <h2 class="text-xl sm:text-2xl font-extrabold text-white mb-6">Como funciona</h2>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
-                <div class="bg-zinc-900/70 border border-zinc-800 rounded-xl p-4">
-                    <p class="text-[#00AEEF] font-extrabold text-lg mb-1.5">1</p>
-                    <h3 class="font-bold text-white text-sm mb-1.5">Você responde e informa seus dados</h3>
-                    <p class="text-zinc-400 text-sm">Objetivo, distância, ritmo/tempo atual, volume semanal, dias que consegue treinar e histórico. Leva poucos minutos.</p>
-                </div>
-                <div class="bg-zinc-900/70 border border-zinc-800 rounded-xl p-4">
-                    <p class="text-[#00AEEF] font-extrabold text-lg mb-1.5">2</p>
-                    <h3 class="font-bold text-white text-sm mb-1.5">O sistema monta o seu ciclo</h3>
-                    <p class="text-zinc-400 text-sm">Um software criado por um treinador de corrida cruza os seus dados e gera o ciclo completo: até ~5 meses de treinos, semana a semana, com ritmos calculados para você — não copiados de uma tabela.</p>
-                </div>
-                <div class="bg-zinc-900/70 border border-zinc-800 rounded-xl p-4">
-                    <p class="text-[#00AEEF] font-extrabold text-lg mb-1.5">3</p>
-                    <h3 class="font-bold text-white text-sm mb-1.5">Você recebe e treina</h3>
-                    <p class="text-zinc-400 text-sm">Após a compra, você recebe seu código por e-mail, acessa o sistema e gera sua planilha personalizada em PDF. É baixar e começar.</p>
-                </div>
-            </div>
-
-            <h3 class="font-bold text-white mb-3">O que muda o seu ciclo</h3>
-            <div class="overflow-x-auto rounded-xl border border-zinc-800">
-                <table class="w-full text-sm">
-                    <thead>
-                        <tr class="bg-zinc-900 text-left">
-                            <th class="px-4 py-3 font-bold text-zinc-200">Dado que você informa</th>
-                            <th class="px-4 py-3 font-bold text-zinc-200">O que ele muda no ciclo</th>
-                        </tr>
-                    </thead>
-                    <tbody class="text-zinc-300">
-                        <tr class="border-t border-zinc-800"><td class="px-4 py-3">Distância-alvo (3 a 42 km)</td><td class="px-4 py-3">Estrutura e duração do ciclo</td></tr>
-                        <tr class="border-t border-zinc-800"><td class="px-4 py-3">Seu tempo/ritmo atual</td><td class="px-4 py-3">Os ritmos de cada tipo de treino</td></tr>
-                        <tr class="border-t border-zinc-800"><td class="px-4 py-3">Volume semanal atual</td><td class="px-4 py-3">O ponto de partida e o tamanho dos degraus de progressão</td></tr>
-                        <tr class="border-t border-zinc-800"><td class="px-4 py-3">Dias disponíveis por semana</td><td class="px-4 py-3">A distribuição dos treinos na sua semana</td></tr>
-                        <tr class="border-t border-zinc-800"><td class="px-4 py-3">Data da prova (se tiver)</td><td class="px-4 py-3">O ciclo é montado de trás para frente, terminando na prova</td></tr>
-                        <tr class="border-t border-zinc-800"><td class="px-4 py-3">Histórico de dor/parada</td><td class="px-4 py-3">Progressão mais conservadora</td></tr>
-                    </tbody>
-                </table>
-            </div>
-        </section>
-
-        <!-- BLOCO 4 — Prova social
-             REGRA: só entra material REAL e coletado. Hoje a seção exibe apenas o caso
-             do próprio Raul (fatos públicos e verificáveis). Os slots abaixo ficam FORA
-             da renderização até serem preenchidos:
-             [COLETAR] 3 depoimentos curtos de alunos atuais (nome, cidade, objetivo, resultado; autorização por escrito)
-             [COLETAR] 1 depoimento em vídeo de 30–60s de aluno
-             [COLETAR] prints de 2–3 semanas reais geradas pelo sistema (dados pessoais ocultados)
-             [COLETAR] quando houver vendas reais, depoimentos de compradores do produto
-             PROIBIDO: número de alunos, média de resultado ou estatística que não exista. -->
-        <section class="glass-card rounded-2xl p-6 sm:p-8 shadow-xl">
-            <h2 class="text-xl sm:text-2xl font-extrabold text-white mb-5">Quem criou o sistema, corre com ele</h2>
-            <div class="bg-zinc-900/70 border border-zinc-800 rounded-xl p-5 flex flex-col sm:flex-row gap-5 items-start">
-                <div class="flex-shrink-0 w-14 h-14 rounded-full bg-[#00AEEF]/15 border border-[#00AEEF]/40 flex items-center justify-center text-[#00AEEF] font-extrabold text-lg">RR</div>
-                <div>
-                    <p class="font-bold text-white">Raul Romão — o caso nº 1 do método</p>
-                    <p class="text-zinc-300 text-sm sm:text-[15px] mt-1.5">
-                        6 maratonas completadas e melhor marca de <strong class="text-white">2:56:12</strong> na Maratona Internacional
-                        de São Paulo. Os ciclos que o sistema gera seguem a mesma lógica de periodização que ele usa nos
-                        próprios treinos: base, construção, ritmo específico e polimento — calculados dos números de quem vai correr.
-                    </p>
-                    <p class="text-zinc-500 text-xs mt-2">Treinador de corrida · CREF 12582-G/GO · Pesquisador no LAMOVH/UFG</p>
-                </div>
-            </div>
-        </section>
-
-        <!-- BLOCO 5 — O que você recebe -->
-        <section class="glass-card rounded-2xl p-6 sm:p-8 shadow-xl">
-            <h2 class="text-xl sm:text-2xl font-extrabold text-white mb-5">O que você recebe</h2>
-            <ul class="space-y-3 text-sm sm:text-[15px] text-zinc-300">
-                <li class="flex gap-2.5"><span class="text-[#00AEEF] font-bold">▸</span><span><strong class="text-white">Seu ciclo personalizado completo</strong> — até ~5 meses de treinos, semana a semana, em PDF</span></li>
-                <li class="flex gap-2.5"><span class="text-[#00AEEF] font-bold">▸</span><span><strong class="text-white">Ritmos calculados dos seus dados</strong> — cada tipo de treino com o ritmo certo para o seu momento</span></li>
-                <li class="flex gap-2.5"><span class="text-[#00AEEF] font-bold">▸</span><span><strong class="text-white">E-book Guia do Corredor</strong> (bônus) — o guia prático para acompanhar o ciclo</span></li>
-                <li class="flex gap-2.5"><span class="text-[#00AEEF] font-bold">▸</span><span><strong class="text-white">Acesso imediato após a compra</strong> — código por e-mail, sem espera e sem mensalidade</span></li>
-                <li class="flex gap-2.5"><span class="text-[#00AEEF] font-bold">▸</span><span><strong class="text-white">Garantia de 15 dias</strong> — veja o bloco de preço e garantia</span></li>
-            </ul>
-        </section>
-
-        <!-- BLOCO 7 — Preço e garantia -->
-        <section class="glass-card rounded-2xl p-6 sm:p-8 shadow-xl text-center">
-            <h2 class="text-xl sm:text-2xl font-extrabold text-white mb-3">R$ 97 no Pix ou 12x de R$ 10,03 — pagamento único</h2>
-            <p class="text-zinc-300 text-sm sm:text-[15px] max-w-xl mx-auto mb-2">
-                Sem mensalidade, sem renovação automática, sem fidelidade.
-            </p>
-            <p class="text-zinc-400 text-sm max-w-xl mx-auto mb-6">
-                Para comparar: uma assessoria online com treinador custa, no mercado, de R$ 90 a R$ 220 <em>por mês</em>.
-                Aqui você paga uma vez pelo ciclo inteiro de até ~5 meses.
-            </p>
-            <div class="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-4 max-w-xl mx-auto mb-7">
-                <p class="text-emerald-300 text-sm sm:text-[15px]">
-                    <strong>Garantia incondicional de 15 dias.</strong> Se não for para você, peça o reembolso dentro de
-                    15 dias e devolvemos seu dinheiro. Simples assim — é o prazo da Hotmart e nós o honramos sem perguntas.
-                </p>
-            </div>
-            <a href="#quiz-embutido" class="inline-block w-full sm:w-auto btn-cyan text-zinc-950 font-extrabold text-base px-8 py-4 rounded-xl shadow-lg">
-                Fazer o quiz e gerar minha planilha →
-            </a>
-        </section>
-
-        <!-- BLOCO 8 — Quem monta (autoridade) -->
-        <section class="glass-card rounded-2xl p-6 sm:p-8 shadow-xl">
-            <h2 class="text-xl sm:text-2xl font-extrabold text-white mb-4">Quem monta</h2>
-            <p class="text-zinc-300 text-sm sm:text-[15px] mb-3">
-                <strong class="text-white">Raul Romão</strong> — treinador de corrida e personal trainer, <strong class="text-white">CREF 12582-G/GO</strong>.
-                Maratonista com <strong class="text-white">2:56:12</strong> e pesquisador no <strong class="text-white">LAMOVH/UFG</strong>
-                (Laboratório de Avaliação do Movimento Humano).
-            </p>
-            <p class="text-zinc-300 text-sm sm:text-[15px]">
-                Criei o sistema da Evolution Run porque cansei de ver corredor treinando com planilha copiada da internet:
-                cada ciclo que sai daqui é gerado dos dados de quem vai correr — porque é assim que eu treino, e é assim
-                que treino meus alunos.
-            </p>
-            <!-- [COLETAR] Foto real do Raul correndo/em prova (foto da maratona) para este bloco. -->
-        </section>
-
-        <!-- BLOCO 9 — FAQ (objeções reais da categoria) -->
-        <section class="glass-card rounded-2xl p-6 sm:p-8 shadow-xl">
-            <h2 class="text-xl sm:text-2xl font-extrabold text-white mb-5">Perguntas frequentes</h2>
-            <div class="divide-y divide-zinc-800">
-                <details class="faq py-4">
-                    <summary class="font-bold text-white text-sm sm:text-[15px]">Isso é só mais uma planilha genérica com meu nome? <span class="seta text-[#00AEEF]">▾</span></summary>
-                    <p class="text-zinc-300 text-sm mt-2.5">Não — e dá para verificar antes de comprar: faça o quiz desta página. As perguntas dele são as mesmas que alimentam a geração do ciclo. Seus ritmos, seu volume atual, seus dias disponíveis e sua distância-alvo mudam a estrutura, a progressão e os ritmos do ciclo. Dois corredores diferentes recebem ciclos diferentes.</p>
-                </details>
-                <details class="faq py-4">
-                    <summary class="font-bold text-white text-sm sm:text-[15px]">E se eu comprar e abandonar no meio, como sempre? <span class="seta text-[#00AEEF]">▾</span></summary>
-                    <p class="text-zinc-300 text-sm mt-2.5">Acontece com muita gente — geralmente porque a planilha não cabe na rotina real. Aqui o ciclo é montado <strong class="text-white">nos dias que você disse que consegue treinar</strong>, com progressão gradual em vez de saltos que desanimam. E você tem 15 dias de garantia total: se perceber que não é o seu momento, peça o reembolso.</p>
-                </details>
-                <details class="faq py-4">
-                    <summary class="font-bold text-white text-sm sm:text-[15px]">E se eu sentir dor ou me machucar durante o ciclo? <span class="seta text-[#00AEEF]">▾</span></summary>
-                    <p class="text-zinc-300 text-sm mt-2.5">Planilha não trata dor — se a dor for persistente, o certo é procurar um médico ou fisioterapeuta. O que o ciclo faz é reduzir o erro mais comum por trás das dores de corredor: progressão de carga mal feita. Seu histórico entra nos dados da geração.</p>
-                </details>
-                <details class="faq py-4">
-                    <summary class="font-bold text-white text-sm sm:text-[15px]">Serve para mim, que sou iniciante (ou estou voltando agora)? <span class="seta text-[#00AEEF]">▾</span></summary>
-                    <p class="text-zinc-300 text-sm mt-2.5">Serve. O sistema parte do seu volume e ritmo <strong class="text-white">atuais</strong> — inclusive se hoje você corre pouco ou está voltando. As distâncias vão de 3 a 42 km, e a progressão é calculada do seu ponto de partida, não de um padrão de atleta.</p>
-                </details>
-                <details class="faq py-4">
-                    <summary class="font-bold text-white text-sm sm:text-[15px]">Preciso de relógio GPS ou academia? <span class="seta text-[#00AEEF]">▾</span></summary>
-                    <p class="text-zinc-300 text-sm mt-2.5">O ciclo é de corrida de rua, pensado para a sua rotina. Os ritmos são calculados a partir dos seus dados; qualquer relógio ou aplicativo de corrida serve para acompanhar. Nada além do seu tênis é obrigatório para começar.</p>
-                </details>
-                <details class="faq py-4">
-                    <summary class="font-bold text-white text-sm sm:text-[15px]">Como recebo minha planilha depois de pagar? <span class="seta text-[#00AEEF]">▾</span></summary>
-                    <p class="text-zinc-300 text-sm mt-2.5">A compra é processada pela Hotmart. Com o pagamento aprovado, você recebe um <strong class="text-white">código por e-mail</strong>, acessa o sistema, confirma seus dados e <strong class="text-white">gera sua planilha personalizada em PDF</strong> na hora. Se errar algum dado na geração, há uma janela de correção para gerar novamente.</p>
-                </details>
-                <details class="faq py-4">
-                    <summary class="font-bold text-white text-sm sm:text-[15px]">E se eu quiser tirar uma dúvida antes de comprar? <span class="seta text-[#00AEEF]">▾</span></summary>
-                    <p class="text-zinc-300 text-sm mt-2.5">Chama no WhatsApp aqui da página. Quem responde é a nossa equipe de vendas — sem robô te empurrando para o checkout.</p>
-                </details>
-            </div>
-        </section>
-
-        <!-- BLOCO 10 — CTA final + WhatsApp -->
-        <section class="glass-card rounded-2xl p-6 sm:p-10 shadow-2xl text-center">
-            <h2 class="text-2xl sm:text-3xl font-extrabold text-white mb-6">Pronto para treinar com um ciclo feito para você?</h2>
-            <div class="flex flex-col sm:flex-row gap-3 justify-center">
-                <a href="#quiz-embutido" class="btn-cyan text-zinc-950 font-extrabold text-base px-8 py-4 rounded-xl shadow-lg">
-                    Fazer o quiz e gerar minha planilha →
-                </a>
-                <a href="https://wa.me/5562981045600?text=Oi%2C%20Raul!%20Vim%20pelo%20site%20e%20fiquei%20com%20uma%20d%C3%BAvida%20sobre%20a%20Planilha%20Personalizada." target="_blank" rel="noopener" class="py-4 px-8 rounded-xl border border-zinc-600 text-zinc-100 font-semibold hover:border-emerald-400 hover:text-emerald-300 transition">
-                    Tirar uma dúvida no WhatsApp
-                </a>
-            </div>
-            <p class="text-xs text-zinc-500 mt-5">R$ 97 no Pix ou 12x de R$ 10,03 · Garantia de 15 dias · CREF 12582-G/GO</p>
-        </section>
-
-        <footer class="text-center text-xs text-zinc-500 pb-4">
-            &copy; 2026 Raul Romão Assessoria Esportiva • Evolution Run System
-        </footer>
-    </div>
-
-    <!-- Botão flutuante de WhatsApp -->
-    <a href="https://wa.me/5562981045600?text=Oi%2C%20Raul!%20Vim%20pelo%20site%20e%20fiquei%20com%20uma%20d%C3%BAvida%20sobre%20a%20Planilha%20Personalizada." target="_blank" rel="noopener" aria-label="Falar no WhatsApp"
-       class="fixed bottom-5 right-5 z-50 w-14 h-14 rounded-full bg-[#25D366] shadow-2xl flex items-center justify-center hover:scale-105 transition">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#09090b" class="w-7 h-7"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22c5.46 0 9.9-4.45 9.9-9.91C21.95 6.45 17.5 2 12.04 2zm0 18.13a8.2 8.2 0 0 1-4.19-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.24-8.24 4.54 0 8.24 3.7 8.24 8.24 0 4.54-3.7 8.24-8.24 8.24zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.22-.08-.37-.12-.53.13-.16.24-.62.8-.76.97-.14.16-.28.18-.53.06-.25-.13-1.05-.38-1.99-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.01-.38.11-.51.11-.11.25-.28.37-.43.12-.14.16-.25.25-.41.08-.16.04-.31-.02-.43-.06-.13-.53-1.29-.74-1.74-.2-.43-.4-.37-.53-.38h-.45c-.16 0-.43.06-.68.31-.25.25-1.05 1.02-1.05 2.52 0 1.49 1.09 2.93 1.24 3.13.16.2 2.14 3.27 5.19 4.59.73.31 1.29.5 1.74.64.73.23 1.39.2 1.86.12.57-.08 1.74-.71 2.13-1.43.39-.72.39-1.34.27-1.47-.12-.13-.25-.19-.5-.31z"/></svg>
-    </a>
-
-    <script>
-        // Seletor de recorte do hero (Bloco 1): troca headline e subtítulo
-        var RECORTES = {
-            meia: {
-                titulo: 'Sua primeira meia maratona, com um ciclo montado para a sua rotina — não para a de todo mundo.',
-                sub: 'Você responde um questionário rápido, informa seus ritmos e seus dias disponíveis, e o sistema monta seu ciclo completo até os 21 km: semana a semana, treino a treino, por até ~5 meses.'
-            },
-            maratona: {
-                titulo: 'Maratona não se improvisa. Seu ciclo de 42 km, calculado dos seus números.',
-                sub: 'Um ciclo de até ~5 meses gerado a partir do seu tempo atual, do seu volume e dos dias que você realmente tem — pelo método de um treinador que já correu a maratona em 2:56:12.'
-            },
-            retorno: {
-                titulo: 'Voltar a correr sem repetir o erro que te parou.',
-                sub: 'Se você parou por dor ou por falta de progressão, o problema quase nunca é falta de esforço — é a carga subindo do jeito errado. Seu ciclo parte de onde você está hoje e sobe sem saltos.'
-            }
-        };
-
-        document.querySelectorAll('[data-recorte]').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                document.querySelectorAll('[data-recorte]').forEach(function (b) { b.classList.remove('ativo'); });
-                btn.classList.add('ativo');
-                var r = RECORTES[btn.getAttribute('data-recorte')];
-                document.getElementById('hero-titulo').textContent = r.titulo;
-                document.getElementById('hero-sub').textContent = r.sub;
-            });
-        });
-    </script>
-
-    <script>
+<div class="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 p-3 sm:hidden">
+ <a href="#quiz-embutido" class="block text-center btn-cyan text-white font-extrabold py-3.5 rounded-xl shadow">Ver minha semana 1 grátis →</a>
+</div>
+<a href="https://wa.me/5562981045600?text=Oi%2C%20Raul!%20Vim%20pelo%20site%20e%20fiquei%20com%20uma%20d%C3%BAvida%20sobre%20a%20Planilha%20Personalizada." target="_blank" rel="noopener" aria-label="Falar no WhatsApp" class="hidden sm:flex fixed bottom-5 right-5 z-50 w-14 h-14 rounded-full bg-[#25D366] shadow-2xl items-center justify-center hover:scale-105 transition">
+ <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#09090b" class="w-7 h-7"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22c5.46 0 9.9-4.45 9.9-9.91C21.95 6.45 17.5 2 12.04 2zm0 18.13a8.2 8.2 0 0 1-4.19-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.24-8.24 4.54 0 8.24 3.7 8.24 8.24 0 4.54-3.7 8.24-8.24 8.24zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.22-.08-.37-.12-.53.13-.16.24-.62.8-.76.97-.14.16-.28.18-.53.06-.25-.13-1.05-.38-1.99-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.01-.38.11-.51.11-.11.25-.28.37-.43.12-.14.16-.25.25-.41.08-.16.04-.31-.02-.43-.06-.13-.53-1.29-.74-1.74-.2-.43-.4-.37-.53-.38h-.45c-.16 0-.43.06-.68.31-.25.25-1.05 1.02-1.05 2.52 0 1.49 1.09 2.93 1.24 3.13.16.2 2.14 3.27 5.19 4.59.73.31 1.29.5 1.74.64.73.23 1.39.2 1.86.12.57-.08 1.74-.71 2.13-1.43.39-.72.39-1.34.27-1.47-.12-.13-.25-.19-.5-.31z"/></svg>
+</a>
+<script>
         // ============ Quiz embutido (Bloco 1.5) — 5 perguntas + amostra real via POST /amostra ============
         (function () {
             var PERGUNTAS_QE = [
@@ -462,12 +269,12 @@
             }
             function blocoLeadQE(d) {
                 var wrap = document.createElement('div');
-                wrap.className = 'mt-6 rounded-xl border border-zinc-700 bg-zinc-900/70 px-4 py-4';
+                wrap.className = 'mt-6 rounded-xl border border-slate-300 bg-slate-50 px-4 py-4';
                 var t = document.createElement('p');
-                t.className = 'font-bold text-white text-sm mb-1';
+                t.className = 'font-bold text-slate-900 text-sm mb-1';
                 t.textContent = 'Quer que eu te mande os próximos passos? (opcional)';
                 var sub = document.createElement('p');
-                sub.className = 'text-xs text-zinc-400 mb-3';
+                sub.className = 'text-xs text-slate-500 mb-3';
                 sub.textContent = 'Deixe seu contato se quiser receber orientação sobre o seu ciclo. Sem contato, sua amostra continua valendo do mesmo jeito.';
                 wrap.appendChild(t); wrap.appendChild(sub);
                 var campos = {};
@@ -475,11 +282,11 @@
                  ['whatsapp','Seu WhatsApp com DDD','tel','tel']].forEach(function (c) {
                     var inp = document.createElement('input');
                     inp.type = c[2]; inp.placeholder = c[1]; inp.autocomplete = c[3];
-                    inp.className = 'w-full mb-2.5 px-4 py-3 rounded-xl border border-zinc-700 bg-zinc-950/70 text-zinc-100 placeholder:text-zinc-500 focus:border-[#00AEEF] focus:outline-none';
+                    inp.className = 'w-full mb-2.5 px-4 py-3 rounded-xl border border-slate-300 bg-zinc-950/70 text-slate-800 placeholder:text-slate-500 focus:border-[#00AEEF] focus:outline-none';
                     campos[c[0]] = inp; wrap.appendChild(inp);
                 });
                 var rot = document.createElement('label');
-                rot.className = 'flex gap-2.5 text-xs text-zinc-400 leading-relaxed cursor-pointer';
+                rot.className = 'flex gap-2.5 text-xs text-slate-500 leading-relaxed cursor-pointer';
                 var chk = document.createElement('input');
                 chk.type = 'checkbox'; chk.className = 'mt-0.5 accent-[#00AEEF]';
                 var txt = document.createElement('span');
@@ -490,13 +297,13 @@
                 wrap.appendChild(msg);
                 var btn = document.createElement('button');
                 btn.type = 'button';
-                btn.className = 'w-full mt-3.5 py-3 rounded-xl border border-[#00AEEF] text-[#00AEEF] font-bold hover:bg-[#00AEEF]/10 transition cursor-pointer';
+                btn.className = 'w-full mt-3.5 py-3 rounded-xl border border-[#00AEEF] text-[#0077b6] font-bold hover:bg-[#00AEEF]/10 transition cursor-pointer';
                 btn.textContent = 'Salvar meu contato';
                 btn.addEventListener('click', function () {
                     msg.className = 'hidden text-sm mt-3';
                     if (!chk.checked) {
                         msg.textContent = 'Para salvar, confirme a autorização acima.';
-                        msg.className = 'text-sm mt-3 text-red-300'; return;
+                        msg.className = 'text-sm mt-3 text-red-700'; return;
                     }
                     btn.disabled = true; btn.textContent = 'Salvando…';
                     fetch('/leads', { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -512,7 +319,7 @@
                         btn.disabled = false; btn.textContent = 'Salvar meu contato';
                         msg.textContent = (e && e.message && e.message !== 'erro') ? e.message
                             : 'Não consegui salvar agora. Confira e-mail/WhatsApp e tente de novo.';
-                        msg.className = 'text-sm mt-3 text-red-300';
+                        msg.className = 'text-sm mt-3 text-red-700';
                     });
                 });
                 wrap.appendChild(btn);
@@ -545,7 +352,7 @@
                 } else {
                     p.opcoes.forEach(function (op) {
                         var b = document.createElement('button');
-                        b.className = 'opcao block w-full text-left px-4 py-3.5 rounded-xl border border-zinc-700 bg-zinc-900/80 text-zinc-100 font-medium cursor-pointer';
+                        b.className = 'opcao block w-full text-left px-4 py-3.5 rounded-xl border border-slate-300 bg-slate-50/80 text-slate-800 font-medium cursor-pointer';
                         b.textContent = op.t;
                         b.addEventListener('click', function () { responderQE(p.id, op.v); });
                         elOpcoes.appendChild(b);
@@ -564,7 +371,7 @@
                 var distSel = respostasQE.tempo_distancia || null;
 
                 var rotulo = document.createElement('p');
-                rotulo.className = 'text-sm text-zinc-400 mb-2';
+                rotulo.className = 'text-sm text-slate-500 mb-2';
                 rotulo.textContent = 'Distância que você correu:';
                 elOpcoes.appendChild(rotulo);
 
@@ -582,11 +389,11 @@
                         chips.forEach(function (c) {
                             var ativo = c.getAttribute('data-dist') === distSel;
                             c.className = 'opcao px-2 py-3 rounded-xl border text-center font-semibold cursor-pointer ' +
-                                (ativo ? 'border-[#00AEEF] bg-[#00AEEF]/15 text-white' : 'border-zinc-700 bg-zinc-900/80 text-zinc-100');
+                                (ativo ? 'border-[#00AEEF] bg-[#00AEEF]/15 text-slate-900' : 'border-slate-300 bg-slate-50/80 text-slate-800');
                         });
                     });
                     chip.className = 'opcao px-2 py-3 rounded-xl border text-center font-semibold cursor-pointer ' +
-                        (distSel === d.v ? 'border-[#00AEEF] bg-[#00AEEF]/15 text-white' : 'border-zinc-700 bg-zinc-900/80 text-zinc-100');
+                        (distSel === d.v ? 'border-[#00AEEF] bg-[#00AEEF]/15 text-slate-900' : 'border-slate-300 bg-slate-50/80 text-slate-800');
                     chips.push(chip);
                     grade.appendChild(chip);
                 });
@@ -599,7 +406,7 @@
                 input.autocomplete = 'off';
                 input.placeholder = 'Ex: 25:00';
                 input.value = respostasQE.tempo_recente || '';
-                input.className = 'w-full px-4 py-3.5 rounded-xl border border-zinc-700 bg-zinc-900/80 text-zinc-100 font-semibold text-lg tracking-wider placeholder:text-zinc-500 placeholder:font-normal focus:border-[#00AEEF] focus:outline-none';
+                input.className = 'w-full px-4 py-3.5 rounded-xl border border-slate-300 bg-slate-50/80 text-slate-800 font-semibold text-lg tracking-wider placeholder:text-slate-500 placeholder:font-normal focus:border-[#00AEEF] focus:outline-none';
                 input.addEventListener('input', function () {
                     var dig = input.value.replace(/\D/g, '').slice(0, 6);
                     var out = dig;
@@ -610,13 +417,13 @@
                 elOpcoes.appendChild(input);
 
                 var dica = document.createElement('p');
-                dica.className = 'text-xs text-zinc-500 mt-2';
+                dica.className = 'text-xs text-slate-500 mt-2';
                 dica.textContent = 'Formato minutos:segundos (ou horas:minutos:segundos na maratona). Ex.: 25:00 nos 5 km, 1:45:00 na meia.';
                 elOpcoes.appendChild(dica);
 
                 var erro = document.createElement('p');
                 erro.id = 'qe-tempo-erro';
-                erro.className = 'hidden text-sm text-red-300 bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-3 mt-3';
+                erro.className = 'hidden text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-3 mt-3';
                 elOpcoes.appendChild(erro);
 
                 var btnContinuar = document.createElement('button');
@@ -639,7 +446,7 @@
 
                 var btnNaoSei = document.createElement('button');
                 btnNaoSei.type = 'button';
-                btnNaoSei.className = 'block w-full text-center mt-3 text-sm text-zinc-400 underline underline-offset-4 hover:text-zinc-200 cursor-pointer';
+                btnNaoSei.className = 'block w-full text-center mt-3 text-sm text-slate-500 underline underline-offset-4 hover:text-slate-700 cursor-pointer';
                 btnNaoSei.textContent = 'Ainda não fiz prova / não sei meu tempo';
                 btnNaoSei.addEventListener('click', function () {
                     respostasQE.tempo_distancia = null;
@@ -703,20 +510,20 @@
 
             function linhaTreinoQE(tr) {
                 var wrap = document.createElement('div');
-                wrap.className = 'relative rounded-xl border border-zinc-800 bg-zinc-900/70 px-4 py-3 overflow-hidden';
+                wrap.className = 'relative rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 overflow-hidden';
                 var conteudo = document.createElement('div');
                 var cab = document.createElement('p');
                 cab.className = 'text-sm';
                 var dia = document.createElement('strong');
-                dia.className = 'text-white';
+                dia.className = 'text-slate-900';
                 dia.textContent = tr.dia;
                 var vol = document.createElement('span');
-                vol.className = 'text-[#00AEEF] font-bold';
+                vol.className = 'text-[#0077b6] font-bold';
                 vol.textContent = ' · ' + tr.treino;
                 cab.appendChild(dia);
                 cab.appendChild(vol);
                 var estr = document.createElement('p');
-                estr.className = 'text-sm text-zinc-300 mt-0.5';
+                estr.className = 'text-sm text-slate-600 mt-0.5';
                 estr.textContent = tr.estrutura;
                 conteudo.appendChild(cab);
                 conteudo.appendChild(estr);
@@ -726,7 +533,7 @@
                     var cadeado = document.createElement('div');
                     cadeado.className = 'absolute inset-0 flex items-center justify-center';
                     var selo = document.createElement('span');
-                    selo.className = 'bg-zinc-950/85 border border-[#00AEEF]/40 text-[#00AEEF] text-[11px] font-bold px-3 py-1.5 rounded-full';
+                    selo.className = 'bg-zinc-950/85 border border-[#00AEEF]/40 text-[#0077b6] text-[11px] font-bold px-3 py-1.5 rounded-full';
                     selo.textContent = '🔒 NO SEU CICLO COMPLETO';
                     cadeado.appendChild(selo);
                     wrap.appendChild(conteudo);
@@ -741,20 +548,20 @@
                 elResultado.innerHTML = '';
 
                 var rotulo = document.createElement('p');
-                rotulo.className = 'text-xs font-bold tracking-wider uppercase text-[#00AEEF] mb-2';
+                rotulo.className = 'text-xs font-bold tracking-wider uppercase text-[#0077b6] mb-2';
                 rotulo.textContent = 'Seu perfil';
                 var titulo = document.createElement('h3');
-                titulo.className = 'text-2xl font-extrabold text-white mb-2.5';
+                titulo.className = 'text-2xl font-extrabold text-slate-900 mb-2.5';
                 titulo.textContent = d.perfil_titulo;
                 var desc = document.createElement('p');
-                desc.className = 'text-zinc-300 text-sm sm:text-[15px] mb-5';
+                desc.className = 'text-slate-600 text-sm sm:text-[15px] mb-5';
                 desc.textContent = d.perfil_descricao;
                 elResultado.appendChild(rotulo);
                 elResultado.appendChild(titulo);
                 elResultado.appendChild(desc);
                 if (d.perfil_corredor) {
                     var pc = document.createElement('p');
-                    pc.className = 'text-sm text-zinc-200 bg-zinc-900/70 border border-zinc-800 rounded-xl px-4 py-3 mb-4';
+                    pc.className = 'text-sm text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 mb-4';
                     pc.textContent = 'Perfil indicado pelo seu lastro: ' + d.perfil_corredor.perfil_nome +
                         ' · Metodologia: ' + d.perfil_corredor.metodologia +
                         (d.perfil_corredor.travas && d.perfil_corredor.travas.length
@@ -774,13 +581,13 @@
                     painel.className = 'rounded-xl border border-[#00AEEF]/40 bg-[#00AEEF]/5 px-4 py-4 mb-4 grid grid-cols-2 gap-4';
                     var celVdot = document.createElement('div');
                     var labVdot = document.createElement('p');
-                    labVdot.className = 'text-[11px] font-bold tracking-wider uppercase text-zinc-400';
+                    labVdot.className = 'text-[11px] font-bold tracking-wider uppercase text-slate-500';
                     labVdot.textContent = 'VO2max estimado (VDOT)';
                     var valVdot = document.createElement('p');
-                    valVdot.className = 'text-3xl font-extrabold text-white leading-tight';
+                    valVdot.className = 'text-3xl font-extrabold text-slate-900 leading-tight';
                     valVdot.textContent = String(d.painel.vdot).replace('.', ',');
                     var subVdot = document.createElement('p');
-                    subVdot.className = 'text-xs text-zinc-400';
+                    subVdot.className = 'text-xs text-slate-500';
                     subVdot.textContent = d.painel.origem === 'informado'
                         ? 'calculado do tempo que você informou'
                         : 'estimativa pelo nível que você declarou';
@@ -789,13 +596,13 @@
                     celVdot.appendChild(subVdot);
                     var celNivel = document.createElement('div');
                     var labNivel = document.createElement('p');
-                    labNivel.className = 'text-[11px] font-bold tracking-wider uppercase text-zinc-400';
+                    labNivel.className = 'text-[11px] font-bold tracking-wider uppercase text-slate-500';
                     labNivel.textContent = 'Nível do corredor';
                     var valNivel = document.createElement('p');
-                    valNivel.className = 'text-xl sm:text-2xl font-extrabold text-[#00AEEF] leading-tight pt-1';
+                    valNivel.className = 'text-xl sm:text-2xl font-extrabold text-[#0077b6] leading-tight pt-1';
                     valNivel.textContent = d.painel.nivel_corredor;
                     var subNivel = document.createElement('p');
-                    subNivel.className = 'text-xs text-zinc-400';
+                    subNivel.className = 'text-xs text-slate-500';
                     subNivel.textContent = 'pelas tabelas de Daniels';
                     celNivel.appendChild(labNivel);
                     celNivel.appendChild(valNivel);
@@ -809,7 +616,7 @@
                 // ritmos da semana nasceram dele — e a página diz isso.
                 if (d.ritmo_base && d.ritmo_base.origem === 'informado') {
                     var linhaRitmo = document.createElement('p');
-                    linhaRitmo.className = 'text-sm text-zinc-400 mb-5';
+                    linhaRitmo.className = 'text-sm text-slate-500 mb-5';
                     linhaRitmo.textContent = 'Ritmos calculados do seu tempo de ' + d.ritmo_base.tempo + ' nos ' + d.ritmo_base.distancia + '.';
                     elResultado.appendChild(linhaRitmo);
                 }
@@ -822,7 +629,7 @@
                 }
 
                 var cabSemana = document.createElement('p');
-                cabSemana.className = 'font-bold text-white text-sm sm:text-[15px] mb-3';
+                cabSemana.className = 'font-bold text-slate-900 text-sm sm:text-[15px] mb-3';
                 cabSemana.textContent = 'Semana ' + d.semana.numero + ' — ' + d.semana.fase + ' · Volume total: ' + d.semana.volume_km + ' km';
                 elResultado.appendChild(cabSemana);
 
@@ -832,7 +639,7 @@
                 elResultado.appendChild(lista);
 
                 var nota = document.createElement('p');
-                nota.className = 'text-sm text-zinc-400 mt-4';
+                nota.className = 'text-sm text-slate-500 mt-4';
                 nota.textContent = 'Isto é a semana 1 de verdade, gerada agora pelo motor com as suas respostas. No ciclo completo, você recebe todas as semanas até a sua prova — com os ritmos de cada treino, a progressão e as semanas de descarga.';
                 elResultado.appendChild(nota);
 
@@ -853,10 +660,10 @@
                 aWhats.href = d.whatsapp_url;
                 aWhats.target = '_blank';
                 aWhats.rel = 'noopener';
-                aWhats.className = 'block w-full text-center py-3.5 rounded-xl border border-zinc-600 text-zinc-200 font-semibold hover:border-emerald-400 hover:text-emerald-300 transition';
+                aWhats.className = 'block w-full text-center py-3.5 rounded-xl border border-slate-300 text-slate-700 font-semibold hover:border-emerald-400 hover:text-emerald-700 transition';
                 aWhats.textContent = 'Tirar uma dúvida no WhatsApp antes';
                 var btnRefazer = document.createElement('button');
-                btnRefazer.className = 'block w-full text-center text-sm text-zinc-400 underline underline-offset-4 hover:text-zinc-200 cursor-pointer pt-1';
+                btnRefazer.className = 'block w-full text-center text-sm text-slate-500 underline underline-offset-4 hover:text-slate-700 cursor-pointer pt-1';
                 btnRefazer.textContent = 'Refazer o quiz';
                 btnRefazer.addEventListener('click', function () {
                     respostasQE = {};

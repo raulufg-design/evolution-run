@@ -67,18 +67,17 @@ def test_venda_blocos_da_nova_embalagem(client):
     # Bloco 0/8 — autoridade real
     assert "2:56:12" in html
     assert "CREF 12582-G/GO" in html
-    # Bloco 1 — hero estreito com seletor de recorte
-    assert "Qual é o seu momento?" in html
-    assert "Sua primeira meia maratona" in html
-    # Bloco 2 — anti-"planilha genérica"
-    assert "igual para todo mundo" in html
-    # Bloco 3 — mecanismo/transparência
-    assert "O que muda o seu ciclo" in html
+    # Hero neutro por distância + foto (layout aprovado 12/12)
+    assert "feita para o" in html and "seu momento" in html
+    assert "/admin/foto-corrida.jpg" in html
+    # Anti-"planilha genérica" enxuto + caminho em 3 passos
+    assert "Por que não é genérica" in html
+    assert "Um caminho, três passos" in html
     # Bloco 5/7 — oferta e garantia
     assert "Guia do Corredor" in html
     assert "Garantia incondicional de 15 dias" in html
     # Bloco 9 — FAQ
-    assert "Perguntas frequentes" in html
+    assert "Perguntas rápidas" in html
 
 
 def test_venda_cta_principal_vai_para_o_quiz_nao_para_o_checkout(client):

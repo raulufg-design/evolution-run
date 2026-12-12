@@ -37,7 +37,7 @@ def test_longao_coerente_no_pico():
     vols = main.distribuir_volumes_proporcionais(
         pico, ["Terça", "Quinta", "Sábado", "Domingo"], "Domingo",
         "Terça", "Quinta", "Sábado", "Iniciante", "Fase Específica", "42 km")
-    assert vols["Domingo"] == 12  # 30% do pico de 40 km (longão em %, calibração 11/12)
+    assert vols["Domingo"] == 14  # 4 dias: longo ~34% do pico de 40 km (hierarquia 12/12)
 
 
 def test_sem_aquecimento_absurdo():

@@ -42,15 +42,15 @@ def vol_dia(tabela, dia):
     return None
 
 
-def test_longao_nunca_acima_30pct_nem_duracao():
+def test_longao_nunca_acima_teto_pct_nem_duracao():
     for v in (10, 12, 20, 35, 50, 80, 110):
         vols = distribuir_volumes_proporcionais(
             v, ["Terça", "Quinta", "Sábado", "Domingo"], "Domingo", "Terça",
             None, "Sábado", "Intermediário", "Fase Específica", "42 km",
             pace_longo_seg_km=420)  # 7:00/km leve -> teto 23 km
-        assert vols["Domingo"] <= max(1, int(v * 0.30)), (v, vols)
+        assert vols["Domingo"] <= max(1, int(v * 0.36)), (v, vols)  # 4 dias: teto 36%
         assert vols["Domingo"] <= 23
-        assert sum(vols.values()) == v
+        assert sum(vols.values()) <= v  # volume é teto (12/12)
 
 
 def test_dose_em_pct_tetos_daniels_texto_igual_dose():
