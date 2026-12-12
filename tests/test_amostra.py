@@ -362,3 +362,27 @@ def test_venda_quiz_embutido_tem_quinta_pergunta(client):
     # O resultado monta o painel científico e a linha de transparência
     assert "VO2max estimado (VDOT)" in html
     assert "Ritmos calculados do seu tempo de" in html
+
+
+def test_amostra_dias_reais_e_kmh():
+    r = main.RespostasQuizCurto(
+        objetivo="21 km", nivel="intermediario", rotina="leve",
+        dor="nenhuma", dias_treino=["Sexta", "Segunda", "Quarta"],
+        tempo_distancia="10 km", tempo_recente="50:00")
+    ficha = main.mapear_quiz_para_ficha(r)
+    assert ficha.dias_treino == ["Segunda", "Quarta", "Sexta"]
+    assert ficha.dia_longo == "Sexta"
+    dados = main.gerar_amostra(r)
+    assert [t["dia"] for t in dados["semana"]["treinos"]] == ["Segunda", "Quarta", "Sexta"]
+    assert any("km/h" in t["estrutura"] for t in dados["semana"]["treinos"])
+    # contagem errada rejeita
+    try:
+        main.RespostasQuizCurto(objetivo="5 km", nivel="iniciante",
+                                rotina="leve", dor="nenhuma",
+                                dias_treino=["Segunda"])
+        assert False
+    except Exception:
+        pass
+    # conversão: 5:30/km = 330s -> 10,9 km/h
+    assert main._velocidade_kmh(330) == "10,9"
+    assert main._faixa_pace_kmh(320, 340) == "05:20 a 05:40/km · 10,6–11,2 km/h"

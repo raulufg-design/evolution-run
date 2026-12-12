@@ -53,7 +53,7 @@ def _vol(tabela, dia):
 
 
 def _pace_seg(faixa, ponta=0):
-    return main.converter_para_minutos(faixa.split(" a ")[ponta]) * 60
+    return main.converter_para_minutos(faixa.split(" a ")[ponta].split("/")[0].split()[0]) * 60
 
 
 # ---------------------------------------------------------- 1) Zonas VDOT

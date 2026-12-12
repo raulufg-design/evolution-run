@@ -203,6 +203,7 @@
                     { v: 'moderada', t: '4 dias por semana · de 15 a 30 km/semana' },
                     { v: 'forte', t: '5 dias por semana · de 30 a 50 km/semana' },
                     { v: 'intensa', t: '5 dias por semana · mais de 50 km/semana' } ] },
+                { id: 'dias_treino', tipo: 'dias', titulo: 'Quais dias você treina (ou quer treinar)?' },
                 { id: 'dor', titulo: 'Você sente alguma dor que atrapalha a sua corrida?', opcoes: [
                     { v: 'nenhuma', t: 'Nunca tive problema' },
                     { v: 'passada', t: 'Já tive, mas passou' },
@@ -353,6 +354,8 @@
                 elOpcoes.innerHTML = '';
                 if (p.tipo === 'tempo') {
                     montarPerguntaTempoQE();
+                } else if (p.tipo === 'dias') {
+                    montarPerguntaDiasQE();
                 } else {
                     p.opcoes.forEach(function (op) {
                         var b = document.createElement('button');
@@ -363,6 +366,54 @@
                     });
                 }
                 btnVoltarQE.classList.toggle('hidden', i === 0);
+            }
+
+            // Dias reais: cards clicáveis; a contagem segue a rotina
+            // já respondida, para a semana 1 sair nos dias da pessoa.
+            function montarPerguntaDiasQE() {
+                var esperado = { parado: 3, leve: 3, moderada: 4, forte: 5, intensa: 5 }[respostasQE.rotina] || 3;
+                var sel = (respostasQE.dias_treino || []).slice();
+                var dica = document.createElement('p');
+                dica.className = 'text-sm text-slate-500 mb-3';
+                elOpcoes.appendChild(dica);
+                var grade = document.createElement('div');
+                grade.className = 'grid grid-cols-4 sm:grid-cols-7 gap-2 mb-4';
+                var chips = [];
+                ['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'].forEach(function (dia) {
+                    var chip = document.createElement('button');
+                    chip.type = 'button';
+                    chip.textContent = dia.slice(0, 3);
+                    chip.setAttribute('aria-label', dia);
+                    chip.addEventListener('click', function () {
+                        var i = sel.indexOf(dia);
+                        if (i >= 0) sel.splice(i, 1);
+                        else if (sel.length < esperado) sel.push(dia);
+                        pintar();
+                    });
+                    chips.push({ dia: dia, el: chip });
+                    grade.appendChild(chip);
+                });
+                elOpcoes.appendChild(grade);
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'btn-cyan w-full text-zinc-950 font-extrabold text-base px-6 py-4 rounded-xl shadow-lg cursor-pointer disabled:opacity-50';
+                btn.textContent = 'Continuar →';
+                btn.addEventListener('click', function () {
+                    respostasQE.dias_treino = sel.slice();
+                    if (indiceQE < PERGUNTAS_QE.length - 1) mostrarPerguntaQE(indiceQE + 1);
+                    else gerarAmostraQE();
+                });
+                elOpcoes.appendChild(btn);
+                function pintar() {
+                    dica.textContent = 'Escolha ' + esperado + ' dias — sua semana 1 sai nesses dias. (' + sel.length + ' de ' + esperado + ')';
+                    chips.forEach(function (c) {
+                        var ativo = sel.indexOf(c.dia) >= 0;
+                        c.el.className = 'opcao px-1 py-3.5 rounded-xl border text-center font-bold cursor-pointer ' +
+                            (ativo ? 'border-[#0b2a4a] bg-[#0b2a4a] text-white' : 'border-slate-300 bg-slate-50/80 text-slate-800');
+                    });
+                    btn.disabled = sel.length !== esperado;
+                }
+                pintar();
             }
 
             // 5ª pergunta (tempo real): seletor de distância + campo de

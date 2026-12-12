@@ -1165,7 +1165,7 @@ def _pdf_recuperacao(plano):
     if zonas:
         pdf.ln(3)
         pdf.set_font("DejaVu", "B", 11.5)
-        pdf.cell(0, 7, "Zonas de ritmo (min/km)", ln=True)
+        pdf.cell(0, 7, "Zonas de ritmo (pace · velocidade p/ esteira)", ln=True)
         pdf.set_font("DejaVu", "", 10.5)
         for nome_zona in ("Z1", "Z2", "Z3", "Z4", "Z5", "Z6", "Alvo"):
             if zonas.get(nome_zona):
@@ -1425,9 +1425,11 @@ def capturar_lead(lead: LeadQuiz):
     return {"status": "ok", "funil_id": funil_id, "lead_id": lead_id}
 
 
+_SEM_CACHE_HTML = {"Cache-Control": "no-cache, must-revalidate"}
+
 @app.get("/")
 def carregar_site():
-    return FileResponse("index.html")
+    return FileResponse("index.html", headers=_SEM_CACHE_HTML)
 
 @app.get("/admin/foto-corrida.jpg")
 def admin_foto_corrida():
@@ -1470,14 +1472,14 @@ def carregar_logo():
 def pagina_venda():
     # Página de vendas reformulada (Fase 0): promessa estreita, mecanismo
     # de personalização e CTA principal para o quiz — não mais checkout frio.
-    return FileResponse("venda.html")
+    return FileResponse("venda.html", headers=_SEM_CACHE_HTML)
 
 
 @app.get("/quiz")
 def pagina_quiz():
     # Quiz pré-checkout: 7 perguntas, 6 arquétipos, resultado parcial
     # (perfil + estrutura) que só se completa no checkout da Hotmart.
-    return FileResponse("quiz.html")
+    return FileResponse("quiz.html", headers=_SEM_CACHE_HTML)
 
 
 def _garantir_amostra_pdf():
@@ -3033,6 +3035,24 @@ _FRACOES_ZONAS_VDOT = {
 }
 
 
+def _velocidade_kmh(pace_seg_km):
+    """Pace (s/km) -> velocidade de esteira (km/h), 1 casa, vírgula."""
+    return f"{3600 / pace_seg_km:.1f}".replace(".", ",")
+
+
+def _faixa_pace_kmh(pace_rapido_seg, pace_lento_seg):
+    """Faixa limpa: "05:20 a 05:40/km · 10,6–11,3 km/h".
+
+    O km/h inverte a ordem (pace menor = velocidade maior) e entra
+    uma vez por faixa, sem repetir explicação: serve para a esteira
+    na amostra e no PDF pago, onde a faixa já aparecia.
+    """
+    return (
+        f"{formatar_pace(pace_rapido_seg)} a {formatar_pace(pace_lento_seg)}/km"
+        f" · {_velocidade_kmh(pace_lento_seg)}–{_velocidade_kmh(pace_rapido_seg)} km/h"
+    )
+
+
 def _calcular_zonas_pace(tempo_atual, dist_nome, tempo_alvo=None):
     """Zonas de ritmo (Z1–Z6 e ritmo-alvo) ancoradas no VDOT atual.
 
@@ -3057,11 +3077,10 @@ def _calcular_zonas_pace(tempo_atual, dist_nome, tempo_alvo=None):
     vdot = _calcular_vdot(dist_km, min_atual)
     zonas = {}
     for nome, (f_rapida, f_lenta) in _FRACOES_ZONAS_VDOT.items():
-        zonas[nome] = (
-            f"{formatar_pace(_pace_para_fracao_vdot(vdot, f_rapida))} a "
-            f"{formatar_pace(_pace_para_fracao_vdot(vdot, f_lenta))}"
-        )
-    zonas["Alvo"] = f"{formatar_pace(pace_alvo_sec - 10)} a {formatar_pace(pace_alvo_sec + 10)}"
+        zonas[nome] = _faixa_pace_kmh(
+            _pace_para_fracao_vdot(vdot, f_rapida),
+            _pace_para_fracao_vdot(vdot, f_lenta))
+    zonas["Alvo"] = _faixa_pace_kmh(pace_alvo_sec - 10, pace_alvo_sec + 10)
     return zonas
 
 
@@ -3453,7 +3472,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", 'B', 11)
         pdf.set_text_color(0, 0, 0)
-        pdf.cell(0, 8, "ZONAS DE TREINAMENTO (RITMOS ALVO):", ln=True, align='L')
+        pdf.cell(0, 8, "ZONAS DE TREINAMENTO (PACE · VELOCIDADE P/ ESTEIRA):", ln=True, align='L')
         
         zonas_linhas = [
             ("Z1 - Regenerativo / Aq / Desaq", p_Z1, (220, 245, 225), (20, 100, 30)),
@@ -3469,8 +3488,8 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             pdf.set_x(pdf.l_margin)
             pdf.set_fill_color(*cor_fundo)
             pdf.set_text_color(*cor_texto)
-            pdf.cell(65, 6.5, f" {nome_z}", border=1, fill=True, align='L')
-            pdf.cell(55, 6.5, f" {pace_z}", border=1, fill=True, ln=True, align='L')
+            pdf.cell(68, 6.5, f" {nome_z}", border=1, fill=True, align='L')
+            pdf.cell(122, 6.5, f" {pace_z}", border=1, fill=True, ln=True, align='L')
 
         pdf.ln(6)
 
@@ -3635,6 +3654,11 @@ class RespostasQuizCurto(BaseModel):
     objetivo: Literal["5 km", "10 km", "21 km", "42 km"]
     nivel: Literal["iniciante", "intermediario", "avancado"]
     rotina: Literal["parado", "leve", "moderada", "forte", "intensa"]
+    # Dias reais escolhidos nos cards do quiz (amostra fiel). Opcional
+    # p/ compatibilidade; quando vem, a contagem tem que bater com a
+    # rotina (validado em mapear_quiz_para_ficha via model_validator).
+    dias_treino: list[Literal["Segunda", "Terça", "Quarta", "Quinta",
+                               "Sexta", "Sábado", "Domingo"]] | None = None
     dor: Literal["nenhuma", "passada", "atual"]
     idade_faixa: Literal["ate_29", "30_39", "40_49", "50_59", "60_mais"] | None = None
     anos_corrida: Literal["comecando", "menos_6m", "6m_2a", "2a_5a", "mais_5a"] | None = None
@@ -3667,6 +3691,13 @@ class RespostasQuizCurto(BaseModel):
             erro = erro_tempo(self.tempo_recente, self.tempo_distancia, "Tempo informado")
             if erro:
                 raise ValueError(erro)
+        if self.dias_treino is not None:
+            esperado = _ROTINA_QUIZ[self.rotina][0]
+            if len(set(self.dias_treino)) != len(self.dias_treino):
+                raise ValueError("Escolha cada dia de treino uma única vez.")
+            if len(self.dias_treino) != esperado:
+                raise ValueError(
+                    f"Pela sua rotina, escolha {esperado} dias de treino.")
         return self
 
 
@@ -3857,7 +3888,14 @@ def mapear_quiz_para_ficha(respostas: RespostasQuizCurto):
     volume = min(volume, TETO_VOLUME_SEMANAL[_nivel(experiencia)])
     volume = max(volume, n_dias)  # regra do motor: >= 1 km por dia de treino
 
-    dias_treino, dia_longo = _DIAS_POR_ROTINA_QUIZ[n_dias]
+    if respostas.dias_treino:
+        # Dias reais da pessoa, em ordem da semana; o longo fecha a
+        # semana dela (último dia escolhido).
+        dias_treino = sorted(respostas.dias_treino,
+                             key=lambda d: dias_semana_ordem[d])
+        dia_longo = dias_treino[-1]
+    else:
+        dias_treino, dia_longo = _DIAS_POR_ROTINA_QUIZ[n_dias]
 
     dist_km = distancias[respostas.objetivo]
     pace_informado = _pace_informado_seg_km(respostas)
