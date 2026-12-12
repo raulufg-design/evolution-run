@@ -24,36 +24,20 @@ def _visivel(html: str) -> str:
     return re.sub(r"<!--.*?-->", "", html, flags=re.S)
 
 
-def test_quiz_responde_200(client):
+def test_quiz_redireciona_para_o_quiz_embutido(client):
+    # Caminho único (auditoria 12/12): /quiz não é mais um segundo
+    # quiz — leva ao quiz embutido da /venda, preservando UTMs.
+    resp = client.get("/quiz", follow_redirects=False)
+    assert resp.status_code == 307
+    assert resp.headers["location"] == "/venda#quiz-embutido"
+    resp = client.get("/quiz?utm_source=instagram&utm_medium=bio",
+                      follow_redirects=False)
+    assert resp.headers["location"] == (
+        "/venda?utm_source=instagram&utm_medium=bio#quiz-embutido")
+    # Seguindo o redirect, cai na página com a amostra real.
     resp = client.get("/quiz")
     assert resp.status_code == 200
-    assert "text/html" in resp.headers["content-type"]
-
-
-def test_quiz_conteudo_essencial(client):
-    html = client.get("/quiz").text
-    # Tela de abertura
-    assert "Descubra qual ciclo de treino combina com você" in html
-    assert "CREF 12582-G/GO" in html
-    # Os 6 arquétipos das telas de resultado
-    for nome in (
-        "Estreante em construção",
-        "Retorno ao jogo",
-        "Rumo à primeira meia",
-        "Performance",
-        "Primeiro, correr sem dor",
-        "Base e constância",
-    ):
-        assert nome in html, nome
-    # CTAs do funil: checkout Hotmart e WhatsApp de vendas
-    assert "https://pay.hotmart.com/K108837364X" in html
-    # O link do WhatsApp é montado via JS ('https://wa.me/' + WHATSAPP_NUMERO)
-    assert "wa.me/" in html
-    assert "5562981045600" in html
-    # Eventos de Pixel: Lead na conclusão e InitiateCheckout no CTA de compra
-    assert "'Lead'" in html
-    assert "'InitiateCheckout'" in html
-    assert "1915602596523769" in html  # dataset Evolution Run
+    assert 'id="quiz-embutido"' in resp.text
 
 
 def test_venda_responde_200(client):

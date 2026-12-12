@@ -37,6 +37,7 @@
   <p class="text-xs font-bold tracking-widest uppercase text-[#0077b6] mb-2">Você já comprou · agora é só montar</p>
   <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#0b2a4a] mb-3">Sua planilha personalizada, em 4 etapas</h1>
   <p class="text-slate-600 max-w-2xl">Um assunto por vez, sem parede de campos. Suas respostas ficam salvas neste aparelho se você fechar a página. No fim, você confere tudo antes de gerar o PDF.</p>
+  <p class="mt-3 text-sm"><a href="/venda#quiz-embutido" class="font-semibold text-[#0077b6] underline underline-offset-4">Ainda não comprei — quero ver minha semana 1 grátis primeiro →</a></p>
  </header>
 
  <div class="grid lg:grid-cols-[1fr_340px] gap-6 items-start">
@@ -150,6 +151,26 @@
       <span class="ajuda">Se houver dor, o ciclo nasce com progressão conservadora. Planilha não trata dor: dor persistente pede médico ou fisioterapeuta.</span>
      </div>
     </div>
+    <div class="grid sm:grid-cols-2 gap-4">
+     <div>
+      <label class="rotulo" for="maior_distancia">Maior distância que você já correu</label>
+      <select id="maior_distancia" class="campo">
+       <option value="ate_5km">Até 5 km</option>
+       <option value="10km" selected>10 km</option>
+       <option value="15_21km">15 a 21 km</option>
+       <option value="maratona_mais">Maratona ou mais</option>
+      </select>
+     </div>
+     <div>
+      <label class="rotulo" for="regularidade">Regularidade nos últimos meses</label>
+      <select id="regularidade" class="campo">
+       <option value="parado">Estou retomando agora</option>
+       <option value="metade">Treino em cerca de metade das semanas</option>
+       <option value="quase_todas" selected>Treino quase todas as semanas</option>
+      </select>
+      <span class="ajuda">Junto com anos, volume e dias, define seu perfil com trava de segurança.</span>
+     </div>
+    </div>
     <label class="flex items-start gap-2.5 text-sm text-slate-700 cursor-pointer bg-slate-50 border border-slate-200 rounded-xl p-4">
      <input type="checkbox" id="dor_atual" class="mt-0.5 accent-[#0077b6] w-4 h-4">
      <span>Estou com dor ou voltando de lesão agora <span class="text-slate-500">(trava de segurança: carga mais leve no começo)</span></span>
@@ -232,7 +253,7 @@ const dataInput = $('data_prova');
  const m=new Date(); m.setDate(m.getDate()+7); dataInput.min=m.toISOString().split('T')[0]; })();
 
 // ---------- persistência (não perde respostas; código fica fora) ----------
-const CAMPOS = ['nome','distancia','data_prova','tempo_atual','tempo_alvo','volume_semanal','idade','anos_corrida','fortalecimento','lesao_12m','experiencia','dia_longo'];
+const CAMPOS = ['nome','distancia','data_prova','tempo_atual','tempo_alvo','volume_semanal','idade','anos_corrida','fortalecimento','lesao_12m','maior_distancia','regularidade','experiencia','dia_longo'];
 function salvar(){ try{ const d={}; CAMPOS.forEach(c=>d[c]=$(c).value);
  d.dor_atual=$('dor_atual').checked;
  d.dias=[...document.querySelectorAll('input[type="checkbox"][id^="d-"]:checked')].map(c=>c.value);
@@ -260,9 +281,9 @@ function obterRecomendacaoDias(distancia, experiencia){
  const dist=parseInt(distancia,10); let nivel='Intermediário';
  if(experiencia.includes('Iniciante')) nivel='Iniciante'; else if(experiencia.includes('Avançado')) nivel='Avançado';
  let rec='';
- if(dist<=10){ rec = nivel==='Iniciante'?'3 dias/semana (base sólida e recuperação articular; referência ~20–35 km/sem)':nivel==='Intermediário'?'3 a 4 dias/semana (equilíbrio entre velocidade e recuperação; referência ~35–55 km/sem)':'4 a 5 dias/semana (frequência para sustentar VO2/ritmo; referência ~55–80+ km/sem)'; }
- else if(dist<=21){ rec = nivel==='Iniciante'?'3 a 4 dias/semana (concluir com segurança; referência ~25–45 km/sem)':nivel==='Intermediário'?'4 a 5 dias/semana (limiar e longos bem distribuídos; referência ~45–70 km/sem)':'5 a 6 dias/semana (volume e ritmo de prova; referência ~70–95+ km/sem)'; }
- else { rec = nivel==='Iniciante'?'4 dias/semana (concluir com margem de segurança; referência ~35–55 km/sem)':nivel==='Intermediário'?'4 a 5 dias/semana (suporte aos longos; referência ~55–80 km/sem)':'5 a 6 dias/semana (performance alta; referência ~80–110+ km/sem)'; }
+ if(dist<=10){ rec = nivel==='Iniciante'?'3 dias/semana (base sólida e recuperação articular; referência ~20–35 km/sem)':nivel==='Intermediário'?'3 a 4 dias/semana (equilíbrio entre velocidade e recuperação; referência ~35–55 km/sem)':'4 a 6 dias/semana (frequência para sustentar VO2/ritmo; referência ~55–80+ km/sem)'; }
+ else if(dist<=21){ rec = nivel==='Iniciante'?'3 a 4 dias/semana (concluir com segurança; referência ~25–45 km/sem)':nivel==='Intermediário'?'4 a 5 dias/semana (limiar e longos bem distribuídos; referência ~45–70 km/sem)':'5 a 7 dias/semana (volume e ritmo de prova; referência ~70–95+ km/sem)'; }
+ else { rec = nivel==='Iniciante'?'4 dias/semana (concluir com margem de segurança; referência ~35–55 km/sem)':nivel==='Intermediário'?'4 a 5 dias/semana (suporte aos longos; referência ~55–80 km/sem)':'5 a 7 dias/semana (performance alta; referência ~80–110+ km/sem)'; }
  const pol = dist<=15?2:(dist===21?3:4);
  return `💡 Recomendação (${distancia} | ${nivel}): ${rec}. Polimento: ${pol} semana(s) antes da prova.`;
 }
@@ -363,6 +384,7 @@ $('form-planilha').addEventListener('submit', async function(e){
   data_prova:dataInput.value, dias_treino, dia_longo, dor_atual:$('dor_atual').checked,
   idade:parseInt($('idade').value)||null, anos_corrida:$('anos_corrida').value,
   fortalecimento:$('fortalecimento').value, lesao_12m:$('lesao_12m').value,
+  maior_distancia:$('maior_distancia').value, regularidade:$('regularidade').value,
   funil_id:(new URLSearchParams(location.search).get('funil_id')||(function(){try{return sessionStorage.getItem('funil_id')||'';}catch(e){return '';}})()) };
  btn.disabled=true; btn.textContent='Calculando zonas e gerando seu PDF…';
  try{

@@ -64,8 +64,15 @@ def test_reenvio_sem_config_email_orienta_download(monkeypatch):
     monkeypatch.delenv("EMAIL_REMETENTE", raising=False)
     monkeypatch.delenv("GMAIL_APP_PASSWORD", raising=False)
     client = _client_logado(monkeypatch)
+    import re
+    detalhe = client.get(f"/admin/plano/{plano_id}").text
+    csrf = re.search(r"name='csrf' value='([0-9a-f]+)'", detalhe).group(1)
     resp = client.post(f"/admin/plano/{plano_id}/reenviar",
-                       data={"email": "ana@exemplo.com"})
+                       data={"email": "ana@exemplo.com"},
+                       follow_redirects=False)
+    assert resp.status_code == 403  # sem token CSRF, não reenvia
+    resp = client.post(f"/admin/plano/{plano_id}/reenviar",
+                       data={"email": "ana@exemplo.com", "csrf": csrf})
     assert resp.status_code == 200
     assert "Não consegui enviar" in resp.text
     detalhe = client.get(f"/admin/plano/{plano_id}")

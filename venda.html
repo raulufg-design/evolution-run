@@ -77,7 +77,7 @@
     <span class="bg-white border border-slate-200 rounded-full px-3 py-1.5">E-book Guia do Corredor</span>
    </div>
    <a href="#quiz-embutido" class="inline-block w-full sm:w-auto text-center btn-cyan text-white font-extrabold text-base px-8 py-4 rounded-xl shadow-lg">Passo 1: ver minha semana 1 grátis →</a>
-   <p class="text-sm text-slate-700 mt-3"><strong>R$ 97 no Pix</strong> ou 12x de R$ 10,03 · Garantia de 15 dias</p>
+   <p class="text-sm text-slate-700 mt-3"><strong>R$ 97 no Pix</strong> ou 12x de R$ 10,03 · Pagamento único, sem mensalidade · Garantia de 15 dias</p>
    <a href="https://wa.me/5562981045600?text=Oi%2C%20Raul!%20Vim%20pelo%20site%20e%20fiquei%20com%20uma%20d%C3%BAvida%20sobre%20a%20Planilha%20Personalizada." target="_blank" rel="noopener" class="inline-block mt-3 text-sm text-slate-500 underline underline-offset-4 hover:text-emerald-700">ou tirar uma dúvida no WhatsApp</a>
   </div>
   <figure class="relative">
@@ -127,7 +127,7 @@
   <h2 class="text-2xl font-extrabold text-[#0b2a4a] mb-5">Por que não é genérica</h2>
   <div class="grid sm:grid-cols-2 gap-4 text-sm sm:text-base">
    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong class="text-[#0b2a4a]">Seu ritmo.</strong> <span class="text-slate-600">Zonas calculadas do seu tempo real, não de uma tabela única.</span></div>
-   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong class="text-[#0b2a4a]">Equilíbrio 80/20.</strong> <span class="text-slate-600">Cerca de 80% leve e 20% de qualidade, com tetos por zona.</span></div>
+   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong class="text-[#0b2a4a]">Equilíbrio 80/20.</strong> <span class="text-slate-600">Faixa de 75–85% leve e 15–25% de qualidade, com teto de 20% e tetos por zona. Semana de adaptação, descarga e polimento ficam abaixo da faixa de propósito — e vêm rotuladas.</span></div>
    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong class="text-[#0b2a4a]">Seu nível, com trava.</strong> <span class="text-slate-600">Perfil recomendado pelo seu lastro; dor ou pouca experiência limitam a carga.</span></div>
    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong class="text-[#0b2a4a]">Sem cópia.</strong> <span class="text-slate-600">Estímulos variam entre ciclos equivalentes: dois alunos, duas planilhas.</span></div>
   </div>
@@ -202,7 +202,9 @@
                     { v: 'leve', t: '3 dias por semana · até ~15 km/semana' },
                     { v: 'moderada', t: '4 dias por semana · de 15 a 30 km/semana' },
                     { v: 'forte', t: '5 dias por semana · de 30 a 50 km/semana' },
-                    { v: 'intensa', t: '5 dias por semana · mais de 50 km/semana' } ] },
+                    { v: 'intensa', t: '5 dias por semana · mais de 50 km/semana' },
+                    { v: 'alta6', t: '6 dias por semana · de 50 a 80 km/semana' },
+                    { v: 'alta7', t: '7 dias por semana · mais de 60 km/semana' } ] },
                 { id: 'dias_treino', tipo: 'dias', titulo: 'Quais dias você treina (ou quer treinar)?' },
                 { id: 'dor', titulo: 'Você sente alguma dor que atrapalha a sua corrida?', opcoes: [
                     { v: 'nenhuma', t: 'Nunca tive problema' },
@@ -371,7 +373,7 @@
             // Dias reais: cards clicáveis; a contagem segue a rotina
             // já respondida, para a semana 1 sair nos dias da pessoa.
             function montarPerguntaDiasQE() {
-                var esperado = { parado: 3, leve: 3, moderada: 4, forte: 5, intensa: 5 }[respostasQE.rotina] || 3;
+                var esperado = { parado: 3, leve: 3, moderada: 4, forte: 5, intensa: 5, alta6: 6, alta7: 7 }[respostasQE.rotina] || 3;
                 var sel = (respostasQE.dias_treino || []).slice();
                 var dica = document.createElement('p');
                 dica.className = 'text-sm text-slate-500 mb-3';
@@ -687,6 +689,15 @@
                 cabSemana.className = 'font-bold text-slate-900 text-sm sm:text-[15px] mb-3';
                 cabSemana.textContent = 'Semana ' + d.semana.numero + ' — ' + d.semana.fase + ' · Volume total: ' + d.semana.volume_km + ' km';
                 elResultado.appendChild(cabSemana);
+                if (d.semana.resumo_8020) {
+                    var r8020 = d.semana.resumo_8020;
+                    var linha8020 = document.createElement('p');
+                    linha8020.className = 'text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 mb-3';
+                    linha8020.textContent = 'Equilíbrio da semana: ' + r8020.leve_pct + '% leve / ' +
+                        r8020.qualidade_pct + '% qualidade (' + String(r8020.qualidade_km).replace('.', ',') +
+                        ' km de qualidade). ' + (r8020.rotulo || '');
+                    elResultado.appendChild(linha8020);
+                }
 
                 var lista = document.createElement('div');
                 lista.className = 'space-y-2.5';

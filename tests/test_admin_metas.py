@@ -35,8 +35,16 @@ def test_salvar_meta_e_meta_batida(monkeypatch):
     fs.salvar_lead("Lead Meta", "lead@exemplo.com", "", "quiz", {}, {},
                    True, "autorizo", funil_id="funil-meta-2")
     client = _client_logado(monkeypatch)
+    import re
+    pagina = client.get("/admin").text
+    csrf = re.search(r"name='csrf' value='([0-9a-f]+)'", pagina).group(1)
+    # Sem token CSRF, o POST é recusado mesmo logado.
+    resp = client.post("/admin/metas", data={"vendas_mes": "99"},
+                       follow_redirects=False)
+    assert resp.status_code == 403
     resp = client.post("/admin/metas", data={
-        "vendas_mes": "10", "leads_mes": "1", "planilhas_mes": "0"})
+        "vendas_mes": "10", "leads_mes": "1", "planilhas_mes": "0",
+        "csrf": csrf})
     assert resp.status_code == 200
     assert fs.admin_metas() == {"vendas_mes": 10, "leads_mes": 1,
                                 "planilhas_mes": 0}

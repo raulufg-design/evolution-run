@@ -26,7 +26,7 @@ from main import obter_recomendacao_dias
         (
             "5 km",
             "Avançado",
-            "4 a 5 dias/semana (maior frequência para sustentar estímulos de VO2/ritmo sem sobrecarga isolada; referência ~55–80+ km/sem)",
+            "4 a 6 dias/semana (maior frequência para sustentar estímulos de VO2/ritmo sem sobrecarga isolada; referência ~55–80+ km/sem)",
         ),
         # Distâncias médias: 15 e 21 km
         (
@@ -42,7 +42,7 @@ from main import obter_recomendacao_dias
         (
             "21 km",
             "Avançado",
-            "5 a 6 dias/semana (sustentação de volume e ritmo de prova; referência ~70–95+ km/sem)",
+            "5 a 7 dias/semana (sustentação de volume e ritmo de prova; referência ~70–95+ km/sem)",
         ),
         # Distância longa: 42 km
         (
@@ -58,7 +58,7 @@ from main import obter_recomendacao_dias
         (
             "42 km",
             "Avançado",
-            "5 a 6 dias/semana (essencial para metas de performance alta, como buscar sub-3h com volume elevado; referência ~80–110+ km/sem)",
+            "5 a 7 dias/semana (essencial para metas de performance alta, como buscar sub-3h com volume elevado; referência ~80–110+ km/sem)",
         ),
     ],
 )
@@ -77,7 +77,7 @@ def test_recomendacao_nove_combos(distancia, experiencia, esperado):
         (
             "10 km",
             "Avançado",
-            "4 a 5 dias/semana (maior frequência para sustentar estímulos de VO2/ritmo sem sobrecarga isolada; referência ~55–80+ km/sem)",
+            "4 a 6 dias/semana (maior frequência para sustentar estímulos de VO2/ritmo sem sobrecarga isolada; referência ~55–80+ km/sem)",
         ),
         (
             "15 km",

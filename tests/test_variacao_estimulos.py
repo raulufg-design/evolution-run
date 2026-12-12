@@ -96,14 +96,16 @@ def test_secundario_nunca_repete_primario_com_rng():
 
 
 def test_banco_equivalentes_mesma_faixa_de_carga():
-    # Dentro de cada pool, dist_parte fica numa faixa estreita:
-    # trocar o formato não infla nem esvazia a sessão.
+    # Dentro de cada pool, dist_parte fica numa faixa controlada:
+    # trocar o formato não infla nem esvazia a sessão. A faixa
+    # alargou em 12/12 porque a dose virou honesta (strides de
+    # 0,6-0,8 km contam 0,6-0,8, não 1-2 km).
     for fase in ("Base Aeróbica", "Fase Específica", "Polimento (Tapering)"):
         for dist in ("5 km", "42 km"):
             for pool in _banco_estimulos(fase, dist, "Intermediário",
                                          "05:00", "05:00", "05:00", "05:00", "05:00"):
                 partes = [e["dist_parte"] for e in pool]
-                assert max(partes) - min(partes) <= 3
+                assert max(partes) - min(partes) <= 4
                 assert len({e["desc_parte"] for e in pool}) == len(pool)
 
 
