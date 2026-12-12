@@ -1,397 +1,391 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Evolution Run | Raul Romão Assessoria Esportiva</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
-    <style>
-        body { font-family: 'Inter', sans-serif; background-color: #09090b; color: #f4f4f5; }
-        .glass-card { background: rgba(24, 24, 27, 0.88); border: 1px solid rgba(63, 63, 70, 0.65); backdrop-filter: blur(12px); }
-        .btn-cyan { background: linear-gradient(135deg, #00AEEF 0%, #0077b6 100%); transition: all 0.2s ease; }
-        .btn-cyan:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 25px -5px rgba(0, 174, 239, 0.4); }
-        .btn-cyan:disabled { opacity: 0.65; cursor: not-allowed; }
-        input[type="checkbox"]:checked + label { background-color: #00AEEF; color: #09090b; border-color: #00AEEF; font-weight: 700; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gerar minha planilha | Raul Romão Assessoria Esportiva</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+ body{font-family:'Inter',sans-serif;background:#f6f9fc;color:#0f172a}
+ .btn-cyan{background:linear-gradient(135deg,#00AEEF,#0077b6);transition:all .2s ease;color:#fff}
+ .btn-cyan:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 10px 25px -5px rgba(0,119,182,.45)}
+ .btn-cyan:disabled{opacity:.6;cursor:not-allowed}
+ .card{background:#fff;border:1px solid #e2e8f0;border-radius:1.25rem;box-shadow:0 8px 30px rgba(2,32,71,.06)}
+ .campo{width:100%;background:#fff;border:1.5px solid #cbd5e1;border-radius:.85rem;padding:.8rem 1rem;color:#0f172a;font-size:1rem}
+ .campo:focus{outline:none;border-color:#0077b6;box-shadow:0 0 0 3px rgba(0,174,239,.18)}
+ .campo-erro{border-color:#dc2626!important}
+ .rotulo{display:block;font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#0b2a4a;margin-bottom:.4rem}
+ .ajuda{display:block;font-size:.78rem;color:#64748b;margin-top:.35rem}
+ .erro-campo{display:none;font-size:.82rem;color:#b91c1c;margin-top:.35rem;font-weight:600}
+ input[type="checkbox"]:checked + label.dia{background:#0b2a4a;color:#fff;border-color:#0b2a4a;font-weight:800}
+ .dist-card{border:1.5px solid #cbd5e1;border-radius:.85rem;padding:.8rem .4rem;text-align:center;font-weight:700;cursor:pointer;background:#fff;width:100%}
+ .dist-card.ativo{background:#0b2a4a;color:#fff;border-color:#0b2a4a}
+ .barra{transition:width .35s ease}
+</style>
 </head>
-<body class="min-h-screen flex flex-col items-center justify-between py-8 px-4">
+<body class="min-h-screen">
+<div class="w-full bg-[#0b2a4a] text-white sticky top-0 z-40 shadow">
+ <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+  <div class="font-extrabold tracking-wide text-sm sm:text-base">RAUL ROMÃO <span class="text-[#7dd3fc] font-semibold">• CORRIDA</span></div>
+  <span class="text-xs sm:text-sm font-semibold text-slate-200">Gerar minha planilha</span>
+ </div>
+</div>
 
-    <!-- CABEÇALHO / MARCA -->
-    <header class="w-full max-w-2xl text-center mb-8">
-        <div class="flex justify-center mb-4">
-            <img src="/logo.png" alt="Raul Romão Assessoria Esportiva" class="h-20 object-contain" onerror="this.style.display='none'; document.getElementById('fallback-logo').style.display='block';">
-            <div id="fallback-logo" style="display:none;" class="text-2xl font-extrabold tracking-wider text-[#00AEEF]">
-                RAUL ROMÃO <span class="block text-xs tracking-widest text-zinc-400 font-semibold">ASSESSORIA ESPORTIVA</span>
-            </div>
-        </div>
-        <span class="inline-block py-1 px-3 rounded-full bg-[#00AEEF]/10 border border-[#00AEEF]/30 text-[#00AEEF] text-xs font-bold tracking-wider uppercase mb-3">
-            Periodização Científica 80/20
-        </span>
-        <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white mb-2">
-            Sua Planilha de Corrida <span class="text-[#00AEEF]">Personalizada</span>
-        </h1>
-        <p class="text-zinc-400 text-sm sm:text-base max-w-lg mx-auto">
-            Preencha seus parâmetros abaixo. O sistema calcula suas zonas de treino, progressão de volume, polimento e gera seu PDF na hora.
-        </p>
-    </header>
+<main class="max-w-6xl mx-auto px-4 py-8 sm:py-12">
+ <header class="mb-8">
+  <p class="text-xs font-bold tracking-widest uppercase text-[#0077b6] mb-2">Você já comprou · agora é só montar</p>
+  <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#0b2a4a] mb-3">Sua planilha personalizada, em 4 etapas</h1>
+  <p class="text-slate-600 max-w-2xl">Um assunto por vez, sem parede de campos. Suas respostas ficam salvas neste aparelho se você fechar a página. No fim, você confere tudo antes de gerar o PDF.</p>
+ </header>
 
-    <!-- FORMULÁRIO PRINCIPAL -->
-    <main class="w-full max-w-2xl glass-card rounded-2xl p-6 sm:p-8 shadow-2xl">
-        <form id="form-planilha" class="space-y-6">
-            <!-- Bloco 0: Código de Acesso Único -->
-            <div class="bg-[#00AEEF]/5 border border-[#00AEEF]/25 rounded-xl p-4">
-                <label class="block text-xs font-semibold uppercase tracking-wider text-[#00AEEF] mb-1.5">Código de Acesso Único (Pós-Compra)</label>
-                <input type="text" id="codigo_acesso" required placeholder="Ex: EVO-XXXX-XXXX"
-                    class="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl px-4 py-3 text-white uppercase placeholder-zinc-500 focus:outline-none focus:border-[#00AEEF]">
-                <span class="block text-[11px] text-zinc-400 mt-1">Código enviado após a compra. Códigos de venda valem 1 geração; códigos VIP valem sempre. Se a geração falhar ou você fechar a página, o mesmo código vale por 30 minutos para gerar o PDF de novo (mesmo atleta).</span>
-            </div>
+ <div class="grid lg:grid-cols-[1fr_340px] gap-6 items-start">
+ <section class="card p-5 sm:p-8">
+  <div class="mb-6">
+   <div class="flex justify-between text-xs font-bold text-slate-500 mb-2"><span id="etapa-texto">Etapa 1 de 4 · Seu acesso</span><span id="etapa-pct">25%</span></div>
+   <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden"><div id="barra" class="barra h-full bg-[#00AEEF]" style="width:25%"></div></div>
+   <ol class="grid grid-cols-4 gap-1 mt-3 text-[11px] sm:text-xs font-bold text-center text-slate-400">
+    <li data-passo="1" class="text-[#0b2a4a]">1 · Acesso</li><li data-passo="2">2 · Sua prova</li><li data-passo="3">3 · Seu momento</li><li data-passo="4">4 · Sua semana</li>
+   </ol>
+  </div>
 
-            <!-- Bloco 1: Identificação e Prova -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div class="sm:col-span-2">
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Nome Completo do Atleta</label>
-                    <input type="text" id="nome" required placeholder="Ex: João da Silva"
-                        class="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl px-4 py-3 text-white placeholder-zinc-500 focus:outline-none focus:border-[#00AEEF]">
-                </div>
+  <form id="form-planilha" novalidate>
+   <!-- ETAPA 1 -->
+   <div data-etapa="1" class="space-y-5">
+    <div>
+     <label class="rotulo" for="codigo_acesso">Código de acesso (pós-compra)</label>
+     <input type="text" id="codigo_acesso" required placeholder="Ex: EVO-XXXX-XXXX" autocomplete="off" class="campo uppercase">
+     <span class="ajuda">Código enviado após a compra. Conferimos agora, antes de você preencher o resto — conferir não gasta o código.</span>
+     <span class="erro-campo" id="erro-codigo_acesso"></span>
+     <span id="codigo-ok" class="hidden text-sm font-bold text-emerald-700 mt-2">✓ Código conferido. Pode seguir.</span>
+    </div>
+    <div>
+     <label class="rotulo" for="nome">Nome completo do atleta</label>
+     <input type="text" id="nome" required placeholder="Ex: João da Silva" autocomplete="name" class="campo">
+     <span class="ajuda">É o nome que sai na capa da sua planilha.</span>
+     <span class="erro-campo" id="erro-nome"></span>
+    </div>
+   </div>
 
-                <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Distância da Prova Alvo</label>
-                    <select id="distancia" class="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#00AEEF]">
-                        <option value="3 km">3 km</option>
-                        <option value="5 km">5 km</option>
-                        <option value="10 km" selected>10 km</option>
-                        <option value="15 km">15 km</option>
-                        <option value="21 km">21 km (Meia Maratona)</option>
-                        <option value="42 km">42 km (Maratona)</option>
-                    </select>
-                </div>
+   <!-- ETAPA 2 -->
+   <div data-etapa="2" class="space-y-5 hidden">
+    <div>
+     <span class="rotulo">Distância da prova alvo</span>
+     <div class="grid grid-cols-3 sm:grid-cols-6 gap-2" id="dist-cards">
+      <button type="button" class="dist-card" data-dist="3 km">3 km</button>
+      <button type="button" class="dist-card" data-dist="5 km">5 km</button>
+      <button type="button" class="dist-card ativo" data-dist="10 km">10 km</button>
+      <button type="button" class="dist-card" data-dist="15 km">15 km</button>
+      <button type="button" class="dist-card" data-dist="21 km">21 km</button>
+      <button type="button" class="dist-card" data-dist="42 km">42 km</button>
+     </div>
+     <select id="distancia" class="hidden" aria-hidden="true" tabindex="-1">
+      <option value="3 km">3 km</option><option value="5 km">5 km</option>
+      <option value="10 km" selected>10 km</option><option value="15 km">15 km</option>
+      <option value="21 km">21 km (Meia Maratona)</option><option value="42 km">42 km (Maratona)</option>
+     </select>
+    </div>
+    <div>
+     <label class="rotulo" for="data_prova">Data da prova</label>
+     <input type="date" id="data_prova" required class="campo">
+     <div id="aviso-ciclo-longo" class="hidden mt-2 p-3 rounded-xl text-sm bg-amber-50 border border-amber-200 text-amber-800"></div>
+     <span class="erro-campo" id="erro-data_prova"></span>
+    </div>
+    <div class="grid sm:grid-cols-2 gap-4">
+     <div>
+      <label class="rotulo" for="tempo_atual">Seu tempo atual nessa distância</label>
+      <input type="text" id="tempo_atual" required placeholder="Ex: 50:00" inputmode="numeric" class="campo">
+      <span class="ajuda">Formato minutos:segundos — ex.: 50:00. Para mais de 1 hora: 1:50:00. É dele que nascem seus ritmos.</span>
+      <span class="erro-campo" id="erro-tempo_atual"></span>
+     </div>
+     <div>
+      <label class="rotulo" for="tempo_alvo">Tempo que você quer buscar</label>
+      <input type="text" id="tempo_alvo" required placeholder="Ex: 45:00" inputmode="numeric" class="campo">
+      <span class="ajuda">Meta realista ajuda o ciclo a progredir sem salto.</span>
+      <span class="erro-campo" id="erro-tempo_alvo"></span>
+     </div>
+    </div>
+   </div>
 
-                <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Data da Prova</label>
-                    <input type="date" id="data_prova" required
-                        class="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#00AEEF]">
-                    <div id="aviso-ciclo-longo" class="hidden mt-2 p-3 rounded-xl text-xs font-medium bg-amber-500/10 border border-amber-500/30 text-amber-300"></div>
-                </div>
-            </div>
+   <!-- ETAPA 3 -->
+   <div data-etapa="3" class="space-y-5 hidden">
+    <div class="grid sm:grid-cols-2 gap-4">
+     <div>
+      <label class="rotulo" for="volume_semanal">Volume semanal atual (km)</label>
+      <input type="number" id="volume_semanal" required min="5" max="200" value="30" inputmode="numeric" class="campo">
+      <span class="ajuda">Km que você roda por semana hoje, numa semana normal.</span>
+      <span class="erro-campo" id="erro-volume_semanal"></span>
+     </div>
+     <div>
+      <label class="rotulo" for="idade">Idade</label>
+      <input type="number" id="idade" min="10" max="90" placeholder="Ex: 38" inputmode="numeric" class="campo">
+      <span class="ajuda">Ajusta progressão e recuperação com segurança.</span>
+     </div>
+     <div>
+      <label class="rotulo" for="anos_corrida">Há quanto tempo corre?</label>
+      <select id="anos_corrida" class="campo">
+       <option value="comecando">Estou começando agora</option>
+       <option value="menos_6m">Menos de 6 meses</option>
+       <option value="6m_2a" selected>De 6 meses a 2 anos</option>
+       <option value="2a_5a">De 2 a 5 anos</option>
+       <option value="mais_5a">Mais de 5 anos</option>
+      </select>
+     </div>
+     <div>
+      <label class="rotulo" for="fortalecimento">Fortalecimento / musculação</label>
+      <select id="fortalecimento" class="campo">
+       <option value="nao">Não faço</option>
+       <option value="vezes">De vez em quando</option>
+       <option value="1x" selected>1 vez por semana</option>
+       <option value="2x_mais">2 ou mais vezes por semana</option>
+      </select>
+     </div>
+     <div class="sm:col-span-2">
+      <label class="rotulo" for="lesao_12m">Lesão por corrida nos últimos 12 meses?</label>
+      <select id="lesao_12m" class="campo">
+       <option value="nao" selected>Não</option>
+       <option value="voltou">Sim, mas já voltei a treinar normalmente</option>
+       <option value="com_dor">Sim, e ainda sinto dor / estou voltando agora</option>
+      </select>
+      <span class="ajuda">Se houver dor, o ciclo nasce com progressão conservadora. Planilha não trata dor: dor persistente pede médico ou fisioterapeuta.</span>
+     </div>
+    </div>
+    <label class="flex items-start gap-2.5 text-sm text-slate-700 cursor-pointer bg-slate-50 border border-slate-200 rounded-xl p-4">
+     <input type="checkbox" id="dor_atual" class="mt-0.5 accent-[#0077b6] w-4 h-4">
+     <span>Estou com dor ou voltando de lesão agora <span class="text-slate-500">(trava de segurança: carga mais leve no começo)</span></span>
+    </label>
+   </div>
 
-            <!-- Bloco 2: Tempos e Volume -->
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-zinc-800">
-                <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Tempo Atual</label>
-                    <input type="text" id="tempo_atual" required placeholder="Ex: 50:00"
-                        class="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl px-4 py-3 text-white placeholder-zinc-500 focus:outline-none focus:border-[#00AEEF]">
-                    <span class="block text-[11px] text-zinc-500 mt-1">Formato MM:SS — ex.: 50:00 (ou HH:MM:SS — ex.: 1:50:00)</span>
-                </div>
+   <!-- ETAPA 4 -->
+   <div data-etapa="4" class="space-y-5 hidden">
+    <div class="grid sm:grid-cols-2 gap-4">
+     <div>
+      <label class="rotulo" for="experiencia">Nível de experiência</label>
+      <select id="experiencia" class="campo">
+       <option value="Iniciante (Completar a Prova)">Iniciante (Completar a Prova)</option>
+       <option value="Intermediário (Melhorar Tempo)" selected>Intermediário (Melhorar Tempo)</option>
+       <option value="Avançado (Alta Performance)">Avançado (Alta Performance)</option>
+      </select>
+     </div>
+     <div>
+      <label class="rotulo" for="dia_longo">Dia preferido para o longão</label>
+      <select id="dia_longo" class="campo">
+       <option value="Sábado" selected>Sábado</option><option value="Domingo">Domingo</option>
+       <option value="Sexta">Sexta</option><option value="Quinta">Quinta</option>
+       <option value="Quarta">Quarta</option><option value="Terça">Terça</option>
+       <option value="Segunda">Segunda</option>
+      </select>
+      <span class="ajuda">A véspera do longão é soltura leve de verdade.</span>
+     </div>
+    </div>
+    <div id="recomendacao-nivel" class="bg-[#00AEEF]/5 border border-[#00AEEF]/25 rounded-xl p-4 text-sm text-slate-700"></div>
+    <div>
+     <span class="rotulo">Dias disponíveis para treinar</span>
+     <div class="grid grid-cols-4 sm:grid-cols-7 gap-2">
+      <div><input type="checkbox" id="d-seg" value="Segunda" class="hidden"><label for="d-seg" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Seg</label></div>
+      <div><input type="checkbox" id="d-ter" value="Terça" checked class="hidden"><label for="d-ter" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Ter</label></div>
+      <div><input type="checkbox" id="d-qua" value="Quarta" class="hidden"><label for="d-qua" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Qua</label></div>
+      <div><input type="checkbox" id="d-qui" value="Quinta" checked class="hidden"><label for="d-qui" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Qui</label></div>
+      <div><input type="checkbox" id="d-sex" value="Sexta" class="hidden"><label for="d-sex" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Sex</label></div>
+      <div><input type="checkbox" id="d-sab" value="Sábado" checked class="hidden"><label for="d-sab" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Sáb</label></div>
+      <div><input type="checkbox" id="d-dom" value="Domingo" class="hidden"><label for="d-dom" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Dom</label></div>
+     </div>
+     <span class="erro-campo" id="erro-dias"></span>
+     <div id="aviso-capacidade" class="hidden mt-3 p-3 rounded-xl text-sm bg-amber-50 border border-amber-200 text-amber-800"></div>
+    </div>
+    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+     <p class="font-bold text-[#0b2a4a] text-sm mb-2">Antes de gerar, confira</p>
+     <ul id="resumo-confira" class="text-sm text-slate-600 space-y-1"></ul>
+     <p class="text-xs text-slate-500 mt-3">Código de venda vale 1 geração; se a geração falhar ou você fechar a página, o mesmo código vale por 30 minutos para gerar de novo (mesmo atleta).</p>
+    </div>
+   </div>
 
-                <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Tempo Alvo</label>
-                    <input type="text" id="tempo_alvo" required placeholder="Ex: 45:00"
-                        class="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl px-4 py-3 text-white placeholder-zinc-500 focus:outline-none focus:border-[#00AEEF]">
-                    <span class="block text-[11px] text-zinc-500 mt-1">Formato MM:SS — ex.: 45:00 (ou HH:MM:SS — ex.: 1:40:00)</span>
-                </div>
+   <div id="msg-alerta" class="hidden mt-5 p-4 rounded-xl text-sm font-medium"></div>
+   <div id="msg-longao" class="hidden mt-3 p-4 rounded-xl text-sm font-medium bg-amber-50 border border-amber-200 text-amber-800"></div>
 
-                <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Volume Semanal (km)</label>
-                    <input type="number" id="volume_semanal" required min="5" max="200" value="30"
-                        class="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#00AEEF]">
-                    <span class="block text-[11px] text-zinc-500 mt-1">Km rodados por semana hoje</span>
-                </div>
-            </div>
-            <!-- Lastro/perfil: define metodologia indicada e ajustes de segurança -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-zinc-800">
-                <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Idade</label>
-                    <input type="number" id="idade" min="10" max="90" placeholder="Ex: 38"
-                        class="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl px-4 py-3 text-white placeholder-zinc-500 focus:outline-none focus:border-[#00AEEF]">
-                    <span class="block text-[11px] text-zinc-500 mt-1">Ajusta progressão e recuperação com segurança</span>
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Há quanto tempo corre?</label>
-                    <select id="anos_corrida" class="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#00AEEF]">
-                        <option value="comecando">Estou começando agora</option>
-                        <option value="menos_6m">Menos de 6 meses</option>
-                        <option value="6m_2a" selected>De 6 meses a 2 anos</option>
-                        <option value="2a_5a">De 2 a 5 anos</option>
-                        <option value="mais_5a">Mais de 5 anos</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Fortalecimento / musculação</label>
-                    <select id="fortalecimento" class="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#00AEEF]">
-                        <option value="nao">Não faço</option>
-                        <option value="vezes">De vez em quando</option>
-                        <option value="1x" selected>1 vez por semana</option>
-                        <option value="2x_mais">2 ou mais vezes por semana</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Lesão por corrida nos últimos 12 meses?</label>
-                    <select id="lesao_12m" class="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#00AEEF]">
-                        <option value="nao" selected>Não</option>
-                        <option value="voltou">Sim, mas já voltei a treinar normalmente</option>
-                        <option value="com_dor">Sim, e ainda sinto dor / estou voltando agora</option>
-                    </select>
-                </div>
-            </div>
-            <label class="flex items-start gap-2.5 text-sm text-zinc-300 cursor-pointer">
-                <input type="checkbox" id="dor_atual" class="mt-0.5 accent-[#00AEEF]">
-                <span>Estou com dor ou voltando de lesão agora <span class="text-zinc-500">(o ciclo nasce com progressão mais conservadora)</span></span>
-            </label>
+   <div class="flex gap-3 mt-7">
+    <button type="button" id="btn-voltar" class="hidden px-6 py-4 rounded-xl border border-slate-300 font-bold text-slate-700 cursor-pointer">← Voltar</button>
+    <button type="button" id="btn-continuar" class="flex-1 btn-cyan font-extrabold text-base py-4 rounded-xl shadow-lg cursor-pointer">Conferir código e continuar →</button>
+    <button type="submit" id="btn-gerar" class="hidden flex-1 btn-cyan font-extrabold text-base py-4 rounded-xl shadow-lg cursor-pointer">Conferi, gerar minha planilha (PDF)</button>
+   </div>
+  </form>
+ </section>
 
-            <!-- Bloco 3: Experiência e Dia do Longo -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-zinc-800">
-                <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Nível de Experiência</label>
-                    <select id="experiencia" class="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#00AEEF]">
-                        <option value="Iniciante (Completar a Prova)">Iniciante (Completar a Prova)</option>
-                        <option value="Intermediário (Melhorar Tempo)" selected>Intermediário (Melhorar Tempo)</option>
-                        <option value="Avançado (Alta Performance)">Avançado (Alta Performance)</option>
-                    </select>
-                </div>
+ <aside class="card p-5 lg:sticky lg:top-24">
+  <p class="font-extrabold text-[#0b2a4a] mb-1">Sua planilha nascendo</p>
+  <p class="text-xs text-slate-500 mb-4">Resumo ao vivo do que você respondeu.</p>
+  <ul id="resumo-lateral" class="text-sm text-slate-600 space-y-2"></ul>
+  <div class="border-t border-slate-200 mt-4 pt-4 text-xs text-slate-500">Método 80/20 com base científica · CREF 12582-G/GO · e-book Guia do Corredor incluso na compra.</div>
+ </aside>
+ </div>
 
-                <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Dia Preferido para o Longão</label>
-                    <select id="dia_longo" class="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#00AEEF]">
-                        <option value="Sábado" selected>Sábado</option>
-                        <option value="Domingo">Domingo</option>
-                        <option value="Sexta">Sexta</option>
-                        <option value="Quinta">Quinta</option>
-                        <option value="Quarta">Quarta</option>
-                        <option value="Terça">Terça</option>
-                        <option value="Segunda">Segunda</option>
-                    </select>
-                </div>
-            </div>
+ <footer class="mt-10 text-center text-xs text-slate-500">© 2026 Raul Romão Assessoria Esportiva • Evolution Run System</footer>
+</main>
 
-            <!-- Recomendação por Nível de Experiência -->
-            <div id="recomendacao-nivel" class="bg-[#00AEEF]/5 border border-[#00AEEF]/25 rounded-xl p-4 text-sm text-zinc-200"></div>
+<script>
+const $ = id => document.getElementById(id);
+const NOMES_ETAPAS = ['Seu acesso','Sua prova','Seu momento','Sua semana'];
+let etapa = 1, codigoConferido = '';
 
-            <!-- Bloco 4: Dias da Semana -->
-            <div class="pt-2 border-t border-zinc-800">
-                <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">Dias Disponíveis para Treinar</label>
-                <div class="grid grid-cols-4 sm:grid-cols-7 gap-2">
-                    <div>
-                        <input type="checkbox" id="d-seg" value="Segunda" class="hidden">
-                        <label for="d-seg" class="block text-center py-2.5 rounded-xl border border-zinc-700 bg-zinc-900/80 text-xs font-semibold cursor-pointer select-none transition">Seg</label>
-                    </div>
-                    <div>
-                        <input type="checkbox" id="d-ter" value="Terça" checked class="hidden">
-                        <label for="d-ter" class="block text-center py-2.5 rounded-xl border border-zinc-700 bg-zinc-900/80 text-xs font-semibold cursor-pointer select-none transition">Ter</label>
-                    </div>
-                    <div>
-                        <input type="checkbox" id="d-qua" value="Quarta" class="hidden">
-                        <label for="d-qua" class="block text-center py-2.5 rounded-xl border border-zinc-700 bg-zinc-900/80 text-xs font-semibold cursor-pointer select-none transition">Qua</label>
-                    </div>
-                    <div>
-                        <input type="checkbox" id="d-qui" value="Quinta" checked class="hidden">
-                        <label for="d-qui" class="block text-center py-2.5 rounded-xl border border-zinc-700 bg-zinc-900/80 text-xs font-semibold cursor-pointer select-none transition">Qui</label>
-                    </div>
-                    <div>
-                        <input type="checkbox" id="d-sex" value="Sexta" class="hidden">
-                        <label for="d-sex" class="block text-center py-2.5 rounded-xl border border-zinc-700 bg-zinc-900/80 text-xs font-semibold cursor-pointer select-none transition">Sex</label>
-                    </div>
-                    <div>
-                        <input type="checkbox" id="d-sab" value="Sábado" checked class="hidden">
-                        <label for="d-sab" class="block text-center py-2.5 rounded-xl border border-zinc-700 bg-zinc-900/80 text-xs font-semibold cursor-pointer select-none transition">Sáb</label>
-                    </div>
-                    <div>
-                        <input type="checkbox" id="d-dom" value="Domingo" class="hidden">
-                        <label for="d-dom" class="block text-center py-2.5 rounded-xl border border-zinc-700 bg-zinc-900/80 text-xs font-semibold cursor-pointer select-none transition">Dom</label>
-                    </div>
-                </div>
-            </div>
+const dataInput = $('data_prova');
+(function(){ const f=new Date(); f.setDate(f.getDate()+90); dataInput.value=f.toISOString().split('T')[0];
+ const m=new Date(); m.setDate(m.getDate()+7); dataInput.min=m.toISOString().split('T')[0]; })();
 
-            <!-- Mensagem de Erro / Status -->
-            <div id="msg-alerta" class="hidden p-4 rounded-xl text-sm font-medium"></div>
-            <div id="msg-longao" class="hidden p-4 rounded-xl text-sm font-medium bg-amber-500/10 border border-amber-500/30 text-amber-300"></div>
+// ---------- persistência (não perde respostas; código fica fora) ----------
+const CAMPOS = ['nome','distancia','data_prova','tempo_atual','tempo_alvo','volume_semanal','idade','anos_corrida','fortalecimento','lesao_12m','experiencia','dia_longo'];
+function salvar(){ try{ const d={}; CAMPOS.forEach(c=>d[c]=$(c).value);
+ d.dor_atual=$('dor_atual').checked;
+ d.dias=[...document.querySelectorAll('input[type="checkbox"][id^="d-"]:checked')].map(c=>c.value);
+ localStorage.setItem('gerar-planilha-rascunho', JSON.stringify(d)); }catch(e){} }
+function restaurar(){ try{ const d=JSON.parse(localStorage.getItem('gerar-planilha-rascunho')||'null'); if(!d) return;
+ CAMPOS.forEach(c=>{ if(d[c]) $(c).value=d[c]; });
+ $('dor_atual').checked=!!d.dor_atual;
+ if(Array.isArray(d.dias)&&d.dias.length) document.querySelectorAll('input[type="checkbox"][id^="d-"]').forEach(c=>c.checked=d.dias.includes(c.value));
+ }catch(e){} }
 
-            <!-- Botão de Ação -->
-            <button type="submit" id="btn-gerar" class="w-full btn-cyan text-zinc-950 font-extrabold text-base py-4 rounded-xl shadow-lg cursor-pointer flex items-center justify-center gap-2">
-                <span>GERAR MINHA PLANILHA (PDF)</span>
-            </button>
-        </form>
-    </main>
+// ---------- máscara de tempo MM:SS / H:MM:SS ----------
+function mascaraTempo(el){ el.addEventListener('input',()=>{ let v=el.value.replace(/[^\d]/g,'').slice(0,6);
+ if(v.length>4) v=v.slice(0,-4)+':'+v.slice(-4,-2)+':'+v.slice(-2);
+ else if(v.length>2) v=v.slice(0,-2)+':'+v.slice(-2);
+ el.value=v; }); }
+mascaraTempo($('tempo_atual')); mascaraTempo($('tempo_alvo'));
+const tempoOk = v => /^\d{1,3}:[0-5]\d(:[0-5]\d)?$/.test(v.trim());
 
-    <footer class="mt-8 text-center text-xs text-zinc-500">
-        &copy; 2026 Raul Romão Assessoria Esportiva • Evolution Run System
-    </footer>
+// ---------- distância em cards ----------
+function sincronizarDist(){ document.querySelectorAll('.dist-card').forEach(b=>b.classList.toggle('ativo', b.dataset.dist===$('distancia').value)); }
+document.querySelectorAll('.dist-card').forEach(b=>b.addEventListener('click',()=>{ $('distancia').value=b.dataset.dist; sincronizarDist(); atualizarTudo(); }));
 
-    <script>
-        const dataInput = document.getElementById('data_prova');
-        const futuro = new Date();
-        futuro.setDate(futuro.getDate() + 90);
-        dataInput.value = futuro.toISOString().split('T')[0];
+// ---------- recomendação + avisos ----------
+function obterRecomendacaoDias(distancia, experiencia){
+ const dist=parseInt(distancia,10); let nivel='Intermediário';
+ if(experiencia.includes('Iniciante')) nivel='Iniciante'; else if(experiencia.includes('Avançado')) nivel='Avançado';
+ let rec='';
+ if(dist<=10){ rec = nivel==='Iniciante'?'3 dias/semana (base sólida e recuperação articular; referência ~20–35 km/sem)':nivel==='Intermediário'?'3 a 4 dias/semana (equilíbrio entre velocidade e recuperação; referência ~35–55 km/sem)':'4 a 5 dias/semana (frequência para sustentar VO2/ritmo; referência ~55–80+ km/sem)'; }
+ else if(dist<=21){ rec = nivel==='Iniciante'?'3 a 4 dias/semana (concluir com segurança; referência ~25–45 km/sem)':nivel==='Intermediário'?'4 a 5 dias/semana (limiar e longos bem distribuídos; referência ~45–70 km/sem)':'5 a 6 dias/semana (volume e ritmo de prova; referência ~70–95+ km/sem)'; }
+ else { rec = nivel==='Iniciante'?'4 dias/semana (concluir com margem de segurança; referência ~35–55 km/sem)':nivel==='Intermediário'?'4 a 5 dias/semana (suporte aos longos; referência ~55–80 km/sem)':'5 a 6 dias/semana (performance alta; referência ~80–110+ km/sem)'; }
+ const pol = dist<=15?2:(dist===21?3:4);
+ return `💡 Recomendação (${distancia} | ${nivel}): ${rec}. Polimento: ${pol} semana(s) antes da prova.`;
+}
+function diasEscolhidos(){ return [...document.querySelectorAll('input[type="checkbox"][id^="d-"]:checked')].map(c=>c.value); }
+function atualizarAvisos(){
+ $('recomendacao-nivel').textContent = obterRecomendacaoDias($('distancia').value, $('experiencia').value);
+ const aviso=$('aviso-ciclo-longo'), valor=dataInput.value;
+ if(valor){ const hoje=new Date(); hoje.setHours(0,0,0,0);
+  const sem=Math.ceil((new Date(valor+'T00:00:00')-hoje)/(7*864e5));
+  if(sem>24){ aviso.textContent=`Atenção: sua prova está a ${sem} semanas. Esta planilha cobre as 24 primeiras semanas do ciclo — gere uma nova quando faltarem 24 semanas.`; aviso.classList.remove('hidden'); }
+  else aviso.classList.add('hidden');
+  if(sem<8 && sem>0){ aviso.textContent=`Sua prova está a ${sem} semana(s): o ciclo nasce curto e direto ao ponto, com polimento incluído.`; aviso.classList.remove('hidden'); }
+ } else aviso.classList.add('hidden');
+ // capacidade: volume alto com poucos dias
+ const vol=parseInt($('volume_semanal').value)||0, nd=diasEscolhidos().length, cap=$('aviso-capacidade');
+ if(vol>0 && nd>0 && vol/nd>16){ cap.textContent=`Seu volume (${vol} km/sem) é alto para ${nd} dia(s): o pico do ciclo será limitado para a semana ficar coerente (longão manda, véspera é soltura). Se puder, marque mais um dia.`; cap.classList.remove('hidden'); }
+ else cap.classList.add('hidden');
+}
+function resumoHTML(){
+ const dias=diasEscolhidos();
+ const itens=[['Atleta',$('nome').value||'—'],['Prova',`${$('distancia').value} · ${dataInput.value?new Date(dataInput.value+'T00:00:00').toLocaleDateString('pt-BR'):'—'}`],
+ ['Tempo atual → alvo',`${$('tempo_atual').value||'—'} → ${$('tempo_alvo').value||'—'}`],
+ ['Volume hoje',`${$('volume_semanal').value||'—'} km/sem`],
+ ['Dias',dias.length?dias.join(', '):'—'],['Longão',$('dia_longo').value]];
+ const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ return itens.map(([k,v])=>`<li><strong class="text-[#0b2a4a]">${k}:</strong> ${esc(v)}</li>`).join('');
+}
+function atualizarTudo(){ atualizarAvisos(); $('resumo-lateral').innerHTML=resumoHTML(); $('resumo-confira').innerHTML=resumoHTML(); salvar(); }
 
-        // Data mínima da prova: hoje + 7 dias
-        const minimo = new Date();
-        minimo.setDate(minimo.getDate() + 7);
-        dataInput.min = minimo.toISOString().split('T')[0];
+// ---------- erros por campo ----------
+function erro(id,msg){ const e=$('erro-'+id); if(e){ e.textContent=msg||''; e.style.display=msg?'block':'none'; }
+ const c=$(id); if(c&&c.classList) c.classList.toggle('campo-erro',!!msg); return !msg; }
 
-        // Recomendação de dias/semana e polimento por distância e nível
-        // (mesma lógica da função obter_recomendacao_dias da calculadora)
-        function obterRecomendacaoDias(distancia, experiencia) {
-            const dist = parseInt(distancia, 10);
-            let nivel = 'Intermediário';
-            if (experiencia.includes('Iniciante')) nivel = 'Iniciante';
-            else if (experiencia.includes('Avançado')) nivel = 'Avançado';
+// ---------- etapas ----------
+function mostrarEtapa(n){ etapa=n;
+ document.querySelectorAll('[data-etapa]').forEach(d=>d.classList.toggle('hidden', +d.dataset.etapa!==n));
+ document.querySelectorAll('[data-passo]').forEach(li=>li.classList.toggle('text-[#0b2a4a]', +li.dataset.passo<=n));
+ $('etapa-texto').textContent=`Etapa ${n} de 4 · ${NOMES_ETAPAS[n-1]}`;
+ $('etapa-pct').textContent=(n*25)+'%'; $('barra').style.width=(n*25)+'%';
+ $('btn-voltar').classList.toggle('hidden', n===1);
+ $('btn-continuar').classList.toggle('hidden', n===4);
+ $('btn-gerar').classList.toggle('hidden', n!==4);
+ $('btn-continuar').textContent = n===1 ? 'Conferir código e continuar →' : 'Continuar →';
+ atualizarTudo(); window.scrollTo({top:0,behavior:'smooth'});
+}
+async function validarEtapa(){
+ if(etapa===1){
+  let ok=erro('nome', $('nome').value.trim().length>=3?'':'Escreva seu nome completo.');
+  const cod=$('codigo_acesso').value.trim().toUpperCase();
+  if(!cod){ erro('codigo_acesso','Cole o código que você recebeu na compra.'); return false; }
+  if(cod!==codigoConferido){
+   $('btn-continuar').disabled=true; $('btn-continuar').textContent='Conferindo código…';
+   try{ const r=await fetch('/validar_codigo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({codigo_acesso:cod})});
+    if(!r.ok){ let d={}; try{d=await r.json();}catch(e){}
+     erro('codigo_acesso', (typeof d.detail==='string'?d.detail:'Código inválido ou já utilizado. Confira o código recebido na compra.'));
+     $('codigo-ok').classList.add('hidden'); return false; }
+    codigoConferido=cod; erro('codigo_acesso',''); $('codigo-ok').classList.remove('hidden');
+   }catch(e){ erro('codigo_acesso','Não consegui conferir agora (conexão). Tente de novo.'); return false; }
+   finally{ $('btn-continuar').disabled=false; $('btn-continuar').textContent='Conferir código e continuar →'; }
+  }
+  return ok;
+ }
+ if(etapa===2){
+  let ok=erro('data_prova', dataInput.value?'':'Escolha a data da prova.');
+  ok=erro('tempo_atual', tempoOk($('tempo_atual').value)?'':'Use minutos:segundos — ex.: 50:00 (ou 1:50:00).')&&ok;
+  ok=erro('tempo_alvo', tempoOk($('tempo_alvo').value)?'':'Use minutos:segundos — ex.: 45:00 (ou 1:40:00).')&&ok;
+  return ok;
+ }
+ if(etapa===3){ const v=parseInt($('volume_semanal').value);
+  return erro('volume_semanal', (v>=5&&v<=200)?'':'Informe seu volume semanal entre 5 e 200 km.'); }
+ return true;
+}
+$('btn-continuar').addEventListener('click', async ()=>{ if(await validarEtapa()) mostrarEtapa(Math.min(4,etapa+1)); });
+$('btn-voltar').addEventListener('click', ()=>mostrarEtapa(Math.max(1,etapa-1)));
+document.addEventListener('input', atualizarTudo); document.addEventListener('change', atualizarTudo);
 
-            let rec = '';
-            if (dist <= 10) {
-                if (nivel === 'Iniciante') rec = '3 dias/semana (base sólida e recuperação articular; referência de volume ~20–35 km/sem)';
-                else if (nivel === 'Intermediário') rec = '3 a 4 dias/semana (bom equilíbrio entre estímulo de velocidade e recuperação; referência ~35–55 km/sem)';
-                else rec = '4 a 5 dias/semana (maior frequência para sustentar estímulos de VO2/ritmo sem sobrecarga isolada; referência ~55–80+ km/sem)';
-            } else if (dist <= 21) {
-                if (nivel === 'Iniciante') rec = '3 a 4 dias/semana (foco em concluir com segurança e progressão gradual do longo; referência ~25–45 km/sem)';
-                else if (nivel === 'Intermediário') rec = '4 a 5 dias/semana (melhor distribuição de limiar e longos; referência ~45–70 km/sem)';
-                else rec = '5 a 6 dias/semana (sustentação de volume e ritmo de prova; referência ~70–95+ km/sem)';
-            } else {
-                if (nivel === 'Iniciante') rec = '4 dias/semana (prioridade absoluta em concluir com margem de segurança; referência ~35–55 km/sem)';
-                else if (nivel === 'Intermediário') rec = '4 a 5 dias/semana (suporte ao volume de longos e blocos de ritmo; referência ~55–80 km/sem)';
-                else rec = '5 a 6 dias/semana (essencial para metas de performance alta, como buscar sub-3h com volume elevado; referência ~80–110+ km/sem)';
-            }
+// ---------- gerar ----------
+function extrairMensagemErro(errData){ const d=errData&&errData.detail;
+ if(typeof d==='string') return d;
+ if(Array.isArray(d)) return d.map(e=>(e&&(e.msg||e.message))||JSON.stringify(e)).join(' ');
+ if(d&&typeof d==='object') return d.msg||d.message||JSON.stringify(d);
+ return 'Erro ao gerar planilha.'; }
 
-            const polimento = dist <= 15 ? 2 : (dist === 21 ? 3 : 4);
-            return `💡 Recomendação Evolution (${distancia} | ${nivel}): ${rec}. Polimento programado: ${polimento} semana(s) antes da prova.`;
-        }
+$('form-planilha').addEventListener('submit', async function(e){
+ e.preventDefault();
+ const btn=$('btn-gerar'), alerta=$('msg-alerta'), msgLongao=$('msg-longao');
+ alerta.classList.add('hidden'); msgLongao.classList.add('hidden');
+ const dias_treino=diasEscolhidos(), dia_longo=$('dia_longo').value;
+ if(dias_treino.length<2){ erro('dias','Selecione pelo menos 2 dias de treino na semana.'); return; }
+ erro('dias','');
+ let avisoLongao='';
+ if(!dias_treino.includes(dia_longo)){ dias_treino.push(dia_longo);
+  avisoLongao=`O dia do longão (${dia_longo}) não estava entre os dias escolhidos e foi incluído na planilha.`;
+  msgLongao.textContent=avisoLongao; msgLongao.classList.remove('hidden'); }
+ const payload={ codigo_acesso:$('codigo_acesso').value.trim().toUpperCase(), nome:$('nome').value.trim(),
+  distancia:$('distancia').value, tempo_atual:$('tempo_atual').value.trim(), tempo_alvo:$('tempo_alvo').value.trim(),
+  experiencia:$('experiencia').value, volume_semanal:parseInt($('volume_semanal').value),
+  data_prova:dataInput.value, dias_treino, dia_longo, dor_atual:$('dor_atual').checked,
+  idade:parseInt($('idade').value)||null, anos_corrida:$('anos_corrida').value,
+  fortalecimento:$('fortalecimento').value, lesao_12m:$('lesao_12m').value,
+  funil_id:(new URLSearchParams(location.search).get('funil_id')||(function(){try{return sessionStorage.getItem('funil_id')||'';}catch(e){return '';}})()) };
+ btn.disabled=true; btn.textContent='Calculando zonas e gerando seu PDF…';
+ try{
+  const response=await fetch('/gerar_planilha',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  if(!response.ok){ let errData={}; try{errData=await response.json();}catch(e1){ try{errData={detail:await response.text()};}catch(e2){} }
+   throw new Error(extrairMensagemErro(errData)); }
+  const blob=await response.blob();
+  const nomeArquivo=`Planilha_Evolution_${payload.nome.replace(/[^A-Za-z0-9_-]+/g,'_').slice(0,60)||'Atleta'}.pdf`;
+  const url=window.URL.createObjectURL(blob); const a=document.createElement('a');
+  a.href=url; a.download=nomeArquivo; document.body.appendChild(a); a.click(); a.remove();
+  window.URL.revokeObjectURL(url);
+  try{ localStorage.removeItem('gerar-planilha-rascunho'); }catch(e){}
+  let txt=`Pronto, ${payload.nome}! Sua planilha (${payload.distancia}) foi gerada e o download de "${nomeArquivo}" começou. Confira a pasta Downloads, abra o PDF e veja suas zonas e a Semana 1. Guarde o arquivo: se precisar gerar de novo, o mesmo código vale por 30 minutos (mesmo atleta). O e-book Guia do Corredor é o bônus da sua compra.`;
+  if(avisoLongao) txt+=' '+avisoLongao;
+  alerta.textContent=txt;
+  alerta.className='mt-5 p-4 rounded-xl text-sm font-medium bg-emerald-50 border border-emerald-200 text-emerald-800';
+ }catch(error){
+  alerta.textContent='Atenção: '+error.message+' Suas respostas continuam salvas aqui.';
+  alerta.className='mt-5 p-4 rounded-xl text-sm font-medium bg-red-50 border border-red-200 text-red-700';
+ }finally{ btn.disabled=false; btn.textContent='Conferi, gerar minha planilha (PDF)'; }
+});
 
-        function atualizarRecomendacao() {
-            const distancia = document.getElementById('distancia').value;
-            const experiencia = document.getElementById('experiencia').value;
-            document.getElementById('recomendacao-nivel').textContent = obterRecomendacaoDias(distancia, experiencia);
-        }
-
-        document.getElementById('distancia').addEventListener('change', atualizarRecomendacao);
-        document.getElementById('experiencia').addEventListener('change', atualizarRecomendacao);
-        atualizarRecomendacao();
-
-        // Aviso quando o plano passa de 24 semanas: a planilha cobre
-        // só as 24 primeiras semanas do ciclo (ver main.py, F1).
-        function atualizarAvisoCicloLongo() {
-            const aviso = document.getElementById('aviso-ciclo-longo');
-            const valor = dataInput.value;
-            if (!valor) { aviso.classList.add('hidden'); return; }
-            const hoje = new Date();
-            hoje.setHours(0, 0, 0, 0);
-            const prova = new Date(valor + 'T00:00:00');
-            const semanas = Math.ceil((prova - hoje) / (7 * 24 * 60 * 60 * 1000));
-            if (semanas > 24) {
-                aviso.textContent = `Atenção: sua prova está a ${semanas} semanas. Esta planilha cobre as 24 primeiras semanas do ciclo — gere uma nova planilha quando faltarem 24 semanas para a prova.`;
-                aviso.classList.remove('hidden');
-            } else {
-                aviso.classList.add('hidden');
-            }
-        }
-
-        dataInput.addEventListener('change', atualizarAvisoCicloLongo);
-        atualizarAvisoCicloLongo();
-
-        // Extrai a mensagem de erro da resposta da API. Erros de
-        // validação do FastAPI vêm como lista de objetos em
-        // detail — sem este tratamento a tela mostrava "[object Object]".
-        function extrairMensagemErro(errData) {
-            const d = errData && errData.detail;
-            if (typeof d === 'string') return d;
-            if (Array.isArray(d)) {
-                return d.map(e => (e && (e.msg || e.message)) || JSON.stringify(e)).join(' ');
-            }
-            if (d && typeof d === 'object') return d.msg || d.message || JSON.stringify(d);
-            return 'Erro ao gerar planilha.';
-        }
-
-        document.getElementById('form-planilha').addEventListener('submit', async function(e) {
-            e.preventDefault();
-
-            const btn = document.getElementById('btn-gerar');
-            const alerta = document.getElementById('msg-alerta');
-            const msgLongao = document.getElementById('msg-longao');
-            alerta.classList.add('hidden');
-            msgLongao.classList.add('hidden');
-
-            const checkboxes = document.querySelectorAll('input[type="checkbox"]:checked');
-            const dias_treino = Array.from(checkboxes).map(cb => cb.value);
-            const dia_longo = document.getElementById('dia_longo').value;
-
-            if (dias_treino.length < 2) {
-                alerta.textContent = "Selecione pelo menos 2 dias de treino na semana.";
-                alerta.className = "p-4 rounded-xl text-sm font-medium bg-red-500/10 border border-red-500/30 text-red-400";
-                return;
-            }
-
-            let avisoLongao = '';
-            if (!dias_treino.includes(dia_longo)) {
-                // O longão entra na planilha mesmo sem estar marcado:
-                // avisa na tela em vez de incluir em silêncio.
-                dias_treino.push(dia_longo);
-                avisoLongao = `O dia do longão (${dia_longo}) não estava entre os dias escolhidos e foi incluído na planilha.`;
-                msgLongao.textContent = avisoLongao;
-                msgLongao.classList.remove('hidden');
-            }
-
-         const payload = {
-                codigo_acesso: document.getElementById('codigo_acesso').value.trim().toUpperCase(),
-                nome: document.getElementById('nome').value.trim(),
-                distancia: document.getElementById('distancia').value,
-                tempo_atual: document.getElementById('tempo_atual').value.trim(),
-                tempo_alvo: document.getElementById('tempo_alvo').value.trim(),
-                experiencia: document.getElementById('experiencia').value,
-                volume_semanal: parseInt(document.getElementById('volume_semanal').value),
-                data_prova: document.getElementById('data_prova').value,
-                dias_treino: dias_treino,
-                dia_longo: dia_longo,
-                dor_atual: document.getElementById('dor_atual').checked,
-                idade: parseInt(document.getElementById('idade').value) || null,
-                anos_corrida: document.getElementById('anos_corrida').value,
-                fortalecimento: document.getElementById('fortalecimento').value,
-                lesao_12m: document.getElementById('lesao_12m').value,
-                funil_id: (new URLSearchParams(location.search).get('funil_id')
-                    || (function(){ try { return sessionStorage.getItem('funil_id') || ''; } catch(e){ return ''; } })())
-            };
-
-            btn.disabled = true;
-            btn.innerHTML = `<svg class="animate-spin h-5 w-5 text-zinc-950" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> <span>CALCULANDO ZONAS E GERANDO PDF...</span>`;
-
-            try {
-                const response = await fetch('/gerar_planilha', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-
-                if (!response.ok) {
-                    let errData = {};
-                    try { errData = await response.json(); }
-                    catch (errJson) {
-                        try { errData = { detail: await response.text() }; }
-                        catch (errTxt) { errData = {}; }
-                    }
-                    throw new Error(extrairMensagemErro(errData));
-                }
-
-                const blob = await response.blob();
-                const nomeArquivo = `Planilha_Evolution_${payload.nome.replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 60) || 'Atleta'}.pdf`;
-                const url = window.URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = nomeArquivo;
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                window.URL.revokeObjectURL(url);
-
-                let textoSucesso = `Pronto, ${payload.nome}! Sua planilha (${payload.distancia}) foi gerada e o download de "${nomeArquivo}" foi iniciado. O que fazer agora: 1) confira se o PDF baixou (pasta Downloads do navegador); 2) abra o PDF e confira suas zonas de treino e a Semana 1; 3) salve o arquivo — se precisar gerar de novo, o mesmo código vale por 30 minutos (mesmo atleta).`;
-                if (avisoLongao) textoSucesso += ' ' + avisoLongao;
-                alerta.textContent = textoSucesso;
-                alerta.className = "p-4 rounded-xl text-sm font-medium bg-emerald-500/10 border border-emerald-500/30 text-emerald-400";
-
-            } catch (error) {
-                alerta.textContent = "Atenção: " + error.message;
-                alerta.className = "p-4 rounded-xl text-sm font-medium bg-red-500/10 border border-red-500/30 text-red-400";
-            } finally {
-                btn.disabled = false;
-                btn.innerHTML = `<span>GERAR MINHA PLANILHA (PDF)</span>`;
-            }
-        });
-    </script>
+restaurar(); sincronizarDist(); mostrarEtapa(1);
+</script>
 </body>
 </html>

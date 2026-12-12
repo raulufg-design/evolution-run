@@ -82,7 +82,11 @@ def test_venda_blocos_da_nova_embalagem(client):
 
 def test_venda_cta_principal_vai_para_o_quiz_nao_para_o_checkout(client):
     html = client.get("/venda").text
-    assert 'href="/quiz"' in html
+    # Caminho único (12/12): um só quiz, o embutido como passo 1;
+    # nada de segunda porta para o /quiz completo confundindo.
+    assert 'href="/quiz"' not in html
+    assert html.count('href="#quiz-embutido"') <= 3
+    assert "Passo 1" in html
     # Funil novo: nenhum LINK direto ao checkout frio da Hotmart na /venda.
     # (O domínio pode aparecer só dentro do script do Meta Pixel, no seletor
     # que liga o InitiateCheckout a cliques em links da Hotmart — herança do
@@ -97,3 +101,19 @@ def test_venda_sem_prova_social_inventada(client):
     assert "[COLETAR]" not in visivel
     # Nenhum depoimento de aluno renderizado enquanto não for coletado
     assert "depoimento" not in visivel.lower()
+
+
+def test_gerar_planilha_quatro_etapas(client):
+    html = client.get("/").text
+    for trecho in ("Etapa 1 de 4", "Seu acesso", "Sua prova", "Seu momento",
+                   "Sua semana", "Antes de gerar, confira",
+                   "Conferi, gerar minha planilha", "/validar_codigo",
+                   "gerar-planilha-rascunho"):
+        assert trecho in html, trecho
+    # fundo claro aprovado, sem a parede escura antiga
+    assert "#09090b" not in html
+
+
+def test_validar_codigo_invalido_nao_queima(client):
+    resp = client.post("/validar_codigo", json={"codigo_acesso": "EVO-INVALIDO-0000"})
+    assert resp.status_code == 401

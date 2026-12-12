@@ -56,7 +56,7 @@
 <div class="w-full bg-[#0b2a4a] text-white sticky top-0 z-40 shadow">
  <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
   <div class="font-extrabold tracking-wide text-sm sm:text-base">RAUL ROMÃO <span class="text-[#7dd3fc] font-semibold">• CORRIDA</span></div>
-  <a href="#quiz-embutido" class="btn-cyan text-white font-bold text-sm px-4 py-2.5 rounded-xl whitespace-nowrap">Ver minha semana 1 grátis</a>
+  <span class="text-xs sm:text-sm font-semibold text-slate-200 whitespace-nowrap">R$ 97 ou 12x de R$ 10,03 · 15 dias de garantia</span>
  </div>
 </div>
 
@@ -65,13 +65,18 @@
   <div>
    <p class="text-xs font-bold tracking-widest uppercase text-[#0077b6] mb-3">5 km • 10 km • 21 km • 42 km</p>
    <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight text-[#0b2a4a] mb-4">Sua planilha de corrida, feita para o <span class="text-[#0077b6]">seu momento</span>.</h1>
-   <p class="text-slate-600 text-base sm:text-lg mb-5">Responda o quiz de 1 minuto, veja sua semana 1 de verdade e só depois decida. Sem planilha genérica, sem mensalidade.</p>
+   <p class="text-slate-600 text-base sm:text-lg mb-5">Um caminho só, em três passos: você responde 1 minuto de perguntas, vê sua semana 1 de verdade e só depois decide. Sem planilha genérica, sem mensalidade.</p>
+   <ol class="flex flex-wrap items-center gap-2 mb-6 text-xs font-bold text-[#0b2a4a]" aria-label="Como funciona">
+    <li class="bg-[#0b2a4a] text-white rounded-full px-3 py-1.5">1 · Sua amostra grátis</li><li aria-hidden="true" class="text-slate-400">→</li>
+    <li class="bg-white border border-slate-200 rounded-full px-3 py-1.5">2 · Você decide</li><li aria-hidden="true" class="text-slate-400">→</li>
+    <li class="bg-white border border-slate-200 rounded-full px-3 py-1.5">3 · Ciclo completo no seu e-mail</li>
+   </ol>
    <div class="flex flex-wrap gap-2 mb-6 text-xs font-semibold text-[#0b2a4a]">
     <span class="bg-white border border-slate-200 rounded-full px-3 py-1.5">Ciclo completo até 5 meses</span>
     <span class="bg-white border border-slate-200 rounded-full px-3 py-1.5">Método com base científica</span>
     <span class="bg-white border border-slate-200 rounded-full px-3 py-1.5">E-book Guia do Corredor</span>
    </div>
-   <a href="#quiz-embutido" class="inline-block w-full sm:w-auto text-center btn-cyan text-white font-extrabold text-base px-8 py-4 rounded-xl shadow-lg">Ver minha semana 1 grátis no quiz →</a>
+   <a href="#quiz-embutido" class="inline-block w-full sm:w-auto text-center btn-cyan text-white font-extrabold text-base px-8 py-4 rounded-xl shadow-lg">Passo 1: ver minha semana 1 grátis →</a>
    <p class="text-sm text-slate-700 mt-3"><strong>R$ 97 no Pix</strong> ou 12x de R$ 10,03 · Garantia de 15 dias</p>
    <a href="https://wa.me/5562981045600?text=Oi%2C%20Raul!%20Vim%20pelo%20site%20e%20fiquei%20com%20uma%20d%C3%BAvida%20sobre%20a%20Planilha%20Personalizada." target="_blank" rel="noopener" class="inline-block mt-3 text-sm text-slate-500 underline underline-offset-4 hover:text-emerald-700">ou tirar uma dúvida no WhatsApp</a>
   </div>
@@ -82,7 +87,7 @@
  </header>
 
  <section id="quiz-embutido" class="card p-6 sm:p-8 scroll-mt-24">
-  <p class="text-xs font-bold tracking-wider uppercase text-[#0077b6] mb-2">Amostra real — não é ilustração</p>
+  <p class="text-xs font-bold tracking-wider uppercase text-[#0077b6] mb-2">Passo 1 de 3 · Amostra real — não é ilustração</p>
   <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0b2a4a] mb-3">Veja a semana 1 do seu ciclo, gerada agora com os seus dados</h2>
   <div id="qe-inicial">
    <p class="text-slate-600 text-sm sm:text-base mb-5">Perguntas rápidas, cerca de 1 minuto. O mesmo sistema que gera a planilha de quem compra monta a primeira semana do seu ciclo. Sem cadastro e sem custo.</p>
@@ -102,7 +107,7 @@
    <p class="text-slate-500 text-sm mt-1.5">Cruzando distância, nível, rotina e progressão.</p>
   </div>
   <div id="qe-erro" class="hidden">
-   <p class="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-3 mb-4">Não consegui montar a sua amostra agora. Você pode tentar de novo — ou fazer o <a href="/quiz" class="underline underline-offset-2 text-[#0077b6]">quiz completo</a>.</p>
+   <p class="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-3 mb-4">Não consegui montar a sua amostra agora. Toque em tentar de novo — suas respostas continuam aqui, você não precisa recomeçar.</p>
    <button id="qe-tentar" class="py-3 px-6 rounded-xl border border-slate-300 text-slate-800 font-semibold hover:border-[#0077b6] transition cursor-pointer">Tentar de novo</button>
   </div>
   <div id="qe-resultado" class="hidden"></div>
@@ -112,8 +117,8 @@
   <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0b2a4a] mb-2">Um caminho, três passos</h2>
   <p class="text-slate-600 mb-6">Você sempre sabe onde está e qual é o próximo passo.</p>
   <div class="grid sm:grid-cols-3 gap-4">
-   <div class="card p-6"><div class="passo-num mb-4">1</div><h3 class="font-bold text-lg mb-2">Descubra seu perfil</h3><p class="text-slate-600 text-sm">Quiz rápido: objetivo, nível, rotina, dor e idade. O sistema recomenda o perfil certo para o seu lastro.</p></div>
-   <div class="card p-6 ring-2 ring-[#00AEEF]"><div class="passo-num mb-4">2</div><h3 class="font-bold text-lg mb-2">Receba seu ciclo</h3><p class="text-slate-600 text-sm">Compra única, código por e-mail e planilha completa em PDF, semana a semana, nos seus dias e ritmos.</p></div>
+   <div class="card p-6"><div class="passo-num mb-4">1</div><h3 class="font-bold text-lg mb-2">Veja sua amostra</h3><p class="text-slate-600 text-sm">É o passo 1 aqui de cima: objetivo, nível, rotina, dor e idade viram sua semana 1 real e o perfil certo para o seu lastro.</p></div>
+   <div class="card p-6 ring-2 ring-[#00AEEF]"><div class="passo-num mb-4">2</div><h3 class="font-bold text-lg mb-2">Decida e receba seu ciclo</h3><p class="text-slate-600 text-sm">Compra única, código por e-mail e planilha completa em PDF, semana a semana, nos seus dias e ritmos.</p></div>
    <div class="card p-6"><div class="passo-num mb-4">3</div><h3 class="font-bold text-lg mb-2">Evolua até a prova</h3><p class="text-slate-600 text-sm">Progressão com descarga e polimento: carga que sobe sem salto e chega inteira no dia da prova.</p></div>
   </div>
  </section>
@@ -151,31 +156,30 @@
   <h2 class="text-2xl sm:text-3xl font-extrabold mb-3">Um pagamento. Sem mensalidade.</h2>
   <p class="text-4xl font-extrabold mb-2">R$ 97 <span class="text-base font-semibold text-slate-300">no Pix</span></p>
   <p class="text-slate-300 mb-6">ou 12x de R$ 10,03 no cartão · Garantia incondicional de 15 dias pela Hotmart</p>
-  <a href="#quiz-embutido" class="inline-block w-full sm:w-auto btn-cyan text-white font-extrabold text-base px-8 py-4 rounded-xl shadow-lg">Começar pelo quiz gratuito →</a>
-  <p class="text-xs text-slate-400 mt-4">Veja sua semana 1 antes de decidir. Se não for para você, peça o reembolso dentro do prazo.</p>
+  <a href="#quiz-embutido" class="inline-block w-full sm:w-auto btn-cyan text-white font-extrabold text-base px-8 py-4 rounded-xl shadow-lg">Ainda não viu sua amostra? Voltar ao passo 1 ↑</a>
+  <p class="text-xs text-slate-400 mt-4">Quem já viu a semana 1 decide ali mesmo, no resultado. Se não for para você, peça o reembolso dentro do prazo.</p>
  </section>
 
  <section class="card p-6 sm:p-8">
   <h2 class="text-2xl font-extrabold text-[#0b2a4a] mb-5">Perguntas rápidas</h2>
   <div class="divide-y divide-slate-200">
-   <details class="faq py-4"><summary class="font-bold flex justify-between gap-3">É uma planilha genérica com meu nome? <span class="seta">▾</span></summary><p class="text-slate-600 text-sm mt-2">Não, e dá para verificar antes de comprar: faça o quiz desta página. Ritmos, volume, dias e distância mudam estrutura, progressão e ritmos do ciclo.</p></details>
+   <details class="faq py-4"><summary class="font-bold flex justify-between gap-3">É uma planilha genérica com meu nome? <span class="seta">▾</span></summary><p class="text-slate-600 text-sm mt-2">Não, e dá para verificar antes de comprar: veja a amostra do passo 1, no topo desta página. Ritmos, volume, dias e distância mudam estrutura, progressão e ritmos do ciclo.</p></details>
    <details class="faq py-4"><summary class="font-bold flex justify-between gap-3">Como recebo depois de comprar? <span class="seta">▾</span></summary><p class="text-slate-600 text-sm mt-2">A compra é processada pela Hotmart. Com o pagamento aprovado, você recebe um código por e-mail, confirma seus dados e gera sua planilha em PDF na hora.</p></details>
-   <details class="faq py-4"><summary class="font-bold flex justify-between gap-3">Serve para quem está começando? <span class="seta">▾</span></summary><p class="text-slate-600 text-sm mt-2">Sim. O quiz identifica seu perfil e trava a carga para o seu lastro: base primeiro, qualidade na dose certa.</p></details>
+   <details class="faq py-4"><summary class="font-bold flex justify-between gap-3">Serve para quem está começando? <span class="seta">▾</span></summary><p class="text-slate-600 text-sm mt-2">Sim. A amostra do passo 1 identifica seu perfil e trava a carga para o seu lastro: base primeiro, qualidade na dose certa.</p></details>
    <details class="faq py-4"><summary class="font-bold flex justify-between gap-3">E se eu sentir dor? <span class="seta">▾</span></summary><p class="text-slate-600 text-sm mt-2">O plano usa progressão conservadora, mas planilha não trata dor. Dor persistente pede médico ou fisioterapeuta.</p></details>
    <details class="faq py-4"><summary class="font-bold flex justify-between gap-3">Tem mensalidade? <span class="seta">▾</span></summary><p class="text-slate-600 text-sm mt-2">Não. Pagamento único de R$ 97 no Pix ou 12x de R$ 10,03, com garantia de 15 dias.</p></details>
   </div>
  </section>
 
  <footer class="text-center pb-6">
-  <h2 class="text-2xl font-extrabold text-[#0b2a4a] mb-2">Sua semana 1 está a 1 minuto.</h2>
-  <p class="text-slate-600 mb-5">Veja antes de decidir. Sem compromisso.</p>
-  <a href="#quiz-embutido" class="inline-block btn-cyan text-white font-extrabold px-8 py-4 rounded-xl shadow-lg">Fazer o quiz gratuito →</a>
+  <p class="text-slate-600 mb-2">Ficou alguma dúvida antes de decidir?</p>
+  <a href="https://wa.me/5562981045600?text=Oi%2C%20Raul!%20Vim%20pelo%20site%20e%20fiquei%20com%20uma%20d%C3%BAvida%20sobre%20a%20Planilha%20Personalizada." target="_blank" rel="noopener" class="text-sm font-semibold text-emerald-700 underline underline-offset-4">Falar com o Raul no WhatsApp</a>
   <p class="text-xs text-slate-500 mt-6">© 2026 Raul Romão Assessoria Esportiva • CREF 12582-G/GO</p>
  </footer>
 </main>
 
-<div class="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 p-3 sm:hidden">
- <a href="#quiz-embutido" class="block text-center btn-cyan text-white font-extrabold py-3.5 rounded-xl shadow">Ver minha semana 1 grátis →</a>
+<div id="cta-fixo-mobile" class="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 p-3 sm:hidden transition-transform duration-300">
+ <a href="#quiz-embutido" class="block text-center btn-cyan text-white font-extrabold py-3.5 rounded-xl shadow">Passo 1: ver minha semana 1 grátis →</a>
 </div>
 <a href="https://wa.me/5562981045600?text=Oi%2C%20Raul!%20Vim%20pelo%20site%20e%20fiquei%20com%20uma%20d%C3%BAvida%20sobre%20a%20Planilha%20Personalizada." target="_blank" rel="noopener" aria-label="Falar no WhatsApp" class="hidden sm:flex fixed bottom-5 right-5 z-50 w-14 h-14 rounded-full bg-[#25D366] shadow-2xl items-center justify-center hover:scale-105 transition">
  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#09090b" class="w-7 h-7"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22c5.46 0 9.9-4.45 9.9-9.91C21.95 6.45 17.5 2 12.04 2zm0 18.13a8.2 8.2 0 0 1-4.19-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.24-8.24 4.54 0 8.24 3.7 8.24 8.24 0 4.54-3.7 8.24-8.24 8.24zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.22-.08-.37-.12-.53.13-.16.24-.62.8-.76.97-.14.16-.28.18-.53.06-.25-.13-1.05-.38-1.99-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.01-.38.11-.51.11-.11.25-.28.37-.43.12-.14.16-.25.25-.41.08-.16.04-.31-.02-.43-.06-.13-.53-1.29-.74-1.74-.2-.43-.4-.37-.53-.38h-.45c-.16 0-.43.06-.68.31-.25.25-1.05 1.02-1.05 2.52 0 1.49 1.09 2.93 1.24 3.13.16.2 2.14 3.27 5.19 4.59.73.31 1.29.5 1.74.64.73.23 1.39.2 1.86.12.57-.08 1.74-.71 2.13-1.43.39-.72.39-1.34.27-1.47-.12-.13-.25-.19-.5-.31z"/></svg>
@@ -664,7 +668,7 @@
                 aWhats.textContent = 'Tirar uma dúvida no WhatsApp antes';
                 var btnRefazer = document.createElement('button');
                 btnRefazer.className = 'block w-full text-center text-sm text-slate-500 underline underline-offset-4 hover:text-slate-700 cursor-pointer pt-1';
-                btnRefazer.textContent = 'Refazer o quiz';
+                btnRefazer.textContent = 'Refazer a amostra com outras respostas';
                 btnRefazer.addEventListener('click', function () {
                     respostasQE = {};
                     mostrarPerguntaQE(0);
@@ -692,6 +696,16 @@
                 if (indiceQE > 0) mostrarPerguntaQE(indiceQE - 1);
             });
             document.getElementById('qe-tentar').addEventListener('click', gerarAmostraQE);
+            // Caminho único: o botão fixo do celular some enquanto a
+            // amostra (passo 1) está na tela — nada de dois botões iguais.
+            var ctaFixo = document.getElementById('cta-fixo-mobile');
+            if (ctaFixo && 'IntersectionObserver' in window) {
+                new IntersectionObserver(function (entradas) {
+                    entradas.forEach(function (e) {
+                        ctaFixo.style.transform = e.isIntersecting ? 'translateY(110%)' : '';
+                    });
+                }, { threshold: 0.12 }).observe(document.getElementById('quiz-embutido'));
+            }
         })();
     </script>
 </body>

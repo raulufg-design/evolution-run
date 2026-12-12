@@ -84,6 +84,7 @@ app = FastAPI(
 # existe para os testes.
 _LIMITES_TAXA = {
     "/gerar_planilha": (10, 60),
+    "/validar_codigo": (10, 60),
     "/health": (30, 60),
     # Amostra do quiz embutido: mesmo teto do gerador — é geração real
     # do motor, só que de 1 semana e sem código (ver /amostra).
@@ -3329,6 +3330,21 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
         "fracao_qualidade_maxima": fracao_q,
     }
     return tabela, volume_treino, resumo_8020
+
+
+class CodigoAcesso(BaseModel):
+    codigo_acesso: str
+
+
+@app.post("/validar_codigo")
+def validar_codigo_endpoint(dados: CodigoAcesso):
+    """Confere o código na etapa 1 da geração, sem queimá-lo.
+
+    A página pós-compra valida antes de a pessoa preencher tudo;
+    a queima continua acontecendo só na geração do PDF.
+    """
+    validar_codigo_acesso(dados.codigo_acesso)
+    return {"valido": True}
 
 
 @app.post("/gerar_planilha")
