@@ -2434,18 +2434,18 @@ def _banco_estimulos(fase, dist_nome, experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6,
         primario = [
             _estimulo("vo2", 4, f"Tiros 400m (VO2/Ritmo): 8x 400m ({p_Z5}) c/ 1' rec"),
             _estimulo("limiar", 4, f"Limiar de Lactato: 4km contínuos em Ritmo de Limiar ({p_Z4})"),
-            _estimulo("velocidade", 2.2, f"Tiros 200m + Rampa: 8x 200m ({p_Z6}) c/ 45\" rec + 6x 100m subida"),
+            _estimulo("velocidade", 2.2, f"Tiros 200m + Rampa: 8x 200m ({p_Z6}) c/ 1'30\" rec + 6x 100m subida"),
             _estimulo("vo2", 5, f"Tiros 1000m (Sustentação): 4x 1000m ({z_vo2}) c/ 2' rec"),
             _estimulo("ritmo", 4, f"Fartlek Específico: 8x 500m Z5 ({p_Z5}) c/ 1' leve entre trechos"),
-            _estimulo("vo2", 4, f"Tiros 800m (VO2): 5x 800m ({p_Z5}) c/ 1'30\" rec"),
+            _estimulo("vo2", 4, f"Tiros 800m (VO2): 5x 800m ({p_Z5}) c/ 2' rec"),
             _estimulo("limiar", 4, f"Cruzeiros de Limiar: 4x 1000m ({p_Z4}) c/ 1' rec"),
             _estimulo("velocidade", 2, f"Tiros 200m (Velocidade): 10x 200m ({p_Z6}) c/ retorno leve completo"),
             _estimulo("ritmo", 4, f"Blocos de Ritmo: 3x (1km Z4 [{p_Z4}] + 400m Z5 [{p_Z5}]) c/ 2' rec"),
         ]
         secundario = [
-            _estimulo("velocidade", 3, f"Tiros Curtos 200m: 10x 200m ({p_Z6}) c/ 45\" rec"),
+            _estimulo("velocidade", 3, f"Tiros Curtos 200m: 10x 200m ({p_Z6}) c/ 1'30\" rec"),
             _estimulo("limiar", 3, f"Limiar Fracionado: 3x 1000m ({p_Z4}) c/ 1'30\" rec"),
-            _estimulo("velocidade", 3, f"Tiros 300m: 8x 300m ({p_Z6}) c/ 1' rec"),
+            _estimulo("velocidade", 3, f"Tiros 300m: 8x 300m ({p_Z6}) c/ 1'30\" rec"),
             _estimulo("ritmo", 3, f"Fartlek de Ritmo: 6x 500m Z4 ({p_Z4}) c/ 1' leve entre trechos"),
         ]
     else:
@@ -2455,14 +2455,14 @@ def _banco_estimulos(fase, dist_nome, experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6,
             _estimulo("limiar", 6, f"Tempo Run (Limiar Contínuo): 6km em Ritmo de Limiar ({p_Z4})"),
             _estimulo("vo2", 3, f"Tiros 400m + Rampa: 6x 400m ({p_Z5}) c/ 1' rec + 6x 100m subida"),
             _estimulo("ritmo", 5, f"Fartlek de Prova: 5x 1km Z4 ({p_Z4}) c/ 2' leves entre trechos"),
-            _estimulo("vo2", 5, f"Tiros 800m (VO2): 6x 800m ({p_Z5}) c/ 1'30\" rec"),
+            _estimulo("vo2", 5, f"Tiros 800m (VO2): 6x 800m ({p_Z5}) c/ 2' rec"),
             _estimulo("limiar", 6, f"Cruzeiros Estendidos: 2x 3000m ({p_Z4}) c/ 3' rec"),
             _estimulo("ritmo", 6, f"Blocos de Ritmo de Prova: 3x 2km em Z4 ({p_Z4}) c/ 2' leves entre blocos"),
             _estimulo("vo2", 2.5, "Subidas de VO2: 10x 250m subida forte c/ descida leve (mesmo esforço dos tiros, sem impacto)"),
         ]
         secundario = [
             _estimulo("vo2", 4, f"Tiros 400m (Economia): 8x 400m ({p_Z5}) c/ 1' rec"),
-            _estimulo("velocidade", 1.8, f"Tiros 200m + Rampa: 6x 200m ({p_Z6}) c/ 45\" rec + 6x 100m subida"),
+            _estimulo("velocidade", 1.8, f"Tiros 200m + Rampa: 6x 200m ({p_Z6}) c/ 1'30\" rec + 6x 100m subida"),
             _estimulo("limiar", 4, f"Limiar Curto Fracionado: 4x 1000m ({p_Z4}) c/ 1' rec"),
             _estimulo("ritmo", 4, f"Fartlek Controlado: 8x 500m Z4 ({p_Z4}) c/ 1' leve entre trechos"),
         ]
@@ -4473,13 +4473,31 @@ def _blocos_enxutos(estrutura, vol_dia_texto, p_z2):
         seg = seg.replace(", em blocos com pausas leves curtas",
                           " em blocos, com descanso curto caminhando entre os blocos")
         seg = seg.replace(", com pausas leves curtas entre blocos",
-                          ", com descanso curto caminhando entre os blocos")
+                          ", com descanso de 1 minuto trotando leve entre os blocos")
+        seg = seg.replace("em blocos, com descanso curto caminhando entre os blocos",
+                          "em blocos, com descanso de 1 minuto trotando leve entre os blocos")
+        # Descanso planejado "c/ X' rec" sempre visível (tabela Daniels).
+        seg = re.sub(r"c/ (\d+)'(\d+)?\"? ?rec\b",
+                     lambda m: (f"com descanso de {m.group(1)} minuto"
+                                + ("s" if m.group(1) != "1" else "")
+                                + (f" e {m.group(2)} segundos" if m.group(2) else "")
+                                + " trotando leve entre cada tiro"), seg)
+        seg = re.sub(r'c/ (\d+)" ?rec\b',
+                     r"com descanso de \1 segundos caminhando entre cada tiro", seg)
+        seg = re.sub(r"c/ (\d+)m leves entre trechos",
+                     r"com descanso de \1 m trotando leve entre cada trecho", seg)
+        seg = seg.replace("c/ retorno leve completo",
+                          "com descanso de 2 minutos caminhando entre cada tiro")
+        seg = seg.replace("com descanso de retorno leve caminhando ou trotando",
+                          "com descanso de 1 minuto caminhando entre cada tiro")
+        seg = seg.replace("c/ descida leve",
+                          "com descanso descendo leve caminhando ou trotando entre cada subida")
         # Vocabulário simples do atleta.
         seg = re.sub(r"^(\d+(?:,\d+)?)km Aq\b", r"\1 km leve (aquecimento)", seg)
-        seg = re.sub(r"^(\d+(?:,\d+)?)km Desaq\b", r"\1 km volta calma", seg)
+        seg = re.sub(r"^(\d+(?:,\d+)?)km Desaq\b", r"\1 km desaquecimento leve", seg)
         seg = re.sub(r"^(\d+(?:,\d+)?)km Rodagem Leve\b", r"\1 km leve", seg)
         seg = re.sub(r"^(\d+(?:,\d+)?)km rodagem leve\b", r"\1 km leve", seg)
-        seg = re.sub(r"^(\d+(?:,\d+)?)km desaquecimento\b", r"\1 km volta calma", seg)
+        seg = re.sub(r"^(\d+(?:,\d+)?)km desaquecimento\b", r"\1 km desaquecimento leve", seg)
         seg = seg.replace("Soltura Leve Pré-Longo", f"{vol} km soltura")
         seg = seg.replace("Soltura de véspera", f"{vol} km soltura de véspera")
         seg = re.sub(r"^Rodagem Leve( progressiva dentro da zona| contínua)?\b",
@@ -4650,7 +4668,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.cell(0, 8, "SEUS RITMOS — PACE E VELOCIDADE P/ ESTEIRA:", ln=True, align='L')
         
         zonas_linhas = [
-            ("Z1 Volta calma", p_Z1, (134, 239, 172), (20, 83, 45)),
+            ("Z1 Desaquecimento", p_Z1, (134, 239, 172), (20, 83, 45)),
             ("Z2 Leve / Longo", p_Z2, (74, 222, 128), (20, 83, 45)),
             ("Z3 Moderado", p_Z3, (253, 224, 71), (113, 63, 18)),
             ("Z4 Limiar", p_Z4, (251, 191, 36), (120, 53, 15)),
