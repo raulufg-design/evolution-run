@@ -276,7 +276,7 @@ def test_content_disposition_sanitizado(cliente):
     assert r.status_code == 200
     header = r.headers["content-disposition"]
     assert re.fullmatch(
-        r'attachment; filename="Planilha_Evolution_[A-Za-z0-9_-]{1,60}\.pdf"',
+        r'attachment; filename="Planilha_RaulRomao_[A-Za-z0-9_-]{1,60}\.pdf"',
         header,
     ), header
 

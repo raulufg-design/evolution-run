@@ -1422,7 +1422,9 @@ def _pdf_recuperacao(plano):
         pdf.set_font("DejaVu", "", 10.5)
         for nome_zona in ("Z1", "Z2", "Z3", "Z4", "Z5", "Z6", "Alvo"):
             if zonas.get(nome_zona):
-                pdf.cell(0, 6, f"{nome_zona}: {zonas[nome_zona]}", ln=True)
+                pdf.cell(0, 6, f"{nome_zona}: "
+                         f"{_pace_velocidade_texto(zonas[nome_zona])}",
+                         ln=True)
     for semana in dados.get("semanas") or []:
         pdf.ln(4)
         pdf.set_font("DejaVu", "B", 12.5)
@@ -1439,6 +1441,24 @@ def _pdf_recuperacao(plano):
         else:
             itens = [(f"Treino {i + 1}", t) for i, t in enumerate(treinos)]
         for dia, treino in itens:
+            if isinstance(treino, dict) and treino.get("Estrutura"):
+                # Mesma leitura do PDF original: blocos enxutos com
+                # Pace/Velocidade; 0 km vira Descanso (P0).
+                vol = str(treino.get("Treino") or "")
+                cab = ("Descanso" if vol.strip().startswith("0")
+                       else vol.replace("km", " km"))
+                pdf.set_font("DejaVu", "B", 10.5)
+                pdf.set_x(pdf.l_margin)
+                pdf.multi_cell(
+                    0, 6, f"{treino.get('Dia') or dia} — {cab}")
+                pdf.set_font("DejaVu", "", 10.5)
+                for linha in _blocos_enxutos(
+                        treino["Estrutura"], vol,
+                        zonas.get("Z2") or "", p_z6=zonas.get("Z6"),
+                        fase=semana.get("fase"), p_z5=zonas.get("Z5")):
+                    pdf.set_x(pdf.l_margin)
+                    pdf.multi_cell(0, 5.5, f"  {linha}")
+                continue
             if isinstance(treino, dict):
                 texto = " · ".join(
                     f"{k}: {v}" for k, v in treino.items()
@@ -1488,7 +1508,7 @@ def _enviar_pdf_recuperacao(plano, email, plano_id):
     mensagem = EmailMessage()
     mensagem["Subject"] = ("Sua Planilha Personalizada — "
                            "cópia de recuperação")
-    mensagem["From"] = remetente
+    mensagem["From"] = _from_email(remetente)
     mensagem["To"] = email
     nome_aluno = plano.get("nome") or "corredor(a)"
     mensagem.set_content(
@@ -3514,6 +3534,169 @@ def _config_email():
     return remetente, senha
 
 
+# A11: assuntos exatos aprovados + remetente nomeado.
+_REMETENTE_NOME = "Raul Romão — Corrida"
+# A10: hash do último PDF enviado por código (regeneração na janela
+# de 30 min com PDF diferente = "versão atualizada"; igual = não
+# reenvia). Em memória: restart só pode gerar um reenvio a mais.
+_PDF_EMAIL_ENVIADO = {}
+
+
+def _from_email(remetente):
+    return f"{_REMETENTE_NOME} <{remetente}>"
+
+
+def _assunto_codigo(nome):
+    primeiro = ((nome or "").strip().split() or ["corredor(a)"])[0]
+    return f"Seu código chegou — gere sua planilha, {primeiro}"
+
+
+def _assunto_pdf(distancia, data_prova, atualizada=False):
+    data_txt = (data_prova.strftime("%d/%m/%Y")
+                if hasattr(data_prova, "strftime") else str(data_prova))
+    assunto = (f"Sua planilha está pronta (PDF anexo) — "
+               f"{distancia} até {data_txt}")
+    return assunto + (" (versão atualizada)" if atualizada else "")
+
+
+# A10: link de re-download assinado (30 dias), sem provedor pago.
+# A chave vem do ambiente; sem nenhuma, o e-mail sai só com anexo.
+def _chave_redownload():
+    for nome in ("REDOWNLOAD_SECRET", "ADMIN_TOKEN",
+                 "GMAIL_APP_PASSWORD"):
+        valor = os.environ.get(nome, "").strip()
+        if valor:
+            return hashlib.sha256(
+                ("redownload:" + valor).encode("utf-8")).digest()
+    return None
+
+
+def _token_redownload(plano_id, dias=30):
+    chave = _chave_redownload()
+    if chave is None or not plano_id:
+        return None
+    expira = int(time.time()) + dias * 86400
+    base = f"{int(plano_id)}.{expira}"
+    sig = hmac.new(chave, base.encode("utf-8"),
+                   hashlib.sha256).hexdigest()[:32]
+    return f"{base}.{sig}"
+
+
+def _plano_id_do_token(token):
+    chave = _chave_redownload()
+    partes = (token or "").strip().split(".")
+    if chave is None or len(partes) != 3:
+        return None
+    base = f"{partes[0]}.{partes[1]}"
+    esperado = hmac.new(chave, base.encode("utf-8"),
+                        hashlib.sha256).hexdigest()[:32]
+    if not hmac.compare_digest(partes[2], esperado):
+        return None
+    try:
+        if int(partes[1]) < int(time.time()):
+            return None
+        return int(partes[0])
+    except ValueError:
+        return None
+
+
+@app.get("/re-download/{token}")
+def redownload_planilha(token: str):
+    """Re-download da planilha gerada (A10): link assinado do e-mail.
+
+    Não gera ciclo novo nem usa código: devolve a cópia do plano
+    salvo na geração, até o link expirar (30 dias).
+    """
+    plano_id = _plano_id_do_token(token)
+    plano = fundacao_store.admin_plano(plano_id) if plano_id else None
+    if not plano:
+        raise HTTPException(
+            status_code=404,
+            detail=("Link de re-download inválido ou expirado. "
+                    "Chame no WhatsApp de suporte para recuperar "
+                    "sua planilha."))
+    return Response(
+        content=_pdf_recuperacao(plano),
+        media_type="application/pdf",
+        headers={"Content-Disposition":
+                 'attachment; filename="Planilha_RaulRomao.pdf"'})
+
+
+def enviar_pdf_por_email(email, nome, distancia, data_prova, pdf_bytes,
+                         ics_bytes=None, link_redownload=None,
+                         atualizada=False):
+    """E-mail híbrido pós-geração (A10): PDF anexo + .ics + link.
+
+    Mesmo SMTP atual (Gmail), sem provedor pago novo. Nunca lança;
+    devolve True só se o servidor aceitou. O download na tela
+    continua sendo o caminho principal.
+    """
+    email = (email or "").strip()
+    if not email or "@" not in email or not pdf_bytes:
+        return False
+    config = _config_email()
+    if config is None:
+        return False
+    remetente, senha = config
+    primeiro = ((nome or "").strip().split() or ["corredor(a)"])[0]
+    linhas = [
+        f"Olá, {primeiro},",
+        "",
+        ("Sua planilha foi atualizada e a versão corrigida está "
+         "em anexo." if atualizada else
+         "Sua planilha está pronta e vai em anexo neste e-mail."),
+        f"Ciclo de {distancia}, prova em "
+        f"{data_prova.strftime('%d/%m/%Y') if hasattr(data_prova, 'strftime') else data_prova}.",
+        "",
+        "Em anexo:",
+        "- o PDF completo da sua planilha;",
+    ]
+    if ics_bytes:
+        linhas.append("- o calendário do ciclo (.ics), para importar "
+                      "no Google Calendar, Apple ou Outlook, com "
+                      "lembrete de cada treino.")
+    if link_redownload:
+        linhas += [
+            "",
+            "Se perder o anexo, baixe de novo por este link "
+            "(válido por 30 dias):",
+            link_redownload,
+        ]
+    linhas += [
+        "",
+        "Guarde este e-mail: ele é a cópia do ciclo que você gerou. "
+        "O código continua de uso único — este link não gera um "
+        "ciclo novo.",
+        "",
+        "Dúvidas? Fale com a gente no WhatsApp:",
+        f"https://wa.me/{_WHATSAPP_SUPORTE}",
+        "",
+        "Bons treinos!",
+        "Raul Romão Assessoria Esportiva",
+    ]
+    mensagem = EmailMessage()
+    mensagem["Subject"] = _assunto_pdf(distancia, data_prova, atualizada)
+    mensagem["From"] = _from_email(remetente)
+    mensagem["To"] = email
+    mensagem.set_content("\n".join(linhas))
+    mensagem.add_attachment(
+        pdf_bytes, maintype="application", subtype="pdf",
+        filename=f"Planilha_RaulRomao_{_nome_arquivo_seguro(nome)}.pdf")
+    if ics_bytes:
+        mensagem.add_attachment(
+            ics_bytes, maintype="text", subtype="calendar",
+            filename=f"Planilha_RaulRomao_{_nome_arquivo_seguro(nome)}.ics")
+    try:
+        with smtplib.SMTP("smtp.gmail.com", 587, timeout=30) as smtp:
+            smtp.starttls()
+            smtp.login(remetente, senha)
+            smtp.send_message(mensagem)
+    except Exception as exc:
+        print(f"ERRO ao enviar PDF por e-mail: {type(exc).__name__}")
+        return False
+    return True
+
+
 def _corpo_email_texto(nome, codigo, ebook_url):
     linhas = [
         f"Olá, {nome}," if nome else "Olá,",
@@ -3527,6 +3710,8 @@ def _corpo_email_texto(nome, codigo, ebook_url):
         f"1. Abra {_URL_GERADOR}",
         "2. Informe o código acima e responda às 4 etapas (acesso, prova, momento e sua semana).",
         "3. Confira o resumo, clique em gerar e baixe sua planilha em PDF.",
+        "   Depois de gerar, você também recebe o PDF e o calendário",
+        "   do ciclo neste e-mail, como cópia de segurança.",
         "4. Na mesma tela, baixe também o calendário do ciclo e os arquivos para relógio, se quiser.",
         "",
         "Atenção: o código é de uso único. Se errar algum dado, você tem",
@@ -3570,7 +3755,7 @@ Aqui está o seu código de acesso único:</p>
 <ol>
 <li>Abra <a href="{_URL_GERADOR}">{_URL_GERADOR}</a></li>
 <li>Informe o código acima e responda às 4 etapas (acesso, prova, momento e sua semana).</li>
-<li>Confira o resumo, clique em gerar e baixe sua planilha em PDF.</li>
+<li>Confira o resumo, clique em gerar e baixe sua planilha em PDF. Depois de gerar, você também recebe o PDF e o calendário do ciclo neste e-mail, como cópia de segurança.</li>
 <li>Na mesma tela, baixe também o calendário do ciclo e os arquivos para relógio, se quiser.</li>
 </ol>
 <p><strong>Atenção:</strong> o código é de uso único. Se errar algum dado, você tem
@@ -3602,8 +3787,8 @@ def enviar_codigo_por_email(email, nome, codigo):
     remetente, senha = config
     ebook_url = os.environ.get("EBOOK_URL", "").strip()
     mensagem = EmailMessage()
-    mensagem["Subject"] = "Sua Planilha Personalizada de Corrida de Rua — seu código de acesso"
-    mensagem["From"] = remetente
+    mensagem["Subject"] = _assunto_codigo(nome)
+    mensagem["From"] = _from_email(remetente)
     mensagem["To"] = email
     mensagem.set_content(_corpo_email_texto(nome, codigo, ebook_url))
     mensagem.add_alternative(_corpo_email_html(nome, codigo, ebook_url), subtype="html")
@@ -4671,11 +4856,19 @@ def _pace_velocidade_texto(faixa):
     return f"Pace {m.group(1)}–{m.group(2)} min/km · Velocidade {m.group(3)} km/h"
 
 
-def _blocos_enxutos(estrutura, vol_dia_texto, p_z2, p_z6=None, fase=None):
+def _blocos_enxutos(estrutura, vol_dia_texto, p_z2, p_z6=None, fase=None,
+                    p_z5=None):
     """Apresentação enxuta aprovada (13/12): um bloco por linha, sem
     contabilidade do motor. Só reescreve o texto da sessão — dose,
     pace e descanso planejados não mudam. Todo bloco com pace traz
     as palavras Pace e Velocidade; descanso sempre explícito."""
+    # P0 auditoria: dia de 0 km é Descanso, nunca cartão "0 km" com
+    # "Parte principal" (o motivo vem depois do travessão).
+    if (vol_dia_texto or "").strip().replace(" ", "").startswith("0km") \
+            or (estrutura or "").strip().lower().startswith("descanso"):
+        motivo = re.sub(r"^descanso\s*(?:—|-)?\s*", "",
+                        (estrutura or "").strip(), flags=re.I)
+        return ["Descanso" + (f" — {motivo}" if motivo else "")]
     vol = re.sub(r"km$", "", (vol_dia_texto or "").strip())
     linhas = []
     _parte_atual = [None]
@@ -4763,13 +4956,33 @@ def _blocos_enxutos(estrutura, vol_dia_texto, p_z2, p_z6=None, fase=None):
                      r"\1 strides de \2 m cada, com descanso de 1 minuto e 15 segundos caminhando entre cada stride", seg)
         seg = re.sub(r"(\d+)x (\d+)m progressivos até Z5", r"\1x\2m forte progressivo", seg)
         if "strides de" in seg or "educativos de" in seg:
-            seg = re.sub(r" com descanso de 1 minuto caminhando entre cada tiro", "", seg)
+            # Descanso dos strides já escrito acima: remove o segundo
+            # descanso que veio do "c/ X rec" original (duplicado).
+            seg = re.sub(r" com descanso de [^()]*? entre cada tiro", "", seg)
         seg = re.sub(r"(\d+)x (\d+)m(?= \()", r"\1x\2m forte", seg)
-        # Pace/velocidade em linha própria rotulada.
-        m_pace = re.search(r" ?\((\d+:\d{2} a \d+:\d{2}/km · [\d,–-]+ km/h)\)", seg)
-        faixa = m_pace.group(1) if m_pace else None
-        if m_pace:
-            seg = seg[:m_pace.start()] + seg[m_pace.end():]
+        # P0 auditoria: moderado/limiar SEM repetições escritas não é
+        # tiro — é bloco. O descanso é entre os blocos, e o texto diz
+        # "em blocos" para o atleta saber que deve fracionar.
+        if "entre cada tiro" in seg and not re.search(r"\d+x", seg):
+            seg = seg.replace("entre cada tiro", "entre os blocos")
+            seg = re.sub(r"(\d+(?:,\d+)?) km moderado\b",
+                         r"\1 km moderado em blocos", seg)
+            seg = seg.replace("moderado em blocos em blocos",
+                              "moderado em blocos")
+        # Pace/velocidade em linha própria rotulada — TODAS as faixas
+        # do segmento (bloco combinado Z4+Z5, progressivo Z2->Z4),
+        # em parênteses ou colchetes, viram linha Pace/Velocidade.
+        faixas = re.findall(
+            r"[\(\[](\d+:\d{2} a \d+:\d{2}/km · [\d,–-]+ km/h)[\)\]]", seg)
+        faixa = faixas[0] if faixas else None
+        if faixas:
+            seg = re.sub(
+                r" ?[\(\[]\d+:\d{2} a \d+:\d{2}/km · [\d,–-]+ km/h[\)\]]",
+                "", seg)
+            # Rótulo de zona solto ("1km Z4 + 400m Z5") vira nome.
+            seg = seg.replace("km Z4", "km limiar").replace(
+                "m Z5", "m forte").replace("em Z2", "leve").replace(
+                "em Z4", "em limiar")
         seg = seg.replace("km", " km").replace("  ", " ").strip(" ,")
         seg = re.sub(r"(\d+)x (\d+)m forte$", r"\1x\2m forte", seg)
         baixo = seg.lower()
@@ -4783,8 +4996,20 @@ def _blocos_enxutos(estrutura, vol_dia_texto, p_z2, p_z6=None, fase=None):
         if "strides" in seg.lower():
             alvo = _pace_velocidade_texto(p_z6 or faixa or p_z2)
             linhas.append(f"    Alcançar nos strides: {alvo} (progressivo, sem sprint máximo)")
-        elif faixa:
-            linhas.append("    " + _pace_velocidade_texto(faixa))
+        elif faixas:
+            for _fx in faixas:
+                linhas.append("    " + _pace_velocidade_texto(_fx))
+        elif "subida" in baixo:
+            # Subida é por esforço (a inclinação manda no relógio):
+            # referência de esforço equivalente, rotulada como tal —
+            # Pace e Velocidade presentes sem inventar alvo de pace.
+            ref = _pace_velocidade_texto(p_z5 or p_z6 or p_z2)
+            linhas.append(
+                f"    Esforço equivalente a {ref} no plano "
+                "(na subida, guie-se pelo esforço, não pelo relógio)")
+        elif re.search(r"\d+(?:,\d+)? ?km|\d+x ?\d+ ?m", seg):
+            # P0: nenhum bloco de corrida sem Pace/Velocidade.
+            linhas.append("    " + _pace_velocidade_texto(p_z2))
         # Descanso passivo como observacao em estimulos fortes, por fase.
         if re.search(r"\dx ?(?:800|1000)m forte|\dx ?(?:3000|5000)m|\dx ?[35] km limiar|limiar em blocos", seg):
             if fase and "Polimento" in fase:
@@ -5094,13 +5319,15 @@ def gerar_planilha_pdf(ficha: FichaAluno):
 
             pdf.set_text_color(0, 0, 0)
             for tr in sem_info['treinos']:
-                _linhas_tr = _blocos_enxutos(tr['Estrutura'], tr['Treino'], p_Z2, p_z6=p_Z6, fase=sem_info.get('fase'))
+                _linhas_tr = _blocos_enxutos(tr['Estrutura'], tr['Treino'], p_Z2, p_z6=p_Z6, fase=sem_info.get('fase'), p_z5=p_Z5)
                 if pdf.get_y() > 268:
                     pdf.add_page()
                 pdf.set_x(pdf.l_margin)
                 pdf.set_font("DejaVu", 'B', 9.5)
                 pdf.set_fill_color(224, 242, 254)
-                vol_txt = tr['Treino'].replace("km", " km")
+                # P0: cartão de 0 km vira Descanso no cabeçalho.
+                vol_txt = ("Descanso" if tr['Treino'].strip().startswith("0")
+                           else tr['Treino'].replace("km", " km"))
                 _y_cab = pdf.get_y()
                 pdf.cell(104, 8.6, f" {tr['Dia']} — {vol_txt}", fill=True, align='L', border='LT')
                 pdf.set_fill_color(255, 255, 255)
@@ -5229,7 +5456,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         # versão do motor salvos a cada geração. Falha aqui NUNCA
         # bloqueia a entrega do PDF.
         _funil = _funil_id_valido(getattr(ficha, "funil_id", ""))
-        _fundacao_segura(
+        _plano_id = _fundacao_segura(
             "plano gerado", fundacao_store.salvar_plano_gerado,
             {
                 "nome": ficha.nome, "distancia": ficha.distancia,
@@ -5265,6 +5492,43 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             {"distancia": ficha.distancia, "nivel": ficha.experiencia}, {},
         )
 
+        # A10 híbrido: PDF + .ics + link de re-download no e-mail do
+        # comprador (o da venda), em thread — o download na tela não
+        # espera SMTP. Sem venda (VIP/teste) ou sem SMTP configurado,
+        # nada sai e nada quebra. Regeneração com PDF diferente na
+        # janela de 30 min sai identificada como versão atualizada.
+        try:
+            _venda = codigos_store.buscar_venda_por_codigo(cod_validado)
+            _email_compra = ((_venda or {}).get("email") or "").strip()
+            if _email_compra and _config_email() is not None:
+                _hash_pdf = hashlib.sha256(pdf_bytes).hexdigest()
+                _hash_codigo = hashlib.sha256(
+                    cod_validado.encode("utf-8")).hexdigest()
+                _anterior = _PDF_EMAIL_ENVIADO.get(_hash_codigo)
+                if _anterior != _hash_pdf:
+                    _PDF_EMAIL_ENVIADO[_hash_codigo] = _hash_pdf
+                    try:
+                        _h, _m = ficha.horario_treino.split(":")
+                        from datetime import time as _time
+                        _ics = gerar_ics(
+                            _treinos_do_plano(ficha, plano),
+                            hora_inicio=_time(int(_h), int(_m)))
+                    except Exception:
+                        _ics = None
+                    _token = _token_redownload(_plano_id)
+                    _link = (f"https://raulromao.com.br/re-download/"
+                             f"{_token}" if _token else None)
+                    threading.Thread(
+                        target=enviar_pdf_por_email,
+                        args=(_email_compra, ficha.nome, ficha.distancia,
+                              data_prova, pdf_bytes),
+                        kwargs={"ics_bytes": _ics,
+                                "link_redownload": _link,
+                                "atualizada": _anterior is not None},
+                        name="pdf-email", daemon=True).start()
+        except Exception as exc:
+            print(f"AVISO e-mail híbrido: {type(exc).__name__}")
+
         # O nome do arquivo vai no cabeçalho HTTP e precisa ser ASCII:
         # aqui os acentos do nome SÃO removidos (limpa_texto), só no
         # nome do arquivo — dentro do PDF os acentos são preservados.
@@ -5272,7 +5536,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         return Response(
             content=pdf_bytes,
             media_type="application/pdf",
-            headers={"Content-Disposition": f'attachment; filename="Planilha_Evolution_{_nome_arquivo_seguro(ficha.nome)}.pdf"'}
+            headers={"Content-Disposition": f'attachment; filename="Planilha_RaulRomao_{_nome_arquivo_seguro(ficha.nome)}.pdf"'}
         )
 
     except HTTPException as he:
@@ -5955,15 +6219,69 @@ def mapear_quiz_para_ficha(respostas: RespostasQuizCurto):
     )
 
 
+# A8: cache em memória da amostra (determinística por respostas +
+# data). Respostas iguais = mesma semana 1, sem rodar o motor de
+# novo; funil/checkout são injetados por requisição, nunca cacheados.
+_CACHE_AMOSTRA = {}
+_TRAVA_CACHE_AMOSTRA = threading.Lock()
+
+
+def _semente_amostra(respostas: RespostasQuizCurto):
+    return hashlib.sha256(_json.dumps({
+        "objetivo": respostas.objetivo, "nivel": respostas.nivel,
+        "rotina": respostas.rotina, "dor": respostas.dor,
+        "dias": sorted(respostas.dias_treino or []),
+        "tempo": [respostas.tempo_distancia, respostas.tempo_recente],
+        "idade_faixa": respostas.idade_faixa,
+        "anos": respostas.anos_corrida,
+        "fort": respostas.fortalecimento, "lesao": respostas.lesao_12m,
+        "maior": respostas.maior_distancia,
+        "reg": respostas.regularidade,
+        "metodologia": respostas.metodologia_escolhida,
+        "data": date.today().isoformat(),
+    }, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def _registrar_evento_amostra(background, funil_id, arquetipo,
+                              distancia, nivel, utms):
+    args = ("evento amostra", fundacao_store.registrar_evento,
+            funil_id, "amostra_gerada", "quiz_embutido",
+            {"arquetipo": arquetipo, "distancia": distancia,
+             "nivel": nivel}, _utms_limpos(utms))
+    if background is not None:
+        background.add_task(_fundacao_segura, *args)
+    else:  # chamada direta (testes): registra na hora
+        _fundacao_segura(*args)
+
+
 @app.post("/amostra")
-def gerar_amostra(respostas: RespostasQuizCurto):
+def gerar_amostra(respostas: RespostasQuizCurto,
+                  background: BackgroundTasks = None):
     """Gera a semana 1 de exemplo do ciclo a partir do quiz embutido.
 
     Sem código de acesso e sob o rate limiting de /amostra.
-    Fase 0: registra o evento amostra_gerada ligado ao funil_id. Devolve o perfil do corredor e a semana montada pelo
-    motor, com as 2 primeiras sessões visíveis e o restante marcado
-    como bloqueado (o blur é aplicado na página).
+    Fase 0: registra o evento amostra_gerada ligado ao funil_id
+    (em background, A8: a escrita no banco não segura a resposta).
+    Devolve o perfil do corredor e a semana montada pelo motor,
+    com as 2 primeiras sessões visíveis e o restante marcado como
+    bloqueado (o blur é aplicado na página).
     """
+    funil_id = _funil_id_valido(respostas.funil_id)
+    chave_cache = _semente_amostra(respostas)
+    with _TRAVA_CACHE_AMOSTRA:
+        em_cache = _CACHE_AMOSTRA.get(chave_cache)
+    if em_cache is not None:
+        import copy as _copy
+        dados = _copy.deepcopy(em_cache)
+        dados["funil_id"] = funil_id
+        dados["checkout_url"] = (
+            "https://pay.hotmart.com/K108837364X?utm_source=site"
+            "&utm_medium=venda&utm_campaign=quiz_embutido"
+            "&utm_content=" + funil_id)
+        _registrar_evento_amostra(
+            background, funil_id, dados["arquetipo"],
+            dados["distancia"], dados["nivel"], respostas.utms)
+        return dados
     ficha = mapear_quiz_para_ficha(respostas)
     zonas = _calcular_zonas_pace(ficha.tempo_atual, ficha.distancia, ficha.tempo_alvo)
 
@@ -5981,20 +6299,8 @@ def gerar_amostra(respostas: RespostasQuizCurto):
     info_sem = planejadas[0]
     # Amostra determinística: mesmas respostas = mesma semana 1
     # (a semente nasce das respostas, sem funil/UTM).
-    _semente_amostra = hashlib.sha256(_json.dumps({
-        "objetivo": respostas.objetivo, "nivel": respostas.nivel,
-        "rotina": respostas.rotina, "dor": respostas.dor,
-        "dias": sorted(respostas.dias_treino or []),
-        "tempo": [respostas.tempo_distancia, respostas.tempo_recente],
-        "idade_faixa": respostas.idade_faixa,
-        "anos": respostas.anos_corrida,
-        "fort": respostas.fortalecimento, "lesao": respostas.lesao_12m,
-        "maior": respostas.maior_distancia,
-        "reg": respostas.regularidade,
-        "metodologia": respostas.metodologia_escolhida,
-    }, sort_keys=True).encode("utf-8")).hexdigest()
     tabela, volume_total, resumo_8020 = montar_tabela_semana_detalhada(
-        info_sem, ficha, zonas, rng=random.Random(_semente_amostra))
+        info_sem, ficha, zonas, rng=random.Random(chave_cache))
 
     # C1 (auditoria 12/12): o servidor NUNCA serializa a sessão
     # bloqueada — só as 2 visíveis vão inteiras; do restante vai
@@ -6006,10 +6312,13 @@ def gerar_amostra(respostas: RespostasQuizCurto):
         if i < 2:
             _blocos = _blocos_enxutos(tr["Estrutura"], tr["Treino"],
                                       zonas["Z2"], p_z6=zonas["Z6"],
-                                      fase=info_sem["fase"])
+                                      fase=info_sem["fase"],
+                                      p_z5=zonas["Z5"])
             treinos.append({
                 "dia": tr["Dia"],
-                "treino": tr["Treino"],
+                # P0: 0 km na amostra é Descanso, não cartão de treino.
+                "treino": ("Descanso" if tr["Treino"].strip().startswith("0")
+                           else tr["Treino"]),
                 # Novo modelo também na amostra: 3 partes, Pace e
                 # Velocidade escritos, descanso explícito.
                 "estrutura": "\n".join(_blocos),
@@ -6022,15 +6331,12 @@ def gerar_amostra(respostas: RespostasQuizCurto):
 
     arquetipo = _arquetipo_quiz_curto(respostas)
     titulo, descricao = _PERFIS_QUIZ_CURTO[arquetipo]
-    funil_id = _funil_id_valido(respostas.funil_id)
-    _fundacao_segura(
-        "evento amostra", fundacao_store.registrar_evento,
-        funil_id, "amostra_gerada", "quiz_embutido",
-        {"arquetipo": arquetipo, "distancia": ficha.distancia,
-         "nivel": ficha.experiencia},
-        _utms_limpos(respostas.utms),
-    )
-    return {
+    # A8: evento fora do caminho da resposta (banco lento não atrasa
+    # a amostra; falha continua silenciosa via _fundacao_segura).
+    _registrar_evento_amostra(
+        background, funil_id, arquetipo, ficha.distancia,
+        ficha.experiencia, respostas.utms)
+    dados = {
         "funil_id": funil_id,
         "arquetipo": arquetipo,
         "perfil_titulo": titulo,
@@ -6065,3 +6371,8 @@ def gerar_amostra(respostas: RespostasQuizCurto):
             "Oi, Raul! Fiz o quiz na página da Planilha, vi minha semana de exemplo e quero tirar uma dúvida."
         ),
     }
+    with _TRAVA_CACHE_AMOSTRA:
+        if len(_CACHE_AMOSTRA) >= 256:
+            _CACHE_AMOSTRA.pop(next(iter(_CACHE_AMOSTRA)), None)
+        _CACHE_AMOSTRA[chave_cache] = dados
+    return dados

@@ -110,9 +110,10 @@ def test_enviar_codigo_monta_email_com_ebook(smtp_falso, email_env):
     assert main.enviar_codigo_por_email("a@teste.com", "Comprador A", "EVO-TEST-EMAIL-1") is True
     assert len(_SMTPFalso.enviados) == 1
     mensagem = _SMTPFalso.enviados[0]
-    assert "Planilha Personalizada de Corrida de Rua" in mensagem["Subject"]
+    # A11: assunto exato aprovado + remetente nomeado.
+    assert mensagem["Subject"] == "Seu código chegou — gere sua planilha, Comprador"
     assert mensagem["To"] == "a@teste.com"
-    assert mensagem["From"] == "loja@teste.com"
+    assert mensagem["From"] == "Raul Romão — Corrida <loja@teste.com>"
     texto = _corpo(mensagem, "plain")
     assert "EVO-TEST-EMAIL-1" in texto
     assert "https://raulromao.com.br/" in texto

@@ -113,6 +113,31 @@
   <div id="qe-resultado" class="hidden"></div>
  </section>
 
+ <section id="mini-calculadora" class="card p-6 sm:p-8" aria-label="Mini-calculadora de ritmos">
+  <p class="text-xs font-bold tracking-wider uppercase text-[#0077b6] mb-2">Ferramenta grátis</p>
+  <h2 class="text-2xl font-extrabold text-[#0b2a4a] mb-2">Seu ritmo, em pace e em velocidade de esteira</h2>
+  <p class="text-slate-600 text-sm mb-5">Digite um pace e veja quantos km/h colocar na esteira — ou digite a velocidade e descubra o pace. Se você informou um tempo no quiz, ela já nasce preenchida com o seu ritmo. Na planilha, cada bloco já vem com Pace e Velocidade lado a lado.</p>
+  <div class="grid sm:grid-cols-3 gap-4">
+   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+    <label for="mc-pace" class="text-sm font-bold text-[#0b2a4a] block mb-2">Pace (min:seg por km)</label>
+    <input id="mc-pace" inputmode="numeric" value="5:30" class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold text-lg focus:border-[#00AEEF] focus:outline-none">
+    <p class="text-2xl font-extrabold text-[#0b2a4a] mt-3"><span id="mc-kmh">10,9 km/h</span></p>
+    <p class="text-xs text-slate-500">Velocidade para colocar na esteira.</p>
+   </div>
+   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+    <label for="mc-vel" class="text-sm font-bold text-[#0b2a4a] block mb-2">Velocidade (km/h)</label>
+    <input id="mc-vel" inputmode="decimal" value="10,9" class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold text-lg focus:border-[#00AEEF] focus:outline-none">
+    <p class="text-2xl font-extrabold text-[#0b2a4a] mt-3"><span id="mc-pace-out">5:30/km</span></p>
+    <p class="text-xs text-slate-500">Pace equivalente na rua.</p>
+   </div>
+   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+    <p class="text-sm font-bold text-[#0b2a4a] mb-2">Nesse pace, você faz</p>
+    <table class="w-full text-sm"><tbody id="mc-tempos"></tbody></table>
+   </div>
+  </div>
+  <p class="text-xs text-slate-500 mt-4">Conversão matemática: km/h = 60 ÷ pace em minutos. <a href="/calculadora" class="underline underline-offset-4 font-semibold text-[#0077b6]">Abrir a calculadora completa</a></p>
+ </section>
+
  <section>
   <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0b2a4a] mb-2">Um caminho, três passos</h2>
   <p class="text-slate-600 mb-6">Você sempre sabe onde está e qual é o próximo passo.</p>
@@ -137,7 +162,7 @@
   <img src="/admin/foto-corrida.jpg" alt="Raul Romão em prova de corrida" class="w-full h-80 object-cover object-top rounded-3xl shadow-lg" onerror="this.style.display='none'">
   <div>
    <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0b2a4a] mb-3">Quem monta é quem corre</h2>
-   <p class="text-slate-600 mb-4">Raul Romão, profissional de Educação Física (UFG), treinador de corrida e maratonista sub-3h, com 2:56:12 na Maratona Internacional de São Paulo. Pesquisa treinamento no LAMOVH/UFG e transformou esse método em um sistema que monta seu ciclo a partir das suas respostas.</p>
+   <p class="text-slate-600 mb-4">Raul Romão, profissional de Educação Física (UFG), treinador de corrida e maratonista sub-3h, com 2:56:12 na Maratona Internacional de São Paulo. Ele transformou esse método em um sistema que monta seu ciclo a partir das suas respostas.</p>
    <p class="text-sm font-semibold text-[#0b2a4a]">CREF 12582-G/GO · Raul Romão Assessoria Esportiva</p>
   </div>
  </section>
@@ -150,6 +175,17 @@
    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong>E-book Guia do Corredor</strong><p class="text-slate-600 mt-1">Bônus com os fundamentos para treinar com autonomia.</p></div>
    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong>Janela de correção de 30 minutos</strong><p class="text-slate-600 mt-1">Errou um dado, fechou a página ou a geração falhou? O mesmo código gera de novo por 30 minutos após a primeira geração, para o mesmo atleta — sem custo. Depois disso, o código é consumido.</p></div>
   </div>
+ </section>
+
+ <section id="comparativo-enxuto" aria-label="Comparativo enxuto">
+  <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0b2a4a] mb-2">Comparativo honesto, sem maquiagem</h2>
+  <p class="text-slate-600 mb-6">Não existe formato perfeito para todo corredor. Escolha pelo que você realmente precisa:</p>
+  <div class="grid sm:grid-cols-3 gap-4">
+   <div class="card p-6 ring-2 ring-[#00AEEF]"><h3 class="font-bold text-lg mb-2">Planilha Raul Romão</h3><p class="text-slate-600 text-sm mb-3">Ciclo único e fechado até a prova, <strong>sem mensalidade</strong>: quiz e semana 1 real antes de pagar, ritmos dos seus tempos, dias reais, travas de dor/lastro e contas à mostra (pace, km/h, volume, 80/20).</p><p class="text-sm text-slate-600"><strong>Limite honesto:</strong> ela <strong>não readapta sozinha</strong> durante o ciclo e não tem acompanhamento semanal.</p></div>
+   <div class="card p-6"><h3 class="font-bold text-lg mb-2">Aplicativo por assinatura</h3><p class="text-slate-600 text-sm mb-3">Ajustes contínuos a partir do relógio e sincronização automática, quando compatível.</p><p class="text-sm text-slate-600"><strong>Em troca:</strong> mensalidade recorrente enquanto você usar.</p></div>
+   <div class="card p-6"><h3 class="font-bold text-lg mb-2">Assessoria online</h3><p class="text-slate-600 text-sm mb-3">Um treinador lendo sua semana, mudando o plano e acompanhando você de perto, com julgamento humano.</p><p class="text-sm text-slate-600"><strong>Em troca:</strong> mensalidade maior, conforme o treinador.</p></div>
+  </div>
+  <p class="text-sm text-slate-600 mt-4">Quer os critérios lado a lado? <a href="/comparativo" class="underline underline-offset-4 font-semibold text-[#0077b6]">Ver o comparativo completo</a></p>
  </section>
 
  <section class="bg-[#0b2a4a] text-white rounded-3xl p-6 sm:p-10 text-center shadow-xl">
@@ -568,6 +604,21 @@
                     return resp.json();
                 }).then(function (dados) {
                     montarResultadoQE(dados);
+                    // A7: mini-calculadora nasce com o ritmo informado.
+                    try {
+                        if (respostasQE.tempo_recente && respostasQE.tempo_distancia
+                                && window.preencherMiniCalculadora) {
+                            var km = 0;
+                            DISTANCIAS_TEMPO_QE.forEach(function (d) {
+                                if (d.v === respostasQE.tempo_distancia) km = d.km;
+                            });
+                            var partes = respostasQE.tempo_recente.split(':').map(Number);
+                            var seg = partes.length === 3
+                                ? partes[0] * 3600 + partes[1] * 60 + partes[2]
+                                : partes[0] * 60 + partes[1];
+                            if (km) window.preencherMiniCalculadora(seg / km);
+                        }
+                    } catch (e) {}
                 }).catch(function () {
                     mostrarQE(elErro);
                 });
@@ -807,6 +858,43 @@
         })();
     </script>
 
+<script>
+// Mini-calculadora de ritmos (A7): pace <-> km/h + tempos, sem sair
+// da /venda. window.preencherMiniCalculadora(segKm) é chamado pelo
+// quiz quando a pessoa informou um tempo real.
+(function () {
+    var elPace = document.getElementById('mc-pace');
+    var elVel = document.getElementById('mc-vel');
+    if (!elPace || !elVel) return;
+    function fmtPace(seg) { seg = Math.round(seg); return Math.floor(seg / 60) + ':' + String(seg % 60).padStart(2, '0'); }
+    function fmtTempo(seg) { seg = Math.round(seg); var h = Math.floor(seg / 3600), m = Math.floor(seg % 3600 / 60), s = seg % 60; return h ? h + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0') : m + ':' + String(s).padStart(2, '0'); }
+    function render(segKm) {
+        if (!isFinite(segKm) || segKm < 120 || segKm > 1200) return;
+        var kmh = 3600 / segKm;
+        document.getElementById('mc-kmh').textContent = kmh.toFixed(1).replace('.', ',') + ' km/h';
+        document.getElementById('mc-pace-out').textContent = fmtPace(segKm) + '/km';
+        document.getElementById('mc-tempos').innerHTML = [5, 10, 21.0975, 42.195].map(function (d) {
+            return '<tr class="border-b border-slate-200"><td class="py-1.5">' + (d < 21 ? d + ' km' : d < 42 ? 'Meia maratona' : 'Maratona') + '</td><td class="py-1.5 text-right"><b>' + fmtTempo(segKm * d) + '</b></td></tr>';
+        }).join('');
+        return kmh;
+    }
+    elPace.addEventListener('input', function () {
+        var p = elPace.value.trim().split(':');
+        if (p.length === 2) { var kmh = render(+p[0] * 60 + +p[1]); if (kmh) elVel.value = kmh.toFixed(1).replace('.', ','); }
+    });
+    elVel.addEventListener('input', function () {
+        var v = parseFloat(elVel.value.replace(',', '.'));
+        if (v > 0) { render(3600 / v); elPace.value = fmtPace(3600 / v); }
+    });
+    window.preencherMiniCalculadora = function (segKm) {
+        if (!segKm) return;
+        elPace.value = fmtPace(segKm);
+        var kmh = render(segKm);
+        if (kmh) elVel.value = kmh.toFixed(1).replace('.', ',');
+    };
+    render(330);
+})();
+</script>
 <script>
 // Headline por distância vinda do anúncio (?dist=5|10|21|42): a página
 // continua a promessa do anúncio em vez de reiniciar a conversa.

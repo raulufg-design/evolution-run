@@ -434,7 +434,7 @@ $('form-planilha').addEventListener('submit', async function(e){
   if(!response.ok){ let errData={}; try{errData=await response.json();}catch(e1){ try{errData={detail:await response.text()};}catch(e2){} }
    throw new Error(extrairMensagemErro(errData)); }
   const blob=await response.blob();
-  const nomeArquivo=`Planilha_Evolution_${payload.nome.replace(/[^A-Za-z0-9_-]+/g,'_').slice(0,60)||'Atleta'}.pdf`;
+  const nomeArquivo=`Planilha_RaulRomao_${payload.nome.replace(/[^A-Za-z0-9_-]+/g,'_').slice(0,60)||'Atleta'}.pdf`;
   const url=window.URL.createObjectURL(blob); const a=document.createElement('a');
   a.href=url; a.download=nomeArquivo; document.body.appendChild(a); a.click(); a.remove();
   window.URL.revokeObjectURL(url);

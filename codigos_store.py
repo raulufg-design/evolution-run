@@ -713,6 +713,25 @@ def buscar_venda_por_transacao(transacao):
             return _venda_para_dict(cur.fetchone())
 
 
+def buscar_venda_por_codigo(codigo):
+    """Venda (dict) do código reservado, ou None (VIP/teste/sem venda).
+
+    Usada na entrega híbrida (A10): o e-mail do comprador vem da
+    venda, nunca de campo digitado na geração.
+    """
+    codigo = (codigo or "").strip().upper()
+    if not codigo:
+        return None
+    with _banco() as conn:
+        with _cursor(conn) as cur:
+            cur.execute(
+                f"SELECT {_COLUNAS_VENDA} FROM vendas"
+                f" WHERE UPPER(codigo) = {_ph()} AND revogado = 0",
+                (codigo,),
+            )
+            return _venda_para_dict(cur.fetchone())
+
+
 def reivindicar_envio_email(transacao, forcar=False):
     """Claim atômico do envio (C2/A2): um só processo envia por vez.
 
