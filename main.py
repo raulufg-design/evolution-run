@@ -3122,7 +3122,7 @@ def planejar_semanas(volume_semanal, semanas_totais, dist_nome, experiencia, dor
             # semanas que faltam; a semana da prova conta só o
             # TREINO (a prova entra fora da soma): ~25% do pico de
             # treino + a distância da prova fecha ~60% do pico.
-            f_pol = {0: 0.25, 1: 0.62, 2: 0.75, 3: 0.85}.get(semanas_faltando, 0.85)
+            f_pol = {0: 0.16, 1: 0.52, 2: 0.70, 3: 0.82}.get(semanas_faltando, 0.85)
             v_sem = min(max(3, round(pico_alcancado * f_pol)), pico_alcancado, teto)
             fator_longao = {0: 0.35, 1: 0.50, 2: 0.65}.get(semanas_faltando, 0.80)
         else:
@@ -4124,6 +4124,80 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
                 dias_exibidos.append(extra)
         dias_exibidos.sort(key=lambda x: dias_semana_ordem[x])
 
+    # Polimento/pré-prova (Raul 13/12): volume menor E menos dias.
+    # Não justifica corrida de 2 km na véspera só para cansar: a
+    # véspera é descanso, a semana da prova fica com no máximo 3
+    # sessões curtas e espaçadas antes da prova, e a semana anterior
+    # (faltando 1) perde o pré-longo/dia leve menor. O volume dos
+    # dias retirados NÃO é redistribuído — a queda de volume é o
+    # objetivo; os dias mantidos guardam a proporção do taper.
+    dias_descanso_polimento = set()
+    if dia_prova:
+        idx_p = dias_semana_ordem[dia_prova]
+        candidatos = [d for d in dias_exibidos
+                      if 2 <= idx_p - dias_semana_ordem[d]
+                      and vols_dias.get(d, 0) > 0]
+        manter = []
+        if dia_f in candidatos and idx_p - dias_semana_ordem[dia_f] >= 4:
+            manter.append(dia_f)  # ativação curta longe da prova
+        # Dia a 2 dias da prova (soltura curta) se existir e espaçado.
+        for d in candidatos:
+            if idx_p - dias_semana_ordem[d] == 2 and all(
+                    abs(dias_semana_ordem[d] - dias_semana_ordem[m]) >= 2
+                    for m in manter):
+                manter.append(d)
+        for d in candidatos:
+            if len(manter) >= 3:
+                break
+            if d not in manter and all(
+                    abs(dias_semana_ordem[d] - dias_semana_ordem[m]) >= 2
+                    for m in manter):
+                manter.append(d)
+        if not manter and candidatos:
+            manter = [candidatos[0]]
+        for d in dias_exibidos:
+            faltam_d = idx_p - dias_semana_ordem[d]
+            if faltam_d >= 1 and d not in manter:
+                dias_descanso_polimento.add(d)
+                vols_dias[d] = 0
+    elif "Polimento" in fase and (
+            semanas_faltando == 1
+            or (semanas_faltando == 2 and len(dias_ordenados) >= 6)):
+        # Semana anterior à da prova: sai 1 dia — o pré-longo se
+        # houver, senão o dia leve menor (nunca qualidade nem longo).
+        leves = [d for d in dias_ordenados
+                 if d not in (dia_f, q2_ativo, ficha.dia_longo)
+                 and vols_dias.get(d, 0) > 0]
+        if leves and len(dias_ordenados) >= 4:
+            retirar = dia_pre if dia_pre in leves else min(
+                leves, key=lambda d: vols_dias.get(d, 0))
+            dias_descanso_polimento.add(retirar)
+            vols_dias[retirar] = 0
+
+    if dias_descanso_polimento:
+        # Redistribui só até fechar o volume planejado (já reduzido
+        # nas frações do taper), com teto por dia mantido: menos
+        # dias, sessões de tamanho correto, total menor.
+        alvo = v_sem
+        atual = sum(vols_dias.get(d,0) for d in dias_exibidos
+                    if not dia_prova or dias_semana_ordem[dia_prova]-dias_semana_ordem[d]>=2)
+        faltam_km = alvo - atual
+        if faltam_km > 0:
+            if dia_prova:
+                ordem = sorted([d for d in dias_exibidos if vols_dias.get(d,0)>0],
+                               key=lambda d: -(dias_semana_ordem[dia_prova]-dias_semana_ordem[d]))
+            else:
+                ordem = [d for d in dias_ordenados if vols_dias.get(d,0)>0 and d != ficha.dia_longo]
+            for d in ordem:
+                if faltam_km <= 0: break
+                if dia_prova:
+                    fd = dias_semana_ordem[dia_prova]-dias_semana_ordem[d]
+                    teto_d = max(3, math.ceil(v_sem * {2:0.30,3:0.40,4:0.50}.get(fd,0.55)))
+                else:
+                    teto_d = vols_dias.get(ficha.dia_longo, vols_dias[d])
+                add = min(faltam_km, max(0, teto_d - vols_dias[d]))
+                vols_dias[d] += add; faltam_km -= add
+
     # ---- Orçamento 80/20 da semana ----
     # Denominador: volume de treino que será exibido (na semana da
     # prova, os tetos decrescentes e a véspera reduzem o total).
@@ -4147,10 +4221,10 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
             if sobra_prova <= 0:
                 break
             faltam_d = dias_semana_ordem[dia_prova] - dias_semana_ordem[dia]
-            if faltam_d < 1:
-                continue
+            if faltam_d < 2 or dia in dias_descanso_polimento:
+                continue  # véspera e dias retirados do polimento: descanso
             teto_d = 2 if faltam_d == 1 else max(
-                3, math.ceil(v_sem * {2: 0.18, 3: 0.25, 4: 0.32}.get(faltam_d, 0.40)))
+                3, math.ceil(v_sem * {2: 0.30, 3: 0.40, 4: 0.50}.get(faltam_d, 0.55)))
             add = min(sobra_prova, max(0, teto_d - vols_dias.get(dia, 0)))
             vols_dias[dia] = vols_dias.get(dia, 0) + add
             sobra_prova -= add
@@ -4161,7 +4235,7 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
         # experiente para 6 km exibidos).
         if faltam == 1:
             return 2
-        fracao = {2: 0.18, 3: 0.25, 4: 0.32}.get(faltam, 0.40)
+        fracao = {2: 0.30, 3: 0.40, 4: 0.50}.get(faltam, 0.55)
         return max(3, math.ceil(v_sem * fracao))
 
     if dia_prova:
@@ -4296,20 +4370,16 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
                 tabela.append({"Dia": dia, "Treino": "0km", "Estrutura": "Descanso pós-prova — recuperação"})
                 continue
             if faltam == 1:
-                # Véspera: descanso ou soltura curtíssima, nunca treino.
-                vol_dia = min(vol_dia, 2)
-                volume_treino += vol_dia
-                if vol_dia == 0:
-                    tabela.append({"Dia": dia, "Treino": "0km", "Estrutura": "Descanso — véspera da prova"})
-                else:
-                    tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": f"Soltura de véspera ({p_Z1})" + ("" if dor else " + 4x 80m strides leves")})
+                # Véspera: descanso (Raul 13/12 — corrida de 2 km na
+                # véspera só cansa; ativação fica 2+ dias antes).
+                tabela.append({"Dia": dia, "Treino": "0km", "Estrutura": "Descanso — véspera da prova"})
                 continue
             # Dias antes da prova: teto decrescente conforme a prova
             # se aproxima; qualidade só como ativação, longe da prova.
             teto_dia = _teto_dia_prova(faltam)
             vol_dia = min(vol_dia, teto_dia)
             if vol_dia == 0:
-                tabela.append({"Dia": dia, "Treino": "0km", "Estrutura": "Descanso — recuperação"})
+                tabela.append({"Dia": dia, "Treino": "0km", "Estrutura": "Descanso — polimento: menos dias para chegar inteiro" if dia in dias_descanso_polimento else "Descanso — recuperação"})
                 continue
             volume_treino += vol_dia
             if dia == dia_f and faltam >= 4 and not dor and aloc_primario > 0:
@@ -4328,7 +4398,7 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
         if vol_dia == 0:
             # Semana de polimento com volume muito baixo: o dia
             # vira descanso (a soma da semana continua exata).
-            tabela.append({"Dia": dia, "Treino": "0km", "Estrutura": "Descanso — recuperação"})
+            tabela.append({"Dia": dia, "Treino": "0km", "Estrutura": "Descanso — polimento: menos dias para chegar inteiro" if dia in dias_descanso_polimento else "Descanso — recuperação"})
         elif dia == ficha.dia_longo:
             if longo_especifico:
                 # Rótulo honesto (teste 11/12): não é "21 km de

@@ -129,14 +129,14 @@ def test_taper_gradual_sem_colapso(nome):
     pico = max(construcao)
     taper = [(info, vol) for info, _t, vol, _r in semanas
              if "Polimento" in info["fase"]]
-    assert taper[0][1] >= 0.60 * pico, (nome, taper, pico)
+    assert taper[0][1] >= 0.45 * pico  # Raul 13/12: polimento com menos dias/volume, (nome, taper, pico)
     for (info_a, vol_a), (info_b, vol_b) in zip(taper, taper[1:]):
         if info_b["semana_prova"]:
             # Semana da prova: treino + distância da prova fecha
             # perto da semana anterior, sem despencar.
             dist = main.distancias[PERFIS[nome].distancia]
-            assert vol_b >= 0.28 * vol_a, (nome, taper)
-            assert vol_b + dist >= 0.55 * vol_a, (nome, taper)
+            assert vol_b >= 0.20 * vol_a, (nome, taper)
+            assert vol_b + dist >= 0.45 * vol_a, (nome, taper)
         else:
             assert vol_b >= 0.65 * vol_a, (nome, taper)
             assert vol_b < vol_a, (nome, taper)
