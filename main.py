@@ -933,9 +933,9 @@ def admin_painel(request: Request, q: str = ""):
         )
 
     links = [
-        ("Página de vendas", "https://evolution-run.onrender.com/venda",
+        ("Página de vendas", "https://raulromao.com.br/venda",
          "O que o corredor vê primeiro"),
-        ("Quiz", "https://evolution-run.onrender.com/quiz",
+        ("Quiz", "https://raulromao.com.br/quiz",
          "Quiz completo com amostra"),
         ("Checkout Hotmart", "https://pay.hotmart.com/K108837364X",
          "Pagamento da Planilha"),
@@ -949,7 +949,7 @@ def admin_painel(request: Request, q: str = ""):
          "Campanha Quiz (Lead)"),
         ("Instagram", "https://www.instagram.com/raulromao.personal/",
          "@raulromao.personal"),
-        ("Site (início)", "https://evolution-run.onrender.com/",
+        ("Site (início)", "https://raulromao.com.br/",
          "Gerador da planilha"),
     ]
     links_html = "<div class='links'>" + "".join(
@@ -3365,7 +3365,7 @@ async def _payload_json(request: Request):
 # a venda fica marcada como envio pendente e o webhook continua
 # devolvendo 200: o código já está reservado e nada se perde.
 
-_URL_GERADOR = "https://evolution-run.onrender.com/"
+_URL_GERADOR = "https://raulromao.com.br/"
 _WHATSAPP_SUPORTE = "5562981045600"
 
 
