@@ -3237,8 +3237,8 @@ def gerar_grafico_bytes(dados_pdf):
     ax.set_facecolor("#f8fafc")
     
     x = list(range(len(semanas)))
-    ax.plot(x, volumes, color="#0077b6", linewidth=2.5, marker="o", markersize=5.5, zorder=3)
-    ax.fill_between(x, volumes, color="#00AEEF", alpha=0.14, zorder=2)
+    ax.plot(x, volumes, color="#0077b6", linewidth=3.2, marker="o", markersize=6.5, zorder=3)
+    ax.fill_between(x, volumes, color="#00AEEF", alpha=0.38, zorder=2)
     
     for idx, fase in enumerate(fases):
         if "Polimento" in fase: ax.scatter([x[idx]], [volumes[idx]], color="#e07a00", s=45, zorder=4)
@@ -4433,6 +4433,101 @@ def _montar_dados_plano(ficha, cod_validado):
     }
 
 
+def _pace_velocidade_texto(faixa):
+    """'04:52 a 05:24/km · 11,1–12,3 km/h' -> linha rotulada p/ atleta."""
+    m = re.match(r"(\d+:\d{2}) a (\d+:\d{2})/km · ([\d,–-]+) km/h", faixa or "")
+    if not m:
+        return faixa or ""
+    return f"Pace {m.group(1)}–{m.group(2)} min/km · Velocidade {m.group(3)} km/h"
+
+
+def _blocos_enxutos(estrutura, vol_dia_texto, p_z2):
+    """Apresentação enxuta aprovada (13/12): um bloco por linha, sem
+    contabilidade do motor. Só reescreve o texto da sessão — dose,
+    pace e descanso planejados não mudam. Todo bloco com pace traz
+    as palavras Pace e Velocidade; descanso sempre explícito."""
+    vol = re.sub(r"km$", "", (vol_dia_texto or "").strip())
+    linhas = []
+    for seg in (estrutura or "").split(" + "):
+        seg = seg.strip()
+        if not seg:
+            continue
+        m_rec = re.match(r"recuperações leves somam ([\d,]+)km.*", seg)
+        if m_rec:
+            linhas.append(f"{m_rec.group(1)} km recuperações leves")
+            linhas.append("    " + _pace_velocidade_texto(p_z2))
+            continue
+        # Rótulo do estímulo ("Blocos Moderados: 5km...") sai; fica a execução.
+        seg = re.sub(r"^[A-ZÀ-Ú][^:]{2,42}: ", "", seg)
+        seg = seg.replace("Endurance: ", "")
+        # Descanso explícito, com tempo/distância e como descansar.
+        seg = re.sub(r'c/ (\d+)\'(\d+)?"? ?(?:leves|leve)? ?entre (?:blocos|repetições)',
+                     lambda m: (f"com descanso de {m.group(1)} minuto"
+                                + ("s" if m.group(1) != "1" else "")
+                                + (f" e {m.group(2)} segundos" if m.group(2) else "")
+                                + " caminhando entre cada bloco"), seg)
+        seg = re.sub(r"c/ (\d+)m leves entre repetições",
+                     r"com descanso de \1 m trotando leve entre cada tiro", seg)
+        seg = seg.replace("c/ retorno leve",
+                          "com descanso de retorno leve caminhando ou trotando")
+        seg = seg.replace(", em blocos com pausas leves curtas",
+                          " em blocos, com descanso curto caminhando entre os blocos")
+        seg = seg.replace(", com pausas leves curtas entre blocos",
+                          ", com descanso curto caminhando entre os blocos")
+        # Vocabulário simples do atleta.
+        seg = re.sub(r"^(\d+(?:,\d+)?)km Aq\b", r"\1 km leve (aquecimento)", seg)
+        seg = re.sub(r"^(\d+(?:,\d+)?)km Desaq\b", r"\1 km volta calma", seg)
+        seg = re.sub(r"^(\d+(?:,\d+)?)km Rodagem Leve\b", r"\1 km leve", seg)
+        seg = re.sub(r"^(\d+(?:,\d+)?)km rodagem leve\b", r"\1 km leve", seg)
+        seg = re.sub(r"^(\d+(?:,\d+)?)km desaquecimento\b", r"\1 km volta calma", seg)
+        seg = seg.replace("Soltura Leve Pré-Longo", f"{vol} km soltura")
+        seg = seg.replace("Soltura de véspera", f"{vol} km soltura de véspera")
+        seg = re.sub(r"^Rodagem Leve( progressiva dentro da zona| contínua)?\b",
+                     f"{vol} km leve", seg)
+        seg = seg.replace(", terminando no teto da Z2", ", terminando um pouco mais rápido")
+        seg = seg.replace(" em terreno variado, sem forçar as subidas", "")
+        seg = seg.replace(" — semana de descarga", " (descarga)")
+        seg = seg.replace(" — semana da prova, sem forçar", " (semana da prova)")
+        seg = re.sub(r" — o bloco em pace de prova.*$", "", seg)
+        seg = seg.replace("Longo de descarga: rodagem leve", f"{vol} km longo leve (descarga)")
+        seg = seg.replace(", sem bloco de prova", "")
+        seg = re.sub(r"(\d+(?:,\d+)?)km moderados em Z3", r"\1 km moderado", seg)
+        seg = re.sub(r"(\d+)x ([\d,]+)km em Z3", r"\1x\2 km moderado", seg)
+        seg = re.sub(r"(\d+)x (\d+)m em Ritmo de Limiar", r"\1x\2m limiar", seg)
+        seg = re.sub(r"(\d+(?:,\d+)?)km contínuos em Ritmo de Limiar", r"\1 km limiar contínuo", seg)
+        seg = re.sub(r"(\d+(?:,\d+)?)km em blocos de ritmo Z4", r"\1 km limiar em blocos", seg)
+        seg = re.sub(r"(\d+(?:,\d+)?)km em pace de prova", r"\1 km ritmo de prova", seg)
+        seg = re.sub(r"(\d+)x (\d+)m progressivos até Z5", r"\1x\2m forte progressivo", seg)
+        seg = re.sub(r"(\d+)x (\d+)m(?= \()", r"\1x\2m forte", seg)
+        # Pace/velocidade em linha própria rotulada.
+        m_pace = re.search(r" ?\((\d+:\d{2} a \d+:\d{2}/km · [\d,–-]+ km/h)\)", seg)
+        faixa = m_pace.group(1) if m_pace else None
+        if m_pace:
+            seg = seg[:m_pace.start()] + seg[m_pace.end():]
+        seg = seg.replace("km", " km").replace("  ", " ").strip(" ,")
+        seg = re.sub(r"(\d+)x (\d+)m forte$", r"\1x\2m forte", seg)
+        if faixa:
+            linhas.append(seg)
+            linhas.append("    " + _pace_velocidade_texto(faixa))
+        else:
+            linhas.append(seg)
+            if "educativos" in seg:
+                linhas.append("    " + _pace_velocidade_texto(p_z2))
+    return linhas
+
+
+def _tipo_curto_dia(estrutura):
+    e = (estrutura or "").lower()
+    if "prova" in e and "dia da prova" in e: return "PROVA"
+    if "longo" in e or "endurance" in e: return "longo"
+    if "soltura" in e: return "soltura"
+    if "limiar" in e or "tempo run" in e or "cruzeiro" in e: return "limiar"
+    if "tiros" in e or "ativação" in e or "fartlek" in e: return "qualidade"
+    if "moderado" in e or "blocos" in e: return "moderado"
+    if "descanso" in e: return "descanso"
+    return "leve"
+
+
 @app.post("/gerar_planilha")
 def gerar_planilha_pdf(ficha: FichaAluno):
     # Validar o código uma única vez, antes de gerar o PDF. O nome vai
@@ -4489,10 +4584,12 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         carta = (
             "Olá! Este é o seu ciclo específico, montado a partir do seu momento: "
             "seus dias reais, seu tempo atual, seu volume e suas travas de segurança. "
-            "As zonas nascem do seu condicionamento de hoje, a qualidade respeita a faixa "
-            "80/20 e cada semana mostra as contas. Siga os dias leves leves de verdade, "
+"As zonas nascem do seu condicionamento de hoje. Siga os dias leves leves de verdade, "
             "proteja a véspera do longo e, se a dor aparecer, reduza e procure avaliação "
             "profissional. Boa prova!\n\n"
+            "Como ler cada treino: distância e intensidade, depois Pace em min/km e "
+            "Velocidade em km/h para a esteira. Nos tiros, o descanso vem escrito com "
+            "tempo e como descansar: caminhando, parado ou trotando leve.\n\n"
             "Raul Romão — treinador de corrida\nCREF 12582-G/GO · maratona em 2:56:12 (São Paulo)"
         )
         pdf.multi_cell(160, 6.5, carta, align='L')
@@ -4526,15 +4623,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             f"Atleta: {ficha.nome} | Nível: {ficha.experiencia.split(' ')[0]}\n"
             f"Prova Alvo: {ficha.distancia} | Data: {data_prova.strftime('%d/%m/%Y')} ({semanas_totais} sem. | Polimento: {polimento_semanas} sem.)\n"
             f"Tempo Atual: {ficha.tempo_atual}  >>>  Tempo Alvo: {ficha.tempo_alvo}\n"
-            f"Código do plano: {semente_variacao} (variação individual dos estímulos)\n"
-            f"Motor: {fundacao_store.VERSAO_MOTOR} · gerada em {date.today().strftime('%d/%m/%Y')}\n"
-            f"Perfil: {perfil_info['perfil_nome']} | Metodologia: {perfil_info['metodologia']}"
-        )
-        info_atleta += (
-            "\nEquilíbrio leve/qualidade: faixa de referência 75–85% leve / "
-            "15–25% qualidade, com teto de 20% e tetos por zona. Semanas de "
-            "adaptação, descarga e polimento ficam abaixo da faixa de "
-            "propósito e vêm rotuladas em cada semana."
+            f"Perfil: {perfil_info['perfil_nome']}"
         )
         if perfil_info["travas"]:
             info_atleta += "\nAjuste de segurança: " + "; ".join(perfil_info["travas"]) + "."
@@ -4558,24 +4647,24 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", 'B', 11)
         pdf.set_text_color(0, 0, 0)
-        pdf.cell(0, 8, "ZONAS DE TREINAMENTO (PACE · VELOCIDADE P/ ESTEIRA):", ln=True, align='L')
+        pdf.cell(0, 8, "SEUS RITMOS — PACE E VELOCIDADE P/ ESTEIRA:", ln=True, align='L')
         
         zonas_linhas = [
-            ("Z1 - Regenerativo / Aq / Desaq", p_Z1, (220, 245, 225), (20, 100, 30)),
-            ("Z2 - Endurance / Leve / Longo", p_Z2, (220, 245, 225), (20, 100, 30)),
-            ("Z3 - Tempo Run", p_Z3, (255, 245, 200), (150, 100, 0)),
-            ("Z4 - Limiar", p_Z4, (255, 245, 200), (150, 100, 0)),
-            ("Z5 - VO2 Max", p_Z5, (250, 215, 215), (150, 20, 20)),
-            ("Z6 - Velocidade / Tiros", p_Z6, (250, 215, 215), (150, 20, 20)),
+            ("Z1 Volta calma", p_Z1, (134, 239, 172), (20, 83, 45)),
+            ("Z2 Leve / Longo", p_Z2, (74, 222, 128), (20, 83, 45)),
+            ("Z3 Moderado", p_Z3, (253, 224, 71), (113, 63, 18)),
+            ("Z4 Limiar", p_Z4, (251, 191, 36), (120, 53, 15)),
+            ("Z5 Forte", p_Z5, (248, 113, 113), (127, 29, 29)),
+            ("Z6 Tiro curto", p_Z6, (239, 68, 68), (255, 255, 255)),
+            ("Ritmo de prova", p_Alvo, (56, 189, 248), (12, 74, 110)),
         ]
-        
         pdf.set_font("DejaVu", 'B', 9)
         for nome_z, pace_z, cor_fundo, cor_texto in zonas_linhas:
             pdf.set_x(pdf.l_margin)
             pdf.set_fill_color(*cor_fundo)
             pdf.set_text_color(*cor_texto)
-            pdf.cell(68, 6.5, f" {nome_z}", border=1, fill=True, align='L')
-            pdf.cell(122, 6.5, f" {pace_z}", border=1, fill=True, ln=True, align='L')
+            pdf.cell(48, 6.5, f" {nome_z}", border=1, fill=True, align='L')
+            pdf.cell(142, 6.5, f" {_pace_velocidade_texto(pace_z)}", border=1, fill=True, ln=True, align='L')
 
         pdf.ln(6)
 
@@ -4604,26 +4693,70 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             pdf.set_font("DejaVu", 'B', 10.5)
             pdf.set_fill_color(45, 45, 45)
             pdf.set_text_color(255, 255, 255)
-            cab_sem = f" SEMANA {sem_info['semana']} - {sem_info['fase']} | Volume Total: {fmt_km(sem_info['volume'])}km"
-            _r8020 = sem_info.get("resumo_8020") or {}
-            if _r8020:
-                cab_sem += (f" | Leve {_r8020['leve_pct']}% / Qualidade "
-                            f"{_r8020['qualidade_pct']}% ({_r8020.get('rotulo_curto', '80/20')})")
+            cab_sem = f" SEMANA {sem_info['semana']} — {sem_info['fase']} | Volume: {fmt_km(sem_info['volume'])} km"
+            if pdf.get_y() > 262:
+                pdf.add_page()
             pdf.cell(0, 7.5, cab_sem, ln=True, fill=True, align='L')
 
             pdf.set_text_color(0, 0, 0)
             for tr in sem_info['treinos']:
+                if pdf.get_y() > 268:
+                    pdf.add_page()
                 pdf.set_x(pdf.l_margin)
                 pdf.set_font("DejaVu", 'B', 9.5)
-                pdf.set_fill_color(242, 242, 242)
-                linha_dia = f" {tr['Dia']} | Vol: {tr['Treino']}"
-                pdf.cell(0, 6.5, linha_dia, ln=True, fill=True, align='L', border='LTR')
-
-                pdf.set_x(pdf.l_margin)
+                pdf.set_fill_color(224, 242, 254)
+                vol_txt = tr['Treino'].replace("km", " km")
+                pdf.cell(0, 6.5, f" {tr['Dia']} — {vol_txt}", ln=True, fill=True, align='L', border='LTR')
                 pdf.set_font("DejaVu", '', 9.5)
-                texto_estrutura = tr['Estrutura'].replace('"', " seg")
-                pdf.multi_cell(0, 6, f" {texto_estrutura}", align='L', border='LBR')
+                for linha in _blocos_enxutos(tr['Estrutura'], tr['Treino'], p_Z2):
+                    pdf.set_x(pdf.l_margin)
+                    pdf.multi_cell(0, 5.6, f"  {linha}", align='L', border='LR')
+                pdf.set_x(pdf.l_margin)
+                pdf.cell(0, 1.6, "", ln=True, border='LBR')
             pdf.ln(3.5)
+
+        # Resumo do ciclo em grade (paisagem): dias lado a lado.
+        pdf.add_page(orientation='L')
+        pdf.set_fill_color(13, 13, 13)
+        pdf.rect(0, 0, 297, 22, 'F')
+        pdf.set_y(6)
+        pdf.set_font("DejaVu", 'B', 13)
+        pdf.set_text_color(255, 255, 255)
+        pdf.cell(0, 8, "RESUMO DO CICLO — TODAS AS SEMANAS", ln=True, align='C')
+        pdf.ln(6)
+        dias_grade = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"]
+        larg = (297 - 20 - 22) / 7
+        pdf.set_x(pdf.l_margin)
+        pdf.set_font("DejaVu", 'B', 8)
+        pdf.set_fill_color(11, 42, 74)
+        pdf.set_text_color(255, 255, 255)
+        pdf.cell(22, 6, "Semana", border=1, fill=True, align='C')
+        for d in dias_grade:
+            pdf.cell(larg, 6, d, border=1, fill=True, align='C')
+        pdf.ln()
+        for sem_info in dados_pdf:
+            if pdf.get_y() > 192:
+                pdf.add_page(orientation='L')
+            por_dia = {tr['Dia'].split(' —')[0]: tr for tr in sem_info['treinos']}
+            pdf.set_x(pdf.l_margin)
+            pdf.set_font("DejaVu", 'B', 7.5)
+            pdf.set_fill_color(224, 242, 254)
+            pdf.set_text_color(0, 0, 0)
+            pdf.cell(22, 9, f"S{sem_info['semana']} · {fmt_km(sem_info['volume'])}km", border=1, fill=True, align='C')
+            pdf.set_font("DejaVu", '', 7.5)
+            for d in dias_grade:
+                tr = por_dia.get(d)
+                if not tr or tr['Treino'].startswith("0"):
+                    pdf.set_fill_color(241, 245, 249)
+                    pdf.cell(larg, 9, "Descanso", border=1, fill=True, align='C')
+                else:
+                    tipo = _tipo_curto_dia(tr['Estrutura'])
+                    pdf.set_fill_color(*((254, 249, 195) if tipo in ("qualidade", "limiar", "moderado")
+                                         else (220, 252, 231) if tipo in ("longo", "PROVA")
+                                         else (255, 255, 255)))
+                    pdf.cell(larg, 9, f"{tr['Treino'].replace('km', ' km')} {tipo}", border=1, fill=True, align='C')
+            pdf.ln()
+        pdf.add_page()
 
         # Entrega do ciclo: calendário e relógio (mesmo ciclo do PDF)
         pdf.ln(3)

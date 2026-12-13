@@ -364,9 +364,8 @@ def test_produto_fail_closed_sem_variavel(monkeypatch):
 def test_versao_motor_no_pdf_e_amostra_deterministica(cliente):
     r = cliente.post("/gerar_planilha", json=_ficha())
     assert r.status_code == 200
-    # Versão impressa no PDF (fonte do gerador) e salva no plano.
-    fonte = (RAIZ / "main.py").read_text(encoding="utf-8")
-    assert "Motor: {fundacao_store.VERSAO_MOTOR}" in fonte
+    # Versão salva no plano; no PDF do atleta não vai código/motor (13/12).
+    assert b"C\xc3\xb3digo do plano" not in r.content
     planos = fs.listar_planos_gerados()
     assert planos and planos[0]["versao_motor"] == fs.VERSAO_MOTOR
     payload = {"objetivo": "10 km", "nivel": "intermediario",
