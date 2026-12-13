@@ -1572,6 +1572,7 @@ def pagina_calculadora():
 
 
 @app.get("/exemplo")
+@app.get("/exemplo.pdf")
 def exemplo_planilha():
     """PDF de exemplo compartilhável (mesmo arquivo da amostra pública)."""
     return FileResponse(

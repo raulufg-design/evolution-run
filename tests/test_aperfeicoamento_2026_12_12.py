@@ -21,10 +21,11 @@ def test_calculadora_pace_kmh():
 
 
 def test_exemplo_pdf():
-    r = client.get("/exemplo")
-    assert r.status_code == 200
-    assert r.content[:4] == b"%PDF"
-    assert "Exemplo_Planilha_RaulRomao.pdf" in r.headers.get("content-disposition", "")
+    for caminho in ("/exemplo", "/exemplo.pdf"):
+        r = client.get(caminho)
+        assert r.status_code == 200, caminho
+        assert r.content[:4] == b"%PDF"
+        assert "Exemplo_Planilha_RaulRomao.pdf" in r.headers.get("content-disposition", "")
 
 
 def test_horario_treino_validado():
