@@ -27,9 +27,8 @@ import matplotlib.pyplot as plt
 from fpdf import FPDF
 from codigos_store import queimar as _queimar_codigo, validar as _validar_codigo
 from codigos_store import validar_exportacao as _validar_exportacao
-from adaptacao import (Checkin, Passo, Treino, avaliar_reteste,
-                       eventos_reteste, folha_coros, gerar_fit_garmin,
-                       gerar_ics)
+from exportacao_ciclo import (Passo, Treino, folha_coros,
+                              gerar_fit_garmin, gerar_ics)
 from codigos_store import contar_disponiveis, popular_se_vazio, reservar_codigo
 from codigos_store import (
     buscar_venda_por_transacao,
@@ -116,8 +115,8 @@ def _limite_para(caminho):
         return caminho, _LIMITES_TAXA[caminho]
     if caminho.startswith("/webhook/"):
         return "webhook", _LIMITE_WEBHOOK
-    if caminho.startswith("/exportar/") or caminho.startswith("/reteste/"):
-        # Downloads da adaptação do ciclo e check-in de reteste:
+    if caminho.startswith("/exportar/"):
+        # Downloads de entrega do ciclo (calendário/relógio):
         # geração real do motor atrás do código — mesmo teto.
         return "exportar", (10, 60)
     return None, None
@@ -3981,7 +3980,7 @@ def _semente_plano(cod_validado, ficha):
 def _montar_dados_plano(ficha, cod_validado):
     """Monta o ciclo completo (zonas, semanas, tabelas) uma vez só.
 
-    Usado pela geração do PDF e pelos downloads da adaptação do
+    Usado pela geração do PDF e pelos downloads de entrega do
     ciclo, para os três arquivos descreverem o MESMO plano.
     """
     zonas = _calcular_zonas_pace(ficha.tempo_atual, ficha.distancia, ficha.tempo_alvo)
@@ -4173,27 +4172,26 @@ def gerar_planilha_pdf(ficha: FichaAluno):
                 pdf.multi_cell(0, 6, f" {texto_estrutura}", align='L', border='LBR')
             pdf.ln(3.5)
 
-        # Adaptação do ciclo: calendário, relógio e reteste
+        # Entrega do ciclo: calendário e relógio (mesmo ciclo do PDF)
         pdf.ln(3)
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", 'B', 10)
         pdf.set_text_color(11, 42, 74)
-        pdf.cell(0, 6.5, "ADAPTAÇÃO DO CICLO — CALENDÁRIO, RELÓGIO E RETESTE:", ln=True, align='L')
+        pdf.cell(0, 6.5, "LEVE ESTE CICLO PARA O CALENDÁRIO E O RELÓGIO:", ln=True, align='L')
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", '', 8.5)
         pdf.set_text_color(50, 50, 50)
-        texto_adaptacao_pdf = (
-            "Na mesma página em que você gerou esta planilha, com o mesmo código e nome, você baixa sem gastar outro código: "
-            "(1) o calendário do ciclo (.ics, com lembrete e os retestes) para Google Calendar/Apple/Outlook; "
+        texto_entrega_pdf = (
+            "Na mesma página em que você gerou esta planilha, com o mesmo código e nome, você baixa sem gastar outro código "
+            "o mesmo ciclo deste PDF em outros formatos: "
+            "(1) o calendário do ciclo (.ics, com lembrete) para Google Calendar/Apple/Outlook; "
             "(2) os arquivos de treino Garmin (.FIT) — copie via USB para a pasta GARMIN/NewFiles do relógio e confira os passos antes de correr "
             "(o Garmin Connect não importa treino planejado por arquivo; a compatibilidade varia por modelo/firmware); "
             "(3) a folha guiada COROS, com a ordem, duração e pace de cada passo para montar no app/Training Hub e sincronizar "
-            "(a COROS não importa arquivo de treino planejado — por isso é folha de montagem, não arquivo).\n"
-            "A cada 4 semanas o calendário marca um reteste (3 km ou 5 km, mesmo percurso). Depois dele, responda o check-in na página "
-            "(dor, treinos feitos e tempo do teste): a orientação de ajuste nunca aumenta carga com dor ou treino de qualidade falhado, "
-            "e dor alta ou persistente pausa a qualidade e pede avaliação profissional — planilha não diagnostica nem trata lesão."
+            "(a COROS não importa arquivo de treino planejado — por isso é folha de montagem, não arquivo). "
+            "É o ciclo específico que você comprou, só em outro formato."
         )
-        pdf.multi_cell(0, 5, texto_adaptacao_pdf, border=1, align='L')
+        pdf.multi_cell(0, 5, texto_entrega_pdf, border=1, align='L')
 
         # Orientações Finais e Alertas (Rodapé de Segurança)
         pdf.ln(3)
@@ -4272,12 +4270,13 @@ def gerar_planilha_pdf(ficha: FichaAluno):
 
 
 # ==========================================
-# ADAPTAÇÃO DO CICLO — DOWNLOADS + RETESTE (atrás do código)
+# ENTREGA DO CICLO ÚNICO — DOWNLOADS (atrás do código)
 # ==========================================
 # Quem comprou e JÁ gerou a planilha baixa, com o mesmo código e o
-# mesmo nome (sem queimar código novo e sem a janela de 30 min):
-# calendário .ics, arquivos Garmin .FIT (zip, via USB/NewFiles),
-# folha guiada COROS e a orientação do check-in de reteste (4 sem).
+# mesmo nome (sem queimar código novo e sem a janela de 30 min), o
+# mesmo ciclo comprado em: calendário .ics, arquivos Garmin .FIT
+# (zip, via USB/NewFiles) e folha guiada COROS. Só entrega do ciclo
+# específico, sem readaptação.
 # Código ainda não gerado NÃO libera download (o ciclo completo não
 # sai sem consumir o código) e a amostra grátis não tem acesso a
 # nada disto. O código vai no corpo do POST, nunca na URL.
@@ -4291,7 +4290,7 @@ def _autorizar_exportacao(ficha):
             status_code=401,
             detail=("Downloads liberados depois de gerar a planilha: "
                     "gere o PDF com este código e nome primeiro; depois "
-                    "o calendário, o relógio e o reteste baixam aqui "
+                    "o calendário e os arquivos do relógio baixam aqui "
                     "sem gastar outro código."),
         )
     return (ficha.codigo_acesso or "").strip().upper()
@@ -4408,7 +4407,7 @@ def _treinos_do_plano(ficha, plano):
 
     A última semana é a da prova; contando para trás, cada sessão
     cai no seu dia da semana. Sessões já passadas e dias de descanso
-    (0km) ficam fora dos downloads. Devolve (treinos, retestes).
+    (0km) ficam fora dos downloads. Devolve os treinos do ciclo.
     """
     data_prova = plano["data_prova"]
     segunda_prova = data_prova - timedelta(days=data_prova.weekday())
@@ -4452,25 +4451,21 @@ def _treinos_do_plano(ficha, plano):
                 duracao_min=max(20, min(300, duracao)),
                 passos=_passos_da_estrutura(tr["Estrutura"], vol_km),
             ))
-    fim_exibido = min(data_prova,
-                      inicio_ciclo + timedelta(weeks=plano["ciclo_exibicao"]))
-    retestes = [e for e in eventos_reteste(inicio_ciclo, fim_exibido)
-                if e.data >= hoje]
-    return treinos, retestes
+    return treinos
 
 
 def _plano_para_exportacao(ficha):
     cod = _autorizar_exportacao(ficha)
     plano = _montar_dados_plano(ficha, cod)
-    treinos, retestes = _treinos_do_plano(ficha, plano)
-    return plano, treinos, retestes
+    treinos = _treinos_do_plano(ficha, plano)
+    return plano, treinos
 
 
 @app.post("/exportar/calendario.ics")
 def exportar_calendario(ficha: FichaAluno):
-    """Calendário do ciclo (.ics) com lembrete e retestes."""
-    _plano, treinos, retestes = _plano_para_exportacao(ficha)
-    conteudo = gerar_ics(treinos + retestes)
+    """Calendário do ciclo (.ics) com lembrete."""
+    _plano, treinos = _plano_para_exportacao(ficha)
+    conteudo = gerar_ics(treinos)
     return Response(
         content=conteudo, media_type="text/calendar; charset=utf-8",
         headers={"Content-Disposition":
@@ -4487,7 +4482,7 @@ def exportar_garmin(ficha: FichaAluno):
     arquivo não foi testado em relógio físico — conferir os passos
     no relógio antes de correr.
     """
-    _plano, treinos, _retestes = _plano_para_exportacao(ficha)
+    _plano, treinos = _plano_para_exportacao(ficha)
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("LEIA-ME-GARMIN.txt", (
@@ -4523,7 +4518,7 @@ def exportar_coros(ficha: FichaAluno):
     prometer arquivo seria falso. A folha traz ordem, duração e pace
     de cada passo para montar e sincronizar.
     """
-    _plano, treinos, _retestes = _plano_para_exportacao(ficha)
+    _plano, treinos = _plano_para_exportacao(ficha)
     partes = [
         "COROS — folha de montagem da sua planilha (Raul Romão)",
         "A COROS não importa arquivo de treino planejado: monte cada "
@@ -4541,67 +4536,6 @@ def exportar_coros(ficha: FichaAluno):
         media_type="text/plain; charset=utf-8",
         headers={"Content-Disposition":
                  f'attachment; filename="Planilha_COROS_{_nome_arquivo_seguro(ficha.nome)}.txt"'})
-
-
-class PedidoReteste(BaseModel):
-    """Check-in de fim de bloco (4 semanas) atrás do código."""
-    ficha: FichaAluno
-    dor_max: int = Field(ge=0, le=10)
-    dor_persistente: bool = False
-    sessoes_planejadas: int = Field(ge=1, le=60)
-    sessoes_feitas: int = Field(ge=0, le=60)
-    qualidade_falhadas: int = Field(ge=0, le=30)
-    tempo_teste: str | None = None            # "MM:SS" do reteste 3k/5k
-    tempo_teste_anterior: str | None = None   # "MM:SS" do teste anterior
-
-
-@app.post("/reteste/avaliar")
-def avaliar_checkin_reteste(pedido: PedidoReteste):
-    """Orientação de ajuste do próximo bloco por dor/adesão/falha.
-
-    Nunca aumenta carga com dor ou qualidade falhada; dor alta ou
-    persistente pausa a qualidade e pede avaliação profissional.
-    Devolve decisão + fatores auditáveis (não diagnostica lesão).
-    """
-    _autorizar_exportacao(pedido.ficha)
-    if pedido.sessoes_feitas > pedido.sessoes_planejadas:
-        raise HTTPException(status_code=422,
-                            detail="Sessões feitas não podem passar das planejadas.")
-    def _tempo_s(valor, rotulo):
-        if not (valor or "").strip():
-            return None
-        try:
-            return converter_para_minutos(valor) * 60
-        except (ValueError, TypeError):
-            raise HTTPException(status_code=422,
-                                detail=f"{rotulo} inválido. Use MM:SS (ex.: 24:30).")
-    resultado = avaliar_reteste(Checkin(
-        dor_max=pedido.dor_max,
-        dor_persistente=pedido.dor_persistente,
-        sessoes_planejadas=pedido.sessoes_planejadas,
-        sessoes_feitas=pedido.sessoes_feitas,
-        qualidade_falhadas=pedido.qualidade_falhadas,
-        tempo_teste_s=_tempo_s(pedido.tempo_teste, "Tempo do reteste"),
-        tempo_teste_anterior_s=_tempo_s(pedido.tempo_teste_anterior,
-                                        "Tempo do teste anterior"),
-    ))
-    if resultado["decisao"] == "pausar_qualidade":
-        orientacao = ("Próximo bloco sem treino de qualidade e com volume "
-                      "reduzido (fator 0,6). Procure avaliação profissional "
-                      "(médico/fisioterapeuta) e só retome qualidade com "
-                      "dor até 3 por uma semana inteira. Fale com o Raul "
-                      "pelo WhatsApp da compra para ajustar o ciclo.")
-    else:
-        orientacao = (
-            f"Próximo bloco com volume x{resultado['fator_volume']:.2f} e "
-            f"dose de qualidade x{resultado['fator_qualidade']:.2f} sobre o "
-            "bloco atual"
-            + ("; paces recalibrados pelo tempo do reteste." if resultado["recalibrar_paces"]
-               else "; sem tempo de reteste, mantenha os paces atuais.")
-            + " Aplique a redução (se houver) nas semanas seguintes da "
-              "planilha e repita o check-in no próximo reteste (4 semanas). "
-              "Dor que altera a passada: pare e procure avaliação.")
-    return {**resultado, "orientacao": orientacao}
 
 
 # ==========================================

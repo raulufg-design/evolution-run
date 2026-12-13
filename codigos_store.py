@@ -397,8 +397,8 @@ def validar(codigo, atleta=None):
 def validar_exportacao(codigo, atleta):
     """True só se o código JÁ gerou a planilha para este atleta.
 
-    Downloads da adaptação do ciclo (calendário/Garmin/COROS) e o
-    check-in de reteste ficam atrás do código de acesso, mas NÃO
+    Downloads de entrega do ciclo único (calendário/Garmin/COROS)
+    ficam atrás do código de acesso, mas NÃO
     queimam código novo e NÃO têm a janela de 30 minutos da
     regeneração do PDF: quem comprou e gerou pode baixar quando
     quiser, com o mesmo código e o mesmo nome. Código ainda não

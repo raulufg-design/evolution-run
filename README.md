@@ -177,17 +177,18 @@ dentro da janela recebe 401.
   antes; a segunda geração dentro de 30 min passa naturalmente. O site
   mostra a janela de 30 minutos na tela e nas instruções pós-geração.
 
-## Adaptação do ciclo (calendário, relógio e reteste)
+## Entrega do ciclo único (calendário e relógio)
 
 Quem comprou e **já gerou a planilha** baixa, na mesma página do
 gerador, com o mesmo código e nome — sem queimar código novo e sem a
 janela de 30 minutos (`codigos_store.validar_exportacao`: só libera
 se o código já gerou para aquele atleta; código ainda não gerado e a
-amostra grátis não liberam nada):
+amostra grátis não liberam nada), o **mesmo ciclo comprado** em
+outros formatos. Só entrega do ciclo específico, sem readaptação
+(decisão do Raul, 12/12/2026):
 
 - `POST /exportar/calendario.ics` — calendário do ciclo (RFC 5545,
-  lembrete 12 h antes, horário flutuante) com os retestes de 4 em 4
-  semanas fora das 2 semanas finais.
+  lembrete 12 h antes, horário flutuante).
 - `POST /exportar/garmin.zip` — um `.FIT` de treino por sessão +
   LEIA-ME. Uso: copiar via USB para `GARMIN/NewFiles`. O Garmin
   Connect **não** importa treino planejado por arquivo; compatibilidade
@@ -195,17 +196,11 @@ amostra grátis não liberam nada):
 - `POST /exportar/coros.txt` — folha guiada de montagem (a COROS não
   importa arquivo de treino planejado): ordem, duração e pace de cada
   passo para montar no app/Training Hub e sincronizar.
-- `POST /reteste/avaliar` — check-in de fim de bloco (dor 0–10, dor
-  persistente, adesão, qualidades falhadas, tempo do reteste 3k/5k)
-  devolve decisão + fatores auditáveis (`adaptacao.avaliar_reteste`):
-  nunca aumenta carga com dor/falha; dor alta/persistente pausa a
-  qualidade e pede avaliação profissional. Não diagnostica lesão e
-  ainda não regenera o bloco seguinte sozinho — orienta o ajuste.
 
 A semente de variação do plano é reproduzível (hash de código+ficha),
 então PDF e downloads descrevem exatamente o mesmo ciclo. Rate limit
-de 10/min por IP nos endpoints `/exportar/*` e `/reteste/*`; o código
-vai no corpo do POST, nunca na URL.
+de 10/min por IP nos endpoints `/exportar/*`; o código vai no corpo
+do POST, nunca na URL.
 
 ## Venda automática (webhooks Hotmart e Asaas)
 
