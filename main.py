@@ -2478,6 +2478,11 @@ def aplicar_descanso_proporcional(estrutura, perfil=None, dor=False):
         r"(\d+)x\s+(\d+(?:,\d+)?)(km|m)([^+()]*?)\((\d+:\d{2} a \d+:\d{2}/km[^)]*)\)"
         r"\s+c/\s+\d+m\s+leves?\s+entre\s+(?:repetições|trechos)",
         _troca_dist, estrutura)
+    # Fartlek "c/ 300m leves Z2 (pace) entre trechos": idem, sem distancia.
+    estrutura = re.sub(
+        r"(\d+)x\s+(\d+(?:,\d+)?)(km|m)([^+()]*?)\((\d+:\d{2} a \d+:\d{2}/km[^)]*)\)"
+        r"\s+c/\s+\d+m\s+leves?\s+Z\d\s+\([^)]*\)\s+entre\s+(?:repetições|trechos)",
+        _troca_dist, estrutura)
     # Blocos sem repetições escritas ("5km em blocos de ritmo Z4 (pace),
     # com pausas leves curtas"): bloco de referência de 1km no limiar.
     def _troca_blocos(m):
@@ -4594,11 +4599,10 @@ def _blocos_enxutos(estrutura, vol_dia_texto, p_z2, p_z6=None, fase=None):
         seg = seg.strip()
         if not seg:
             continue
-        m_rec = re.match(r"recuperações leves somam ([\d,]+)km.*", seg)
-        if m_rec:
-            _cabecalho("Parte principal:")
-            linhas.append(f"{m_rec.group(1)} km recuperações leves entre os tiros")
-            linhas.append("    " + _pace_velocidade_texto(p_z2))
+        # Distancia de recuperacao entre tiros nao vai pro atleta
+        # (Raul 13/12): confunde. Fica so o descanso em tempo e
+        # como descansar, ja escrito no bloco principal.
+        if re.match(r"recuperações leves somam [\d,]+km.*", seg):
             continue
         # Rótulo do estímulo ("Blocos Moderados: 5km...") sai; fica a execução.
         seg = re.sub(r"^[A-ZÀ-Ú][^:]{2,42}: ", "", seg)
@@ -4610,7 +4614,7 @@ def _blocos_enxutos(estrutura, vol_dia_texto, p_z2, p_z6=None, fase=None):
                                 + (f" e {m.group(2)} segundos" if m.group(2) else "")
                                 + " caminhando entre cada bloco"), seg)
         seg = re.sub(r"c/ (\d+)m leves entre repetições",
-                     r"com descanso de \1 m trotando leve entre cada tiro", seg)
+                     r"com descanso de 2 minutos trotando leve entre cada tiro", seg)
         seg = seg.replace("c/ retorno leve",
                           "com descanso de retorno leve caminhando ou trotando")
         seg = seg.replace(", em blocos com pausas leves curtas",
@@ -4628,12 +4632,12 @@ def _blocos_enxutos(estrutura, vol_dia_texto, p_z2, p_z6=None, fase=None):
         seg = re.sub(r'c/ (\d+)" ?rec\b',
                      r"com descanso de \1 segundos caminhando entre cada tiro", seg)
         seg = re.sub(r"c/ (\d+)m leves entre trechos",
-                     r"com descanso de \1 m trotando leve entre cada trecho", seg)
+                     r"com descanso de 2 minutos trotando leve entre cada trecho", seg)
         seg = seg.replace("c/ retorno leve completo",
                           "com descanso de 2 minutos caminhando entre cada tiro")
         seg = seg.replace("com descanso de retorno leve caminhando ou trotando",
                           "com descanso de 1 minuto caminhando entre cada tiro")
-        # Strides ja trazem recuperacao em distancia: nao duplicar descanso.
+        # Strides ja trazem descanso em tempo: nao duplicar.
         if "strides de" in seg:
             seg = re.sub(r" com descanso de 1 minuto caminhando entre cada tiro", "", seg)
         seg = seg.replace("c/ descida leve",
@@ -4662,13 +4666,13 @@ def _blocos_enxutos(estrutura, vol_dia_texto, p_z2, p_z6=None, fase=None):
         seg = re.sub(r"(\d+(?:,\d+)?)km em blocos de ritmo Z4", r"\1 km limiar em blocos", seg)
         seg = re.sub(r"(\d+(?:,\d+)?)km em pace de prova", r"\1 km ritmo de prova", seg)
         seg = seg.replace("educativos curtos", "strides curtos")
-        # Strides: distancia do stride + distancia da recuperacao.
+        # Strides: distancia do stride + descanso em tempo (sem distancia de recuperacao).
         seg = re.sub(r"(\d+)x (\d+)m progressivos até Z[45]",
-                     r"\1 strides de \2 m cada, com recuperação de \2 m caminhando ou trotando leve entre cada stride", seg)
+                     r"\1 strides de \2 m cada, com descanso de 1 minuto e 15 segundos caminhando entre cada stride", seg)
         seg = re.sub(r"(\d+)x (\d+)m (?:educativos|strides)(?: leves)?(?: no final)?",
-                     r"\1 strides de \2 m cada, com recuperação de \2 m caminhando ou trotando leve entre cada stride", seg)
+                     r"\1 strides de \2 m cada, com descanso de 1 minuto e 15 segundos caminhando entre cada stride", seg)
         seg = re.sub(r"(\d+)x (\d+)m strides leves(?: no final)?",
-                     r"\1 strides de \2 m cada, com recuperação de \2 m caminhando ou trotando leve entre cada stride", seg)
+                     r"\1 strides de \2 m cada, com descanso de 1 minuto e 15 segundos caminhando entre cada stride", seg)
         seg = re.sub(r"(\d+)x (\d+)m progressivos até Z5", r"\1x\2m forte progressivo", seg)
         if "strides de" in seg or "educativos de" in seg:
             seg = re.sub(r" com descanso de 1 minuto caminhando entre cada tiro", "", seg)

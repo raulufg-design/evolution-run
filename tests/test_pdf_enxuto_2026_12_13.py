@@ -15,6 +15,7 @@ def test_blocos_enxutos_rotula_pace_velocidade_e_descanso():
     assert "1 km desaquecimento leve" in texto
     assert "volta calma" not in texto
     assert "já contadas" not in texto and "km Aq" not in texto
+    assert "recuperações leves entre os tiros" not in texto
 
 def test_tipo_curto_grade():
     assert main._tipo_curto_dia("Longo específico: 12km") == "longo"
@@ -38,7 +39,8 @@ def test_tres_partes_e_strides_explicitos():
         "1km Desaq (05:24 a 05:50/km · 10,3–11,1 km/h)", "5km", PZ2)
     texto = "\n".join(linhas)
     assert "Aquecimento:" in texto and "Parte principal:" in texto and "Desaquecimento:" in texto
-    assert "8 strides de 100 m cada, com recuperação de 100 m" in texto
+    assert "8 strides de 100 m cada, com descanso de 1 minuto e 15 segundos caminhando" in texto
+    assert "recuperação de" not in texto
 
 def test_grafico_treino_blocos():
     blocos = main._blocos_grafico_treino(
@@ -63,7 +65,8 @@ def test_strides_com_velocidade_alvo_sem_educativos():
         "3km", PZ2, p_z6=PZ6, fase="Base Aeróbica")
     texto = "\n".join(linhas)
     assert "educativos" not in texto
-    assert "4 strides de 80 m cada, com recuperação de 80 m" in texto
+    assert "4 strides de 80 m cada, com descanso de 1 minuto e 15 segundos caminhando" in texto
+    assert "recuperação de" not in texto
     assert "Alcançar nos strides: Pace 03:30–03:45 min/km · Velocidade 16,0–17,1 km/h" in texto
 
 def test_descanso_passivo_observacao_por_fase():
@@ -75,3 +78,19 @@ def test_descanso_passivo_observacao_por_fase():
             "8km", PZ2, p_z6=PZ6, fase=fase)
         texto = "\n".join(linhas)
         assert "Obs. descanso:" in texto and trecho in texto and "passivo" in texto
+
+
+def test_sem_distancia_de_recuperacao_entre_tiros():
+    linhas = main._blocos_enxutos(
+        "5x 800m (04:00 a 04:10/km · 14,4–15,0 km/h) c/ 200m leves entre repetições + "
+        "recuperações leves somam 0,8km, já contadas nos 9km do dia",
+        "9km", PZ2)
+    texto = "\n".join(linhas)
+    assert "descanso de 2 minutos trotando leve entre cada tiro" in texto
+    assert "200 m" not in texto and "recuperações leves" not in texto
+
+def test_fartlek_descanso_distancia_vira_tempo():
+    estr = main.aplicar_descanso_proporcional(
+        "Fartlek Leve de Reatividade: 4x 300m Z5 (04:00 a 04:10/km · 14,4–15,0 km/h) "
+        "c/ 300m leves Z2 (05:00 a 05:30/km · 10,9–12,0 km/h) entre trechos")
+    assert "300m leves" not in estr and "rec" in estr
