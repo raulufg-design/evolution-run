@@ -8,6 +8,7 @@ from collections import deque
 from contextlib import asynccontextmanager
 from datetime import datetime, date, timedelta
 from email.message import EmailMessage
+import hashlib
 import hmac
 import html
 import io
@@ -18,12 +19,17 @@ import re
 import secrets
 import smtplib
 import threading
+import zipfile
 import time
 import matplotlib
 matplotlib.use('Agg') # Trava o gráfico para não abrir telas no servidor
 import matplotlib.pyplot as plt
 from fpdf import FPDF
 from codigos_store import queimar as _queimar_codigo, validar as _validar_codigo
+from codigos_store import validar_exportacao as _validar_exportacao
+from adaptacao import (Checkin, Passo, Treino, avaliar_reteste,
+                       eventos_reteste, folha_coros, gerar_fit_garmin,
+                       gerar_ics)
 from codigos_store import contar_disponiveis, popular_se_vazio, reservar_codigo
 from codigos_store import (
     buscar_venda_por_transacao,
@@ -110,6 +116,10 @@ def _limite_para(caminho):
         return caminho, _LIMITES_TAXA[caminho]
     if caminho.startswith("/webhook/"):
         return "webhook", _LIMITE_WEBHOOK
+    if caminho.startswith("/exportar/") or caminho.startswith("/reteste/"):
+        # Downloads da adaptação do ciclo e check-in de reteste:
+        # geração real do motor atrás do código — mesmo teto.
+        return "exportar", (10, 60)
     return None, None
 
 
@@ -3939,6 +3949,73 @@ def validar_codigo_endpoint(dados: CodigoAcesso):
     return {"valido": True}
 
 
+
+def _semente_plano(cod_validado, ficha):
+    """Semente de variação reproduzível do plano.
+
+    Derivada (hash) do código + ficha: dois compradores com a mesma
+    ficha recebem formatos de estímulo diferentes (códigos
+    diferentes), e o MESMO comprador recebe exatamente o mesmo ciclo
+    no PDF e nos downloads (calendário/Garmin/COROS) — sem isso, cada
+    download regeneraria estímulos diferentes dos do PDF. O código
+    nunca aparece: só o hash truncado, impresso como código do plano.
+    """
+    base = "|".join([
+        (cod_validado or "").strip().upper(),
+        (ficha.nome or "").strip().upper(),
+        ficha.distancia, ficha.tempo_atual, ficha.tempo_alvo,
+        ficha.experiencia, str(ficha.volume_semanal), ficha.data_prova,
+        ",".join(sorted(ficha.dias_treino or [])), ficha.dia_longo,
+        str(bool(getattr(ficha, "dor_atual", False))),
+        str(getattr(ficha, "idade", None) or ""),
+        str(getattr(ficha, "anos_corrida", None) or ""),
+        str(getattr(ficha, "fortalecimento", None) or ""),
+        str(getattr(ficha, "lesao_12m", None) or ""),
+        str(getattr(ficha, "maior_distancia", None) or ""),
+        str(getattr(ficha, "regularidade", None) or ""),
+        str(getattr(ficha, "metodologia_escolhida", None) or ""),
+    ])
+    return hashlib.sha256(base.encode("utf-8")).hexdigest()[:8].upper()
+
+
+def _montar_dados_plano(ficha, cod_validado):
+    """Monta o ciclo completo (zonas, semanas, tabelas) uma vez só.
+
+    Usado pela geração do PDF e pelos downloads da adaptação do
+    ciclo, para os três arquivos descreverem o MESMO plano.
+    """
+    zonas = _calcular_zonas_pace(ficha.tempo_atual, ficha.distancia, ficha.tempo_alvo)
+    data_prova = datetime.strptime(ficha.data_prova, "%Y-%m-%d").date()
+    dias_restantes = (data_prova - date.today()).days
+    semanas_totais = max(1, math.ceil(dias_restantes / 7))
+    perfil_info = calcular_perfil_corredor(ficha)
+    avisos = avisos_do_plano(ficha, semanas_totais)
+    semanas_planejadas = planejar_semanas(
+        ficha.volume_semanal, semanas_totais, ficha.distancia, ficha.experiencia,
+        dor_atual=getattr(ficha, 'dor_atual', False),
+        perfil=perfil_info["perfil"], idade=getattr(ficha, "idade", None),
+        n_dias=len(ficha.dias_treino),
+        pace_longo_seg_km=(converter_para_minutos(ficha.tempo_atual) * 60
+                           / distancias[ficha.distancia] * 1.15),
+    )
+    ciclo_exibicao = min(semanas_totais, MAX_SEMANAS_EXIBIDAS)
+    semente_variacao = _semente_plano(cod_validado, ficha)
+    rng_plano = random.Random(semente_variacao)
+    dados_pdf = []
+    for info_sem in semanas_planejadas[:ciclo_exibicao]:
+        tabela, volume_semana, resumo_8020 = montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=rng_plano)
+        dados_pdf.append({"semana": info_sem["semana"], "fase": info_sem["fase"], "volume": volume_semana, "treinos": tabela, "resumo_8020": resumo_8020})
+    return {
+        "zonas": zonas, "data_prova": data_prova,
+        "semanas_totais": semanas_totais,
+        "polimento_semanas": semanas_polimento_por_distancia(ficha.distancia),
+        "perfil_info": perfil_info, "avisos": avisos,
+        "ciclo_exibicao": ciclo_exibicao,
+        "aviso_ciclo_longo": semanas_totais > MAX_SEMANAS_EXIBIDAS,
+        "semente_variacao": semente_variacao, "dados_pdf": dados_pdf,
+    }
+
+
 @app.post("/gerar_planilha")
 def gerar_planilha_pdf(ficha: FichaAluno):
     # Validar o código uma única vez, antes de gerar o PDF. O nome vai
@@ -3946,46 +4023,21 @@ def gerar_planilha_pdf(ficha: FichaAluno):
     cod_validado = validar_codigo_acesso(ficha.codigo_acesso, ficha.nome)
 
     try:
-        dist_km = distancias[ficha.distancia]
-        zonas = _calcular_zonas_pace(ficha.tempo_atual, ficha.distancia, ficha.tempo_alvo)
+        plano = _montar_dados_plano(ficha, cod_validado)
+        zonas = plano["zonas"]
         p_Z1, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6, p_Alvo = (
             zonas["Z1"], zonas["Z2"], zonas["Z3"], zonas["Z4"],
             zonas["Z5"], zonas["Z6"], zonas["Alvo"],
         )
-
-        data_prova = datetime.strptime(ficha.data_prova, "%Y-%m-%d").date()
-        dias_restantes = (data_prova - date.today()).days
-        semanas_totais = max(1, math.ceil(dias_restantes / 7))
-        polimento_semanas = semanas_polimento_por_distancia(ficha.distancia)
-
-        # F1: o plano exibe no máximo 24 semanas (as primeiras); o
-        # polimento é calculado sobre a data real da prova (ver
-        # planejar_semanas). Ciclos mais longos avisam no PDF que uma
-        # nova planilha deve ser gerada quando faltarem 24 semanas.
-        perfil_info = calcular_perfil_corredor(ficha)
-        avisos = avisos_do_plano(ficha, semanas_totais)
-        semanas_planejadas = planejar_semanas(
-            ficha.volume_semanal, semanas_totais, ficha.distancia, ficha.experiencia,
-            dor_atual=getattr(ficha, 'dor_atual', False),
-            perfil=perfil_info["perfil"], idade=getattr(ficha, "idade", None),
-            n_dias=len(ficha.dias_treino),
-            pace_longo_seg_km=(converter_para_minutos(ficha.tempo_atual) * 60
-                               / distancias[ficha.distancia] * 1.15),
-        )
-        ciclo_exibicao = min(semanas_totais, MAX_SEMANAS_EXIBIDAS)
-        aviso_ciclo_longo = semanas_totais > MAX_SEMANAS_EXIBIDAS
-
-        # Semente de variação por plano: dois alunos com a mesma
-        # ficha recebem formatos de estímulo diferentes (banco de
-        # equivalentes), nunca planilhas gêmeas. A semente fica
-        # registrada no plano salvo e impressa no PDF, então o
-        # plano é reproduzível/auditável.
-        semente_variacao = secrets.token_hex(4).upper()
-        rng_plano = random.Random(semente_variacao)
-        dados_pdf = []
-        for info_sem in semanas_planejadas[:ciclo_exibicao]:
-            tabela, volume_semana, resumo_8020 = montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=rng_plano)
-            dados_pdf.append({"semana": info_sem["semana"], "fase": info_sem["fase"], "volume": volume_semana, "treinos": tabela, "resumo_8020": resumo_8020})
+        data_prova = plano["data_prova"]
+        semanas_totais = plano["semanas_totais"]
+        polimento_semanas = plano["polimento_semanas"]
+        perfil_info = plano["perfil_info"]
+        avisos = plano["avisos"]
+        ciclo_exibicao = plano["ciclo_exibicao"]
+        aviso_ciclo_longo = plano["aviso_ciclo_longo"]
+        semente_variacao = plano["semente_variacao"]
+        dados_pdf = plano["dados_pdf"]
 
         # =======================
         # GERAÇÃO SEGURA DO PDF COM IDENTIDADE VISUAL COMPLETA
@@ -4121,6 +4173,28 @@ def gerar_planilha_pdf(ficha: FichaAluno):
                 pdf.multi_cell(0, 6, f" {texto_estrutura}", align='L', border='LBR')
             pdf.ln(3.5)
 
+        # Adaptação do ciclo: calendário, relógio e reteste
+        pdf.ln(3)
+        pdf.set_x(pdf.l_margin)
+        pdf.set_font("DejaVu", 'B', 10)
+        pdf.set_text_color(11, 42, 74)
+        pdf.cell(0, 6.5, "ADAPTAÇÃO DO CICLO — CALENDÁRIO, RELÓGIO E RETESTE:", ln=True, align='L')
+        pdf.set_x(pdf.l_margin)
+        pdf.set_font("DejaVu", '', 8.5)
+        pdf.set_text_color(50, 50, 50)
+        texto_adaptacao_pdf = (
+            "Na mesma página em que você gerou esta planilha, com o mesmo código e nome, você baixa sem gastar outro código: "
+            "(1) o calendário do ciclo (.ics, com lembrete e os retestes) para Google Calendar/Apple/Outlook; "
+            "(2) os arquivos de treino Garmin (.FIT) — copie via USB para a pasta GARMIN/NewFiles do relógio e confira os passos antes de correr "
+            "(o Garmin Connect não importa treino planejado por arquivo; a compatibilidade varia por modelo/firmware); "
+            "(3) a folha guiada COROS, com a ordem, duração e pace de cada passo para montar no app/Training Hub e sincronizar "
+            "(a COROS não importa arquivo de treino planejado — por isso é folha de montagem, não arquivo).\n"
+            "A cada 4 semanas o calendário marca um reteste (3 km ou 5 km, mesmo percurso). Depois dele, responda o check-in na página "
+            "(dor, treinos feitos e tempo do teste): a orientação de ajuste nunca aumenta carga com dor ou treino de qualidade falhado, "
+            "e dor alta ou persistente pausa a qualidade e pede avaliação profissional — planilha não diagnostica nem trata lesão."
+        )
+        pdf.multi_cell(0, 5, texto_adaptacao_pdf, border=1, align='L')
+
         # Orientações Finais e Alertas (Rodapé de Segurança)
         pdf.ln(3)
         pdf.set_x(pdf.l_margin)
@@ -4195,6 +4269,340 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         raise he
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Erro crítico no motor: {str(e)}")
+
+
+# ==========================================
+# ADAPTAÇÃO DO CICLO — DOWNLOADS + RETESTE (atrás do código)
+# ==========================================
+# Quem comprou e JÁ gerou a planilha baixa, com o mesmo código e o
+# mesmo nome (sem queimar código novo e sem a janela de 30 min):
+# calendário .ics, arquivos Garmin .FIT (zip, via USB/NewFiles),
+# folha guiada COROS e a orientação do check-in de reteste (4 sem).
+# Código ainda não gerado NÃO libera download (o ciclo completo não
+# sai sem consumir o código) e a amostra grátis não tem acesso a
+# nada disto. O código vai no corpo do POST, nunca na URL.
+
+def _autorizar_exportacao(ficha):
+    """401 se o código ainda não gerou a planilha para este atleta."""
+    if _eh_vip(ficha.codigo_acesso):
+        return (ficha.codigo_acesso or "").strip().upper()
+    if not _validar_exportacao(ficha.codigo_acesso, ficha.nome):
+        raise HTTPException(
+            status_code=401,
+            detail=("Downloads liberados depois de gerar a planilha: "
+                    "gere o PDF com este código e nome primeiro; depois "
+                    "o calendário, o relógio e o reteste baixam aqui "
+                    "sem gastar outro código."),
+        )
+    return (ficha.codigo_acesso or "").strip().upper()
+
+
+_RE_FAIXA_PACE = re.compile(r"(\d+):(\d{2}) a (\d+):(\d{2})/km")
+_RE_REPETICOES = re.compile(r"(\d+)x\s+(\d+(?:[.,]\d+)?)\s*(km|m)\b")
+_RE_KM_INICIO = re.compile(r"^(\d+(?:[.,]\d+)?)\s*km\b\s*(.*)$")
+_RE_REC_DISTANCIA = re.compile(r"c/\s*(\d+)\s*m\s+(?:leves|leve)\b")
+_RE_REC_TEMPO = re.compile(r"c/\s*(\d+)'(?:(\d+)\")?")
+
+
+def _faixa_pace_texto(texto):
+    """'05:20 a 05:40/km' -> (320, 340) s/km; sem faixa, None.
+
+    Nunca inventa alvo: estímulo por sensação (subida, educativos)
+    sai sem pace, como está escrito na planilha.
+    """
+    m = _RE_FAIXA_PACE.search(texto or "")
+    if not m:
+        return None
+    rapido = int(m.group(1)) * 60 + int(m.group(2))
+    lento = int(m.group(3)) * 60 + int(m.group(4))
+    return (rapido, lento)
+
+
+def _passos_da_estrutura(estrutura, vol_km):
+    """Traduz o texto da sessão em passos estruturados p/ relógio.
+
+    Lê os segmentos que o motor escreve ("2km Aq (pace) + 8x 400m
+    (pace) c/ 1' rec + 1km Desaq (pace)") sem mudar dose nem pace:
+    repetições viram passos com descanso entre elas; o que não tem
+    distância/pace escrito (subida por sensação) fica sem alvo.
+    """
+    m_rot = re.search(r"(?:^|\+ )([A-ZÀ-Ú][^:+()]{2,42}):", estrutura)
+    rotulo = m_rot.group(1).strip() if m_rot else ""
+    passos = []
+    for segmento in estrutura.split(" + "):
+        seg = segmento.strip()
+        if not seg or "recuperações leves somam" in seg:
+            continue  # já contadas entre as repetições
+        pace = _faixa_pace_texto(seg)
+        m_rep = _RE_REPETICOES.search(seg)
+        if m_rep:
+            reps = int(m_rep.group(1))
+            dist_m = float(m_rep.group(2).replace(",", "."))
+            if m_rep.group(3) == "km":
+                dist_m *= 1000
+            nome = rotulo or seg[:40]
+            m_rec_d = _RE_REC_DISTANCIA.search(seg)
+            m_rec_t = _RE_REC_TEMPO.search(seg)
+            for i in range(reps):
+                passos.append(Passo(
+                    f"{nome} {i + 1}/{reps}" if reps > 1 else nome,
+                    ("distancia", int(round(dist_m))), "ativo", pace))
+                if i < reps - 1:
+                    if m_rec_d:
+                        passos.append(Passo("Recuperação leve",
+                                            ("distancia", int(m_rec_d.group(1))),
+                                            "descanso", None))
+                    elif m_rec_t:
+                        seg_rec = int(m_rec_t.group(1)) * 60 + int(m_rec_t.group(2) or 0)
+                        passos.append(Passo("Recuperação leve",
+                                            ("tempo", seg_rec), "descanso", None))
+                    elif "retorno leve" in seg or "descida leve" in seg:
+                        passos.append(Passo("Retorno leve",
+                                            ("distancia", int(round(dist_m))),
+                                            "descanso", None))
+            continue
+        m_km = _RE_KM_INICIO.match(seg)
+        if m_km:
+            km = float(m_km.group(1).replace(",", "."))
+            resto = re.sub(r"\([^)]*\)", "", m_km.group(2)).strip(" -—")
+            baixo = seg.lower()
+            if "desaq" in baixo or "desaquecimento" in baixo:
+                intensidade = "desaquecimento"
+            elif re.search(r"\baq\b|aquecimento", baixo):
+                intensidade = "aquecimento"
+            else:
+                intensidade = "ativo"
+            passos.append(Passo(resto[:40] or "Corrida",
+                                ("distancia", int(round(km * 1000))),
+                                intensidade, pace))
+            continue
+        m_km_meio = re.search(r"(\d+(?:[.,]\d+)?)\s*km\b", seg)
+        if m_km_meio:
+            km = float(m_km_meio.group(1).replace(",", "."))
+            nome = (seg.split(":")[0].strip() if ":" in seg
+                    else re.sub(r"\([^)]*\)", "", seg).strip(" -—"))
+            baixo = seg.lower()
+            intensidade = ("desaquecimento" if "desaq" in baixo
+                           else "aquecimento" if "aquecimento" in baixo
+                           else "ativo")
+            passos.append(Passo(nome[:40] or "Corrida",
+                                ("distancia", int(round(km * 1000))),
+                                intensidade, pace))
+            continue
+        # Segmento sem distância (ex.: "Rodagem Leve (pace)"):
+        # vira o passo único do dia com o volume escrito na tabela.
+        if pace and not passos and vol_km:
+            passos.append(Passo(seg.split("(")[0].strip()[:40] or "Corrida",
+                                ("distancia", int(round(vol_km * 1000))),
+                                "ativo", pace))
+    if not passos:
+        passos = [Passo((rotulo or estrutura)[:40],
+                        ("distancia", int(round(vol_km * 1000))) if vol_km
+                        else ("aberto", None),
+                        "ativo", _faixa_pace_texto(estrutura))]
+    return passos[:50]
+
+
+def _treinos_do_plano(ficha, plano):
+    """Sessões do ciclo com data real (âncora: semana da prova).
+
+    A última semana é a da prova; contando para trás, cada sessão
+    cai no seu dia da semana. Sessões já passadas e dias de descanso
+    (0km) ficam fora dos downloads. Devolve (treinos, retestes).
+    """
+    data_prova = plano["data_prova"]
+    segunda_prova = data_prova - timedelta(days=data_prova.weekday())
+    inicio_ciclo = segunda_prova - timedelta(weeks=plano["semanas_totais"] - 1)
+    pace_atual = (converter_para_minutos(ficha.tempo_atual) * 60
+                  / distancias[ficha.distancia])
+    hoje = date.today()
+    treinos = []
+    for sem_info in plano["dados_pdf"]:
+        for tr in sem_info["treinos"]:
+            if tr["Treino"].strip().startswith("0km"):
+                continue
+            data_sessao = (inicio_ciclo
+                           + timedelta(weeks=sem_info["semana"] - 1,
+                                       days=dias_semana_ordem[tr["Dia"]]))
+            if data_sessao < hoje:
+                continue
+            m_vol = re.match(r"([\d.,]+)\s*km", tr["Treino"])
+            vol_km = float(m_vol.group(1).replace(",", ".")) if m_vol else 0.0
+            m_rot = re.search(r"(?:^|\+ )([A-ZÀ-Ú][^:+()]{2,42}):", tr["Estrutura"])
+            if "PROVA" in tr["Treino"]:
+                rotulo = "Prova"
+            elif m_rot:
+                rotulo = m_rot.group(1).strip()
+            elif "Longo" in tr["Estrutura"] or "Endurance" in tr["Estrutura"]:
+                rotulo = "Longo leve"
+            elif "Rodagem" in tr["Estrutura"] or "Soltura" in tr["Estrutura"]:
+                rotulo = "Rodagem leve"
+            else:
+                rotulo = "Treino"
+            titulo = (f"Semana {sem_info['semana']} · {tr['Dia']} — "
+                      f"{tr['Treino']} · {rotulo}")
+            duracao = int(round(vol_km * pace_atual * 1.12 / 60)) if vol_km else 60
+            treinos.append(Treino(
+                data=data_sessao, titulo=titulo,
+                descricao=(f"{tr['Estrutura']}\n"
+                           f"Semana {sem_info['semana']} ({sem_info['fase']}) · "
+                           f"volume da semana {fmt_km(sem_info['volume'])}km · "
+                           "Planilha Raul Romão. Dor que altera a passada: "
+                           "pare e procure avaliação — planilha não trata dor."),
+                duracao_min=max(20, min(300, duracao)),
+                passos=_passos_da_estrutura(tr["Estrutura"], vol_km),
+            ))
+    fim_exibido = min(data_prova,
+                      inicio_ciclo + timedelta(weeks=plano["ciclo_exibicao"]))
+    retestes = [e for e in eventos_reteste(inicio_ciclo, fim_exibido)
+                if e.data >= hoje]
+    return treinos, retestes
+
+
+def _plano_para_exportacao(ficha):
+    cod = _autorizar_exportacao(ficha)
+    plano = _montar_dados_plano(ficha, cod)
+    treinos, retestes = _treinos_do_plano(ficha, plano)
+    return plano, treinos, retestes
+
+
+@app.post("/exportar/calendario.ics")
+def exportar_calendario(ficha: FichaAluno):
+    """Calendário do ciclo (.ics) com lembrete e retestes."""
+    _plano, treinos, retestes = _plano_para_exportacao(ficha)
+    conteudo = gerar_ics(treinos + retestes)
+    return Response(
+        content=conteudo, media_type="text/calendar; charset=utf-8",
+        headers={"Content-Disposition":
+                 f'attachment; filename="Planilha_RaulRomao_{_nome_arquivo_seguro(ficha.nome)}.ics"'})
+
+
+@app.post("/exportar/garmin.zip")
+def exportar_garmin(ficha: FichaAluno):
+    """Um .FIT de treino por sessão + instruções USB (NewFiles).
+
+    Limite honesto (também no LEIA-ME): o Garmin Connect não importa
+    treino planejado por arquivo; o caminho é copiar via USB para
+    GARMIN/NewFiles. Compatibilidade varia por modelo/firmware e o
+    arquivo não foi testado em relógio físico — conferir os passos
+    no relógio antes de correr.
+    """
+    _plano, treinos, _retestes = _plano_para_exportacao(ficha)
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("LEIA-ME-GARMIN.txt", (
+            "GARMIN — treinos da sua planilha (arquivos .FIT)\n\n"
+            "1. Conecte o relógio ao computador pelo cabo USB.\n"
+            "2. Copie os arquivos .FIT das próximas sessões para a pasta "
+            "GARMIN/NewFiles do relógio.\n"
+            "3. Desconecte, abra Treino > Treinos no relógio e confira os "
+            "passos antes de correr.\n\n"
+            "Limites honestos: o Garmin Connect NÃO importa treino "
+            "planejado por arquivo (upload lá vira atividade já feita ou "
+            "percurso) — por isso o caminho é o USB. A compatibilidade "
+            "do NewFiles varia por modelo/firmware; se um arquivo não "
+            "aparecer no relógio, monte a sessão pelo calendário/PDF e "
+            "avise o Raul pelo WhatsApp da compra.\n"))
+        for tr in treinos:
+            m_tit = re.match(r"Semana (\d+) · (\S+) —", tr.titulo)
+            sufixo = (f"S{m_tit.group(1)}_{_nome_arquivo_seguro(m_tit.group(2))}"
+                      if m_tit else "treino")
+            nome = f"{tr.data.isoformat()}_{sufixo}.fit"
+            z.writestr(nome, gerar_fit_garmin(tr))
+    return Response(
+        content=buffer.getvalue(), media_type="application/zip",
+        headers={"Content-Disposition":
+                 f'attachment; filename="Planilha_Garmin_{_nome_arquivo_seguro(ficha.nome)}.zip"'})
+
+
+@app.post("/exportar/coros.txt")
+def exportar_coros(ficha: FichaAluno):
+    """Folha guiada COROS (montagem no app/Training Hub).
+
+    A COROS não documenta importação de arquivo de treino planejado;
+    prometer arquivo seria falso. A folha traz ordem, duração e pace
+    de cada passo para montar e sincronizar.
+    """
+    _plano, treinos, _retestes = _plano_para_exportacao(ficha)
+    partes = [
+        "COROS — folha de montagem da sua planilha (Raul Romão)",
+        "A COROS não importa arquivo de treino planejado: monte cada "
+        "treino em Perfil > Biblioteca de Treinos (app) ou no Training "
+        "Hub, agende na data e sincronize o relógio antes da sessão. "
+        "Confira os passos no relógio.",
+        "",
+    ]
+    for tr in treinos:
+        partes.append(f"=== {tr.titulo} ===")
+        partes.append(folha_coros(tr))
+        partes.append("")
+    return Response(
+        content="\n".join(partes).encode("utf-8"),
+        media_type="text/plain; charset=utf-8",
+        headers={"Content-Disposition":
+                 f'attachment; filename="Planilha_COROS_{_nome_arquivo_seguro(ficha.nome)}.txt"'})
+
+
+class PedidoReteste(BaseModel):
+    """Check-in de fim de bloco (4 semanas) atrás do código."""
+    ficha: FichaAluno
+    dor_max: int = Field(ge=0, le=10)
+    dor_persistente: bool = False
+    sessoes_planejadas: int = Field(ge=1, le=60)
+    sessoes_feitas: int = Field(ge=0, le=60)
+    qualidade_falhadas: int = Field(ge=0, le=30)
+    tempo_teste: str | None = None            # "MM:SS" do reteste 3k/5k
+    tempo_teste_anterior: str | None = None   # "MM:SS" do teste anterior
+
+
+@app.post("/reteste/avaliar")
+def avaliar_checkin_reteste(pedido: PedidoReteste):
+    """Orientação de ajuste do próximo bloco por dor/adesão/falha.
+
+    Nunca aumenta carga com dor ou qualidade falhada; dor alta ou
+    persistente pausa a qualidade e pede avaliação profissional.
+    Devolve decisão + fatores auditáveis (não diagnostica lesão).
+    """
+    _autorizar_exportacao(pedido.ficha)
+    if pedido.sessoes_feitas > pedido.sessoes_planejadas:
+        raise HTTPException(status_code=422,
+                            detail="Sessões feitas não podem passar das planejadas.")
+    def _tempo_s(valor, rotulo):
+        if not (valor or "").strip():
+            return None
+        try:
+            return converter_para_minutos(valor) * 60
+        except (ValueError, TypeError):
+            raise HTTPException(status_code=422,
+                                detail=f"{rotulo} inválido. Use MM:SS (ex.: 24:30).")
+    resultado = avaliar_reteste(Checkin(
+        dor_max=pedido.dor_max,
+        dor_persistente=pedido.dor_persistente,
+        sessoes_planejadas=pedido.sessoes_planejadas,
+        sessoes_feitas=pedido.sessoes_feitas,
+        qualidade_falhadas=pedido.qualidade_falhadas,
+        tempo_teste_s=_tempo_s(pedido.tempo_teste, "Tempo do reteste"),
+        tempo_teste_anterior_s=_tempo_s(pedido.tempo_teste_anterior,
+                                        "Tempo do teste anterior"),
+    ))
+    if resultado["decisao"] == "pausar_qualidade":
+        orientacao = ("Próximo bloco sem treino de qualidade e com volume "
+                      "reduzido (fator 0,6). Procure avaliação profissional "
+                      "(médico/fisioterapeuta) e só retome qualidade com "
+                      "dor até 3 por uma semana inteira. Fale com o Raul "
+                      "pelo WhatsApp da compra para ajustar o ciclo.")
+    else:
+        orientacao = (
+            f"Próximo bloco com volume x{resultado['fator_volume']:.2f} e "
+            f"dose de qualidade x{resultado['fator_qualidade']:.2f} sobre o "
+            "bloco atual"
+            + ("; paces recalibrados pelo tempo do reteste." if resultado["recalibrar_paces"]
+               else "; sem tempo de reteste, mantenha os paces atuais.")
+            + " Aplique a redução (se houver) nas semanas seguintes da "
+              "planilha e repita o check-in no próximo reteste (4 semanas). "
+              "Dor que altera a passada: pare e procure avaliação.")
+    return {**resultado, "orientacao": orientacao}
+
 
 # ==========================================
 # AMOSTRA DO QUIZ EMBUTIDO — POST /amostra

@@ -59,6 +59,7 @@
      <span class="ajuda">Código enviado após a compra. Conferimos agora, antes de você preencher o resto — conferir não gasta o código.</span>
      <span class="erro-campo" id="erro-codigo_acesso"></span>
      <span id="codigo-ok" class="hidden text-sm font-bold text-emerald-700 mt-2">✓ Código conferido. Pode seguir.</span>
+     <span class="ajuda">Já gerou sua planilha e quer baixar o calendário/relógio ou fazer o check-in de reteste? <button type="button" id="btn-ja-gerei" class="font-bold text-[#0077b6] underline underline-offset-2 cursor-pointer">Ir para os downloads</button> (preencha código, nome e os mesmos dados da geração; não gasta outro código).</span>
     </div>
     <div>
      <label class="rotulo" for="nome">Nome completo do atleta</label>
@@ -239,6 +240,37 @@
     <button type="submit" id="btn-gerar" class="hidden flex-1 btn-cyan font-extrabold text-base py-4 rounded-xl shadow-lg cursor-pointer">Conferi, gerar minha planilha (PDF)</button>
    </div>
   </form>
+
+  <div id="pos-geracao" class="hidden mt-8 border-t-2 border-[#0b2a4a]/10 pt-7">
+   <h2 class="text-xl font-extrabold text-[#0b2a4a] mb-2">Leve sua planilha para o calendário e o relógio</h2>
+   <p class="text-sm text-slate-600 mb-4">Com o mesmo código e nome da geração — <strong>sem gastar outro código</strong> e sem prazo de 30 minutos. Os arquivos descrevem exatamente o ciclo do seu PDF, com os retestes de 4 em 4 semanas marcados.</p>
+   <div class="grid sm:grid-cols-3 gap-3">
+    <button type="button" data-exportar="/exportar/calendario.ics" data-arquivo="Planilha_RaulRomao.ics" class="btn-cyan font-extrabold py-4 px-3 rounded-xl shadow cursor-pointer text-sm">📅 Calendário (.ics)<span class="block font-semibold text-xs opacity-90 mt-1">Google/Apple/Outlook, com lembrete</span></button>
+    <button type="button" data-exportar="/exportar/garmin.zip" data-arquivo="Planilha_Garmin.zip" class="btn-cyan font-extrabold py-4 px-3 rounded-xl shadow cursor-pointer text-sm">⌚ Garmin (.FIT)<span class="block font-semibold text-xs opacity-90 mt-1">1 arquivo por treino, via USB</span></button>
+    <button type="button" data-exportar="/exportar/coros.txt" data-arquivo="Planilha_COROS.txt" class="btn-cyan font-extrabold py-4 px-3 rounded-xl shadow cursor-pointer text-sm">⌚ COROS (folha guiada)<span class="block font-semibold text-xs opacity-90 mt-1">Passo a passo p/ montar no app</span></button>
+   </div>
+   <p class="text-xs text-slate-500 mt-3">Limites honestos: o Garmin Connect não importa treino planejado por arquivo — copie os .FIT via USB para a pasta <strong>GARMIN/NewFiles</strong> do relógio e confira os passos antes de correr (compatibilidade varia por modelo/firmware). A COROS não importa arquivo de treino planejado — por isso a folha guiada para montar em Perfil &gt; Biblioteca de Treinos e sincronizar.</p>
+   <div id="pos-erro" class="hidden mt-4 p-4 rounded-xl text-sm font-medium bg-red-50 border border-red-200 text-red-700"></div>
+
+   <div class="mt-7 bg-slate-50 border border-slate-200 rounded-xl p-5">
+    <h3 class="font-extrabold text-[#0b2a4a] mb-1">Reteste a cada 4 semanas — check-in do bloco</h3>
+    <p class="text-sm text-slate-600 mb-4">No fim de cada bloco de 4 semanas (o calendário marca), faça o teste de 3 km ou 5 km no mesmo percurso e responda aqui. A orientação de ajuste <strong>nunca aumenta carga com dor ou treino de qualidade falhado</strong>; dor alta ou persistente pausa a qualidade e pede avaliação profissional.</p>
+    <div class="grid sm:grid-cols-3 gap-4">
+     <div><label class="rotulo" for="ret-dor">Pior dor do bloco (0–10)</label><input type="number" id="ret-dor" min="0" max="10" value="0" class="campo" inputmode="numeric"></div>
+     <div><label class="rotulo" for="ret-planejadas">Treinos planejados</label><input type="number" id="ret-planejadas" min="1" max="60" placeholder="Ex: 16" class="campo" inputmode="numeric"></div>
+     <div><label class="rotulo" for="ret-feitas">Treinos feitos</label><input type="number" id="ret-feitas" min="0" max="60" placeholder="Ex: 14" class="campo" inputmode="numeric"></div>
+     <div><label class="rotulo" for="ret-falhadas">Qualidades falhadas</label><input type="number" id="ret-falhadas" min="0" max="30" value="0" class="campo" inputmode="numeric"><span class="ajuda">Treinos fortes não completados no alvo.</span></div>
+     <div><label class="rotulo" for="ret-tempo">Tempo do reteste (3k/5k)</label><input type="text" id="ret-tempo" placeholder="Ex: 24:30" class="campo" inputmode="numeric"></div>
+     <div><label class="rotulo" for="ret-tempo-anterior">Tempo do teste anterior</label><input type="text" id="ret-tempo-anterior" placeholder="Ex: 25:40" class="campo" inputmode="numeric"></div>
+    </div>
+    <label class="flex items-start gap-2.5 text-sm text-slate-700 cursor-pointer mt-4">
+     <input type="checkbox" id="ret-persistente" class="mt-0.5 accent-[#0077b6] w-4 h-4">
+     <span>Dor persistente: não cedeu em 48h ou alterou minha passada</span>
+    </label>
+    <button type="button" id="btn-reteste" class="btn-cyan font-extrabold py-3.5 px-6 rounded-xl shadow cursor-pointer mt-5 w-full sm:w-auto">Avaliar meu bloco e ver o ajuste</button>
+    <div id="ret-resultado" class="hidden mt-4 p-4 rounded-xl text-sm bg-white border border-[#00AEEF]/40 text-slate-700"></div>
+   </div>
+  </div>
  </section>
 
  <aside class="card p-5 lg:sticky lg:top-24">
@@ -255,7 +287,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const NOMES_ETAPAS = ['Seu acesso','Sua prova','Seu momento','Sua semana'];
-let etapa = 1, codigoConferido = '';
+let etapa = 1, codigoConferido = '', ultimoPayload = null;
 
 const dataInput = $('data_prova');
 (function(){ const m=new Date(); m.setDate(m.getDate()+7); dataInput.min=m.toISOString().split('T')[0]; })();
@@ -376,6 +408,19 @@ $('btn-continuar').addEventListener('click', async ()=>{ if(await validarEtapa()
 $('btn-voltar').addEventListener('click', ()=>mostrarEtapa(Math.max(1,etapa-1)));
 document.addEventListener('input', atualizarTudo); document.addEventListener('change', atualizarTudo);
 
+// ---------- payload (geração + downloads usam o mesmo) ----------
+function montarPayload(dias_treino, dia_longo){
+ return { codigo_acesso:$('codigo_acesso').value.trim().toUpperCase(), nome:$('nome').value.trim(),
+  distancia:$('distancia').value, tempo_atual:$('tempo_atual').value.trim(), tempo_alvo:$('tempo_alvo').value.trim(),
+  experiencia:$('experiencia').value, volume_semanal:parseInt($('volume_semanal').value),
+  data_prova:dataInput.value, dias_treino:dias_treino||diasEscolhidos(), dia_longo:dia_longo||$('dia_longo').value,
+  dor_atual:$('dor_atual').checked,
+  idade:parseInt($('idade').value)||null, anos_corrida:$('anos_corrida').value||null,
+  fortalecimento:$('fortalecimento').value||null, lesao_12m:$('lesao_12m').value||null,
+  maior_distancia:$('maior_distancia').value||null, regularidade:$('regularidade').value||null,
+  funil_id:(new URLSearchParams(location.search).get('funil_id')||(function(){try{return sessionStorage.getItem('funil_id')||'';}catch(e){return '';}})()) };
+}
+
 // ---------- gerar ----------
 function extrairMensagemErro(errData){ const d=errData&&errData.detail;
  if(typeof d==='string') return d;
@@ -395,14 +440,7 @@ $('form-planilha').addEventListener('submit', async function(e){
  if(!dias_treino.includes(dia_longo)){ dias_treino.push(dia_longo);
   avisoLongao=`O dia do longão (${dia_longo}) não estava entre os dias escolhidos e foi incluído na planilha.`;
   msgLongao.textContent=avisoLongao; msgLongao.classList.remove('hidden'); }
- const payload={ codigo_acesso:$('codigo_acesso').value.trim().toUpperCase(), nome:$('nome').value.trim(),
-  distancia:$('distancia').value, tempo_atual:$('tempo_atual').value.trim(), tempo_alvo:$('tempo_alvo').value.trim(),
-  experiencia:$('experiencia').value, volume_semanal:parseInt($('volume_semanal').value),
-  data_prova:dataInput.value, dias_treino, dia_longo, dor_atual:$('dor_atual').checked,
-  idade:parseInt($('idade').value)||null, anos_corrida:$('anos_corrida').value,
-  fortalecimento:$('fortalecimento').value, lesao_12m:$('lesao_12m').value,
-  maior_distancia:$('maior_distancia').value, regularidade:$('regularidade').value,
-  funil_id:(new URLSearchParams(location.search).get('funil_id')||(function(){try{return sessionStorage.getItem('funil_id')||'';}catch(e){return '';}})()) };
+ const payload=montarPayload(dias_treino, dia_longo);
  btn.disabled=true; btn.textContent='Calculando zonas e gerando seu PDF…';
  try{
   const response=await fetch('/gerar_planilha',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
@@ -416,12 +454,61 @@ $('form-planilha').addEventListener('submit', async function(e){
   try{ localStorage.removeItem('gerar-planilha-rascunho'); }catch(e){}
   let txt=`Pronto, ${payload.nome}! Sua planilha (${payload.distancia}) foi gerada e o download de "${nomeArquivo}" começou. Confira a pasta Downloads, abra o PDF e veja suas zonas e a Semana 1. Guarde o arquivo: se precisar gerar de novo, o mesmo código vale por 30 minutos (mesmo atleta). O e-book Guia do Corredor é o bônus da sua compra.`;
   if(avisoLongao) txt+=' '+avisoLongao;
+  ultimoPayload=payload;
+  $('pos-geracao').classList.remove('hidden');
+  txt+=' Logo abaixo você baixa o calendário, os arquivos do relógio e faz o check-in de reteste — sem gastar outro código.';
   alerta.textContent=txt;
   alerta.className='mt-5 p-4 rounded-xl text-sm font-medium bg-emerald-50 border border-emerald-200 text-emerald-800';
  }catch(error){
   alerta.textContent='Atenção: '+error.message+' Suas respostas continuam salvas aqui.';
   alerta.className='mt-5 p-4 rounded-xl text-sm font-medium bg-red-50 border border-red-200 text-red-700';
  }finally{ btn.disabled=false; btn.textContent='Conferi, gerar minha planilha (PDF)'; }
+});
+
+// ---------- downloads da adaptação + check-in de reteste ----------
+function payloadAtual(){ return ultimoPayload || montarPayload(); }
+function mostrarPosErro(msg){ const e=$('pos-erro'); e.textContent=msg; e.classList.remove('hidden'); }
+document.querySelectorAll('[data-exportar]').forEach(btn=>btn.addEventListener('click', async ()=>{
+ $('pos-erro').classList.add('hidden');
+ const textoOriginal=btn.innerHTML; btn.disabled=true; btn.textContent='Preparando arquivo…';
+ try{
+  const r=await fetch(btn.dataset.exportar,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payloadAtual())});
+  if(!r.ok){ let d={}; try{d=await r.json();}catch(e){}
+   throw new Error(typeof d.detail==='string'?d.detail:'Confira código, nome e os mesmos dados da geração e tente de novo.'); }
+  const blob=await r.blob(); const url=window.URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download=btn.dataset.arquivo;
+  document.body.appendChild(a); a.click(); a.remove(); window.URL.revokeObjectURL(url);
+ }catch(error){ mostrarPosErro('Atenção: '+error.message); }
+ finally{ btn.disabled=false; btn.innerHTML=textoOriginal; }
+}));
+mascaraTempo($('ret-tempo')); mascaraTempo($('ret-tempo-anterior'));
+$('btn-reteste').addEventListener('click', async ()=>{
+ const btn=$('btn-reteste'), caixa=$('ret-resultado');
+ $('pos-erro').classList.add('hidden');
+ const pedido={ ficha:payloadAtual(), dor_max:parseInt($('ret-dor').value)||0,
+  dor_persistente:$('ret-persistente').checked,
+  sessoes_planejadas:parseInt($('ret-planejadas').value)||0,
+  sessoes_feitas:parseInt($('ret-feitas').value)||0,
+  qualidade_falhadas:parseInt($('ret-falhadas').value)||0,
+  tempo_teste:$('ret-tempo').value.trim()||null,
+  tempo_teste_anterior:$('ret-tempo-anterior').value.trim()||null };
+ btn.disabled=true; btn.textContent='Avaliando seu bloco…';
+ try{
+  const r=await fetch('/reteste/avaliar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(pedido)});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(typeof d.detail==='string'?d.detail:'Confira os campos do check-in (planejados/feitos) e tente de novo.');
+  const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  caixa.innerHTML='<p class="font-extrabold text-[#0b2a4a] mb-2">'
+   +(d.decisao==='pausar_qualidade'?'⚠️ Pausar a qualidade neste bloco':'✅ Ajuste do próximo bloco')+'</p>'
+   +'<ul class="list-disc pl-5 space-y-1 mb-3">'+(d.motivos||[]).map(m=>'<li>'+esc(m)+'</li>').join('')+'</ul>'
+   +'<p>'+esc(d.orientacao||'')+'</p>';
+  caixa.classList.remove('hidden'); caixa.scrollIntoView({behavior:'smooth',block:'nearest'});
+ }catch(error){ mostrarPosErro('Atenção: '+error.message); }
+ finally{ btn.disabled=false; btn.textContent='Avaliar meu bloco e ver o ajuste'; }
+});
+$('btn-ja-gerei').addEventListener('click', ()=>{
+ mostrarEtapa(4); $('pos-geracao').classList.remove('hidden');
+ $('pos-geracao').scrollIntoView({behavior:'smooth'});
 });
 
 restaurar(); sincronizarDist(); mostrarEtapa(1);

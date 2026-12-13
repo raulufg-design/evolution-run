@@ -394,6 +394,34 @@ def validar(codigo, atleta=None):
     return codigo
 
 
+def validar_exportacao(codigo, atleta):
+    """True só se o código JÁ gerou a planilha para este atleta.
+
+    Downloads da adaptação do ciclo (calendário/Garmin/COROS) e o
+    check-in de reteste ficam atrás do código de acesso, mas NÃO
+    queimam código novo e NÃO têm a janela de 30 minutos da
+    regeneração do PDF: quem comprou e gerou pode baixar quando
+    quiser, com o mesmo código e o mesmo nome. Código ainda não
+    gerado (usado=0 ou reservado com usado_em NULL) NÃO libera
+    download — senão o ciclo completo sairia sem consumir o código
+    e ele poderia ser repassado. Outro nome também não libera.
+    """
+    codigo = (codigo or "").strip().upper()
+    if not codigo or not (atleta or "").strip():
+        return False
+    with _banco() as conn:
+        with _cursor(conn) as cur:
+            cur.execute(
+                f"SELECT atleta FROM codigos WHERE codigo = {_ph()} "
+                "AND usado = 1 AND usado_em IS NOT NULL",
+                (codigo,),
+            )
+            row = cur.fetchone()
+    if row is None:
+        return False
+    return _normalizar_atleta(row[0]) == _normalizar_atleta(atleta)
+
+
 def queimar(codigo, atleta):
     """Marca o código como usado de forma atômica.
 
