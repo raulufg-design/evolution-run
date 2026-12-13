@@ -2615,8 +2615,8 @@ _ZONA_DOSE_OBJETIVO = {"limiar": "T", "ritmo": "T", "vo2": "I",
 # 12/12: 11 km de limiar + 22x400 m no experiente de ~110 km/sem).
 TETO_DOSE_ABSOLUTO_KM = {"limiar": 9.0, "ritmo": 9.0, "vo2": 6.0,
                          "aerobico": 8.0, "velocidade": 2.5,
-                         "coordenacao": 2.5, "reatividade": 2.5,
-                         "ativacao": 2.5, "forca": 2.5}
+                         "coordenacao": 2.5, "reatividade": 1.2,
+                         "ativacao": 1.6, "forca": 2.5}
 
 
 def _dose_maxima_estimulo(est, volume_semana, unico=False,
@@ -4093,7 +4093,9 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
     )
     # Na descarga (e com dor) o segundo estímulo vira rodagem leve:
     # ele também não recebe peso de qualidade na distribuição.
-    q2_ativo = dia_q2 if not (descarga or dor or bloco_previsto) else None
+    # Polimento/semana da prova: UMA exposição só (comparativo 13/12:
+    # S13 tinha 2 qualidades). Ativação curta, resto leve/descanso.
+    q2_ativo = dia_q2 if not (descarga or dor or bloco_previsto or semana_prova or "Polimento" in fase) else None
     # Pace leve aproximado p/ teto de duração do longão: pace atual
     # +15% (Z2 é bem mais lenta que o pace de prova).
     try:
@@ -4228,6 +4230,18 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
             add = min(sobra_prova, max(0, teto_d - vols_dias.get(dia, 0)))
             vols_dias[dia] = vols_dias.get(dia, 0) + add
             sobra_prova -= add
+
+    # Ativação com strides na semana da prova (comparativo 13/12):
+    # sessão mantida mais longe da prova (>=3 dias), sem dor.
+    dia_ativacao_prova = None
+    if dia_prova and not dor:
+        _cand = [d for d in dias_exibidos
+                 if dias_semana_ordem[dia_prova] - dias_semana_ordem[d] >= 3
+                 and vols_dias.get(d, 0) >= 4
+                 and d not in dias_descanso_polimento]
+        if _cand:
+            dia_ativacao_prova = max(
+                _cand, key=lambda d: dias_semana_ordem[dia_prova] - dias_semana_ordem[d])
 
     def _teto_dia_prova(faltam):
         # Teto decrescente proporcional ao volume da semana da
@@ -4390,6 +4404,8 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
                     vol_dia, est_dia["dist_parte"], est_dia["desc_parte"], p_Z2, p_Z1,
                     rec_km=est_dia.get("rec_km", 0.0))
                 tabela.append({"Dia": dia, "Treino": f"{vol_exibido}km", "Estrutura": estr})
+            elif dia == dia_ativacao_prova:
+                tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": f"Rodagem Leve ({p_Z2}) — semana da prova, sem forçar + 4x 80m strides leves no final"})
             else:
                 tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": f"Rodagem Leve ({p_Z2}) — semana da prova, sem forçar"})
             continue
@@ -4446,7 +4462,9 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
         elif dia == dia_q2 and (descarga or dor or base_inicial or bloco_previsto or aloc_secundario <= 0):
             # Só um estímulo/exposição a menos na semana; o segundo
             # dia vira rodagem leve, com o motivo CERTO no texto.
-            if dor:
+            if "Polimento" in fase:
+                motivo = "polimento: uma ativação só na semana, o resto é leve"
+            elif dor:
                 motivo = "sem segundo estímulo enquanto houver dor"
             elif descarga:
                 motivo = "semana de descarga"
@@ -4922,12 +4940,12 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         
         # Faixa Preta do Cabeçalho
         pdf.set_fill_color(13, 13, 13)
-        pdf.rect(0, 0, 210, 45, 'F')
+        pdf.rect(0, 0, 210, 36, 'F')
         
         # Tentativa de carregar a Logo
         try:
-            pdf.image("RAUL ROMÃO PNG 2.png", x=35, y=5, w=140)
-            pdf.ln(45)
+            pdf.image("RAUL ROMÃO PNG 2.png", x=46, y=3, w=118)
+            pdf.ln(36)
         except Exception:
             pdf.set_y(15)
             pdf.set_font("DejaVu", 'B', 20)
@@ -4939,7 +4957,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", 'B', 12)
         pdf.set_text_color(0, 174, 239)
-        pdf.cell(0, 6.5, "DADOS DO ATLETA:", ln=True, align='L')
+        pdf.cell(0, 5.8, "DADOS DO ATLETA:", ln=True, align='L')
 
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", 'B', 10)
@@ -4954,8 +4972,8 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             f"{ficha.volume_semanal} km/semana · {len(ficha.dias_treino)} dias ({', '.join(ficha.dias_treino)}) · "
             f"longo no {ficha.dia_longo} · força {_forca_rotulo}"
         )
-        pdf.multi_cell(0, 5.6, info_atleta, border=1, align='L')
-        pdf.ln(2.5)
+        pdf.multi_cell(0, 5.0, info_atleta, border=1, align='L')
+        pdf.ln(1.8)
         # AVISO IMPORTANTE em cor destacada (pedido do Raul 13/12):
         # caixa âmbar com borda, logo no topo, impossível de passar batido.
         _avisos_topo = []
@@ -4979,24 +4997,24 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.set_line_width(0.7)
         pdf.set_text_color(146, 64, 14)
         pdf.set_font("DejaVu", 'B', 9.5)
-        pdf.cell(0, 6, "  AVISO IMPORTANTE — LEIA ANTES DE TREINAR", ln=True, fill=True, border='LTR', align='L')
+        pdf.cell(0, 5.4, "  AVISO IMPORTANTE — LEIA ANTES DE TREINAR", ln=True, fill=True, border='LTR', align='L')
         pdf.set_font("DejaVu", '', 8.5)
         pdf.set_text_color(120, 53, 15)
         for _av in _avisos_topo:
             pdf.set_x(pdf.l_margin)
-            pdf.multi_cell(0, 4.8, f"  • {_av}", fill=True, border='LR', align='L')
+            pdf.multi_cell(0, 4.3, f"  • {_av}", fill=True, border='LR', align='L')
         pdf.set_x(pdf.l_margin)
         pdf.cell(0, 1.2, "", ln=True, fill=True, border='LBR')
         pdf.set_line_width(0.2)
         pdf.set_draw_color(0, 0, 0)
         pdf.set_text_color(0, 0, 0)
-        pdf.ln(3)
+        pdf.ln(1.8)
 
         # Zonas de Treinamento Coloridas
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", 'B', 11)
         pdf.set_text_color(0, 0, 0)
-        pdf.cell(0, 8, "SEUS RITMOS — PACE E VELOCIDADE P/ ESTEIRA:", ln=True, align='L')
+        pdf.cell(0, 6.5, "SEUS RITMOS — PACE E VELOCIDADE P/ ESTEIRA:", ln=True, align='L')
         
         zonas_linhas = [
             ("Z1 Desaquecimento", p_Z1, (134, 239, 172), (20, 83, 45)),
@@ -5012,10 +5030,10 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             pdf.set_x(pdf.l_margin)
             pdf.set_fill_color(*cor_fundo)
             pdf.set_text_color(*cor_texto)
-            pdf.cell(48, 6.5, f" {nome_z}", border=1, fill=True, align='L')
-            pdf.cell(142, 6.5, f" {_pace_velocidade_texto(pace_z)}", border=1, fill=True, ln=True, align='L')
+            pdf.cell(48, 5.7, f" {nome_z}", border=1, fill=True, align='L')
+            pdf.cell(142, 5.7, f" {_pace_velocidade_texto(pace_z)}", border=1, fill=True, ln=True, align='L')
 
-        pdf.ln(6)
+        pdf.ln(3)
 
         # Gráfico (com quebra de página se necessário), em memória
         # (BytesIO). Se a geração falhar, o erro fica no log e o PDF
@@ -5025,8 +5043,8 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             if pdf.get_y() > 215:
                 pdf.add_page()
             pdf.set_x(pdf.l_margin)
-            pdf.image(grafico_buf, x=pdf.l_margin, y=pdf.get_y(), w=190)
-            pdf.ln(72)
+            pdf.image(grafico_buf, x=pdf.l_margin+7, y=pdf.get_y(), w=176)
+            pdf.ln(64)
         except Exception as e:
             print(f"ERRO ao gerar o gráfico de evolução: {e!r}")
             pdf.set_x(pdf.l_margin)
@@ -5040,7 +5058,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", 'B', 10)
         pdf.set_text_color(11, 42, 74)
-        pdf.cell(0, 6.5, "FORÇA NA SEMANA:", ln=True, align='L')
+        pdf.cell(0, 5.8, "FORÇA NA SEMANA:", ln=True, align='L')
         _forca = getattr(ficha, "fortalecimento", None)
         if _forca == "2x_mais":
             _txt_forca = ("Você declarou força 2x/semana ou mais: mantenha, longe do dia de qualidade "
@@ -5054,8 +5072,8 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", '', 9)
         pdf.set_text_color(50, 50, 50)
-        pdf.multi_cell(0, 5.4, _txt_forca, border=1, align='L')
-        pdf.ln(5)
+        pdf.multi_cell(0, 4.9, _txt_forca, border=1, align='L')
+        pdf.ln(3)
 
         # Listagem dos Treinos
         for sem_info in dados_pdf:
@@ -5066,16 +5084,17 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             cab_sem = f" SEMANA {sem_info['semana']} — {sem_info['fase']} | Volume: {fmt_km(sem_info['volume'])} km"
             if pdf.get_y() > 262:
                 pdf.add_page()
-            pdf.cell(0, 7.5, cab_sem, ln=True, fill=True, align='L')
+            pdf.cell(0, 6.6, cab_sem, ln=True, fill=True, align='L')
             if sem_info.get("intencao"):
                 pdf.set_x(pdf.l_margin)
                 pdf.set_font("DejaVu", '', 8.5)
                 pdf.set_fill_color(254, 249, 195)
                 pdf.set_text_color(113, 63, 18)
-                pdf.cell(0, 5.6, f" {sem_info['intencao']}", ln=True, fill=True, align='L')
+                pdf.cell(0, 5.0, f" {sem_info['intencao']}", ln=True, fill=True, align='L')
 
             pdf.set_text_color(0, 0, 0)
             for tr in sem_info['treinos']:
+                _linhas_tr = _blocos_enxutos(tr['Estrutura'], tr['Treino'], p_Z2, p_z6=p_Z6, fase=sem_info.get('fase'))
                 if pdf.get_y() > 268:
                     pdf.add_page()
                 pdf.set_x(pdf.l_margin)
@@ -5083,17 +5102,79 @@ def gerar_planilha_pdf(ficha: FichaAluno):
                 pdf.set_fill_color(224, 242, 254)
                 vol_txt = tr['Treino'].replace("km", " km")
                 _y_cab = pdf.get_y()
-                pdf.cell(104, 11, f" {tr['Dia']} — {vol_txt}", fill=True, align='L', border='LT')
+                pdf.cell(104, 8.6, f" {tr['Dia']} — {vol_txt}", fill=True, align='L', border='LT')
                 pdf.set_fill_color(255, 255, 255)
-                pdf.cell(86, 11, "", ln=True, fill=True, border='TR')
-                _desenhar_grafico_treino_mini(pdf, tr['Estrutura'], pdf.l_margin+120, _y_cab+2.2, largura=58, altura=6)
-                for linha in _blocos_enxutos(tr['Estrutura'], tr['Treino'], p_Z2, p_z6=p_Z6, fase=sem_info.get('fase')):
+                pdf.cell(86, 8.6, "", ln=True, fill=True, border='TR')
+                _desenhar_grafico_treino_mini(pdf, tr['Estrutura'], pdf.l_margin+120, _y_cab+1.6, largura=58, altura=5.2)
+                for linha in _linhas_tr:
                     pdf.set_x(pdf.l_margin)
-                    pdf.set_font("DejaVu", 'B' if linha.endswith(':') else '', 9.5)
-                    pdf.multi_cell(0, 5.6, f"  {linha}", align='L', border='LR')
+                    pdf.set_font("DejaVu", 'B' if linha.endswith(':') else '', 9)
+                    pdf.multi_cell(0, 4.9, f"  {linha}", align='L', border='LR')
                 pdf.set_x(pdf.l_margin)
-                pdf.cell(0, 1.6, "", ln=True, border='LBR')
-            pdf.ln(3.5)
+                pdf.cell(0, 1.1, "", ln=True, border='LBR')
+            pdf.ln(2.2)
+
+        # Entrega do ciclo: calendário e relógio (mesmo ciclo do PDF)
+        pdf.ln(3)
+        pdf.set_x(pdf.l_margin)
+        pdf.set_font("DejaVu", 'B', 10)
+        pdf.set_text_color(11, 42, 74)
+        pdf.cell(0, 6.5, "LEVE ESTE CICLO PARA O CALENDÁRIO E O RELÓGIO:", ln=True, align='L')
+        pdf.set_x(pdf.l_margin)
+        pdf.set_font("DejaVu", '', 8.5)
+        pdf.set_text_color(50, 50, 50)
+        texto_entrega_pdf = (
+            "Na mesma página em que você gerou esta planilha, com o mesmo código e nome, você baixa sem gastar outro código "
+            "o mesmo ciclo deste PDF em outros formatos: "
+            "(1) o calendário do ciclo (.ics, com lembrete) para Google Calendar/Apple/Outlook; "
+            "(2) os arquivos de treino Garmin (.FIT) — copie via USB para a pasta GARMIN/NewFiles do relógio e confira os passos antes de correr "
+            "(o Garmin Connect não importa treino planejado por arquivo; a compatibilidade varia por modelo/firmware); "
+            "(3) a folha guiada COROS, com a ordem, duração e pace de cada passo para montar no app/Training Hub e sincronizar "
+            "(a COROS não importa arquivo de treino planejado — por isso é folha de montagem, não arquivo). "
+            "É o ciclo específico que você comprou, só em outro formato."
+        )
+        pdf.multi_cell(0, 4.6, texto_entrega_pdf, border=1, align='L')
+
+        # Estratégia de prova e contingência (mental/comportamental enxuto)
+        pdf.ln(3)
+        pdf.set_x(pdf.l_margin)
+        pdf.set_font("DejaVu", 'B', 10)
+        pdf.set_text_color(11, 42, 74)
+        pdf.cell(0, 6.5, "ESTRATÉGIA DE PROVA, SONO E CONTINGÊNCIA:", ln=True, align='L')
+        pdf.set_x(pdf.l_margin)
+        pdf.set_font("DejaVu", '', 8.5)
+        pdf.set_text_color(50, 50, 50)
+        texto_estrategia_pdf = (
+            "- Prova: largue no ritmo de prova ou um pouco mais leve nos primeiros quilômetros; "
+            "quem sai forte demais paga no final. Guarde energia para a segunda metade.\n"
+            "- Sono e rotina: nas semanas de polimento, sono e horário regular valem mais que um treino extra.\n"
+            "- Hidratação e gel: teste em treino longo o que você vai usar na prova (água, isotônico, gel); "
+            "nada novo no dia da prova. Em calor forte, reduza o ritmo e aumente a hidratação.\n"
+            "- Contingência: perdeu um treino, não tente compensar dobrando o seguinte — siga o ciclo. "
+            "Semana ruim por doença ou dor: reduza, proteja o longo e retome gradual."
+        )
+        pdf.multi_cell(0, 4.6, texto_estrategia_pdf, border=1, align='L')
+
+        # Orientações Finais e Alertas (Rodapé de Segurança)
+        pdf.ln(3)
+        pdf.set_x(pdf.l_margin)
+        pdf.set_font("DejaVu", 'B', 10)
+        pdf.set_text_color(180, 25, 25)
+        pdf.cell(0, 6.5, "ORIENTAÇÕES DE SEGURANÇA E SINAIS DE ALERTA DURANTE O TREINO:", ln=True, align='L')
+
+        pdf.set_x(pdf.l_margin)
+        pdf.set_font("DejaVu", '', 8.5)
+        pdf.set_text_color(50, 50, 50)
+        texto_final_pdf = (
+            "- O que costuma ser esperado: respiração ofegante proporcional ao ritmo da sessão, fadiga e/ou "
+            "queimação muscular temporária em treinos de limiar e tiros, e leve rigidez muscular inicial que cede com o aquecimento.\n"
+            "- Quando redobrar a atenção: palpitações anormais, dor ou aperto no peito, tontura, mal-estar súbito, "
+            "ou dores articulares/musculares agudas ou recorrentes que alteram a sua biomecânica/passada.\n"
+            "- Nestes casos de alerta: interrompa ou adapte o treino e procure avaliação de um médico, fisioterapeuta e "
+            "do seu profissional de educação física. O lastro fisiológico leva tempo para se adaptar. Respeite as cargas."
+        )
+        pdf.multi_cell(0, 4.6, texto_final_pdf, border=1, align='L')
+
 
         # Resumo do ciclo em grade (paisagem): dias lado a lado.
         pdf.add_page(orientation='L')
@@ -5122,82 +5203,20 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             pdf.set_font("DejaVu", 'B', 7.5)
             pdf.set_fill_color(224, 242, 254)
             pdf.set_text_color(0, 0, 0)
-            pdf.cell(22, 9, f"S{sem_info['semana']} · {fmt_km(sem_info['volume'])}km", border=1, fill=True, align='C')
+            pdf.cell(22, 7.6, f"S{sem_info['semana']} · {fmt_km(sem_info['volume'])}km", border=1, fill=True, align='C')
             pdf.set_font("DejaVu", '', 7.5)
             for d in dias_grade:
                 tr = por_dia.get(d)
                 if not tr or tr['Treino'].startswith("0"):
                     pdf.set_fill_color(241, 245, 249)
-                    pdf.cell(larg, 9, "Descanso", border=1, fill=True, align='C')
+                    pdf.cell(larg, 7.6, "Descanso", border=1, fill=True, align='C')
                 else:
                     tipo = _tipo_curto_dia(tr['Estrutura'])
                     pdf.set_fill_color(*((254, 249, 195) if tipo in ("qualidade", "limiar", "moderado")
                                          else (220, 252, 231) if tipo in ("longo", "PROVA")
                                          else (255, 255, 255)))
-                    pdf.cell(larg, 9, f"{tr['Treino'].replace('km', ' km')} {tipo}", border=1, fill=True, align='C')
+                    pdf.cell(larg, 7.6, f"{tr['Treino'].replace('km', ' km')} {tipo}", border=1, fill=True, align='C')
             pdf.ln()
-        pdf.add_page()
-
-        # Entrega do ciclo: calendário e relógio (mesmo ciclo do PDF)
-        pdf.ln(3)
-        pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", 'B', 10)
-        pdf.set_text_color(11, 42, 74)
-        pdf.cell(0, 6.5, "LEVE ESTE CICLO PARA O CALENDÁRIO E O RELÓGIO:", ln=True, align='L')
-        pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", '', 8.5)
-        pdf.set_text_color(50, 50, 50)
-        texto_entrega_pdf = (
-            "Na mesma página em que você gerou esta planilha, com o mesmo código e nome, você baixa sem gastar outro código "
-            "o mesmo ciclo deste PDF em outros formatos: "
-            "(1) o calendário do ciclo (.ics, com lembrete) para Google Calendar/Apple/Outlook; "
-            "(2) os arquivos de treino Garmin (.FIT) — copie via USB para a pasta GARMIN/NewFiles do relógio e confira os passos antes de correr "
-            "(o Garmin Connect não importa treino planejado por arquivo; a compatibilidade varia por modelo/firmware); "
-            "(3) a folha guiada COROS, com a ordem, duração e pace de cada passo para montar no app/Training Hub e sincronizar "
-            "(a COROS não importa arquivo de treino planejado — por isso é folha de montagem, não arquivo). "
-            "É o ciclo específico que você comprou, só em outro formato."
-        )
-        pdf.multi_cell(0, 5, texto_entrega_pdf, border=1, align='L')
-
-        # Estratégia de prova e contingência (mental/comportamental enxuto)
-        pdf.ln(3)
-        pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", 'B', 10)
-        pdf.set_text_color(11, 42, 74)
-        pdf.cell(0, 6.5, "ESTRATÉGIA DE PROVA, SONO E CONTINGÊNCIA:", ln=True, align='L')
-        pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", '', 8.5)
-        pdf.set_text_color(50, 50, 50)
-        texto_estrategia_pdf = (
-            "- Prova: largue no ritmo de prova ou um pouco mais leve nos primeiros quilômetros; "
-            "quem sai forte demais paga no final. Guarde energia para a segunda metade.\n"
-            "- Sono e rotina: nas semanas de polimento, sono e horário regular valem mais que um treino extra.\n"
-            "- Hidratação e gel: teste em treino longo o que você vai usar na prova (água, isotônico, gel); "
-            "nada novo no dia da prova. Em calor forte, reduza o ritmo e aumente a hidratação.\n"
-            "- Contingência: perdeu um treino, não tente compensar dobrando o seguinte — siga o ciclo. "
-            "Semana ruim por doença ou dor: reduza, proteja o longo e retome gradual."
-        )
-        pdf.multi_cell(0, 5, texto_estrategia_pdf, border=1, align='L')
-
-        # Orientações Finais e Alertas (Rodapé de Segurança)
-        pdf.ln(3)
-        pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", 'B', 10)
-        pdf.set_text_color(180, 25, 25)
-        pdf.cell(0, 6.5, "ORIENTAÇÕES DE SEGURANÇA E SINAIS DE ALERTA DURANTE O TREINO:", ln=True, align='L')
-
-        pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", '', 8.5)
-        pdf.set_text_color(50, 50, 50)
-        texto_final_pdf = (
-            "- O que costuma ser esperado: respiração ofegante proporcional ao ritmo da sessão, fadiga e/ou "
-            "queimação muscular temporária em treinos de limiar e tiros, e leve rigidez muscular inicial que cede com o aquecimento.\n"
-            "- Quando redobrar a atenção: palpitações anormais, dor ou aperto no peito, tontura, mal-estar súbito, "
-            "ou dores articulares/musculares agudas ou recorrentes que alteram a sua biomecânica/passada.\n"
-            "- Nestes casos de alerta: interrompa ou adapte o treino e procure avaliação de um médico, fisioterapeuta e "
-            "do seu profissional de educação física. O lastro fisiológico leva tempo para se adaptar. Respeite as cargas."
-        )
-        pdf.multi_cell(0, 5, texto_final_pdf, border=1, align='L')
 
         # Converte o PDF para envio (fpdf2: output() sem argumentos
         # devolve bytearray; o `dest='S'` antigo está depreciado).
@@ -5985,10 +6004,16 @@ def gerar_amostra(respostas: RespostasQuizCurto):
     bloqueados_dias = []
     for i, tr in enumerate(tabela):
         if i < 2:
+            _blocos = _blocos_enxutos(tr["Estrutura"], tr["Treino"],
+                                      zonas["Z2"], p_z6=zonas["Z6"],
+                                      fase=info_sem["fase"])
             treinos.append({
                 "dia": tr["Dia"],
                 "treino": tr["Treino"],
-                "estrutura": tr["Estrutura"],
+                # Novo modelo também na amostra: 3 partes, Pace e
+                # Velocidade escritos, descanso explícito.
+                "estrutura": "\n".join(_blocos),
+                "blocos": _blocos,
                 "visivel": True,
             })
         else:

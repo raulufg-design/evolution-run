@@ -587,11 +587,19 @@
                 vol.textContent = tr.treino ? ' · ' + tr.treino : '';
                 cab.appendChild(dia);
                 cab.appendChild(vol);
-                var estr = document.createElement('p');
-                estr.className = 'text-sm text-slate-600 mt-0.5';
-                estr.textContent = tr.estrutura || 'Sessão do seu ciclo completo, com ritmo e estrutura no PDF.';
                 conteudo.appendChild(cab);
-                conteudo.appendChild(estr);
+                // Novo modelo: Aquecimento / Parte principal / Desaquecimento
+                var linhas = (tr.blocos && tr.blocos.length) ? tr.blocos
+                    : [(tr.estrutura || 'Sessão do seu ciclo completo, com ritmo e estrutura no PDF.')];
+                linhas.forEach(function (linha) {
+                    var estr = document.createElement('p');
+                    var cabecalho = /:$/.test(linha.trim());
+                    estr.className = cabecalho
+                        ? 'text-sm font-bold text-slate-900 mt-1.5'
+                        : 'text-sm text-slate-600 mt-0.5';
+                    estr.textContent = linha;
+                    conteudo.appendChild(estr);
+                });
                 if (!tr.visivel) {
                     conteudo.className = 'bloqueado';
                     conteudo.setAttribute('aria-hidden', 'true');
