@@ -4694,9 +4694,29 @@ def _blocos_enxutos(estrutura, vol_dia_texto, p_z2):
 
 
 
+# Cores de referencia das zonas (mesmas da tabela SEUS RITMOS)
+_CORES_ZONA_GRAFICO = {
+    "Z1": (134, 239, 172), "Z2": (74, 222, 128), "Z3": (253, 224, 71),
+    "Z4": (251, 191, 36), "Z5": (248, 113, 113), "Z6": (239, 68, 68),
+    "PROVA": (56, 189, 248),
+}
+_ALTURA_ZONA_GRAFICO = {"Z1": 0.30, "Z2": 0.42, "Z3": 0.58, "Z4": 0.72,
+                        "Z5": 0.88, "Z6": 1.0, "PROVA": 0.78}
+
+def _zona_grafico(baixo, padrao="Z2"):
+    if "ritmo de prova" in baixo or "pace de prova" in baixo: return "PROVA"
+    for z in ("Z6", "Z5", "Z4", "Z3", "Z2", "Z1"):
+        if z.lower() in baixo: return z
+    if any(k in baixo for k in ("strides", "educativos", "progressivos")): return "Z6"
+    if any(k in baixo for k in ("forte", "tiros", "vo2", "vo₂")): return "Z5"
+    if any(k in baixo for k in ("limiar", "tempo run", "cruzeiro")): return "Z4"
+    if "moderado" in baixo: return "Z3"
+    if any(k in baixo for k in ("desaq", "descanso", "recupera")): return "Z1"
+    return padrao
+
 def _blocos_grafico_treino(estrutura):
-    """Blocos (largura_km, altura 0-1, cor) estilo Garmin: aquecimento
-    baixo azul, tiros altos laranja, descanso baixo verde, desaq. teal."""
+    """Blocos (largura_km, altura 0-1, cor) estilo Garmin, nas cores
+    de referencia das zonas da tabela SEUS RITMOS."""
     blocos=[]
     for seg in (estrutura or "").split(" + "):
         baixo=seg.lower()
@@ -4704,39 +4724,36 @@ def _blocos_grafico_treino(estrutura):
         if m and ("aq" not in baixo):
             n=int(m.group(1)); d=float(m.group(2).replace(",","."))
             km=d if m.group(3)=="km" else d/1000
-            altura=0.95 if any(k in baixo for k in ("z5","z6","forte","progressivos","educativos","strides")) else 0.75
-            cor=(249,115,22) if altura>0.8 else (234,179,8)
+            zona=_zona_grafico(baixo, "Z5")
             for i in range(min(n,20)):
-                blocos.append((max(km,0.15),altura,cor))
+                blocos.append((max(km,0.15),_ALTURA_ZONA_GRAFICO[zona],_CORES_ZONA_GRAFICO[zona]))
                 if i<n-1:
-                    blocos.append((max(km*0.5,0.12),0.22,(34,197,94)))
+                    blocos.append((max(km*0.5,0.12),_ALTURA_ZONA_GRAFICO["Z1"],_CORES_ZONA_GRAFICO["Z1"]))
             continue
         m=re.search(r"([\d,]+)\s*km\b", seg)
         if not m: continue
         km=float(m.group(1).replace(",","."))
-        if "desaq" in baixo: blocos.append((km,0.28,(20,184,166)))
-        elif "aq" in baixo or "aquecimento" in baixo: blocos.append((km,0.32,(59,130,246)))
-        elif any(k in baixo for k in ("limiar","pace de prova","moderado","z3","z4")): blocos.append((km,0.72,(234,179,8)))
-        else: blocos.append((km,0.42,(96,165,250)))
+        zona=_zona_grafico(baixo, "Z1" if "desaq" in baixo else "Z2")
+        blocos.append((km,_ALTURA_ZONA_GRAFICO[zona],_CORES_ZONA_GRAFICO[zona]))
     return blocos
 
-def _desenhar_grafico_treino(pdf, estrutura):
+def _desenhar_grafico_treino_mini(pdf, estrutura, x0, y0, largura=82, altura=9):
+    """Mini grafico na frente do treino, no espaco em branco a direita
+    do cabecalho do dia. Sem legenda repetida: cores = zonas."""
     blocos=_blocos_grafico_treino(estrutura)
-    if len(blocos)<3: return
-    x0=pdf.l_margin+4; largura=182; base=pdf.get_y()+16; alt_max=13
+    if not blocos: return
+    base=y0+altura
     total=sum(b[0] for b in blocos) or 1
     x=x0
-    for km,altura,cor in blocos:
-        w=max(largura*km/total,1.2)
-        h=alt_max*altura
+    for km,alt,cor in blocos:
+        w=max(largura*km/total,1.0)
+        h=max(altura*alt,1.2)
         pdf.set_fill_color(*cor)
-        pdf.rect(x,base-h,w-0.4,h,'F')
+        pdf.rect(x,base-h,max(w-0.3,0.7),h,'F')
         x+=w
-    pdf.set_draw_color(180,180,180); pdf.line(x0,base,x0+largura,base)
-    pdf.set_y(base+1)
-    pdf.set_x(pdf.l_margin); pdf.set_font("DejaVu",'',7); pdf.set_text_color(90,90,90)
-    pdf.cell(0,4,"  Grafico do treino: azul aquecimento/leve · laranja/amarelo parte principal · verde descanso · teal desaquecimento",ln=True,border='LR')
-    pdf.set_text_color(0,0,0)
+        if x>x0+largura: break
+    pdf.set_draw_color(180,180,180); pdf.set_line_width(0.2)
+    pdf.line(x0,base,x0+largura,base)
 
 def _tipo_curto_dia(estrutura):
     e = (estrutura or "").lower()
@@ -4979,8 +4996,11 @@ def gerar_planilha_pdf(ficha: FichaAluno):
                 pdf.set_font("DejaVu", 'B', 9.5)
                 pdf.set_fill_color(224, 242, 254)
                 vol_txt = tr['Treino'].replace("km", " km")
-                pdf.cell(0, 6.5, f" {tr['Dia']} — {vol_txt}", ln=True, fill=True, align='L', border='LTR')
-                _desenhar_grafico_treino(pdf, tr['Estrutura'])
+                _y_cab = pdf.get_y()
+                pdf.cell(104, 11, f" {tr['Dia']} — {vol_txt}", fill=True, align='L', border='LT')
+                pdf.set_fill_color(255, 255, 255)
+                pdf.cell(86, 11, "", ln=True, fill=True, border='TR')
+                _desenhar_grafico_treino_mini(pdf, tr['Estrutura'], pdf.l_margin+106, _y_cab+1, largura=82, altura=9)
                 for linha in _blocos_enxutos(tr['Estrutura'], tr['Treino'], p_Z2):
                     pdf.set_x(pdf.l_margin)
                     pdf.set_font("DejaVu", 'B' if linha.endswith(':') else '', 9.5)

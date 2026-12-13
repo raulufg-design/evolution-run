@@ -45,3 +45,12 @@ def test_grafico_treino_blocos():
         "3km Aq + 4x 1000m c/ 3' rec + 1km Desaq")
     assert len(blocos) == 1 + 7 + 1  # aq + 4 tiros/3 descansos + desaq
     assert blocos[0][1] < blocos[1][1] > blocos[2][1]
+
+def test_grafico_mini_cores_das_zonas():
+    blocos = main._blocos_grafico_treino(
+        "3km Aq Z2 + 4x 1000m forte Z5 c/ 2' rec + 2km limiar Z4 + 1km Desaq Z1")
+    cores = [b[2] for b in blocos]
+    assert main._CORES_ZONA_GRAFICO["Z2"] in cores
+    assert main._CORES_ZONA_GRAFICO["Z5"] in cores
+    assert main._CORES_ZONA_GRAFICO["Z4"] in cores
+    assert main._CORES_ZONA_GRAFICO["Z1"] in cores
