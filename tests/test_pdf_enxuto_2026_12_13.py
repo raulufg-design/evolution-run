@@ -54,3 +54,24 @@ def test_grafico_mini_cores_das_zonas():
     assert main._CORES_ZONA_GRAFICO["Z5"] in cores
     assert main._CORES_ZONA_GRAFICO["Z4"] in cores
     assert main._CORES_ZONA_GRAFICO["Z1"] in cores
+
+PZ6 = "03:30 a 03:45/km · 16,0–17,1 km/h"
+
+def test_strides_com_velocidade_alvo_sem_educativos():
+    linhas = main._blocos_enxutos(
+        "2km leve (04:52 a 05:24/km · 11,1–12,3 km/h) + 4x 80m educativos leves",
+        "3km", PZ2, p_z6=PZ6, fase="Base Aeróbica")
+    texto = "\n".join(linhas)
+    assert "educativos" not in texto
+    assert "4 strides de 80 m cada, com recuperação de 80 m" in texto
+    assert "Alcançar nos strides: Pace 03:30–03:45 min/km · Velocidade 16,0–17,1 km/h" in texto
+
+def test_descanso_passivo_observacao_por_fase():
+    for fase, trecho in [("Base Aeróbica", "trote leve é o padrão"),
+                         ("Fase Específica", "se não sustentar o pace"),
+                         ("Polimento (Tapering)", "qualidade acima de volume")]:
+        linhas = main._blocos_enxutos(
+            "5x 1000m (04:00 a 04:10/km · 14,4–15,0 km/h) c/ 2' rec",
+            "8km", PZ2, p_z6=PZ6, fase=fase)
+        texto = "\n".join(linhas)
+        assert "Obs. descanso:" in texto and trecho in texto and "passivo" in texto

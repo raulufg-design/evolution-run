@@ -2523,7 +2523,7 @@ def _banco_estimulos(fase, dist_nome, experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6,
     if "Polimento" in fase:
         primario = [
             _estimulo("ativacao", 2.8, f"Ativação de Ritmo: 2km Limiar ({p_Z4}) + 4x 200m Velocidade ({p_Z6}) c/ 1' rec"),
-            _estimulo("ativacao", 3, f"Ativação Progressiva: 3km começando em Z2 ({p_Z2}) e terminando em Z4 ({p_Z4}) + 4x 80m educativos"),
+            _estimulo("ativacao", 3, f"Ativação Progressiva: 3km começando em Z2 ({p_Z2}) e terminando em Z4 ({p_Z4}) + 4x 80m strides"),
             _estimulo("ativacao", 2, f"Ativação Curta: 6x 200m em ritmo de prova ({p_Z5}) c/ 1' rec, sem forçar"),
         ]
         secundario = [
@@ -4012,7 +4012,7 @@ def _dia_semana_da_prova(ficha):
     return [d for d, i in dias_semana_ordem.items() if i == data.weekday()][0]
 
 
-def _rodagem_leve_texto(p_Z2, rng=None, longo=False):
+def _rodagem_leve_texto(p_Z2, rng=None, longo=False, sem_strides=False):
     """Texto da rodagem leve, com formato variado por plano.
 
     As variantes são fisiologicamente equivalentes (tudo em Z2;
@@ -4022,12 +4022,15 @@ def _rodagem_leve_texto(p_Z2, rng=None, longo=False):
     if rng is None:
         return f"Endurance: Rodagem Leve ({p_Z2})" if longo else f"Rodagem Leve ({p_Z2})"
     prefixo = "Endurance: " if longo else ""
-    return prefixo + rng.choice([
+    variantes = [
         f"Rodagem Leve contínua ({p_Z2})",
-        f"Rodagem Leve ({p_Z2}) + 4x 80m educativos leves no final",
+        f"Rodagem Leve ({p_Z2}) + 4x 80m strides leves no final",
         f"Rodagem Leve progressiva dentro da zona ({p_Z2}), terminando no teto da Z2",
         f"Rodagem Leve ({p_Z2}) em terreno variado, sem forçar as subidas",
-    ])
+    ]
+    if sem_strides:
+        variantes = [v for v in variantes if "strides" not in v]
+    return prefixo + rng.choice(variantes)
 
 
 def montar_tabela_semana(info_sem, ficha, zonas, rng=None):
@@ -4278,7 +4281,7 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
                     "Treino": f"{dist_txt} — PROVA",
                     "Estrutura": (
                         f"Dia da prova ({ficha.distancia}): aquecimento leve de 10–15 min "
-                        f"({p_Z1}) + educativos curtos; largue no ritmo-alvo ({p_Alvo}) "
+                        f"({p_Z1}) + strides curtos; largue no ritmo-alvo ({p_Alvo}) "
                         "sem forçar o primeiro terço. A distância da prova não entra "
                         "no volume de treino da semana."
                     ),
@@ -4294,7 +4297,7 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
                 if vol_dia == 0:
                     tabela.append({"Dia": dia, "Treino": "0km", "Estrutura": "Descanso — véspera da prova"})
                 else:
-                    tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": f"Soltura de véspera ({p_Z1}) + 4x 80m educativos leves"})
+                    tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": f"Soltura de véspera ({p_Z1})" + ("" if dor else " + 4x 80m strides leves")})
                 continue
             # Dias antes da prova: teto decrescente conforme a prova
             # se aproxima; qualidade só como ativação, longe da prova.
@@ -4338,7 +4341,7 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
             elif descarga:
                 estr = f"Longo de descarga: rodagem leve ({p_Z2}), sem bloco de prova"
             else:
-                estr = _rodagem_leve_texto(p_Z2, rng, longo=True)
+                estr = _rodagem_leve_texto(p_Z2, rng, longo=True, sem_strides=dor)
             tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": estr})
         elif dia == dia_f and (base_inicial or aloc_primario <= 0):
             # Texto certo para cada motivo (auditoria 12/12: dor
@@ -4388,7 +4391,7 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
             vol_exibido, estr_q2 = montar_estrutura_qualidade(vol_dia, est_dia["dist_parte"], est_dia["desc_parte"], p_Z2, p_Z1, rec_km=est_dia.get("rec_km", 0.0))
             tabela.append({"Dia": dia, "Treino": f"{vol_exibido}km", "Estrutura": estr_q2})
         else:
-            tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": _rodagem_leve_texto(p_Z2, rng) if dia != dia_pre else f"Soltura Leve Pré-Longo ({p_Z2})"})
+            tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": _rodagem_leve_texto(p_Z2, rng, sem_strides=dor) if dia != dia_pre else f"Soltura Leve Pré-Longo ({p_Z2})"})
 
     qualidade_km = round(qualidade_km, 1)
     leve_km = round(max(0, volume_treino - qualidade_km), 1)
@@ -4575,7 +4578,7 @@ def _pace_velocidade_texto(faixa):
     return f"Pace {m.group(1)}–{m.group(2)} min/km · Velocidade {m.group(3)} km/h"
 
 
-def _blocos_enxutos(estrutura, vol_dia_texto, p_z2):
+def _blocos_enxutos(estrutura, vol_dia_texto, p_z2, p_z6=None, fase=None):
     """Apresentação enxuta aprovada (13/12): um bloco por linha, sem
     contabilidade do motor. Só reescreve o texto da sessão — dose,
     pace e descanso planejados não mudam. Todo bloco com pace traz
@@ -4658,11 +4661,12 @@ def _blocos_enxutos(estrutura, vol_dia_texto, p_z2):
         seg = re.sub(r"(\d+(?:,\d+)?)km contínuos em Ritmo de Limiar", r"\1 km limiar contínuo", seg)
         seg = re.sub(r"(\d+(?:,\d+)?)km em blocos de ritmo Z4", r"\1 km limiar em blocos", seg)
         seg = re.sub(r"(\d+(?:,\d+)?)km em pace de prova", r"\1 km ritmo de prova", seg)
-        # Strides/educativos: distancia do stride + distancia da recuperacao.
+        seg = seg.replace("educativos curtos", "strides curtos")
+        # Strides: distancia do stride + distancia da recuperacao.
         seg = re.sub(r"(\d+)x (\d+)m progressivos até Z[45]",
                      r"\1 strides de \2 m cada, com recuperação de \2 m caminhando ou trotando leve entre cada stride", seg)
-        seg = re.sub(r"(\d+)x (\d+)m educativos(?: leves)?(?: no final)?",
-                     r"\1 educativos de \2 m cada, com recuperação de \2 m caminhando entre cada educativo", seg)
+        seg = re.sub(r"(\d+)x (\d+)m (?:educativos|strides)(?: leves)?(?: no final)?",
+                     r"\1 strides de \2 m cada, com recuperação de \2 m caminhando ou trotando leve entre cada stride", seg)
         seg = re.sub(r"(\d+)x (\d+)m strides leves(?: no final)?",
                      r"\1 strides de \2 m cada, com recuperação de \2 m caminhando ou trotando leve entre cada stride", seg)
         seg = re.sub(r"(\d+)x (\d+)m progressivos até Z5", r"\1x\2m forte progressivo", seg)
@@ -4683,13 +4687,21 @@ def _blocos_enxutos(estrutura, vol_dia_texto, p_z2):
             _cabecalho("Aquecimento:")
         else:
             _cabecalho("Parte principal:")
-        if faixa:
-            linhas.append(seg)
+        linhas.append(seg)
+        if "strides" in seg.lower():
+            alvo = _pace_velocidade_texto(p_z6 or faixa or p_z2)
+            linhas.append(f"    Alcançar nos strides: {alvo} (progressivo, sem sprint máximo)")
+        elif faixa:
             linhas.append("    " + _pace_velocidade_texto(faixa))
-        else:
-            linhas.append(seg)
-            if "educativos" in seg or "strides de" in seg:
-                linhas.append("    " + _pace_velocidade_texto(p_z2))
+        # Descanso passivo como observacao em estimulos fortes, por fase.
+        if re.search(r"\dx ?(?:800|1000)m forte|\dx ?(?:3000|5000)m|\dx ?[35] km limiar|limiar em blocos", seg):
+            if fase and "Polimento" in fase:
+                obs = "qualidade acima de volume: descanso passivo (parado ou caminhando) é bem-vindo para chegar inteiro em cada tiro"
+            elif fase and "Base" in fase:
+                obs = "trote leve é o padrão nesta fase; se o pace cair, faça parte do descanso parado ou caminhando (passivo) para sustentar o próximo tiro"
+            else:
+                obs = "se não sustentar o pace, faça parte do descanso parado ou caminhando (passivo) em vez de forçar o próximo tiro"
+            linhas.append(f"    Obs. descanso: {obs}.")
     return linhas
 
 
@@ -4737,7 +4749,7 @@ def _blocos_grafico_treino(estrutura):
         blocos.append((km,_ALTURA_ZONA_GRAFICO[zona],_CORES_ZONA_GRAFICO[zona]))
     return blocos
 
-def _desenhar_grafico_treino_mini(pdf, estrutura, x0, y0, largura=82, altura=9):
+def _desenhar_grafico_treino_mini(pdf, estrutura, x0, y0, largura=58, altura=6):
     """Mini grafico na frente do treino, no espaco em branco a direita
     do cabecalho do dia. Sem legenda repetida: cores = zonas."""
     blocos=_blocos_grafico_treino(estrutura)
@@ -4746,13 +4758,13 @@ def _desenhar_grafico_treino_mini(pdf, estrutura, x0, y0, largura=82, altura=9):
     total=sum(b[0] for b in blocos) or 1
     x=x0
     for km,alt,cor in blocos:
-        w=max(largura*km/total,1.0)
-        h=max(altura*alt,1.2)
+        w=max(largura*km/total,0.7)
+        h=max(altura*alt,0.9)
         pdf.set_fill_color(*cor)
-        pdf.rect(x,base-h,max(w-0.3,0.7),h,'F')
+        pdf.rect(x,base-h,max(w-0.15,0.55),h,'F')
         x+=w
         if x>x0+largura: break
-    pdf.set_draw_color(180,180,180); pdf.set_line_width(0.2)
+    pdf.set_draw_color(203,213,225); pdf.set_line_width(0.15)
     pdf.line(x0,base,x0+largura,base)
 
 def _tipo_curto_dia(estrutura):
@@ -5000,8 +5012,8 @@ def gerar_planilha_pdf(ficha: FichaAluno):
                 pdf.cell(104, 11, f" {tr['Dia']} — {vol_txt}", fill=True, align='L', border='LT')
                 pdf.set_fill_color(255, 255, 255)
                 pdf.cell(86, 11, "", ln=True, fill=True, border='TR')
-                _desenhar_grafico_treino_mini(pdf, tr['Estrutura'], pdf.l_margin+106, _y_cab+1, largura=82, altura=9)
-                for linha in _blocos_enxutos(tr['Estrutura'], tr['Treino'], p_Z2):
+                _desenhar_grafico_treino_mini(pdf, tr['Estrutura'], pdf.l_margin+120, _y_cab+2.2, largura=58, altura=6)
+                for linha in _blocos_enxutos(tr['Estrutura'], tr['Treino'], p_Z2, p_z6=p_Z6, fase=sem_info.get('fase')):
                     pdf.set_x(pdf.l_margin)
                     pdf.set_font("DejaVu", 'B' if linha.endswith(':') else '', 9.5)
                     pdf.multi_cell(0, 5.6, f"  {linha}", align='L', border='LR')
