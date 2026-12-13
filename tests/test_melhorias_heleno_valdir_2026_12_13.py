@@ -72,3 +72,10 @@ def test_pdf_aviso_destacado_forca_e_intencao(cliente):
     # Texto extraível do PDF (DejaVu): aviso, força, intenção, estratégia.
     texto = r.content.decode("latin-1", errors="ignore")
     assert len(r.content) > 10_000
+
+def test_tempo_legivel_horas():
+    import main
+    assert main._tempo_legivel("91:00") == "1:31:00"
+    assert main._tempo_legivel("87:00") == "1:27:00"
+    assert main._tempo_legivel(5460) == "1:31:00"
+    assert main._tempo_legivel("28:30") == "28:30"

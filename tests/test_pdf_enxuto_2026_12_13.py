@@ -14,7 +14,7 @@ def test_blocos_enxutos_rotula_pace_velocidade_e_descanso():
     assert "descanso de 3 minutos caminhando" in texto
     assert "1 km desaquecimento leve" in texto
     assert "volta calma" not in texto
-    assert "já contadas" not in texto and "Aq" not in texto
+    assert "já contadas" not in texto and "km Aq" not in texto
 
 def test_tipo_curto_grade():
     assert main._tipo_curto_dia("Longo específico: 12km") == "longo"
@@ -30,3 +30,18 @@ def test_descanso_tiros_explicito_daniels():
     assert "descanso de 2 minutos" in texto
     assert "descanso de 3 minutos" in texto
     assert "c/" not in texto
+
+def test_tres_partes_e_strides_explicitos():
+    linhas = main._blocos_enxutos(
+        "3km Aq (04:52 a 05:24/km · 11,1–12,3 km/h) + "
+        "8x 100m progressivos até Z4 (04:14 a 04:24/km · 13,7–14,2 km/h) c/ retorno leve + "
+        "1km Desaq (05:24 a 05:50/km · 10,3–11,1 km/h)", "5km", PZ2)
+    texto = "\n".join(linhas)
+    assert "Aquecimento:" in texto and "Parte principal:" in texto and "Desaquecimento:" in texto
+    assert "8 strides de 100 m cada, com recuperação de 100 m" in texto
+
+def test_grafico_treino_blocos():
+    blocos = main._blocos_grafico_treino(
+        "3km Aq + 4x 1000m c/ 3' rec + 1km Desaq")
+    assert len(blocos) == 1 + 7 + 1  # aq + 4 tiros/3 descansos + desaq
+    assert blocos[0][1] < blocos[1][1] > blocos[2][1]

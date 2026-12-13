@@ -1404,8 +1404,8 @@ def _pdf_recuperacao(plano):
     pdf.set_font("DejaVu", "", 10.5)
     detalhes = [
         ("Objetivo", ficha.get("distancia")),
-        ("Tempo atual", ficha.get("tempo_atual")),
-        ("Tempo alvo", ficha.get("tempo_alvo")),
+        ("Tempo atual", _tempo_legivel(ficha.get("tempo_atual"))),
+        ("Tempo alvo", _tempo_legivel(ficha.get("tempo_alvo"))),
         ("Nível", ficha.get("experiencia")),
         ("Data da prova", ficha.get("data_prova")),
         ("Gerada em", plano.get("criado_em")),
@@ -1908,6 +1908,28 @@ def converter_para_minutos(tempo_str):
         if not (0 <= segundos <= 59 and 0 <= minutos <= 59):
             raise ValueError(f"Tempo inválido: {tempo_str!r}")
     return horas * 60 + minutos + segundos / 60
+
+
+def _tempo_legivel(valor):
+    """Tempo de prova legível: 91:00/5460 -> 1:31:00; 28:30 fica 28:30."""
+    if valor in (None, ""):
+        return valor
+    txt=str(valor).strip()
+    try:
+        if ":" not in txt:
+            total=int(round(float(txt.replace(",","."))))
+        else:
+            partes=[int(x) for x in txt.split(":")]
+            if len(partes)==3:
+                total=partes[0]*3600+partes[1]*60+partes[2]
+            elif len(partes)==2:
+                total=partes[0]*60+partes[1]
+            else:
+                return txt
+    except Exception:
+        return txt
+    h, resto=divmod(total,3600); m, seg=divmod(resto,60)
+    return f"{h}:{m:02d}:{seg:02d}" if h else f"{m}:{seg:02d}"
 
 def formatar_pace(segundos_totais):
     """Formata segundos como MM:SS (ou H:MM:SS a partir de 60 min).
@@ -4560,13 +4582,19 @@ def _blocos_enxutos(estrutura, vol_dia_texto, p_z2):
     as palavras Pace e Velocidade; descanso sempre explícito."""
     vol = re.sub(r"km$", "", (vol_dia_texto or "").strip())
     linhas = []
+    _parte_atual = [None]
+    def _cabecalho(parte):
+        if _parte_atual[0] != parte:
+            linhas.append(parte)
+            _parte_atual[0] = parte
     for seg in (estrutura or "").split(" + "):
         seg = seg.strip()
         if not seg:
             continue
         m_rec = re.match(r"recuperações leves somam ([\d,]+)km.*", seg)
         if m_rec:
-            linhas.append(f"{m_rec.group(1)} km recuperações leves")
+            _cabecalho("Parte principal:")
+            linhas.append(f"{m_rec.group(1)} km recuperações leves entre os tiros")
             linhas.append("    " + _pace_velocidade_texto(p_z2))
             continue
         # Rótulo do estímulo ("Blocos Moderados: 5km...") sai; fica a execução.
@@ -4602,6 +4630,9 @@ def _blocos_enxutos(estrutura, vol_dia_texto, p_z2):
                           "com descanso de 2 minutos caminhando entre cada tiro")
         seg = seg.replace("com descanso de retorno leve caminhando ou trotando",
                           "com descanso de 1 minuto caminhando entre cada tiro")
+        # Strides ja trazem recuperacao em distancia: nao duplicar descanso.
+        if "strides de" in seg:
+            seg = re.sub(r" com descanso de 1 minuto caminhando entre cada tiro", "", seg)
         seg = seg.replace("c/ descida leve",
                           "com descanso descendo leve caminhando ou trotando entre cada subida")
         # Vocabulário simples do atleta.
@@ -4627,7 +4658,16 @@ def _blocos_enxutos(estrutura, vol_dia_texto, p_z2):
         seg = re.sub(r"(\d+(?:,\d+)?)km contínuos em Ritmo de Limiar", r"\1 km limiar contínuo", seg)
         seg = re.sub(r"(\d+(?:,\d+)?)km em blocos de ritmo Z4", r"\1 km limiar em blocos", seg)
         seg = re.sub(r"(\d+(?:,\d+)?)km em pace de prova", r"\1 km ritmo de prova", seg)
+        # Strides/educativos: distancia do stride + distancia da recuperacao.
+        seg = re.sub(r"(\d+)x (\d+)m progressivos até Z[45]",
+                     r"\1 strides de \2 m cada, com recuperação de \2 m caminhando ou trotando leve entre cada stride", seg)
+        seg = re.sub(r"(\d+)x (\d+)m educativos(?: leves)?(?: no final)?",
+                     r"\1 educativos de \2 m cada, com recuperação de \2 m caminhando entre cada educativo", seg)
+        seg = re.sub(r"(\d+)x (\d+)m strides leves(?: no final)?",
+                     r"\1 strides de \2 m cada, com recuperação de \2 m caminhando ou trotando leve entre cada stride", seg)
         seg = re.sub(r"(\d+)x (\d+)m progressivos até Z5", r"\1x\2m forte progressivo", seg)
+        if "strides de" in seg or "educativos de" in seg:
+            seg = re.sub(r" com descanso de 1 minuto caminhando entre cada tiro", "", seg)
         seg = re.sub(r"(\d+)x (\d+)m(?= \()", r"\1x\2m forte", seg)
         # Pace/velocidade em linha própria rotulada.
         m_pace = re.search(r" ?\((\d+:\d{2} a \d+:\d{2}/km · [\d,–-]+ km/h)\)", seg)
@@ -4636,15 +4676,67 @@ def _blocos_enxutos(estrutura, vol_dia_texto, p_z2):
             seg = seg[:m_pace.start()] + seg[m_pace.end():]
         seg = seg.replace("km", " km").replace("  ", " ").strip(" ,")
         seg = re.sub(r"(\d+)x (\d+)m forte$", r"\1x\2m forte", seg)
+        baixo = seg.lower()
+        if "desaquecimento" in baixo:
+            _cabecalho("Desaquecimento:")
+        elif "aquecimento" in baixo:
+            _cabecalho("Aquecimento:")
+        else:
+            _cabecalho("Parte principal:")
         if faixa:
             linhas.append(seg)
             linhas.append("    " + _pace_velocidade_texto(faixa))
         else:
             linhas.append(seg)
-            if "educativos" in seg:
+            if "educativos" in seg or "strides de" in seg:
                 linhas.append("    " + _pace_velocidade_texto(p_z2))
     return linhas
 
+
+
+def _blocos_grafico_treino(estrutura):
+    """Blocos (largura_km, altura 0-1, cor) estilo Garmin: aquecimento
+    baixo azul, tiros altos laranja, descanso baixo verde, desaq. teal."""
+    blocos=[]
+    for seg in (estrutura or "").split(" + "):
+        baixo=seg.lower()
+        m=re.search(r"(\d+)x\s*([\d,]+)\s*(km|m)\b", seg)
+        if m and ("aq" not in baixo):
+            n=int(m.group(1)); d=float(m.group(2).replace(",","."))
+            km=d if m.group(3)=="km" else d/1000
+            altura=0.95 if any(k in baixo for k in ("z5","z6","forte","progressivos","educativos","strides")) else 0.75
+            cor=(249,115,22) if altura>0.8 else (234,179,8)
+            for i in range(min(n,20)):
+                blocos.append((max(km,0.15),altura,cor))
+                if i<n-1:
+                    blocos.append((max(km*0.5,0.12),0.22,(34,197,94)))
+            continue
+        m=re.search(r"([\d,]+)\s*km\b", seg)
+        if not m: continue
+        km=float(m.group(1).replace(",","."))
+        if "desaq" in baixo: blocos.append((km,0.28,(20,184,166)))
+        elif "aq" in baixo or "aquecimento" in baixo: blocos.append((km,0.32,(59,130,246)))
+        elif any(k in baixo for k in ("limiar","pace de prova","moderado","z3","z4")): blocos.append((km,0.72,(234,179,8)))
+        else: blocos.append((km,0.42,(96,165,250)))
+    return blocos
+
+def _desenhar_grafico_treino(pdf, estrutura):
+    blocos=_blocos_grafico_treino(estrutura)
+    if len(blocos)<3: return
+    x0=pdf.l_margin+4; largura=182; base=pdf.get_y()+16; alt_max=13
+    total=sum(b[0] for b in blocos) or 1
+    x=x0
+    for km,altura,cor in blocos:
+        w=max(largura*km/total,1.2)
+        h=alt_max*altura
+        pdf.set_fill_color(*cor)
+        pdf.rect(x,base-h,w-0.4,h,'F')
+        x+=w
+    pdf.set_draw_color(180,180,180); pdf.line(x0,base,x0+largura,base)
+    pdf.set_y(base+1)
+    pdf.set_x(pdf.l_margin); pdf.set_font("DejaVu",'',7); pdf.set_text_color(90,90,90)
+    pdf.cell(0,4,"  Grafico do treino: azul aquecimento/leve · laranja/amarelo parte principal · verde descanso · teal desaquecimento",ln=True,border='LR')
+    pdf.set_text_color(0,0,0)
 
 def _tipo_curto_dia(estrutura):
     e = (estrutura or "").lower()
@@ -4744,7 +4836,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", 'B', 12)
         pdf.set_text_color(0, 174, 239)
-        pdf.cell(0, 8, "DADOS DO ATLETA E PREPARAÇÃO:", ln=True, align='L')
+        pdf.cell(0, 6.5, "DADOS DO ATLETA:", ln=True, align='L')
 
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", 'B', 10)
@@ -4753,16 +4845,14 @@ def gerar_planilha_pdf(ficha: FichaAluno):
                          "2x_mais": "2x/semana ou mais"}.get(
                              getattr(ficha, "fortalecimento", None), "não informado")
         info_atleta = (
-            f"Atleta: {ficha.nome} | Nível: {ficha.experiencia.split(' ')[0]}\n"
-            f"Prova Alvo: {ficha.distancia} | Data: {data_prova.strftime('%d/%m/%Y')} ({semanas_totais} sem. | Polimento: {polimento_semanas} sem.)\n"
-            f"Tempo Atual: {ficha.tempo_atual}  >>>  Tempo Alvo: {ficha.tempo_alvo}\n"
-            f"Seus dados de entrada: volume atual {ficha.volume_semanal} km/semana · "
-            f"{len(ficha.dias_treino)} dias ({', '.join(ficha.dias_treino)}), longo no {ficha.dia_longo} · "
-            f"força: {_forca_rotulo}\n"
-            f"Perfil: {perfil_info['perfil_nome']} — {perfil_info['metodologia']}"
+            f"{ficha.nome} · {ficha.experiencia.split(' ')[0]} · {perfil_info['perfil_nome']}\n"
+            f"{ficha.distancia} em {data_prova.strftime('%d/%m/%Y')} · {semanas_totais} semanas (polimento {polimento_semanas}) · "
+            f"tempo atual {_tempo_legivel(ficha.tempo_atual)} para alvo {_tempo_legivel(ficha.tempo_alvo)}\n"
+            f"{ficha.volume_semanal} km/semana · {len(ficha.dias_treino)} dias ({', '.join(ficha.dias_treino)}) · "
+            f"longo no {ficha.dia_longo} · força {_forca_rotulo}"
         )
-        pdf.multi_cell(0, 6.5, info_atleta, border=1, align='L')
-        pdf.ln(4)
+        pdf.multi_cell(0, 5.6, info_atleta, border=1, align='L')
+        pdf.ln(2.5)
         # AVISO IMPORTANTE em cor destacada (pedido do Raul 13/12):
         # caixa âmbar com borda, logo no topo, impossível de passar batido.
         _avisos_topo = []
@@ -4785,19 +4875,19 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.set_draw_color(217, 119, 6)
         pdf.set_line_width(0.7)
         pdf.set_text_color(146, 64, 14)
-        pdf.set_font("DejaVu", 'B', 10.5)
-        pdf.cell(0, 7, "  AVISO IMPORTANTE — LEIA ANTES DE TREINAR", ln=True, fill=True, border='LTR', align='L')
-        pdf.set_font("DejaVu", 'B', 9)
+        pdf.set_font("DejaVu", 'B', 9.5)
+        pdf.cell(0, 6, "  AVISO IMPORTANTE — LEIA ANTES DE TREINAR", ln=True, fill=True, border='LTR', align='L')
+        pdf.set_font("DejaVu", '', 8.5)
         pdf.set_text_color(120, 53, 15)
         for _av in _avisos_topo:
             pdf.set_x(pdf.l_margin)
-            pdf.multi_cell(0, 5.6, f"  • {_av}", fill=True, border='LR', align='L')
+            pdf.multi_cell(0, 4.8, f"  • {_av}", fill=True, border='LR', align='L')
         pdf.set_x(pdf.l_margin)
-        pdf.cell(0, 2, "", ln=True, fill=True, border='LBR')
+        pdf.cell(0, 1.2, "", ln=True, fill=True, border='LBR')
         pdf.set_line_width(0.2)
         pdf.set_draw_color(0, 0, 0)
         pdf.set_text_color(0, 0, 0)
-        pdf.ln(5)
+        pdf.ln(3)
 
         # Zonas de Treinamento Coloridas
         pdf.set_x(pdf.l_margin)
@@ -4890,9 +4980,10 @@ def gerar_planilha_pdf(ficha: FichaAluno):
                 pdf.set_fill_color(224, 242, 254)
                 vol_txt = tr['Treino'].replace("km", " km")
                 pdf.cell(0, 6.5, f" {tr['Dia']} — {vol_txt}", ln=True, fill=True, align='L', border='LTR')
-                pdf.set_font("DejaVu", '', 9.5)
+                _desenhar_grafico_treino(pdf, tr['Estrutura'])
                 for linha in _blocos_enxutos(tr['Estrutura'], tr['Treino'], p_Z2):
                     pdf.set_x(pdf.l_margin)
+                    pdf.set_font("DejaVu", 'B' if linha.endswith(':') else '', 9.5)
                     pdf.multi_cell(0, 5.6, f"  {linha}", align='L', border='LR')
                 pdf.set_x(pdf.l_margin)
                 pdf.cell(0, 1.6, "", ln=True, border='LBR')
