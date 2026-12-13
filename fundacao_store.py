@@ -28,7 +28,7 @@ import codigos_store as _cs
 
 # Versão do motor registrada em cada plano gerado. Suba a cada
 # mudança de prescrição, para saber qual motor gerou qual plano.
-VERSAO_MOTOR = "motor-2026-12-12-p0-coerencia"
+VERSAO_MOTOR = "motor-2026-12-13-auditoria"
 
 
 def _schema():
@@ -44,7 +44,9 @@ def _schema():
             nome TEXT NOT NULL DEFAULT '',
             ficha_json TEXT NOT NULL DEFAULT '{{}}',
             plano_json TEXT NOT NULL DEFAULT '{{}}',
-            versao_motor TEXT NOT NULL DEFAULT ''
+            versao_motor TEXT NOT NULL DEFAULT '',
+            codigo_hash TEXT NOT NULL DEFAULT '',
+            ficha_hash TEXT NOT NULL DEFAULT ''
         )
         """,
         f"""
@@ -94,6 +96,15 @@ def _schema():
         "CREATE INDEX IF NOT EXISTS idx_eventos_funil ON eventos_funil (funil_id, evento)",
         "CREATE INDEX IF NOT EXISTS idx_desfechos_transacao ON desfechos (transacao)",
         f"""
+        CREATE TABLE IF NOT EXISTS admin_acessos (
+            {id_col},
+            criado_em {ts},
+            email TEXT NOT NULL DEFAULT '',
+            sucesso INTEGER NOT NULL DEFAULT 0,
+            ip TEXT NOT NULL DEFAULT ''
+        )
+        """,
+        f"""
         CREATE TABLE IF NOT EXISTS metas_admin (
             chave TEXT PRIMARY KEY,
             valor INTEGER NOT NULL DEFAULT 0,
@@ -107,6 +118,16 @@ def _garantir_schema(conn):
     with _cs._cursor(conn) as cur:
         for ddl in _schema():
             cur.execute(ddl)
+        # Migração aditiva: bancos antigos ganham os hashes (C1).
+        existentes = _cs._colunas_tabela(conn, "planos_gerados")
+        for nome in ("codigo_hash", "ficha_hash"):
+            if nome not in existentes:
+                cur.execute(
+                    f"ALTER TABLE planos_gerados ADD COLUMN {nome}"
+                    " TEXT NOT NULL DEFAULT ''")
+        cur.execute(
+            "CREATE INDEX IF NOT EXISTS idx_planos_codigo_hash"
+            " ON planos_gerados (codigo_hash)")
 
 
 def _json(dados):
@@ -117,7 +138,8 @@ def _ph():
     return _cs._ph()
 
 
-def salvar_plano_gerado(ficha, plano, funil_id="", versao_motor=None):
+def salvar_plano_gerado(ficha, plano, funil_id="", versao_motor=None,
+                        codigo_hash="", ficha_hash=""):
     """Salva ficha (sem código) + plano + versão do motor.
 
     `ficha` e `plano` são dicts já sanitizados por quem chama
@@ -130,8 +152,10 @@ def salvar_plano_gerado(ficha, plano, funil_id="", versao_motor=None):
         with _cs._cursor(conn) as cur:
             cur.execute(
                 f"INSERT INTO planos_gerados"
-                f" (criado_em, funil_id, nome, ficha_json, plano_json, versao_motor)"
-                f" VALUES ({_cs._agora_sql()}, {_ph()}, {_ph()}, {_ph()}, {_ph()}, {_ph()})"
+                f" (criado_em, funil_id, nome, ficha_json, plano_json,"
+                f" versao_motor, codigo_hash, ficha_hash)"
+                f" VALUES ({_cs._agora_sql()}, {_ph()}, {_ph()}, {_ph()},"
+                f" {_ph()}, {_ph()}, {_ph()}, {_ph()})"
                 + (" RETURNING id" if _cs._usar_postgres() else ""),
                 (
                     (funil_id or "").strip(),
@@ -139,6 +163,8 @@ def salvar_plano_gerado(ficha, plano, funil_id="", versao_motor=None):
                     _json(ficha),
                     _json(plano),
                     versao_motor or VERSAO_MOTOR,
+                    (codigo_hash or "").strip(),
+                    (ficha_hash or "").strip(),
                 ),
             )
             if _cs._usar_postgres():
@@ -575,3 +601,65 @@ def _dias_no_mes(ano, mes):
     import calendar
 
     return calendar.monthrange(ano, mes)[1]
+
+
+# --- Log de acesso ao painel (A9) -------------------------------------------
+
+def registrar_acesso_admin(email, sucesso, ip=""):
+    """Registra tentativa de login no painel (sucesso ou falha)."""
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            cur.execute(
+                f"INSERT INTO admin_acessos"
+                f" (criado_em, email, sucesso, ip)"
+                f" VALUES ({_cs._agora_sql()}, {_ph()}, {_ph()}, {_ph()})",
+                ((email or "").strip().lower()[:120],
+                 1 if sucesso else 0, (ip or "").strip()[:64]),
+            )
+    return True
+
+
+def admin_acessos(limite=20):
+    return _linhas_desc(
+        "admin_acessos", "id, criado_em, email, sucesso, ip", limite)
+
+
+# --- Retenção / LGPD (A15) ---------------------------------------------------
+# Política: leads e eventos do funil expiram em 12 meses; a ficha do
+# plano (dor/lesão/idade — dado sensível) é anonimizada em 24 meses,
+# mantendo o plano para recuperação/auditoria sem o dado de saúde.
+# Desfechos de venda ficam (registro fiscal/contábil da compra).
+
+RETENCAO_LEADS_DIAS = 365
+RETENCAO_EVENTOS_DIAS = 365
+RETENCAO_FICHA_DIAS = 730
+
+
+def _antes_de(dias):
+    """Condição SQL: criado_em anterior a N dias atrás (por dialeto)."""
+    if _cs._usar_postgres():
+        return f"criado_em < NOW() - INTERVAL '{int(dias)} days'"
+    return f"criado_em < datetime('now', '-{int(dias)} days')"
+
+
+def expurgar_retencao():
+    """Aplica a retenção; devolve contagens. Nunca apaga venda/código."""
+    resultado = {"leads": 0, "eventos": 0, "fichas_anonimizadas": 0}
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            cur.execute(
+                f"DELETE FROM leads WHERE {_antes_de(RETENCAO_LEADS_DIAS)}")
+            resultado["leads"] = cur.rowcount
+            cur.execute(
+                "DELETE FROM eventos_funil WHERE "
+                + _antes_de(RETENCAO_EVENTOS_DIAS))
+            resultado["eventos"] = cur.rowcount
+            cur.execute(
+                "UPDATE planos_gerados SET ficha_json = '{}',"
+                " nome = '[expurgado]' WHERE "
+                + _antes_de(RETENCAO_FICHA_DIAS)
+                + " AND nome <> '[expurgado]'")
+            resultado["fichas_anonimizadas"] = cur.rowcount
+    return resultado

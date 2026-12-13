@@ -101,10 +101,12 @@ python gerar_codigos.py --import-url https://...
      (ver "Venda automática" abaixo). Sem ele, o webhook rejeita tudo.
    - (Opcional) `ASAAS_WEBHOOK_TOKEN` com o token do webhook do Asaas
      (ver "Venda automática" abaixo). Sem ele, o webhook rejeita tudo.
-   - (Opcional) `PRODUTO_ESPERADO` com o nome exato do produto vendido
-     (ex.: o nome cadastrado na Hotmart/Asaas). Com a variável definida,
-     os webhooks ignoram compras de qualquer outro produto; sem ela, a
-     validação de produto fica desligada.
+   - (Recomendado) `PRODUTO_ESPERADO` com o nome exato do produto
+     vendido (ex.: o nome cadastrado na Hotmart/Asaas; aceita lista
+     separada por vírgula). Sem ela, a validação é fail-closed: só
+     passa produto com "planilha" + ("corrida" ou "evolution").
+   - (Opcional) `ALERTA_EMAIL_DESTINO` com o e-mail que recebe o
+     alerta de venda pendente de entrega (sem o código).
    - (Opcional) `ADMIN_TOKEN` com um token para consultar a contagem de
      códigos em `GET /admin/codigos_disponiveis` (ver "Monitoramento"
      abaixo). Sem ele, o endpoint rejeita tudo.
@@ -141,9 +143,8 @@ python gerar_codigos.py --import-url https://...
 
 ## Monitoramento
 
-- `GET /health` devolve só `{"status": "ok"}` (sem contagem de códigos
-  e sem tocar no banco) — é o que o Render usa para saber se a API
-  está no ar.
+- `GET /health` devolve `{"status": "ok", "db": true}` (banco
+  respondendo, sem contagem nem dado) para monitor externo/Render.
 - `GET /admin/codigos_disponiveis?token=<ADMIN_TOKEN>` (ou header
   `X-Admin-Token`) devolve `{"status": "ok", "codigos_disponiveis": N}`.
   Sem `ADMIN_TOKEN` configurado, rejeita tudo com 401.
@@ -298,7 +299,7 @@ Correções aplicadas da auditoria de segurança de 07/12/2026:
 - **Nome do arquivo (B1):** o `Content-Disposition` usa nome
   sanitizado (só `[A-Za-z0-9_-]`, máx. 60 caracteres) entre aspas; o
   modelo limita `nome` a 80 e `codigo_acesso` a 32 caracteres.
-- **/health mínimo (B2):** só `{"status": "ok"}`; a contagem foi para
+- **/health (B2):** status + `db`; a contagem foi para
   `GET /admin/codigos_disponiveis`, protegido por `ADMIN_TOKEN`.
 - **Docs desligadas (B3):** `/docs`, `/redoc` e `/openapi.json`
   devolvem 404.
@@ -441,3 +442,43 @@ para gerar planilhas.
 - `requirements.txt` — dependências (fpdf2 2.8.x, pydantic v2, FastAPI).
 - `requirements-dev.txt` — só para testes (pytest, httpx).
 - `tests/` — suíte pytest (ver seção Testes).
+
+
+## Auditoria 13/12/2026 — correções de bastidor
+
+- **C1 Exportação vinculada ao plano:** a geração grava o hash da
+  ficha no código; calendário/Garmin/COROS só exportam a MESMA ficha
+  (horário do calendário e variação de nome não travam). Ficha
+  divergente é ciclo novo e pede novo código. A regeneração de
+  30 min também exige a mesma ficha.
+- **C2 Venda pendente nunca em silêncio:** falha de SMTP gera log
+  `ALERTA VENDA_PENDENTE`, pendência destacada no topo do painel com
+  botão "Reenviar agora", alerta opcional por e-mail
+  (`ALERTA_EMAIL_DESTINO`) e reenvio automático em thread própria com
+  backoff (1min, 5min, 15min, 1h, 6h, 24h) e claim atômico no banco
+  (um só envio por vez, inclusive após restart).
+- **A1** Webhook: banco em threadpool, e-mail em background — SMTP
+  lento não congela a API. Idem reenvio de PDF no painel.
+- **A2** `UNIQUE` parcial em `vendas(transacao)` + reserva com
+  conflito tratado: reentrega simultânea devolve o mesmo código.
+- **A3** Reembolso/chargeback/cancelamento (Hotmart e Asaas) revoga
+  código, regeneração e exportações da transação.
+- **A4** Ciclo >24 semanas: PDF/exportações dizem com datas que
+  cobrem as 24 primeiras semanas sem polimento/prova; o calendário
+  marca o dia de gerar o ciclo final.
+- **A5** Nome da compra diferente do formulário não trava a primeira
+  geração; nome compatível ignora acentos e nome do meio.
+- **A6** CI no GitHub Actions (pytest + lint + Postgres de teste) em
+  push/PR; `render.yaml` versionado (segredos `sync: false`) e
+  Python pinado em 3.12 (`.python-version`).
+- **A9** Painel: lockout progressivo (5 falhas = 15 min, dobrando)
+  e log de acessos visível no painel.
+- **A15 Retenção (LGPD):** leads e eventos expiram em 12 meses; a
+  ficha do plano (dor/lesão/idade) é anonimizada em 24 meses;
+  rascunho do navegador expira em 7 dias e tem botão de apagar.
+  Vendas/códigos não são apagados pela retenção.
+- Médias/baixas: HEAD funciona, 422/404 amigáveis sem ecoar entrada,
+  `/health` com `db`, rate limit usa o último IP do
+  `X-Forwarded-For` (o que o proxy viu), produto fail-closed,
+  versão do motor impressa no PDF, amostra determinística sem
+  vazar volume bloqueado, contraste/aria-pressed/teclado pontuais.

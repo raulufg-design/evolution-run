@@ -67,8 +67,8 @@
    <h1 id="hero-titulo" class="text-4xl sm:text-5xl font-extrabold tracking-tight text-[#0b2a4a] mb-4">Sua planilha de corrida, feita para o <span class="text-[#0077b6]">seu momento</span>.</h1>
    <p class="text-slate-600 text-base sm:text-lg mb-5">Um caminho só, em três passos: você responde 1 minuto de perguntas, vê sua semana 1 de verdade e só depois decide. Sem planilha genérica, sem mensalidade.</p>
    <ol class="flex flex-wrap items-center gap-2 mb-6 text-xs font-bold text-[#0b2a4a]" aria-label="Como funciona">
-    <li class="bg-[#0b2a4a] text-white rounded-full px-3 py-1.5">1 · Sua amostra grátis</li><li aria-hidden="true" class="text-slate-400">→</li>
-    <li class="bg-white border border-slate-200 rounded-full px-3 py-1.5">2 · Você decide</li><li aria-hidden="true" class="text-slate-400">→</li>
+    <li class="bg-[#0b2a4a] text-white rounded-full px-3 py-1.5">1 · Sua amostra grátis</li><li aria-hidden="true" class="text-slate-600">→</li>
+    <li class="bg-white border border-slate-200 rounded-full px-3 py-1.5">2 · Você decide</li><li aria-hidden="true" class="text-slate-600">→</li>
     <li class="bg-white border border-slate-200 rounded-full px-3 py-1.5">3 · Ciclo completo no seu e-mail</li>
    </ol>
    <div class="flex flex-wrap gap-2 mb-6 text-xs font-semibold text-[#0b2a4a]">
@@ -157,7 +157,7 @@
   <p class="text-4xl font-extrabold mb-2">R$ 97 <span class="text-base font-semibold text-slate-300">no Pix</span></p>
   <p class="text-slate-300 mb-6">ou 12x de R$ 10,03 no cartão · Garantia incondicional de 15 dias pela Hotmart</p>
   <a href="#quiz-embutido" class="inline-block w-full sm:w-auto btn-cyan text-white font-extrabold text-base px-8 py-4 rounded-xl shadow-lg">Ainda não viu sua amostra? Voltar ao passo 1 ↑</a>
-  <p class="text-xs text-slate-400 mt-4">Quem já viu a semana 1 decide ali mesmo, no resultado. Se não for para você, peça o reembolso dentro do prazo.</p>
+  <p class="text-xs text-slate-600 mt-4">Quem já viu a semana 1 decide ali mesmo, no resultado. Se não for para você, peça o reembolso dentro do prazo.</p>
  </section>
 
  <section class="card p-6 sm:p-8">
@@ -293,7 +293,7 @@
                 [['nome','Seu nome','text','name'],['email','Seu e-mail','email','email'],
                  ['whatsapp','Seu WhatsApp com DDD','tel','tel']].forEach(function (c) {
                     var inp = document.createElement('input');
-                    inp.type = c[2]; inp.placeholder = c[1]; inp.autocomplete = c[3];
+                    inp.type = c[2]; inp.placeholder = c[1]; inp.autocomplete = c[3]; inp.setAttribute('aria-label', c[1]);
                     inp.className = 'w-full mb-2.5 px-4 py-3 rounded-xl border border-slate-300 bg-zinc-950/70 text-slate-800 placeholder:text-slate-500 focus:border-[#00AEEF] focus:outline-none';
                     campos[c[0]] = inp; wrap.appendChild(inp);
                 });
@@ -366,6 +366,7 @@
                 } else {
                     p.opcoes.forEach(function (op) {
                         var b = document.createElement('button');
+                        b.type = 'button'; b.setAttribute('aria-pressed', 'false');
                         b.className = 'opcao block w-full text-left px-4 py-3.5 rounded-xl border border-slate-300 bg-slate-50/80 text-slate-800 font-medium cursor-pointer';
                         b.textContent = op.t;
                         b.addEventListener('click', function () { responderQE(p.id, op.v); });
@@ -391,6 +392,7 @@
                     chip.type = 'button';
                     chip.textContent = dia.slice(0, 3);
                     chip.setAttribute('aria-label', dia);
+                    chip.setAttribute('aria-pressed', 'false');
                     chip.addEventListener('click', function () {
                         var i = sel.indexOf(dia);
                         if (i >= 0) sel.splice(i, 1);
@@ -415,6 +417,7 @@
                     dica.textContent = 'Escolha ' + esperado + ' dias — sua semana 1 sai nesses dias. (' + sel.length + ' de ' + esperado + ')';
                     chips.forEach(function (c) {
                         var ativo = sel.indexOf(c.dia) >= 0;
+                        c.el.setAttribute('aria-pressed', ativo ? 'true' : 'false');
                         c.el.className = 'opcao px-1 py-3.5 rounded-xl border text-center font-bold cursor-pointer ' +
                             (ativo ? 'border-[#0b2a4a] bg-[#0b2a4a] text-white' : 'border-slate-300 bg-slate-50/80 text-slate-800');
                     });
@@ -466,7 +469,7 @@
                 input.id = 'qe-tempo-input';
                 input.inputMode = 'numeric';
                 input.autocomplete = 'off';
-                input.placeholder = 'Ex: 25:00';
+                input.placeholder = 'Ex: 25:00'; input.setAttribute('aria-label', 'Seu tempo recente');
                 input.value = respostasQE.tempo_recente || '';
                 input.className = 'w-full px-4 py-3.5 rounded-xl border border-slate-300 bg-slate-50/80 text-slate-800 font-semibold text-lg tracking-wider placeholder:text-slate-500 placeholder:font-normal focus:border-[#00AEEF] focus:outline-none';
                 input.addEventListener('input', function () {
@@ -712,7 +715,7 @@
 
                 var cabSemana = document.createElement('p');
                 cabSemana.className = 'font-bold text-slate-900 text-sm sm:text-[15px] mb-3';
-                cabSemana.textContent = 'Semana ' + d.semana.numero + ' — ' + d.semana.fase + ' · Volume total: ' + d.semana.volume_km + ' km';
+                cabSemana.textContent = 'Semana ' + d.semana.numero + ' — ' + d.semana.fase + ' · Sessões visíveis: ' + d.semana.volume_visivel_km + ' km';
                 elResultado.appendChild(cabSemana);
                 if (d.semana.resumo_8020) {
                     var r8020 = d.semana.resumo_8020;

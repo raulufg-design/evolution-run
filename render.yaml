@@ -1,0 +1,35 @@
+# Deploy reproduzível (auditoria 13/12, A6). Valores de segredo NÃO
+# ficam aqui: sync:false = preencher no painel do Render.
+services:
+  - type: web
+    name: evolution-run
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: DATABASE_URL
+        sync: false
+      - key: CODIGOS_SEED
+        sync: false
+      - key: CODIGOS_VIP
+        sync: false
+      - key: HOTMART_HOTTOK
+        sync: false
+      - key: ASAAS_WEBHOOK_TOKEN
+        sync: false
+      - key: PRODUTO_ESPERADO
+        sync: false
+      - key: ADMIN_TOKEN
+        sync: false
+      - key: EMAIL_REMETENTE
+        sync: false
+      - key: GMAIL_APP_PASSWORD
+        sync: false
+      - key: EBOOK_URL
+        sync: false
+      - key: ALERTA_EMAIL_DESTINO
+        sync: false

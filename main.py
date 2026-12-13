@@ -1,4 +1,7 @@
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
+from starlette.concurrency import run_in_threadpool
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
 from types import SimpleNamespace
@@ -32,8 +35,13 @@ from exportacao_ciclo import (Passo, Treino, folha_coros,
 from codigos_store import contar_disponiveis, popular_se_vazio, reservar_codigo
 from codigos_store import (
     buscar_venda_por_transacao,
+    listar_envios_pendentes,
     marcar_email_enviado,
     marcar_email_pendente,
+    reivindicar_envio_email,
+    registrar_plano_hash,
+    revogar_transacao,
+    saude_banco,
 )
 from gerar_codigos import gerar_lote_deterministico
 import codigos_store
@@ -62,7 +70,18 @@ async def lifespan(app):
     if seed:
         inseridos = popular_se_vazio(gerar_lote_deterministico(seed))
         print(f"Seed de códigos: {inseridos} código(s) carregado(s); disponíveis: {contar_disponiveis()}.")
-    yield
+    # C2/A15: worker de reenvio de venda pendente + retenção LGPD,
+    # em thread própria (nunca bloqueia requisição). Desligável em
+    # teste com DESATIVAR_WORKER_EMAIL=1.
+    parar = threading.Event()
+    if os.environ.get("DESATIVAR_WORKER_EMAIL", "") != "1":
+        threading.Thread(
+            target=_worker_reenvio_email, args=(parar,),
+            name="reenvio-email", daemon=True).start()
+    try:
+        yield
+    finally:
+        parar.set()
 
 
 app = FastAPI(
@@ -104,9 +123,17 @@ _TRAVA_TAXA = threading.Lock()
 
 
 def _ip_cliente(request: Request):
+    """IP para rate limit sem confiar no trecho controlável do XFF.
+
+    O cliente pode forjar o INÍCIO do X-Forwarded-For; o proxy do
+    Render acrescenta o IP real no FIM da cadeia. Usamos o último
+    item (o que o proxy viu), nunca o primeiro.
+    """
     repassado = (request.headers.get("x-forwarded-for") or "").strip()
     if repassado:
-        return repassado.split(",")[0].strip()
+        partes = [p.strip() for p in repassado.split(",") if p.strip()]
+        if partes:
+            return partes[-1]
     return request.client.host if request.client else "desconhecido"
 
 
@@ -123,9 +150,12 @@ def _limite_para(caminho):
 
 
 def _limpar_limites_taxa():
-    """Zera os registros de rate limiting (usado nos testes)."""
+    """Zera rate limiting e lockout do painel (usado nos testes)."""
     with _TRAVA_TAXA:
         _REGISTROS_TAXA.clear()
+    falhas = globals().get("_ADMIN_FALHAS")
+    if falhas is not None:
+        falhas.clear()
 
 
 @app.middleware("http")
@@ -180,7 +210,16 @@ _CSP = (
 
 @app.middleware("http")
 async def _cabecalhos_seguranca(request: Request, call_next):
+    # HEAD: monitores usam HEAD e recebiam 405 em tudo. Executa como
+    # GET e devolve só status/cabeçalhos, sem corpo.
+    eh_head = request.method == "HEAD"
+    if eh_head:
+        request.scope["method"] = "GET"
     resposta = await call_next(request)
+    if eh_head:
+        resposta = Response(
+            status_code=resposta.status_code,
+            headers=dict(resposta.headers))
     resposta.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains"
     resposta.headers["X-Content-Type-Options"] = "nosniff"
     resposta.headers["X-Frame-Options"] = "DENY"
@@ -191,10 +230,59 @@ async def _cabecalhos_seguranca(request: Request, call_next):
 
 @app.get("/health")
 def saude():
-    # B2 — o /health público devolve só o status (sem contagem de
-    # códigos e sem tocar no banco a cada chamada). A contagem foi
-    # para /admin/codigos_disponiveis, protegido por token.
-    return {"status": "ok"}
+    # Status + banco respondendo (sem contagem nem dado): monitor
+    # externo confirma API e banco. A contagem segue protegida em
+    # /admin/codigos_disponiveis.
+    db = saude_banco()
+    return {"status": "ok" if db else "degradado", "db": db}
+
+
+@app.exception_handler(RequestValidationError)
+async def _erro_validacao_amigavel(request: Request, exc):
+    """422 em português, sem ecoar a entrada nem expor schema."""
+    mensagens = []
+    for erro in exc.errors():
+        msg = str(erro.get("msg") or "")
+        # Mensagens próprias dos validadores já são amigáveis; as do
+        # Pydantic (inglês) viram orientação genérica por campo.
+        if msg and not msg.startswith(("Field required", "Input should",
+                                       "Value error", "String should",
+                                       "List should", "Input is not")):
+            mensagens.append(msg.removeprefix("Value error, "))
+        else:
+            loc = [str(x) for x in erro.get("loc", ()) if x != "body"]
+            campo = loc[-1] if loc else "dados"
+            mensagens.append(f"Confira o campo '{campo}'.")
+    detalhe = " ".join(dict.fromkeys(mensagens)) or "Confira os dados enviados."
+    return JSONResponse(status_code=422, content={"detail": detalhe})
+
+
+@app.exception_handler(StarletteHTTPException)
+async def _erro_http_amigavel(request: Request, exc):
+    """404 amigável para pessoa; JSON para chamadas de API."""
+    if exc.status_code == 404:
+        aceita_html = "text/html" in (request.headers.get("accept") or "")
+        if aceita_html and request.method in ("GET", "HEAD"):
+            from fastapi.responses import HTMLResponse as _HR
+            return _HR(
+                "<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'>"
+                "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+                "<title>Página não encontrada — Raul Romão</title></head>"
+                "<body style='font-family:system-ui,sans-serif;max-width:640px;"
+                "margin:48px auto;padding:0 20px;color:#0b2a4a'>"
+                "<h1>Página não encontrada</h1>"
+                "<p>Este endereço não existe ou mudou. "
+                "<a href='/venda'>Ver a Planilha Personalizada</a> ou "
+                "<a href='/'>gerar minha planilha</a>.</p></body></html>",
+                status_code=404)
+        return JSONResponse(
+            status_code=404,
+            content={"detail": "Página ou recurso não encontrado."})
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.detail if isinstance(exc.detail, str)
+                 else "Erro na requisição."},
+        headers=getattr(exc, "headers", None) or {})
 
 
 @app.get("/admin/codigos_disponiveis")
@@ -302,6 +390,37 @@ def _admin_csrf_valido(request: Request, campos):
 def _admin_campo_csrf(request: Request):
     return (f"<input type='hidden' name='csrf' "
             f"value='{_admin_csrf_token(request)}'>")
+
+
+# A9 — lockout progressivo do login: 5 falhas seguidas (IP+e-mail)
+# bloqueiam por 15 min, dobrando a cada novo bloqueio. Sucesso zera.
+_ADMIN_FALHAS = {}
+_ADMIN_TRAVA = threading.Lock()
+
+
+def _admin_bloqueado(chave):
+    with _ADMIN_TRAVA:
+        reg = _ADMIN_FALHAS.get(chave)
+        return bool(reg and reg["bloqueado_ate"] > time.monotonic())
+
+
+def _admin_registrar_falha(chave):
+    with _ADMIN_TRAVA:
+        reg = _ADMIN_FALHAS.setdefault(
+            chave, {"falhas": 0, "bloqueios": 0, "bloqueado_ate": 0})
+        reg["falhas"] += 1
+        if reg["falhas"] >= 5:
+            reg["bloqueios"] += 1
+            espera = 900 * (2 ** (reg["bloqueios"] - 1))
+            reg["bloqueado_ate"] = time.monotonic() + espera
+            reg["falhas"] = 0
+            print(f"ALERTA painel: login bloqueado temporariamente "
+                  f"({espera // 60} min) apos falhas repetidas.")
+
+
+def _admin_registrar_sucesso(chave):
+    with _ADMIN_TRAVA:
+        _ADMIN_FALHAS.pop(chave, None)
 
 
 # Ícones das seções: símbolo clicável na frente do nome (menu e títulos).
@@ -720,7 +839,7 @@ def _json_seguro(texto):
 
 
 def _tabela(cabecalhos, linhas):
-    th = "".join(f"<th>{_esc(c)}</th>" for c in cabecalhos)
+    th = "".join(f"<th scope='col'>{_esc(c)}</th>" for c in cabecalhos)
     trs = []
     for linha in linhas:
         tds = "".join(f"<td>{celula}</td>" for celula in linha)
@@ -947,12 +1066,57 @@ def admin_painel(request: Request, q: str = ""):
             "nada pendente agora. Códigos, e-mails e reembolsos "
             "sob controle.</div>")
 
+    # C2: pendência de e-mail destacada, com reenvio manual imediato.
+    try:
+        pendentes = listar_envios_pendentes()
+    except Exception:
+        pendentes = []
+    if pendentes:
+        linhas_pend = []
+        for v in pendentes:
+            linhas_pend.append([
+                _esc(v.get("criado_em")), _esc(v.get("nome")),
+                _esc(v.get("email")), _esc(v.get("transacao")),
+                _esc(v.get("email_tentativas") or 0),
+                _esc(v.get("email_proxima_tentativa") or "agora"),
+                "<form method='post' action='/admin/venda/"
+                + _urlquote(str(v.get("transacao") or ""), safe="")
+                + "/reenviar'>" + _admin_campo_csrf(request)
+                + "<button type='submit'>Reenviar agora</button></form>",
+            ])
+        secao_pendentes = (
+            "<div class='alerta' role='alert'><strong>⚠ VENDA PENDENTE "
+            "DE ENTREGA:</strong> comprador pagou e o e-mail do código "
+            "ainda não saiu. O reenvio automático tenta de novo com "
+            "espera crescente; aqui dá para forçar agora.</div>"
+            + _tabela(["Quando", "Nome", "E-mail", "Transação",
+                       "Tentativas", "Próxima tentativa", "Ação"],
+                      linhas_pend))
+    else:
+        secao_pendentes = ""
+    # A9: últimos acessos ao painel.
+    try:
+        acessos = fundacao_store.admin_acessos(10)
+    except Exception:
+        acessos = []
+    linhas_acessos = [[
+        _esc(a.get("criado_em")), _esc(a.get("email")),
+        "entrou" if a.get("sucesso") else "falhou", _esc(a.get("ip")),
+    ] for a in acessos]
+    secao_acessos = (
+        "<h2 id='acessos'>Acessos ao painel</h2>"
+        "<p class='sub'>Últimas tentativas de login (sucesso e falha). "
+        "5 falhas seguidas bloqueiam o login por 15 minutos, dobrando "
+        "a cada novo bloqueio.</p>"
+        + _tabela(["Quando", "E-mail", "Resultado", "IP"], linhas_acessos))
+
     corpo = (
         "<p class='sub'>Tudo do negócio num lugar só. Números lidos do "
         f"banco em {agora.strftime('%d/%m/%Y às %H:%M')} (horário de "
         "Brasília). Somente leitura: nada aqui apaga ou edita. "
         "Recarregue a página para atualizar.</p>"
         + atencao_html
+        + secao_pendentes
         + (f"<div class='ok'><strong>Busca por “{_esc(q)}”:</strong> "
            "planilhas, leads e vendas filtrados por esse termo. "
            "<a href='/admin'>Limpar busca</a></div>" if q else "")
@@ -1064,6 +1228,7 @@ def admin_painel(request: Request, q: str = ""):
         "Vendas e desfechos; o detalhe por afiliado fica no painel da "
         "Hotmart.</p>"
 
+        + secao_acessos
         + "<h2 id='links'>" + _icone("links", 22) + "Links operacionais</h2>"
         + links_html
         + "<p class='sub'>Os demais links importantes ficam no espaço "
@@ -1099,11 +1264,26 @@ async def admin_entrar(request: Request):
     campos = _parse_qs(corpo)
     email = (campos.get("email") or [""])[0].strip().lower()
     senha = (campos.get("senha") or [""])[0]
+    ip = _ip_cliente(request)
+    chave = (ip, email)
+    if _admin_bloqueado(chave):
+        _fundacao_segura("acesso admin", fundacao_store.registrar_acesso_admin,
+                         email, False, ip)
+        resposta = _admin_login(
+            "Muitas tentativas. Aguarde alguns minutos e tente de novo.")
+        resposta.status_code = 429
+        return resposta
     usuario = _admin_usuarios().get(email)
     if not usuario or not _token_confere(senha, _admin_senha()):
+        _admin_registrar_falha(chave)
+        _fundacao_segura("acesso admin", fundacao_store.registrar_acesso_admin,
+                         email, False, ip)
         resposta = _admin_login("E-mail ou senha incorretos.")
         resposta.status_code = 401
         return resposta
+    _admin_registrar_sucesso(chave)
+    _fundacao_segura("acesso admin", fundacao_store.registrar_acesso_admin,
+                     email, True, ip)
     papel = usuario["papel"]
     expira = int(time.time()) + _ADMIN_VALIDADE
     resposta = _RedirectResponse("/admin", status_code=303)
@@ -1114,6 +1294,37 @@ async def admin_entrar(request: Request):
         samesite="lax", path="/admin",
     )
     return resposta
+
+
+@app.post("/admin/venda/{transacao}/reenviar")
+async def admin_venda_reenviar(request: Request, transacao: str,
+                               background: BackgroundTasks):
+    """Força o reenvio do código de uma venda pendente (C2).
+
+    Roda em background: SMTP lento não trava o painel (A1).
+    """
+    if not _admin_autenticado(request) or \
+            _admin_papel(request) != "administrador":
+        resposta = _admin_login("Entre como administrador para reenviar.")
+        resposta.status_code = 401
+        return resposta
+    corpo_req = (await request.body()).decode("utf-8", "ignore")
+    if not _admin_csrf_valido(request, _parse_qs(corpo_req)):
+        resposta = _admin_login("Sessão expirada. Entre de novo.")
+        resposta.status_code = 403
+        return resposta
+    venda = await run_in_threadpool(buscar_venda_por_transacao, transacao)
+    if not venda or venda.get("revogado"):
+        raise HTTPException(status_code=404, detail="Venda não encontrada.")
+    background.add_task(
+        _entregar_codigo, venda.get("email") or "", venda.get("nome") or "",
+        venda.get("codigo") or "", transacao, True)
+    return _admin_pagina(
+        "Reenvio do código",
+        "<div class='ok'><strong>Reenvio iniciado</strong> para "
+        f"{_esc(venda.get('email'))}. Recarregue o painel em instantes "
+        "para conferir se a pendência saiu.</div>"
+        "<p><a href='/admin'>Voltar ao painel</a></p>")
 
 
 @app.api_route("/admin/sair", methods=["GET", "POST"])
@@ -1268,16 +1479,52 @@ def admin_plano_pdf(request: Request, plano_id: int):
                  f'{plano_id}.pdf"'})
 
 
+def _enviar_pdf_recuperacao(plano, email, plano_id):
+    """PDF + SMTP síncronos — chamar via threadpool (A1)."""
+    config = _config_email()
+    if config is None:
+        return False
+    remetente, senha_app = config
+    mensagem = EmailMessage()
+    mensagem["Subject"] = ("Sua Planilha Personalizada — "
+                           "cópia de recuperação")
+    mensagem["From"] = remetente
+    mensagem["To"] = email
+    nome_aluno = plano.get("nome") or "corredor(a)"
+    mensagem.set_content(
+        f"Olá, {nome_aluno}!\n\n"
+        "Conforme solicitado, segue em anexo a cópia da sua "
+        "Planilha Personalizada de Corrida de Rua, exatamente como "
+        "foi gerada.\n\nBons treinos!\n"
+        "Raul Romão Assessoria Esportiva")
+    mensagem.add_attachment(
+        _pdf_recuperacao(plano), maintype="application",
+        subtype="pdf", filename=f"planilha-{plano_id}.pdf")
+    try:
+        with smtplib.SMTP("smtp.gmail.com", 587, timeout=30) as smtp:
+            smtp.starttls()
+            smtp.login(remetente, senha_app)
+            smtp.send_message(mensagem)
+        return True
+    except Exception as exc:
+        print(f"ERRO reenvio planilha {plano_id}: {type(exc).__name__}")
+        return False
+
+
 @app.post("/admin/plano/{plano_id}/reenviar")
 async def admin_plano_reenviar(request: Request, plano_id: int):
-    """Reenvia o PDF salvo ao aluno. Só administrador; nunca código."""
+    """Reenvia o PDF salvo ao aluno. Só administrador; nunca código.
+
+    Banco, PDF e SMTP rodam em threadpool: nada bloqueia o servidor
+    inteiro esperando o Gmail (A1).
+    """
     if not _admin_autenticado(request) or \
             _admin_papel(request) != "administrador":
         resposta = _admin_login(
             "Entre como administrador para reenviar a planilha.")
         resposta.status_code = 401
         return resposta
-    plano = fundacao_store.admin_plano(plano_id)
+    plano = await run_in_threadpool(fundacao_store.admin_plano, plano_id)
     if not plano:
         raise HTTPException(status_code=404,
                             detail="Planilha não encontrada.")
@@ -1294,34 +1541,8 @@ async def admin_plano_reenviar(request: Request, plano_id: int):
             "<p class='aviso'>E-mail inválido. Confira e tente de "
             f"novo.</p><p><a href='/admin/plano/{plano_id}'>"
             "Voltar ao detalhe</a></p>")
-    config = _config_email()
-    enviado = False
-    if config is not None:
-        remetente, senha_app = config
-        mensagem = EmailMessage()
-        mensagem["Subject"] = ("Sua Planilha Personalizada — "
-                               "cópia de recuperação")
-        mensagem["From"] = remetente
-        mensagem["To"] = email
-        nome_aluno = plano.get("nome") or "corredor(a)"
-        mensagem.set_content(
-            f"Olá, {nome_aluno}!\n\n"
-            "Conforme solicitado, segue em anexo a cópia da sua "
-            "Planilha Personalizada de Corrida de Rua, exatamente como "
-            "foi gerada.\n\nBons treinos!\n"
-            "Raul Romão Assessoria Esportiva")
-        mensagem.add_attachment(
-            _pdf_recuperacao(plano), maintype="application",
-            subtype="pdf", filename=f"planilha-{plano_id}.pdf")
-        try:
-            with smtplib.SMTP("smtp.gmail.com", 587, timeout=30) as smtp:
-                smtp.starttls()
-                smtp.login(remetente, senha_app)
-                smtp.send_message(mensagem)
-            enviado = True
-        except Exception as exc:
-            print(f"ERRO reenvio planilha {plano_id}: "
-                  f"{type(exc).__name__}")
+    enviado = await run_in_threadpool(
+        _enviar_pdf_recuperacao, plano, email, plano_id)
     if enviado:
         aviso = ("<div class='ok'><strong>Planilha reenviada</strong> "
                  f"para {_esc(email)}.</div>")
@@ -3075,7 +3296,7 @@ def validar_codigo_acesso(codigo: str, nome_atleta: str = None):
     return codigo_limpo
 
 
-def queimar_codigo_acesso(cod_limpo: str, nome_atleta: str):
+def queimar_codigo_acesso(cod_limpo: str, nome_atleta: str, plano_hash=None):
     # Códigos VIP não queimam: valem para quantas planilhas forem geradas.
     if _eh_vip(cod_limpo):
         return
@@ -3083,10 +3304,12 @@ def queimar_codigo_acesso(cod_limpo: str, nome_atleta: str):
     # ao mesmo tempo, só um consegue; o outro recebe 401 — exceto dentro
     # da janela de regeneração de 30 min, em que o mesmo código pode
     # gerar o PDF de novo sem gastar outro código (ver codigos_store).
-    if not _queimar_codigo(cod_limpo, nome_atleta):
+    if not _queimar_codigo(cod_limpo, nome_atleta, plano_hash):
         raise HTTPException(
             status_code=401,
-            detail="Este código já foi utilizado para gerar uma planilha.",
+            detail=("Este código já foi utilizado para gerar uma planilha. "
+                    "A regeneração de 30 minutos vale para a mesma ficha; "
+                    "ficha diferente pede um novo código."),
         )
 
 
@@ -3261,26 +3484,66 @@ def enviar_codigo_por_email(email, nome, codigo):
     return True
 
 
-def _entregar_codigo(email, nome, codigo, transacao):
-    """Envia o código por e-mail e marca a venda; nunca lança exceção.
+def _alertar_venda_pendente(transacao, tentativas):
+    """Alerta de venda paga sem entrega (C2), sem serviço pago.
 
-    - Se a venda já foi marcada como enviada (reentrega do webhook),
-      não envia de novo.
-    - Sem e-mail do comprador ou sem configuração/falha de envio, marca
-      a venda como envio pendente (fila de reenvio manual).
-    - O webhook sempre devolve 200: o código já está reservado.
-    Devolve True se o e-mail foi enviado (agora ou antes).
+    Log em destaque (ALERTA VENDA_PENDENTE), pendência no topo do
+    painel com reenvio manual e, se ALERTA_EMAIL_DESTINO estiver
+    configurado, e-mail de alerta (sem código) na 1ª e na 5ª falha.
     """
-    email = (email or "").strip()
+    print(f"ALERTA VENDA_PENDENTE transacao={transacao} "
+          f"tentativas={tentativas} — comprador pagou e o e-mail do "
+          "código ainda não saiu; reenvio automático agendado e "
+          "pendência destacada no painel.")
+    destino = os.environ.get("ALERTA_EMAIL_DESTINO", "").strip()
+    config = _config_email()
+    if not destino or config is None or tentativas not in (1, 5):
+        return
+    remetente, senha = config
+    mensagem = EmailMessage()
+    mensagem["Subject"] = "ALERTA: venda pendente de entrega — Planilha"
+    mensagem["From"] = remetente
+    mensagem["To"] = destino
+    mensagem.set_content(
+        "Uma compra foi aprovada, o código foi reservado, mas o "
+        "e-mail de entrega falhou.\n\n"
+        f"Transação: {transacao}\nTentativas: {tentativas}\n\n"
+        "O reenvio automático continua tentando com espera crescente. "
+        "Confira a pendência no topo do painel do Raul e, se precisar, "
+        "force o reenvio por lá. (Este alerta não contém o código.)")
+    try:
+        with smtplib.SMTP("smtp.gmail.com", 587, timeout=15) as smtp:
+            smtp.starttls()
+            smtp.login(remetente, senha)
+            smtp.send_message(mensagem)
+    except Exception as exc:
+        print(f"ERRO alerta venda pendente: {type(exc).__name__}")
+
+
+def _entregar_codigo(email, nome, codigo, transacao, forcar=False):
+    """Envia o código com claim atômico; nunca lança exceção (C2).
+
+    Um só processo envia por vez (claim no banco); falha volta para
+    pendente com backoff, gera alerta e o worker tenta de novo.
+    Devolve True se enviado (agora ou antes).
+    """
     transacao = (transacao or "").strip()
     try:
-        venda = buscar_venda_por_transacao(transacao) if transacao else None
+        venda = reivindicar_envio_email(transacao, forcar=forcar)
     except Exception:
         venda = None
-    if venda and venda.get("email_enviado"):
-        return True
+    if venda is None:
+        try:
+            atual = buscar_venda_por_transacao(transacao)
+        except Exception:
+            atual = None
+        return bool(atual and atual.get("email_enviado") == 1)
+    # Dados da venda são a fonte da verdade (não os do chamador).
+    email = (venda.get("email") or email or "").strip()
+    nome = venda.get("nome") or nome or ""
+    codigo = venda.get("codigo") or codigo or ""
     enviado = False
-    if email and "@" in email:
+    if email and "@" in email and codigo:
         try:
             enviado = enviar_codigo_por_email(email, nome, codigo)
         except Exception:
@@ -3290,9 +3553,37 @@ def _entregar_codigo(email, nome, codigo, transacao):
             marcar_email_enviado(transacao)
         else:
             marcar_email_pendente(transacao)
+            _alertar_venda_pendente(
+                transacao, int(venda.get("email_tentativas") or 1))
     except Exception:
         pass
     return enviado
+
+
+def _worker_reenvio_email(parar):
+    """Reenvio automático + retenção, em thread própria (C2/A15).
+
+    A cada minuto busca vendas pendentes vencidas e tenta entregar
+    (claim atômico impede envio duplicado com o webhook/painel).
+    Na largada já varre pendências de antes do restart. A retenção
+    LGPD roda 1x por dia. Falha aqui nunca derruba a API.
+    """
+    ultimo_expurgou = 0.0
+    while not parar.is_set():
+        try:
+            for venda in listar_envios_pendentes(somente_devidos=True):
+                if parar.is_set():
+                    break
+                _entregar_codigo(
+                    venda.get("email") or "", venda.get("nome") or "",
+                    venda.get("codigo") or "",
+                    venda.get("transacao") or "")
+        except Exception as exc:
+            print(f"AVISO worker reenvio: {type(exc).__name__}")
+        if time.monotonic() - ultimo_expurgou > 86400:
+            ultimo_expurgou = time.monotonic()
+            _fundacao_segura("retencao", fundacao_store.expurgar_retencao)
+        parar.wait(60)
 
 
 def _eh_compra_aprovada_hotmart(payload):
@@ -3313,16 +3604,50 @@ def _eh_compra_aprovada_hotmart(payload):
 
 
 def _produto_confere(produto):
-    """M3 — o produto da compra precisa ser o esperado (PRODUTO_ESPERADO).
+    """Produto da compra precisa ser a Planilha (fail-closed).
 
-    Sem PRODUTO_ESPERADO configurado, a validação fica desligada (o
-    webhook aceita qualquer produto) — configure a variável no Render
-    para ativá-la. A comparação ignora caixa e espaços.
+    Com PRODUTO_ESPERADO configurado (nome exato, ou lista separada
+    por vírgula), só esses nomes passam. Sem a variável, NÃO aceita
+    qualquer produto: só passa nome que contenha "planilha" e
+    ("corrida" ou "evolution") — produto vazio ou estranho é
+    ignorado com alerta, em vez de drenar código.
     """
+    nome = (produto or "").strip().lower()
     esperado = os.environ.get("PRODUTO_ESPERADO", "").strip()
-    if not esperado:
-        return True
-    return (produto or "").strip().lower() == esperado.lower()
+    if esperado:
+        aceitos = {x.strip().lower() for x in esperado.split(",") if x.strip()}
+        return nome in aceitos
+    return "planilha" in nome and ("corrida" in nome or "evolution" in nome)
+
+
+_EVENTOS_REVOGACAO_HOTMART = {
+    "PURCHASE_REFUNDED", "PURCHASE_CHARGEBACK", "PURCHASE_PROTEST",
+    "PURCHASE_CANCELED", "SUBSCRIPTION_CANCELLATION",
+}
+_EVENTOS_REVOGACAO_ASAAS = {
+    "PAYMENT_REFUNDED", "PAYMENT_CHARGEBACK_REQUESTED",
+    "PAYMENT_CHARGEBACK_DISPUTE", "PAYMENT_DELETED",
+}
+
+
+def _revogar_se_reembolso(provedor, evento, status, transacao):
+    """A3: reembolso/chargeback/cancelamento revoga código e exportação."""
+    evento_norm = str(evento or "").strip().upper()
+    status_norm = str(status or "").strip().lower()
+    revoga = (
+        (provedor == "hotmart" and evento_norm in _EVENTOS_REVOGACAO_HOTMART)
+        or (provedor == "asaas" and evento_norm in _EVENTOS_REVOGACAO_ASAAS)
+        or status_norm in ("refunded", "chargeback", "charged_back")
+    )
+    if revoga and str(transacao or "").strip():
+        try:
+            if revogar_transacao(str(transacao)):
+                print(f"ALERTA revogacao: {provedor} {evento_norm} "
+                      f"transacao={transacao} — código e exportações "
+                      "revogados.")
+        except Exception as exc:
+            print(f"ERRO revogacao {provedor}: {type(exc).__name__}")
+    return revoga
 
 
 def _extrair_comprador_hotmart(payload):
@@ -3351,12 +3676,12 @@ def _registrar_desfecho_seguro(provedor, transacao, evento, status="",
     )
 
 
-@app.post("/webhook/hotmart")
-async def webhook_hotmart(request: Request, hottok: str = ""):
-    # A Hotmart envia o hottok como parâmetro de query na URL do webhook.
-    if not _token_confere(hottok, os.environ.get("HOTMART_HOTTOK", "")):
-        raise HTTPException(status_code=401, detail="Token inválido.")
-    payload = await _payload_json(request)
+def _processar_webhook_hotmart(payload):
+    """Parte síncrona (banco) do webhook — roda em threadpool (A1).
+
+    Devolve (resposta, entrega) onde entrega é a tupla para o envio
+    em background, ou None. Levanta HTTPException 503 sem código.
+    """
     data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
     purchase = data.get("purchase") if isinstance(data.get("purchase"), dict) else {}
     email, nome = _extrair_comprador_hotmart(payload)
@@ -3364,8 +3689,6 @@ async def webhook_hotmart(request: Request, hottok: str = ""):
     product = data.get("product") if isinstance(data.get("product"), dict) else {}
     produto = product.get("name") or purchase.get("product_name") or ""
     evento_hotmart = str(payload.get("event") or data.get("event") or "").strip()
-    # Fase 0: todo desfecho autenticado fica registrado (compra,
-    # reembolso, cancelamento, chargeback), mesmo os ignorados.
     _registrar_desfecho_seguro(
         "hotmart", transacao,
         evento_hotmart or ("PURCHASE_APPROVED" if _eh_compra_aprovada_hotmart(payload) else "EVENTO_SEM_NOME"),
@@ -3373,39 +3696,49 @@ async def webhook_hotmart(request: Request, hottok: str = ""):
         email, nome, produto,
         {"utms": _utms_limpos(purchase.get("tracking") if isinstance(purchase.get("tracking"), dict) else {})},
     )
+    if _revogar_se_reembolso(
+            "hotmart", evento_hotmart,
+            purchase.get("status") or data.get("status") or "", transacao):
+        return {"status": "ignored"}, None
     if not _eh_compra_aprovada_hotmart(payload):
-        # Eventos que não são compra aprovada: 200 sem reservar nada.
-        return {"status": "ignored"}
+        return {"status": "ignored"}, None
     if not str(transacao).strip():
-        # M2 — sem ID de transação não há como detectar reentrega: cada
-        # reentrega reservaria um código novo. Ignora sem reservar.
         print("ALERTA webhook Hotmart: compra aprovada sem ID de transação — ignorada.")
-        return {"status": "ignored"}
+        return {"status": "ignored"}, None
     if not _produto_confere(produto):
-        # M3 — compra aprovada de outro produto não reserva código EVO.
         print(f"ALERTA webhook Hotmart: produto inesperado {produto!r} — ignorado.")
-        return {"status": "ignored"}
+        return {"status": "ignored"}, None
     codigo = reservar_codigo(email, nome, produto, str(transacao))
     if codigo is None:
-        # Sem códigos disponíveis: 503 para a Hotmart tentar de novo.
-        # O código nunca aparece na resposta.
+        venda = buscar_venda_por_transacao(str(transacao))
+        if venda and venda.get("revogado"):
+            return {"status": "ignored"}, None
         print("ALERTA webhook Hotmart: compra aprovada sem código disponível.")
         raise HTTPException(
             status_code=503,
             detail="Sem códigos disponíveis no momento. Tente novamente mais tarde.",
         )
-    _entregar_codigo(email, nome, codigo, str(transacao))
-    return {"status": "ok"}
+    return {"status": "ok"}, (email, nome, codigo, str(transacao))
 
 
-@app.post("/webhook/asaas")
-async def webhook_asaas(request: Request, token: str = ""):
-    # O Asaas envia o token na query (?token=...) ou no header
-    # asaas-access-token; aceitamos os dois.
-    recebido = token or request.headers.get("asaas-access-token") or ""
-    if not _token_confere(recebido, os.environ.get("ASAAS_WEBHOOK_TOKEN", "")):
+@app.post("/webhook/hotmart")
+async def webhook_hotmart(request: Request, background: BackgroundTasks,
+                          hottok: str = ""):
+    # A Hotmart envia o hottok como parâmetro de query na URL do webhook.
+    if not _token_confere(hottok, os.environ.get("HOTMART_HOTTOK", "")):
         raise HTTPException(status_code=401, detail="Token inválido.")
     payload = await _payload_json(request)
+    # Banco em threadpool e e-mail em background: SMTP lento nunca
+    # congela venda/quiz/geração (A1); a resposta 200 sai rápido.
+    resposta, entrega = await run_in_threadpool(
+        _processar_webhook_hotmart, payload)
+    if entrega:
+        background.add_task(_entregar_codigo, *entrega)
+    return resposta
+
+
+def _processar_webhook_asaas(payload):
+    """Parte síncrona (banco) do webhook Asaas — threadpool (A1)."""
     evento = payload.get("event") or ""
     payment = payload.get("payment") if isinstance(payload.get("payment"), dict) else {}
     transacao = payment.get("id") or payload.get("id") or ""
@@ -3415,32 +3748,47 @@ async def webhook_asaas(request: Request, token: str = ""):
         email = str(referencia)
     nome = payment.get("customer") or ""
     produto = payment.get("description") or ""
-    # Fase 0: desfecho registrado para todo evento autenticado
-    # (confirmado, estornado, vencido, cancelado...).
     _registrar_desfecho_seguro(
         "asaas", transacao, evento or "EVENTO_SEM_NOME",
         payment.get("status") or "", email, nome, produto, {},
     )
+    if _revogar_se_reembolso(
+            "asaas", evento, payment.get("status") or "", transacao):
+        return {"status": "ignored"}, None
     if evento not in ("PAYMENT_RECEIVED", "PAYMENT_CONFIRMED"):
-        # Eventos que não são pagamento confirmado: 200 sem reservar nada.
-        return {"status": "ignored"}
+        return {"status": "ignored"}, None
     if not str(transacao).strip():
-        # M2 — sem ID de pagamento não há como detectar reentrega.
         print("ALERTA webhook Asaas: pagamento confirmado sem ID — ignorado.")
-        return {"status": "ignored"}
+        return {"status": "ignored"}, None
     if not _produto_confere(produto):
-        # M3 — pagamento de outro produto não reserva código EVO.
         print(f"ALERTA webhook Asaas: produto inesperado {produto!r} — ignorado.")
-        return {"status": "ignored"}
+        return {"status": "ignored"}, None
     codigo = reservar_codigo(email, nome, produto, str(transacao))
     if codigo is None:
+        venda = buscar_venda_por_transacao(str(transacao))
+        if venda and venda.get("revogado"):
+            return {"status": "ignored"}, None
         print("ALERTA webhook Asaas: pagamento confirmado sem código disponível.")
         raise HTTPException(
             status_code=503,
             detail="Sem códigos disponíveis no momento. Tente novamente mais tarde.",
         )
-    _entregar_codigo(email, nome, codigo, str(transacao))
-    return {"status": "ok"}
+    return {"status": "ok"}, (email, nome, codigo, str(transacao))
+
+
+@app.post("/webhook/asaas")
+async def webhook_asaas(request: Request, background: BackgroundTasks,
+                        token: str = ""):
+    # O Asaas envia o token na query ou no header asaas-access-token.
+    recebido = token or request.headers.get("asaas-access-token") or ""
+    if not _token_confere(recebido, os.environ.get("ASAAS_WEBHOOK_TOKEN", "")):
+        raise HTTPException(status_code=401, detail="Token inválido.")
+    payload = await _payload_json(request)
+    resposta, entrega = await run_in_threadpool(
+        _processar_webhook_asaas, payload)
+    if entrega:
+        background.add_task(_entregar_codigo, *entrega)
+    return resposta
 
 
 def _pace_para_fracao_vdot(vdot, fracao):
@@ -3983,6 +4331,36 @@ def validar_codigo_endpoint(dados: CodigoAcesso):
 
 
 
+def _hash_ficha(ficha):
+    """Hash canônico da ficha do plano comprado (C1).
+
+    Exclui código, nome (variação de acento/meio não trava, A5),
+    funil e horário do calendário (escolha de entrega). Qualquer
+    mudança de treino — distância, data, tempos, volume, dias,
+    lastro — muda o hash e a exportação é recusada.
+    """
+    campos = {
+        "distancia": ficha.distancia,
+        "tempo_atual": ficha.tempo_atual,
+        "tempo_alvo": ficha.tempo_alvo,
+        "experiencia": ficha.experiencia,
+        "volume_semanal": ficha.volume_semanal,
+        "data_prova": ficha.data_prova,
+        "dias_treino": sorted(ficha.dias_treino or []),
+        "dia_longo": ficha.dia_longo,
+        "dor_atual": bool(getattr(ficha, "dor_atual", False)),
+        "idade": getattr(ficha, "idade", None),
+        "anos_corrida": getattr(ficha, "anos_corrida", None),
+        "fortalecimento": getattr(ficha, "fortalecimento", None),
+        "lesao_12m": getattr(ficha, "lesao_12m", None),
+        "maior_distancia": getattr(ficha, "maior_distancia", None),
+        "regularidade": getattr(ficha, "regularidade", None),
+        "metodologia_escolhida": getattr(ficha, "metodologia_escolhida", None),
+    }
+    bruto = _json.dumps(campos, ensure_ascii=False, sort_keys=True)
+    return hashlib.sha256(bruto.encode("utf-8")).hexdigest()
+
+
 def _semente_plano(cod_validado, ficha):
     """Semente de variação reproduzível do plano.
 
@@ -3995,7 +4373,7 @@ def _semente_plano(cod_validado, ficha):
     """
     base = "|".join([
         (cod_validado or "").strip().upper(),
-        (ficha.nome or "").strip().upper(),
+        codigos_store._normalizar_atleta(ficha.nome),
         ficha.distancia, ficha.tempo_atual, ficha.tempo_alvo,
         ficha.experiencia, str(ficha.volume_semanal), ficha.data_prova,
         ",".join(sorted(ficha.dias_treino or [])), ficha.dia_longo,
@@ -4038,8 +4416,14 @@ def _montar_dados_plano(ficha, cod_validado):
     for info_sem in semanas_planejadas[:ciclo_exibicao]:
         tabela, volume_semana, resumo_8020 = montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=rng_plano)
         dados_pdf.append({"semana": info_sem["semana"], "fase": info_sem["fase"], "volume": volume_semana, "treinos": tabela, "resumo_8020": resumo_8020})
+    segunda_prova = data_prova - timedelta(days=data_prova.weekday())
+    inicio_ciclo = segunda_prova - timedelta(weeks=semanas_totais - 1)
+    fim_exibicao = inicio_ciclo + timedelta(weeks=ciclo_exibicao) - timedelta(days=1)
     return {
         "zonas": zonas, "data_prova": data_prova,
+        "inicio_ciclo": inicio_ciclo, "fim_exibicao": fim_exibicao,
+        # A4: quando faltarem 24 semanas, nasce o ciclo final.
+        "data_novo_ciclo": data_prova - timedelta(weeks=MAX_SEMANAS_EXIBIDAS),
         "semanas_totais": semanas_totais,
         "polimento_semanas": semanas_polimento_por_distancia(ficha.distancia),
         "perfil_info": perfil_info, "avisos": avisos,
@@ -4143,6 +4527,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             f"Prova Alvo: {ficha.distancia} | Data: {data_prova.strftime('%d/%m/%Y')} ({semanas_totais} sem. | Polimento: {polimento_semanas} sem.)\n"
             f"Tempo Atual: {ficha.tempo_atual}  >>>  Tempo Alvo: {ficha.tempo_alvo}\n"
             f"Código do plano: {semente_variacao} (variação individual dos estímulos)\n"
+            f"Motor: {fundacao_store.VERSAO_MOTOR} · gerada em {date.today().strftime('%d/%m/%Y')}\n"
             f"Perfil: {perfil_info['perfil_nome']} | Metodologia: {perfil_info['metodologia']}"
         )
         info_atleta += (
@@ -4157,11 +4542,14 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             info_atleta += "\nAviso: " + _aviso
         if aviso_ciclo_longo:
             info_atleta += (
-                "\nATENÇÃO: seu código cobre um ciclo de até 24 semanas; "
-                "esta planilha traz as 24 primeiras semanas até a sua prova. "
-                "Para o trecho final, quando faltarem 24 semanas para a "
-                "prova, será necessário um novo ciclo (nova compra/código) "
-                "— assim o trecho decisivo nasce dos seus tempos de então."
+                "\nATENÇÃO — ciclo maior que 24 semanas: esta planilha "
+                f"cobre as 24 primeiras semanas ({plano['inicio_ciclo'].strftime('%d/%m/%Y')} "
+                f"a {plano['fim_exibicao'].strftime('%d/%m/%Y')}), SEM o "
+                "polimento e SEM a semana da prova, que ficam no trecho "
+                f"final. A partir de {plano['data_novo_ciclo'].strftime('%d/%m/%Y')} "
+                "(quando faltarem 24 semanas para a prova) gere o novo "
+                "ciclo com um novo código — assim o trecho decisivo "
+                "nasce dos seus tempos de então."
             )
         pdf.multi_cell(0, 6.5, info_atleta, border=1, align='L')
         pdf.ln(5)
@@ -4283,7 +4671,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf_bytes = bytes(pdf.output())
         
         # Marcar código como usado
-        queimar_codigo_acesso(cod_validado, ficha.nome)
+        queimar_codigo_acesso(cod_validado, ficha.nome, _hash_ficha(ficha))
 
         # Fase 0: memória do sistema — ficha (sem código), plano e
         # versão do motor salvos a cada geração. Falha aqui NUNCA
@@ -4303,6 +4691,10 @@ def gerar_planilha_pdf(ficha: FichaAluno):
                 "anos_corrida": getattr(ficha, "anos_corrida", None),
                 "fortalecimento": getattr(ficha, "fortalecimento", None),
                 "lesao_12m": getattr(ficha, "lesao_12m", None),
+                "maior_distancia": getattr(ficha, "maior_distancia", None),
+                "regularidade": getattr(ficha, "regularidade", None),
+                "metodologia_escolhida": getattr(ficha, "metodologia_escolhida", None),
+                "horario_treino": getattr(ficha, "horario_treino", "06:00"),
                 "perfil": perfil_info, "avisos": avisos,
             },
             {
@@ -4311,6 +4703,9 @@ def gerar_planilha_pdf(ficha: FichaAluno):
                 "semanas_exibidas": ciclo_exibicao, "semanas": dados_pdf,
             },
             _funil,
+            codigo_hash=hashlib.sha256(
+                cod_validado.encode("utf-8")).hexdigest(),
+            ficha_hash=_hash_ficha(ficha),
         )
         _fundacao_segura(
             "evento plano", fundacao_store.registrar_evento,
@@ -4362,16 +4757,23 @@ def gerar_planilha_pdf(ficha: FichaAluno):
 # nada disto. O código vai no corpo do POST, nunca na URL.
 
 def _autorizar_exportacao(ficha):
-    """401 se o código ainda não gerou a planilha para este atleta."""
+    """401 se não gerou, se revogado ou se a ficha diverge (C1/A3).
+
+    A exportação é do plano comprado: mesmo código, nome compatível
+    e MESMA ficha (hash gravado na geração). Ficha nova = ciclo
+    novo = novo código.
+    """
     if _eh_vip(ficha.codigo_acesso):
         return (ficha.codigo_acesso or "").strip().upper()
-    if not _validar_exportacao(ficha.codigo_acesso, ficha.nome):
+    if not _validar_exportacao(ficha.codigo_acesso, ficha.nome,
+                               _hash_ficha(ficha)):
         raise HTTPException(
             status_code=401,
-            detail=("Downloads liberados depois de gerar a planilha: "
-                    "gere o PDF com este código e nome primeiro; depois "
-                    "o calendário e os arquivos do relógio baixam aqui "
-                    "sem gastar outro código."),
+            detail=("Downloads liberados para o plano já gerado com "
+                    "este código, nome e os mesmos dados da geração. "
+                    "Confira se a ficha é exatamente a da planilha "
+                    "gerada; ficha diferente é um novo ciclo e pede "
+                    "um novo código."),
         )
     return (ficha.codigo_acesso or "").strip().upper()
 
@@ -4489,9 +4891,12 @@ def _treinos_do_plano(ficha, plano):
     cai no seu dia da semana. Sessões já passadas e dias de descanso
     (0km) ficam fora dos downloads. Devolve os treinos do ciclo.
     """
-    data_prova = plano["data_prova"]
-    segunda_prova = data_prova - timedelta(days=data_prova.weekday())
-    inicio_ciclo = segunda_prova - timedelta(weeks=plano["semanas_totais"] - 1)
+    inicio_ciclo = plano.get("inicio_ciclo")
+    if inicio_ciclo is None:
+        data_prova = plano["data_prova"]
+        segunda_prova = data_prova - timedelta(days=data_prova.weekday())
+        inicio_ciclo = segunda_prova - timedelta(
+            weeks=plano["semanas_totais"] - 1)
     pace_atual = (converter_para_minutos(ficha.tempo_atual) * 60
                   / distancias[ficha.distancia])
     hoje = date.today()
@@ -4545,6 +4950,19 @@ def _plano_para_exportacao(ficha):
 def exportar_calendario(ficha: FichaAluno):
     """Calendário do ciclo (.ics) com lembrete."""
     _plano, treinos = _plano_para_exportacao(ficha)
+    if _plano.get("aviso_ciclo_longo"):
+        # A4: o calendário marca quando gerar o ciclo final, para o
+        # trecho sem polimento/prova não virar surpresa.
+        treinos = list(treinos) + [Treino(
+            data=max(_plano["data_novo_ciclo"], date.today()),
+            titulo="Gerar o ciclo final da sua prova (novo código)",
+            descricao=(
+                "Sua planilha atual cobre as 24 primeiras semanas, "
+                f"até {_plano['fim_exibicao'].strftime('%d/%m/%Y')}, sem "
+                "polimento nem semana da prova. Agora que faltam 24 "
+                "semanas, gere o ciclo final com um novo código para "
+                "ele nascer dos seus tempos atuais."),
+            duracao_min=30, passos=[])]
     _h, _m = ficha.horario_treino.split(':')
     from datetime import time as _time
     conteudo = gerar_ics(treinos, hora_inicio=_time(int(_h), int(_m)))
@@ -4579,7 +4997,14 @@ def exportar_garmin(ficha: FichaAluno):
             "percurso) — por isso o caminho é o USB. A compatibilidade "
             "do NewFiles varia por modelo/firmware; se um arquivo não "
             "aparecer no relógio, monte a sessão pelo calendário/PDF e "
-            "avise o Raul pelo WhatsApp da compra.\n"))
+            "avise o Raul pelo WhatsApp da compra.\n"
+            + (f"\nCICLO MAIOR QUE 24 SEMANAS: estes arquivos cobrem "
+               f"as 24 primeiras semanas, até "
+               f"{_plano['fim_exibicao'].strftime('%d/%m/%Y')}, sem "
+               f"polimento/prova. A partir de "
+               f"{_plano['data_novo_ciclo'].strftime('%d/%m/%Y')} gere "
+               "o ciclo final com um novo código.\n"
+               if _plano.get("aviso_ciclo_longo") else "")))
         for tr in treinos:
             m_tit = re.match(r"Semana (\d+) · (\S+) —", tr.titulo)
             sufixo = (f"S{m_tit.group(1)}_{_nome_arquivo_seguro(m_tit.group(2))}"
@@ -4609,6 +5034,16 @@ def exportar_coros(ficha: FichaAluno):
         "Confira os passos no relógio.",
         "",
     ]
+    if _plano.get("aviso_ciclo_longo"):
+        partes += [
+            f"CICLO MAIOR QUE 24 SEMANAS: esta folha cobre as 24 "
+            f"primeiras semanas, até "
+            f"{_plano['fim_exibicao'].strftime('%d/%m/%Y')}, sem "
+            f"polimento/prova. A partir de "
+            f"{_plano['data_novo_ciclo'].strftime('%d/%m/%Y')} gere o "
+            "ciclo final com um novo código.",
+            "",
+        ]
     for tr in treinos:
         partes.append(f"=== {tr.titulo} ===")
         partes.append(folha_coros(tr))
@@ -4858,7 +5293,7 @@ def _arquetipo_quiz_curto(r: RespostasQuizCurto):
     (performance), meia, retorno, estreante e, por fim, base."""
     if r.dor == "atual":
         return "E"
-    if r.objetivo == "42 km":
+    if r.objetivo == "42 km" and r.nivel != "iniciante" and r.rotina != "parado":
         return "D"
     if r.objetivo == "21 km":
         return "C"
@@ -4992,7 +5427,22 @@ def gerar_amostra(respostas: RespostasQuizCurto):
                            / distancias[ficha.distancia] * 1.15),
     )
     info_sem = planejadas[0]
-    tabela, volume_total, resumo_8020 = montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=random.Random(secrets.token_hex(4)))
+    # Amostra determinística: mesmas respostas = mesma semana 1
+    # (a semente nasce das respostas, sem funil/UTM).
+    _semente_amostra = hashlib.sha256(_json.dumps({
+        "objetivo": respostas.objetivo, "nivel": respostas.nivel,
+        "rotina": respostas.rotina, "dor": respostas.dor,
+        "dias": sorted(respostas.dias_treino or []),
+        "tempo": [respostas.tempo_distancia, respostas.tempo_recente],
+        "idade_faixa": respostas.idade_faixa,
+        "anos": respostas.anos_corrida,
+        "fort": respostas.fortalecimento, "lesao": respostas.lesao_12m,
+        "maior": respostas.maior_distancia,
+        "reg": respostas.regularidade,
+        "metodologia": respostas.metodologia_escolhida,
+    }, sort_keys=True).encode("utf-8")).hexdigest()
+    tabela, volume_total, resumo_8020 = montar_tabela_semana_detalhada(
+        info_sem, ficha, zonas, rng=random.Random(_semente_amostra))
 
     # C1 (auditoria 12/12): o servidor NUNCA serializa a sessão
     # bloqueada — só as 2 visíveis vão inteiras; do restante vai
@@ -5034,7 +5484,14 @@ def gerar_amostra(respostas: RespostasQuizCurto):
         "semana": {
             "numero": info_sem["semana"],
             "fase": info_sem["fase"],
-            "volume_km": volume_total,
+            # Só o volume das sessões visíveis: o total permitiria
+            # deduzir a soma das bloqueadas.
+            "volume_visivel_km": round(sum(
+                float(re.match(r"([\d.,]+)\s*km", tr["treino"]).group(1)
+                      .replace(",", "."))
+                for tr in treinos if tr.get("visivel")
+                and re.match(r"([\d.,]+)\s*km", tr.get("treino") or "")
+            ), 1),
             "resumo_8020": resumo_8020,
             "treinos": treinos,
             "bloqueados": {

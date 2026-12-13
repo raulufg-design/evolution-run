@@ -51,8 +51,11 @@ Uso:
 """
 
 import os
+import re
 import sqlite3
+import unicodedata
 from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 DB_PATH = os.environ.get("CODIGOS_DB_PATH", "codes.db")
@@ -62,7 +65,9 @@ CREATE TABLE IF NOT EXISTS codigos (
     codigo TEXT PRIMARY KEY,
     usado INTEGER NOT NULL DEFAULT 0,
     usado_em TEXT,
-    atleta TEXT
+    atleta TEXT,
+    revogado INTEGER NOT NULL DEFAULT 0,
+    plano_hash TEXT NOT NULL DEFAULT ''
 );
 """
 
@@ -80,7 +85,11 @@ CREATE TABLE IF NOT EXISTS vendas (
     transacao TEXT NOT NULL DEFAULT '',
     criado_em TEXT,
     email_enviado INTEGER NOT NULL DEFAULT 0,
-    email_enviado_em TEXT
+    email_enviado_em TEXT,
+    revogado INTEGER NOT NULL DEFAULT 0,
+    email_tentativas INTEGER NOT NULL DEFAULT 0,
+    email_ultima_tentativa TEXT,
+    email_proxima_tentativa TEXT
 );
 """
 
@@ -94,7 +103,11 @@ CREATE TABLE IF NOT EXISTS vendas (
     transacao TEXT NOT NULL DEFAULT '',
     criado_em TIMESTAMPTZ,
     email_enviado INTEGER NOT NULL DEFAULT 0,
-    email_enviado_em TIMESTAMPTZ
+    email_enviado_em TIMESTAMPTZ,
+    revogado INTEGER NOT NULL DEFAULT 0,
+    email_tentativas INTEGER NOT NULL DEFAULT 0,
+    email_ultima_tentativa TIMESTAMPTZ,
+    email_proxima_tentativa TIMESTAMPTZ
 );
 """
 
@@ -122,6 +135,8 @@ def _preparar_conninfo(url):
     params.pop("pgbouncer", None)
     if "sslmode" not in {k.lower() for k in params}:
         params["sslmode"] = "require"
+    # Timeout de conexão: consulta/conexão travada não segura o pool.
+    params.setdefault("connect_timeout", "5")
     return urlunparse(partes._replace(query=urlencode(params)))
 
 
@@ -130,41 +145,72 @@ def _ph():
     return "%s" if _usar_postgres() else "?"
 
 
-def _colunas_vendas(conn):
-    """Nomes das colunas atuais da tabela vendas, no dialeto em uso."""
+def _colunas_tabela(conn, tabela):
+    """Nomes das colunas atuais de uma tabela, no dialeto em uso."""
     if _usar_postgres():
         with _cursor(conn) as cur:
             cur.execute(
                 "SELECT column_name FROM information_schema.columns "
-                "WHERE table_name = 'vendas'"
-            )
+                "WHERE table_name = %s", (tabela,))
             return {row[0] for row in cur.fetchall()}
     with _cursor(conn) as cur:
-        cur.execute("PRAGMA table_info(vendas)")
+        cur.execute(f"PRAGMA table_info({tabela})")
         return {row[1] for row in cur.fetchall()}
 
 
-def _migrar_colunas_envio(conn):
-    """Adiciona as colunas de entrega de e-mail a um banco antigo.
+def _colunas_vendas(conn):
+    return _colunas_tabela(conn, "vendas")
 
-    Bancos criados antes da Fase 3 têm a tabela `vendas` sem
-    email_enviado/email_enviado_em. A migração só adiciona o que falta
-    (ALTER TABLE ... ADD COLUMN com DEFAULT, seguro com linhas
-    existentes) e é idempotente: roda a cada conexão no SQLite e uma
-    vez por processo no pool do Postgres.
+
+def _migrar_colunas_envio(conn):
+    """Migrações aditivas e idempotentes (auditoria 13/12).
+
+    Adiciona o que falta em `vendas` (entrega, revogação, tentativas)
+    e em `codigos` (revogado, plano_hash da exportação C1) e cria o
+    índice UNIQUE parcial em vendas(transacao) — a trava de
+    idempotência no banco (A2): duas entregas simultâneas da mesma
+    compra não reservam dois códigos. Se um banco antigo já tiver
+    transações duplicadas, o índice não nasce e o alerta vai ao log
+    (a reserva continua idempotente pela inserção com conflito
+    tratado em reservar_codigo); nada é apagado automaticamente.
     """
-    colunas = _colunas_vendas(conn)
-    faltando = []
-    if "email_enviado" not in colunas:
-        faltando.append("email_enviado INTEGER NOT NULL DEFAULT 0")
-    if "email_enviado_em" not in colunas:
-        tipo = "TIMESTAMPTZ" if _usar_postgres() else "TEXT"
-        faltando.append(f"email_enviado_em {tipo}")
-    if not faltando:
-        return
+    ts = "TIMESTAMPTZ" if _usar_postgres() else "TEXT"
+    desejadas = {
+        "vendas": {
+            "email_enviado": "INTEGER NOT NULL DEFAULT 0",
+            "email_enviado_em": ts,
+            "revogado": "INTEGER NOT NULL DEFAULT 0",
+            "email_tentativas": "INTEGER NOT NULL DEFAULT 0",
+            "email_ultima_tentativa": ts,
+            "email_proxima_tentativa": ts,
+        },
+        "codigos": {
+            "revogado": "INTEGER NOT NULL DEFAULT 0",
+            "plano_hash": "TEXT NOT NULL DEFAULT ''",
+        },
+    }
     with _cursor(conn) as cur:
-        for definicao in faltando:
-            cur.execute(f"ALTER TABLE vendas ADD COLUMN {definicao}")
+        for tabela, colunas in desejadas.items():
+            existentes = _colunas_tabela(conn, tabela)
+            for nome, definicao in colunas.items():
+                if nome not in existentes:
+                    cur.execute(
+                        f"ALTER TABLE {tabela} ADD COLUMN {nome} {definicao}")
+        try:
+            cur.execute("SAVEPOINT idx_transacao")
+            cur.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_vendas_transacao_unica "
+                "ON vendas (transacao) WHERE transacao <> ''")
+            cur.execute("RELEASE SAVEPOINT idx_transacao")
+        except Exception as exc:  # duplicadas antigas: alerta, não derruba
+            try:
+                cur.execute("ROLLBACK TO SAVEPOINT idx_transacao")
+                cur.execute("RELEASE SAVEPOINT idx_transacao")
+            except Exception:
+                pass
+            print("ALERTA banco: índice UNIQUE de vendas(transacao) não "
+                  f"criado ({type(exc).__name__}); conferir transações "
+                  "duplicadas antigas.")
 
 
 def _conectar():
@@ -174,8 +220,9 @@ def _conectar():
 
         conn = psycopg.connect(_preparar_conninfo(url))
     else:
-        conn = sqlite3.connect(DB_PATH)
+        conn = sqlite3.connect(DB_PATH, timeout=5)
         conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA busy_timeout=5000;")
     with _cursor(conn) as cur:
         cur.execute(_SCHEMA)
         cur.execute(_SCHEMA_VENDAS_POSTGRES if url else _SCHEMA_VENDAS_SQLITE)
@@ -212,7 +259,7 @@ def _pool():
             print("AVISO: psycopg_pool não instalado; Postgres sem pool"
                   " (uma conexão nova por operação).")
         return None
-    pool = ConnectionPool(_preparar_conninfo(url), min_size=1, max_size=5)
+    pool = ConnectionPool(_preparar_conninfo(url), min_size=1, max_size=5, timeout=10)
     with pool.connection() as conn:
         with _cursor(conn) as cur:
             cur.execute(_SCHEMA)
@@ -296,9 +343,33 @@ def _banco():
 
 
 def _normalizar_atleta(atleta):
-    """Nome do atleta normalizado para vincular a regeneração (M1):
-    sem espaços nas pontas e em maiúsculas."""
-    return (atleta or "").strip().upper()
+    """Nome normalizado: sem acentos, espaços colapsados, maiúsculas.
+
+    A5 (auditoria 13/12): "Maria Clara Silva" na compra e "Maria
+    Silva" no formulário (ou com/sem acento) é a mesma pessoa — a
+    igualdade exata antiga travava quem pagou.
+    """
+    texto = unicodedata.normalize("NFKD", atleta or "")
+    texto = "".join(c for c in texto if not unicodedata.combining(c))
+    return re.sub(r"\s+", " ", texto).strip().upper()
+
+
+def nomes_compativeis(a, b):
+    """True se os nomes podem ser da mesma pessoa (A5).
+
+    Igualdade normalizada, ou primeiro+último nome iguais (nome do
+    meio presente num cadastro e ausente no outro). Nome de uma
+    palavra só exige igualdade exata normalizada.
+    """
+    na, nb = _normalizar_atleta(a), _normalizar_atleta(b)
+    if not na or not nb:
+        return False
+    if na == nb:
+        return True
+    ta, tb = na.split(), nb.split()
+    if len(ta) >= 2 and len(tb) >= 2:
+        return ta[0] == tb[0] and ta[-1] == tb[-1]
+    return False
 
 
 def _inserir_sql():
@@ -335,7 +406,7 @@ def contar_disponiveis():
     """Quantos códigos ainda não foram usados."""
     with _banco() as conn:
         with _cursor(conn) as cur:
-            cur.execute("SELECT COUNT(*) FROM codigos WHERE usado = 0")
+            cur.execute("SELECT COUNT(*) FROM codigos WHERE usado = 0 AND revogado = 0")
             row = cur.fetchone()
             return row[0] if row else 0
 
@@ -364,16 +435,11 @@ def popular_se_vazio(codigos):
 def validar(codigo, atleta=None):
     """Devolve o código limpo se ele existe e ainda pode gerar o PDF.
 
-    Aceita o código se ainda não foi usado, ou se foi reservado por uma
-    venda mas ainda não gerou o PDF (usado_em NULL: a reserva NÃO é o
-    primeiro uso — o código vale até a primeira geração, sem prazo a
-    partir da compra), ou se foi usado há menos de 30 minutos (janela
-    de regeneração: o aluno pode gerar o PDF de novo sem gastar outro
-    código). A comparação é feita no SQL de cada dialeto; usado_em é
-    gravado em UTC nos dois bancos.
-
-    Quando `atleta` é informado e o código já foi usado, a regeneração
-    só vale para o mesmo atleta (M1): outro nome devolve None.
+    Aceita se não usado, se reservado mas ainda não gerado
+    (usado_em NULL — primeira geração NÃO exige nome igual ao da
+    compra, A5: quem pagou não trava por variação de nome), ou se
+    gerado há menos de 30 minutos (regeneração, só nome compatível).
+    Código revogado (reembolso/chargeback, A3) nunca valida.
     """
     codigo = (codigo or "").strip().upper()
     if not codigo:
@@ -381,30 +447,32 @@ def validar(codigo, atleta=None):
     with _banco() as conn:
         with _cursor(conn) as cur:
             cur.execute(
-                f"SELECT usado, atleta FROM codigos WHERE codigo = {_ph()} "
+                f"SELECT usado, atleta, usado_em FROM codigos "
+                f"WHERE codigo = {_ph()} AND revogado = 0 "
                 f"AND (usado = 0 OR usado_em IS NULL OR {_dentro_janela_sql()})",
                 (codigo,),
             )
             row = cur.fetchone()
     if row is None:
         return None
-    if row[0] == 1 and atleta is not None:
-        if _normalizar_atleta(row[1]) != _normalizar_atleta(atleta):
+    # Só a regeneração (já gerou) exige nome compatível.
+    if row[0] == 1 and row[2] is not None and atleta is not None:
+        if not nomes_compativeis(row[1], atleta):
             return None
     return codigo
 
 
-def validar_exportacao(codigo, atleta):
-    """True só se o código JÁ gerou a planilha para este atleta.
+def validar_exportacao(codigo, atleta, plano_hash=None):
+    """True só se o código JÁ gerou a planilha para este atleta E a
+    ficha é a mesma do plano comprado (C1).
 
-    Downloads de entrega do ciclo único (calendário/Garmin/COROS)
-    ficam atrás do código de acesso, mas NÃO
-    queimam código novo e NÃO têm a janela de 30 minutos da
-    regeneração do PDF: quem comprou e gerou pode baixar quando
-    quiser, com o mesmo código e o mesmo nome. Código ainda não
-    gerado (usado=0 ou reservado com usado_em NULL) NÃO libera
-    download — senão o ciclo completo sairia sem consumir o código
-    e ele poderia ser repassado. Outro nome também não libera.
+    `plano_hash` é o hash da ficha enviada; o hash gravado na
+    geração precisa ser igual — ficha divergente (outra distância,
+    data, volume...) não exporta ciclo novo. Código gerado antes
+    desta trava (sem hash gravado) vincula na primeira exportação
+    e fica preso a ela daí em diante (migração sem travar quem já
+    comprou; com zero vendas reais, o caminho normal já nasce com
+    hash). Revogado (A3) não exporta.
     """
     codigo = (codigo or "").strip().upper()
     if not codigo or not (atleta or "").strip():
@@ -412,38 +480,56 @@ def validar_exportacao(codigo, atleta):
     with _banco() as conn:
         with _cursor(conn) as cur:
             cur.execute(
-                f"SELECT atleta FROM codigos WHERE codigo = {_ph()} "
+                f"SELECT atleta, plano_hash FROM codigos "
+                f"WHERE codigo = {_ph()} AND revogado = 0 "
                 "AND usado = 1 AND usado_em IS NOT NULL",
                 (codigo,),
             )
             row = cur.fetchone()
-    if row is None:
+            if row is None or not nomes_compativeis(row[0], atleta):
+                return False
+            gravado = (row[1] or "").strip()
+            if plano_hash:
+                if gravado and gravado != plano_hash:
+                    return False
+                if not gravado:
+                    # Migração: vincula a primeira exportação legada.
+                    cur.execute(
+                        f"UPDATE codigos SET plano_hash = {_ph()} "
+                        f"WHERE codigo = {_ph()} AND plano_hash = ''",
+                        (plano_hash, codigo),
+                    )
+    return True
+
+
+def registrar_plano_hash(codigo, plano_hash):
+    """Vincula o código ao hash da ficha gerada (C1)."""
+    codigo = (codigo or "").strip().upper()
+    if not codigo or not plano_hash:
         return False
-    return _normalizar_atleta(row[0]) == _normalizar_atleta(atleta)
+    with _banco() as conn:
+        with _cursor(conn) as cur:
+            cur.execute(
+                f"UPDATE codigos SET plano_hash = {_ph()} "
+                f"WHERE codigo = {_ph()} AND revogado = 0",
+                (plano_hash, codigo),
+            )
+            return cur.rowcount == 1
 
 
-def queimar(codigo, atleta):
+def queimar(codigo, atleta, plano_hash=None):
     """Marca o código como usado de forma atômica.
 
-    O UPDATE só afeta a linha se ela ainda estiver como não usada, então
-    dois pedidos simultâneos com o mesmo código só conseguem queimar um:
-    o primeiro recebe True, o segundo recebe False.
-
-    Código reservado por uma venda (usado=1, usado_em NULL): a primeira
-    geração carimba usado_em com a hora atual — é a PRIMEIRA geração que
-    abre a janela de 30 minutos, não a compra. Só o atleta da reserva
-    gera (M1).
-
-    Janela de regeneração (30 min): se o código já foi gerado há menos
-    de 30 minutos, devolve True SEM alterar usado_em — a janela NÃO se
-    estende a cada regeneração — mas só para o MESMO atleta (M1): o
-    nome normalizado precisa ser igual ao gravado na queima original.
-    Se já foi gerado há mais de 30 minutos, ou por outro atleta,
-    devolve False.
-
-    O nome gravado é normalizado (maiúsculas, sem espaços nas pontas).
-    Devolve True se este pedido marcou o código, ou se o código já
-    estava usado dentro da janela pelo mesmo atleta; False caso contrário.
+    - Código livre: queima e grava atleta (+ hash da ficha, C1).
+    - Reservado por venda (usado=1, usado_em NULL): primeira
+      geração carimba usado_em e ATUALIZA o atleta para o nome do
+      formulário (A5 — nome da compra pode variar; é o nome da
+      ficha que vincula regeneração/exportação). O claim é atômico:
+      UPDATE ... WHERE usado_em IS NULL, um só vencedor.
+    - Já gerado há <30 min: regeneração só com nome compatível E
+      mesma ficha (hash igual, quando informado) — trocar a ficha
+      dentro da janela não gera outro ciclo.
+    - Revogado nunca queima.
     """
     codigo = (codigo or "").strip().upper()
     if not codigo:
@@ -453,57 +539,48 @@ def queimar(codigo, atleta):
         with _cursor(conn) as cur:
             cur.execute(
                 f"UPDATE codigos SET usado = 1, usado_em = {_agora_sql()},"
-                f" atleta = {_ph()} WHERE codigo = {_ph()} AND usado = 0",
-                (atleta_norm, codigo),
+                f" atleta = {_ph()}, plano_hash = {_ph()}"
+                f" WHERE codigo = {_ph()} AND usado = 0 AND revogado = 0",
+                (atleta_norm, plano_hash or "", codigo),
             )
             if cur.rowcount == 1:
                 return True
-            # Primeira geração de um código reservado por uma venda
-            # (usado=1, usado_em NULL): carimba a hora da geração —
-            # a janela de 30 min corre a partir daqui, não da compra.
-            # Só o atleta da reserva gera; o UPDATE é atômico.
             cur.execute(
-                f"UPDATE codigos SET usado_em = {_agora_sql()}"
-                f" WHERE codigo = {_ph()} AND usado = 1"
-                f" AND usado_em IS NULL AND atleta = {_ph()}",
-                (codigo, atleta_norm),
+                f"UPDATE codigos SET usado_em = {_agora_sql()},"
+                f" atleta = {_ph()}, plano_hash = {_ph()}"
+                f" WHERE codigo = {_ph()} AND usado = 1 AND revogado = 0"
+                " AND usado_em IS NULL",
+                (atleta_norm, plano_hash or "", codigo),
             )
             if cur.rowcount == 1:
                 return True
-            # Já usado: só vale se ainda estiver dentro da janela de
-            # 30 min E for o mesmo atleta (a comparação é em Python
-            # para valer também para nomes gravados antes da
-            # normalização, com caixa mista).
             cur.execute(
-                f"SELECT atleta FROM codigos WHERE codigo = {_ph()} "
+                f"SELECT atleta, plano_hash FROM codigos "
+                f"WHERE codigo = {_ph()} AND revogado = 0 "
                 f"AND usado = 1 AND {_dentro_janela_sql()}",
                 (codigo,),
             )
             row = cur.fetchone()
-            if row is None:
+            if row is None or not nomes_compativeis(row[0], atleta):
                 return False
-            return _normalizar_atleta(row[0]) == atleta_norm
+            if plano_hash and (row[1] or "") and row[1] != plano_hash:
+                return False
+            return True
 
 
 def reservar_codigo(email, nome, produto, transacao):
-    """Reserva um código ainda não usado para uma venda e registra em `vendas`.
+    """Reserva um código para uma venda, idempotente no banco (A2).
 
-    Atômico: o UPDATE escolhe e marca um código disponível numa única
-    instrução (RETURNING) e a inserção em `vendas` acontece na mesma
-    transação — dois webhooks concorrentes nunca levam o mesmo código.
-    Se a mesma transação já tiver uma reserva, devolve o código já
-    reservado (idempotência contra reentrega do webhook).
-    Transação vazia NÃO reserva nada (M2): sem ID de transação não há
-    como detectar reentrega, e cada reentrega drenaria um código novo.
-    Devolve o código reservado, ou None se não houver código disponível
-    (ou se a transação estiver vazia).
-    O código devolvido aqui é interno: nunca vá para a resposta do webhook.
-
-    A reserva marca usado=1 (o código sai do estoque) mas NÃO carimba
-    usado_em: usado_em NULL significa "reservado, nunca gerado". É a
-    primeira geração (queimar) que carimba usado_em e abre a janela de
-    30 minutos — o comprador NÃO tem prazo de 30 minutos a partir da
-    compra para gerar a planilha.
+    A linha em `vendas` nasce primeiro com ON CONFLICT DO NOTHING
+    sobre o UNIQUE(transacao): reentrega simultânea espera a
+    transação vencedora e devolve o MESMO código, sem reservar
+    outro nem enviar outro e-mail. Só o vencedor escolhe um código
+    disponível (UPDATE ... RETURNING, atômico) e o grava na venda,
+    tudo na mesma transação. Sem código disponível, a linha
+    provisória é apagada e devolve None (webhook responde 503 e o
+    gateway tenta de novo). Transação vazia não reserva (M2).
+    Venda revogada (reembolso) não ressuscita: devolve None.
+    O código devolvido é interno: nunca vai para a resposta.
     """
     email = (email or "").strip()
     nome = (nome or "").strip()
@@ -513,37 +590,90 @@ def reservar_codigo(email, nome, produto, transacao):
         return None
     with _banco() as conn:
         with _cursor(conn) as cur:
-            if transacao:
+            if _usar_postgres():
+                sql = (
+                    f"INSERT INTO vendas (email, nome, codigo, produto,"
+                    f" transacao, criado_em) VALUES ({_ph()}, {_ph()}, '',"
+                    f" {_ph()}, {_ph()}, {_agora_sql()})"
+                    # Sem alvo: funciona com o UNIQUE parcial e,
+                    # se um banco antigo ainda não tiver o índice,
+                    # não quebra a venda (só perde a trava).
+                    " ON CONFLICT DO NOTHING")
+            else:
+                sql = (
+                    f"INSERT OR IGNORE INTO vendas (email, nome, codigo,"
+                    f" produto, transacao, criado_em) VALUES ({_ph()},"
+                    f" {_ph()}, '', {_ph()}, {_ph()}, {_agora_sql()})")
+            cur.execute(sql, (email, nome, produto, transacao))
+            if cur.rowcount == 0:
+                # Reentrega: devolve o já reservado (ou None se revogada
+                # ou ainda provisória de uma transação que falhou).
                 cur.execute(
-                    f"SELECT codigo FROM vendas WHERE transacao = {_ph()}",
-                    (transacao,),
-                )
+                    f"SELECT codigo, revogado FROM vendas"
+                    f" WHERE transacao = {_ph()}", (transacao,))
                 row = cur.fetchone()
-                if row:
-                    return row[0]
+                if row is None or row[1] or not row[0]:
+                    return None
+                return row[0]
             cur.execute(
-                f"UPDATE codigos SET usado = 1,"
-                f" atleta = {_ph()} WHERE codigo = (SELECT codigo FROM codigos"
-                f" WHERE usado = 0 ORDER BY codigo LIMIT 1) RETURNING codigo",
+                f"UPDATE codigos SET usado = 1, atleta = {_ph()}"
+                " WHERE codigo = (SELECT codigo FROM codigos"
+                " WHERE usado = 0 AND revogado = 0"
+                " ORDER BY codigo LIMIT 1) RETURNING codigo",
                 (_normalizar_atleta(nome),),
             )
             row = cur.fetchone()
             if row is None:
+                cur.execute(
+                    f"DELETE FROM vendas WHERE transacao = {_ph()}"
+                    " AND codigo = ''", (transacao,))
                 return None
             codigo = row[0]
             cur.execute(
-                f"INSERT INTO vendas (email, nome, codigo, produto, transacao, criado_em)"
-                f" VALUES ({_ph()}, {_ph()}, {_ph()}, {_ph()}, {_ph()}, {_agora_sql()})",
-                (email, nome, codigo, produto, transacao),
-            )
+                f"UPDATE vendas SET codigo = {_ph()}"
+                f" WHERE transacao = {_ph()}", (codigo, transacao))
             return codigo
+
+
+def revogar_transacao(transacao):
+    """Revoga a venda e o código dela (A3: reembolso/chargeback).
+
+    Código ainda não gerado deixa de validar; já gerado perde
+    regeneração e exportação. Devolve True se havia venda.
+    Idempotente: revogar de novo continua True.
+    """
+    transacao = (transacao or "").strip()
+    if not transacao:
+        return False
+    with _banco() as conn:
+        with _cursor(conn) as cur:
+            cur.execute(
+                f"UPDATE codigos SET revogado = 1 WHERE codigo IN"
+                f" (SELECT codigo FROM vendas WHERE transacao = {_ph()}"
+                " AND codigo <> '')", (transacao,))
+            cur.execute(
+                f"UPDATE vendas SET revogado = 1"
+                f" WHERE transacao = {_ph()}", (transacao,))
+            return cur.rowcount == 1
+
+
+def saude_banco():
+    """True se o banco responde SELECT 1 (para /health, sem vazar dado)."""
+    try:
+        with _banco() as conn:
+            with _cursor(conn) as cur:
+                cur.execute("SELECT 1")
+                return cur.fetchone() is not None
+    except Exception:
+        return False
 
 
 # --- Entrega do código por e-mail (Fase 3) -----------------------------------
 
 _COLUNAS_VENDA = (
     "id, email, nome, codigo, produto, transacao, criado_em,"
-    " email_enviado, email_enviado_em"
+    " email_enviado, email_enviado_em, revogado, email_tentativas,"
+    " email_ultima_tentativa, email_proxima_tentativa"
 )
 
 
@@ -560,6 +690,10 @@ def _venda_para_dict(row):
         "criado_em",
         "email_enviado",
         "email_enviado_em",
+        "revogado",
+        "email_tentativas",
+        "email_ultima_tentativa",
+        "email_proxima_tentativa",
     )
     return dict(zip(chaves, row))
 
@@ -579,6 +713,50 @@ def buscar_venda_por_transacao(transacao):
             return _venda_para_dict(cur.fetchone())
 
 
+def reivindicar_envio_email(transacao, forcar=False):
+    """Claim atômico do envio (C2/A2): um só processo envia por vez.
+
+    email_enviado: 0=pendente, 1=enviado, 2=enviando (claim).
+    Claim vencido (>10 min, processo morreu no meio) pode ser
+    retomado. `forcar` ignora o backoff (reenvio manual do painel).
+    Devolve a venda (dict) se reivindicou, senão None.
+    """
+    transacao = (transacao or "").strip()
+    if not transacao:
+        return None
+    agora = datetime.now(timezone.utc)
+    vencido = (agora - timedelta(minutes=10)).isoformat()
+    with _banco() as conn:
+        with _cursor(conn) as cur:
+            condicao_tempo = "" if forcar else (
+                f" AND (email_proxima_tentativa IS NULL"
+                f" OR email_proxima_tentativa <= {_ph()})")
+            params = [agora.isoformat(), transacao, vencido]
+            if not forcar:
+                params.append(agora.isoformat())
+            cur.execute(
+                f"UPDATE vendas SET email_enviado = 2,"
+                f" email_tentativas = email_tentativas + 1,"
+                f" email_ultima_tentativa = {_ph()}"
+                f" WHERE transacao = {_ph()} AND revogado = 0"
+                f" AND (email_enviado = 0"
+                f" OR (email_enviado = 2"
+                f" AND email_ultima_tentativa <= {_ph()}))"
+                + condicao_tempo,
+                tuple(params),
+            )
+            if cur.rowcount != 1:
+                return None
+            cur.execute(
+                f"SELECT {_COLUNAS_VENDA} FROM vendas"
+                f" WHERE transacao = {_ph()}", (transacao,))
+            return _venda_para_dict(cur.fetchone())
+
+
+# Backoff do reenvio automático (segundos): 1min, 5min, 15min, 1h, 6h, 24h.
+_BACKOFF_EMAIL = (60, 300, 900, 3600, 21600, 86400)
+
+
 def marcar_email_enviado(transacao):
     """Marca a venda como e-mail enviado (com o horário UTC do banco)."""
     transacao = (transacao or "").strip()
@@ -588,7 +766,8 @@ def marcar_email_enviado(transacao):
         with _cursor(conn) as cur:
             cur.execute(
                 f"UPDATE vendas SET email_enviado = 1,"
-                f" email_enviado_em = {_agora_sql()}"
+                f" email_enviado_em = {_agora_sql()},"
+                " email_proxima_tentativa = NULL"
                 f" WHERE transacao = {_ph()}",
                 (transacao,),
             )
@@ -596,34 +775,49 @@ def marcar_email_enviado(transacao):
 
 
 def marcar_email_pendente(transacao):
-    """Marca a venda como envio pendente (para envio manual/reenvio)."""
+    """Volta para pendente e agenda a próxima tentativa (backoff C2)."""
     transacao = (transacao or "").strip()
     if not transacao:
         return False
     with _banco() as conn:
         with _cursor(conn) as cur:
             cur.execute(
+                f"SELECT email_tentativas FROM vendas"
+                f" WHERE transacao = {_ph()}", (transacao,))
+            row = cur.fetchone()
+            tentativas = int(row[0] or 0) if row else 0
+            espera = _BACKOFF_EMAIL[min(tentativas, len(_BACKOFF_EMAIL) - 1)]
+            proxima = (datetime.now(timezone.utc)
+                       + timedelta(seconds=espera)).isoformat()
+            cur.execute(
                 f"UPDATE vendas SET email_enviado = 0,"
-                f" email_enviado_em = NULL WHERE transacao = {_ph()}",
-                (transacao,),
+                f" email_enviado_em = NULL,"
+                f" email_proxima_tentativa = {_ph()}"
+                f" WHERE transacao = {_ph()}",
+                (proxima, transacao),
             )
             return cur.rowcount == 1
 
 
-def listar_envios_pendentes():
-    """Vendas com e-mail do comprador e envio ainda pendente.
+def listar_envios_pendentes(somente_devidos=False):
+    """Vendas pendentes de e-mail (não revogadas, com e-mail).
 
-    É a fila de reenvio manual: quem tem e-mail vazio não entra, porque
-    não há para onde enviar (nesse caso o código precisa ser entregue
-    por outro canal, ex.: WhatsApp).
+    Com `somente_devidos`, só as cuja próxima tentativa já venceu
+    (fila do worker de reenvio automático).
     """
+    agora = datetime.now(timezone.utc).isoformat()
     with _banco() as conn:
         with _cursor(conn) as cur:
-            cur.execute(
+            sql = (
                 f"SELECT {_COLUNAS_VENDA} FROM vendas"
-                " WHERE email_enviado = 0 AND email <> ''"
-                " ORDER BY criado_em"
-            )
+                " WHERE email_enviado = 0 AND revogado = 0 AND email <> ''")
+            params = ()
+            if somente_devidos:
+                sql += (f" AND (email_proxima_tentativa IS NULL"
+                        f" OR email_proxima_tentativa <= {_ph()})")
+                params = (agora,)
+            sql += " ORDER BY criado_em"
+            cur.execute(sql, params)
             return [_venda_para_dict(row) for row in cur.fetchall()]
 
 
@@ -677,10 +871,10 @@ def estatisticas_codigos():
                     stats["consumo_7d"] += 1
                 if quando >= agora - timedelta(days=30):
                     stats["consumo_30d"] += 1
-            cur.execute("SELECT criado_em, email_enviado FROM vendas")
+            cur.execute("SELECT criado_em, email_enviado FROM vendas WHERE revogado = 0")
             for criado_em, email_enviado in cur.fetchall():
                 stats["vendas_total"] += 1
-                if not email_enviado:
+                if email_enviado != 1:
                     stats["emails_pendentes"] += 1
                 quando = criado_em
                 if isinstance(quando, str):

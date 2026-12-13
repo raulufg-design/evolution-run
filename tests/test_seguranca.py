@@ -292,10 +292,10 @@ def test_ficha_nome_e_codigo_com_max_length():
 
 # --- B2: /health mínimo + endpoint protegido ------------------------------------
 
-def test_health_devolve_so_status(cliente):
+def test_health_devolve_status_e_banco(cliente):
     r = cliente.get("/health")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok"}
+    assert r.json() == {"status": "ok", "db": True}
 
 
 def test_admin_codigos_sem_token_401(cliente):

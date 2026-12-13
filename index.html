@@ -16,9 +16,11 @@
  .campo:focus{outline:none;border-color:#0077b6;box-shadow:0 0 0 3px rgba(0,174,239,.18)}
  .campo-erro{border-color:#dc2626!important}
  .rotulo{display:block;font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#0b2a4a;margin-bottom:.4rem}
- .ajuda{display:block;font-size:.78rem;color:#64748b;margin-top:.35rem}
+ .ajuda{display:block;font-size:.78rem;color:#475569;margin-top:.35rem}
  .erro-campo{display:none;font-size:.82rem;color:#b91c1c;margin-top:.35rem;font-weight:600}
  input[type="checkbox"]:checked + label.dia{background:#0b2a4a;color:#fff;border-color:#0b2a4a;font-weight:800}
+ input[type="checkbox"]:focus-visible + label.dia{outline:3px solid #0077b6;outline-offset:2px}
+ .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
  .dist-card{border:1.5px solid #cbd5e1;border-radius:.85rem;padding:.8rem .4rem;text-align:center;font-weight:700;cursor:pointer;background:#fff;width:100%}
  .dist-card.ativo{background:#0b2a4a;color:#fff;border-color:#0b2a4a}
  .barra{transition:width .35s ease}
@@ -36,7 +38,7 @@
  <header class="mb-8">
   <p class="text-xs font-bold tracking-widest uppercase text-[#0077b6] mb-2">Você já comprou · agora é só montar</p>
   <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#0b2a4a] mb-3">Sua planilha personalizada, em 4 etapas</h1>
-  <p class="text-slate-600 max-w-2xl">Um assunto por vez, sem parede de campos. Suas respostas ficam salvas neste aparelho se você fechar a página. No fim, você confere tudo antes de gerar o PDF.</p>
+  <p class="text-slate-600 max-w-2xl">Um assunto por vez, sem parede de campos. Suas respostas ficam salvas neste aparelho por até 7 dias se você fechar a página (inclui dor/lesão, só para montar seu ciclo). No fim, você confere tudo antes de gerar o PDF. <button type="button" id="btn-limpar-rascunho" class="font-bold text-[#0077b6] underline underline-offset-2 cursor-pointer">Apagar respostas salvas</button></p>
   <p class="mt-3 text-sm"><a href="/venda#quiz-embutido" class="font-semibold text-[#0077b6] underline underline-offset-4">Ainda não comprei — quero ver minha semana 1 grátis primeiro →</a></p>
  </header>
 
@@ -45,7 +47,7 @@
   <div class="mb-6">
    <div class="flex justify-between text-xs font-bold text-slate-500 mb-2"><span id="etapa-texto">Etapa 1 de 4 · Seu acesso</span><span id="etapa-pct">25%</span></div>
    <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden"><div id="barra" class="barra h-full bg-[#00AEEF]" style="width:25%"></div></div>
-   <ol class="grid grid-cols-4 gap-1 mt-3 text-[11px] sm:text-xs font-bold text-center text-slate-400">
+   <ol class="grid grid-cols-4 gap-1 mt-3 text-[11px] sm:text-xs font-bold text-center text-slate-600">
     <li data-passo="1" class="text-[#0b2a4a]">1 · Acesso</li><li data-passo="2">2 · Sua prova</li><li data-passo="3">3 · Seu momento</li><li data-passo="4">4 · Sua semana</li>
    </ol>
   </div>
@@ -74,12 +76,12 @@
     <div>
      <span class="rotulo">Distância da prova alvo</span>
      <div class="grid grid-cols-3 sm:grid-cols-6 gap-2" id="dist-cards">
-      <button type="button" class="dist-card" data-dist="3 km">3 km</button>
-      <button type="button" class="dist-card" data-dist="5 km">5 km</button>
-      <button type="button" class="dist-card" data-dist="10 km">10 km</button>
-      <button type="button" class="dist-card" data-dist="15 km">15 km</button>
-      <button type="button" class="dist-card" data-dist="21 km">21 km</button>
-      <button type="button" class="dist-card" data-dist="42 km">42 km</button>
+      <button type="button" class="dist-card" aria-pressed="false" data-dist="3 km">3 km</button>
+      <button type="button" class="dist-card" aria-pressed="false" data-dist="5 km">5 km</button>
+      <button type="button" class="dist-card" aria-pressed="false" data-dist="10 km">10 km</button>
+      <button type="button" class="dist-card" aria-pressed="false" data-dist="15 km">15 km</button>
+      <button type="button" class="dist-card" aria-pressed="false" data-dist="21 km">21 km</button>
+      <button type="button" class="dist-card" aria-pressed="false" data-dist="42 km">42 km</button>
      </div>
      <select id="distancia" class="hidden" aria-hidden="true" tabindex="-1">
       <option value="" selected>Selecione a distância</option>
@@ -213,13 +215,13 @@
     <div>
      <span class="rotulo">Dias disponíveis para treinar</span>
      <div class="grid grid-cols-4 sm:grid-cols-7 gap-2">
-      <div><input type="checkbox" id="d-seg" value="Segunda" class="hidden"><label for="d-seg" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Seg</label></div>
-      <div><input type="checkbox" id="d-ter" value="Terça" class="hidden"><label for="d-ter" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Ter</label></div>
-      <div><input type="checkbox" id="d-qua" value="Quarta" class="hidden"><label for="d-qua" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Qua</label></div>
-      <div><input type="checkbox" id="d-qui" value="Quinta" class="hidden"><label for="d-qui" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Qui</label></div>
-      <div><input type="checkbox" id="d-sex" value="Sexta" class="hidden"><label for="d-sex" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Sex</label></div>
-      <div><input type="checkbox" id="d-sab" value="Sábado" class="hidden"><label for="d-sab" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Sáb</label></div>
-      <div><input type="checkbox" id="d-dom" value="Domingo" class="hidden"><label for="d-dom" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Dom</label></div>
+      <div><input type="checkbox" id="d-seg" value="Segunda" class="sr-only"><label for="d-seg" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Seg</label></div>
+      <div><input type="checkbox" id="d-ter" value="Terça" class="sr-only"><label for="d-ter" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Ter</label></div>
+      <div><input type="checkbox" id="d-qua" value="Quarta" class="sr-only"><label for="d-qua" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Qua</label></div>
+      <div><input type="checkbox" id="d-qui" value="Quinta" class="sr-only"><label for="d-qui" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Qui</label></div>
+      <div><input type="checkbox" id="d-sex" value="Sexta" class="sr-only"><label for="d-sex" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Sex</label></div>
+      <div><input type="checkbox" id="d-sab" value="Sábado" class="sr-only"><label for="d-sab" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Sáb</label></div>
+      <div><input type="checkbox" id="d-dom" value="Domingo" class="sr-only"><label for="d-dom" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Dom</label></div>
      </div>
      <span class="erro-campo" id="erro-dias"></span>
      <div id="aviso-capacidade" class="hidden mt-3 p-3 rounded-xl text-sm bg-amber-50 border border-amber-200 text-amber-800"></div>
@@ -277,11 +279,13 @@ const dataInput = $('data_prova');
 
 // ---------- persistência (não perde respostas; código fica fora) ----------
 const CAMPOS = ['nome','distancia','data_prova','tempo_atual','tempo_alvo','volume_semanal','idade','anos_corrida','fortalecimento','lesao_12m','maior_distancia','regularidade','experiencia','dia_longo'];
-function salvar(){ try{ const d={}; CAMPOS.forEach(c=>d[c]=$(c).value);
+const RASCUNHO_VALIDADE_MS = 7*24*60*60*1000;
+function salvar(){ try{ const d={_salvo_em:Date.now()}; CAMPOS.forEach(c=>d[c]=$(c).value);
  d.dor_atual=$('dor_atual').checked;
  d.dias=[...document.querySelectorAll('input[type="checkbox"][id^="d-"]:checked')].map(c=>c.value);
  localStorage.setItem('gerar-planilha-rascunho', JSON.stringify(d)); }catch(e){} }
 function restaurar(){ try{ const d=JSON.parse(localStorage.getItem('gerar-planilha-rascunho')||'null'); if(!d) return;
+ if(!d._salvo_em || Date.now()-d._salvo_em > RASCUNHO_VALIDADE_MS){ localStorage.removeItem('gerar-planilha-rascunho'); return; }
  CAMPOS.forEach(c=>{ if(d[c]) $(c).value=d[c]; });
  $('dor_atual').checked=!!d.dor_atual;
  if(Array.isArray(d.dias)&&d.dias.length) document.querySelectorAll('input[type="checkbox"][id^="d-"]').forEach(c=>c.checked=d.dias.includes(c.value));
@@ -296,7 +300,7 @@ mascaraTempo($('tempo_atual')); mascaraTempo($('tempo_alvo'));
 const tempoOk = v => /^\d{1,3}:[0-5]\d(:[0-5]\d)?$/.test(v.trim());
 
 // ---------- distância em cards ----------
-function sincronizarDist(){ document.querySelectorAll('.dist-card').forEach(b=>b.classList.toggle('ativo', b.dataset.dist===$('distancia').value)); }
+function sincronizarDist(){ document.querySelectorAll('.dist-card').forEach(b=>{ const ativo=b.dataset.dist===$('distancia').value; b.classList.toggle('ativo', ativo); b.setAttribute('aria-pressed', ativo?'true':'false'); }); }
 document.querySelectorAll('.dist-card').forEach(b=>b.addEventListener('click',()=>{ $('distancia').value=b.dataset.dist; sincronizarDist(); atualizarTudo(); }));
 
 // ---------- recomendação + avisos ----------
@@ -318,7 +322,7 @@ function atualizarAvisos(){
  const aviso=$('aviso-ciclo-longo'), valor=dataInput.value;
  if(valor){ const hoje=new Date(); hoje.setHours(0,0,0,0);
   const sem=Math.ceil((new Date(valor+'T00:00:00')-hoje)/(7*864e5));
-  if(sem>24){ aviso.textContent=`Atenção: sua prova está a ${sem} semanas. Esta planilha cobre as 24 primeiras semanas do ciclo — gere uma nova quando faltarem 24 semanas.`; aviso.classList.remove('hidden'); }
+  if(sem>24){ aviso.textContent=`Atenção: sua prova está a ${sem} semanas. Esta planilha cobre as 24 primeiras semanas, sem o polimento e sem a semana da prova — o ciclo final (novo código) deve ser gerado quando faltarem 24 semanas.`; aviso.classList.remove('hidden'); }
   else aviso.classList.add('hidden');
   if(sem<8 && sem>0){ aviso.textContent=`Sua prova está a ${sem} semana(s): o ciclo nasce curto e direto ao ponto, com polimento incluído.`; aviso.classList.remove('hidden'); }
  } else aviso.classList.add('hidden');
@@ -464,6 +468,14 @@ document.querySelectorAll('[data-exportar]').forEach(btn=>btn.addEventListener('
  }catch(error){ mostrarPosErro('Atenção: '+error.message); }
  finally{ btn.disabled=false; btn.innerHTML=textoOriginal; }
 }));
+$('btn-limpar-rascunho').addEventListener('click', ()=>{
+ try{ localStorage.removeItem('gerar-planilha-rascunho'); }catch(e){}
+ CAMPOS.forEach(c=>{ $(c).value=''; }); $('dor_atual').checked=false;
+ document.querySelectorAll('input[type="checkbox"][id^="d-"]').forEach(c=>c.checked=false);
+ sincronizarDist(); atualizarTudo();
+ try{ localStorage.removeItem('gerar-planilha-rascunho'); }catch(e){}
+ mostrarEtapa(1);
+});
 $('btn-ja-gerei').addEventListener('click', ()=>{
  mostrarEtapa(4); $('pos-geracao').classList.remove('hidden');
  $('pos-geracao').scrollIntoView({behavior:'smooth'});

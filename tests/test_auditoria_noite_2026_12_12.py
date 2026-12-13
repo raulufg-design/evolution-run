@@ -117,7 +117,8 @@ def test_amostra_aceita_6_e_7_dias_nos_dias_reais(client):
         assert resp.status_code == 200, resp.text
         dados = resp.json()
         assert [t["dia"] for t in dados["semana"]["treinos"]] == dias
-        assert dados["semana"]["volume_km"] >= 55
+        assert dados["semana"]["volume_visivel_km"] > 0
+        assert "volume_km" not in dados["semana"]
         assert dados["perfil_corredor"]["perfil"] == "experiente"
         resumo = dados["semana"]["resumo_8020"]
         assert resumo["estimulos_qualidade"] == 2

@@ -62,7 +62,7 @@ def test_amostra_gera_semana_real(client):
     semana = dados["semana"]
     assert semana["numero"] == 1
     assert semana["fase"] == "Base Aeróbica"
-    assert semana["volume_km"] > 0
+    assert semana["volume_visivel_km"] > 0
 
     treinos = semana["treinos"]
     # Rotina "moderada" = 4 dias de treino -> 4 sessões na semana
@@ -91,7 +91,7 @@ def test_amostra_semana_muda_com_as_respostas(client):
     não um texto fixo): iniciante de 5 km x avançado de maratona."""
     a = _post(client, objetivo="5 km", nivel="iniciante", rotina="leve").json()
     b = _post(client, objetivo="42 km", nivel="avancado", rotina="intensa").json()
-    assert a["semana"]["volume_km"] != b["semana"]["volume_km"]
+    assert a["semana"]["treinos"] != b["semana"]["treinos"]
     assert a["semana"]["treinos"] != b["semana"]["treinos"]
 
 

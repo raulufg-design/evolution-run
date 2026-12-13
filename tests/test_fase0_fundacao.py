@@ -168,7 +168,7 @@ def test_webhook_hotmart_registra_compra_e_reembolso(client, monkeypatch):
         "event": "PURCHASE_APPROVED",
         "data": {
             "purchase": {"transaction": "tx-fase0-1", "status": "approved"},
-            "product": {"name": "Planilha"},
+            "product": {"name": "Planilha Personalizada de Corrida de Rua"},
             "buyer": {"email": "a@teste.com", "name": "Comprador A"},
         },
     }
@@ -179,7 +179,7 @@ def test_webhook_hotmart_registra_compra_e_reembolso(client, monkeypatch):
         "event": "PURCHASE_REFUNDED",
         "data": {
             "purchase": {"transaction": "tx-fase0-1", "status": "refunded"},
-            "product": {"name": "Planilha"},
+            "product": {"name": "Planilha Personalizada de Corrida de Rua"},
             "buyer": {"email": "a@teste.com", "name": "Comprador A"},
         },
     }
@@ -200,7 +200,7 @@ def test_webhook_asaas_registra_desfecho(client, monkeypatch):
     payload = {
         "event": "PAYMENT_REFUNDED",
         "payment": {"id": "pay-fase0-1", "status": "REFUNDED",
-                    "description": "Planilha", "email": "b@teste.com"},
+                    "description": "Planilha de Corrida", "email": "b@teste.com"},
     }
     resp = client.post("/webhook/asaas?token=tok-asaas", json=payload)
     assert resp.json() == {"status": "ignored"}

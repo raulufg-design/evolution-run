@@ -221,8 +221,10 @@ def test_reservar_nao_carimba_usado_em_e_validar_aceita():
     assert _usado_em(codigo) == (1, None)
     # Mesmo atleta: vale (reservado, nunca gerado).
     assert cs.validar(codigo, "Comprador A") == codigo
-    # Outro atleta: não vale.
-    assert cs.validar(codigo, "Outra Pessoa") is None
+    # A5: primeira geração não exige nome igual ao da compra (quem
+    # pagou não trava por variação de nome); a posse do código é a
+    # credencial e o nome da ficha vincula daí em diante.
+    assert cs.validar(codigo, "Outra Pessoa") == codigo
 
 
 def test_reservar_primeira_geracao_carimba_usado_em_e_abre_janela():
@@ -238,13 +240,14 @@ def test_reservar_primeira_geracao_carimba_usado_em_e_abre_janela():
     assert cs.validar(codigo, "Comprador A") == codigo
 
 
-def test_reservar_primeira_geracao_outro_atleta_rejeita():
+def test_reservar_primeira_geracao_nome_da_ficha_vincula():
+    # A5: nome da ficha diferente do da compra gera e vincula;
+    # regeneração depois só com nome compatível com o da ficha.
     cs.inserir_codigos(CODIGOS)
-    codigo = cs.reservar_codigo("a@teste.com", "Comprador A", "Planilha", "tx-1")
-    assert cs.queimar(codigo, "Outra Pessoa") is False
-    # O código continua reservado (usado_em NULL) para o comprador.
-    assert _usado_em(codigo) == (1, None)
-    assert cs.validar(codigo, "Comprador A") == codigo
+    codigo = cs.reservar_codigo("a@teste.com", "Maria Silva", "Planilha", "tx-1")
+    assert cs.queimar(codigo, "Maria Clara Silva") is True
+    assert cs.validar(codigo, "Maria Silva") == codigo
+    assert cs.validar(codigo, "Outra Pessoa") is None
 
 
 def test_reservar_janela_corre_a_partir_da_geracao_nao_da_compra():
