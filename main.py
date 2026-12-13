@@ -2371,6 +2371,115 @@ def avisos_do_plano(ficha, semanas_totais=None):
     return avisos
 
 
+
+# --- Melhorias Heleno Fortes + Valdir (13/12/2026) ---
+# Descanso proporcional ao esforço: descanso = tempo do tiro x fator
+# da intensidade, com piso/teto (Daniels/Seiler). Descanso fixo por
+# distância falha: 1000m a 3:30/km dura 3min30; a 6:00/km, 6min.
+_FATORES_DESCANSO = {
+    # tipo: (fator, piso_seg, teto_seg)
+    "repeticao": (2.0, 90, 180),   # 200-400m forte/velocidade
+    "vo2": (0.6, 90, 180),         # 400-1200m VO2
+    "limiar": (0.2, 60, 180),      # limiar fracionado/cruzeiro
+    "ritmo_prova": (0.3, 90, 240),
+    "fartlek": (0.5, 60, 180),     # moderado Z3 / fartlek
+}
+
+def _pace_medio_seg_km(texto):
+    m = re.search(r"(\d+):(\d{2}) a (\d+):(\d{2})/km", texto or "")
+    if not m:
+        return None
+    return ((int(m.group(1))*60+int(m.group(2))) + (int(m.group(3))*60+int(m.group(4)))) / 2
+
+def descanso_proporcional_seg(dist_m, pace_seg_km, tipo, perfil=None, dor=False):
+    """Segundos de descanso proporcional ao tempo do tiro/bloco."""
+    if tipo == "strides":
+        seg = 75  # 60-90s caminhando, pausa completa
+    else:
+        fator, piso, teto = _FATORES_DESCANSO.get(tipo, _FATORES_DESCANSO["vo2"])
+        tempo_tiro = (dist_m / 1000.0) * (pace_seg_km or 300)
+        seg = tempo_tiro * fator
+        if perfil == "base":
+            seg += 30
+        elif perfil == "experiente":
+            seg -= 15
+        if dor:
+            seg += 30
+        seg = max(piso, min(teto, seg))
+    return int(round(seg / 15.0) * 15)
+
+def _fmt_descanso_motor(seg):
+    m, r = divmod(int(seg), 60)
+    return f"{m}'{r:02d}\"" if r else f"{m}'"
+
+def _tipo_descanso_segmento(seg, dist_m):
+    baixo = seg.lower()
+    if any(k in baixo for k in ("strides", "educativos", "progressivos", "reatividade", "coordenação")):
+        return "strides"
+    if any(k in baixo for k in ("limiar", "cruzeiro", "z4")):
+        return "limiar"
+    if "ritmo de prova" in baixo:
+        return "ritmo_prova"
+    if any(k in baixo for k in ("z6", "velocidade")) and dist_m <= 400:
+        return "repeticao"
+    if any(k in baixo for k in ("z3", "moderado", "fartlek")):
+        return "fartlek"
+    if dist_m <= 400 and any(k in baixo for k in ("forte", "tiros")):
+        return "repeticao"
+    return "vo2"
+
+def aplicar_descanso_proporcional(estrutura, perfil=None, dor=False):
+    """Reescreve o descanso planejado (c/ X' rec, c/ X' leves entre...)
+    pelo descanso proporcional ao pace do atleta. Dose e pace não
+    mudam; PDF, amostra e relógio leem o mesmo texto."""
+    if not estrutura:
+        return estrutura
+    def _troca(m):
+        reps, dist_txt, unidade, meio, pace_txt = m.groups()
+        dist_m = float(dist_txt.replace(",", ".")) * (1000 if unidade == "km" else 1)
+        tipo = _tipo_descanso_segmento(estrutura[max(0, m.start()-48):m.end()], dist_m)
+        seg = descanso_proporcional_seg(dist_m, _pace_medio_seg_km(pace_txt), tipo, perfil, dor)
+        return f"{reps}x {dist_txt}{unidade}{meio}({pace_txt}) c/ {_fmt_descanso_motor(seg)} rec"
+    padrao = re.compile(
+        r"(\d+)x\s+(\d+(?:,\d+)?)(km|m)([^+()]*?)\((\d+:\d{2} a \d+:\d{2}/km[^)]*)\)"
+        r'\s+c/\s+(?:\d+\'(?:\d+")?\s*(?:rec|leves?\s+entre\s+(?:blocos|trechos|repetições))|retorno leve(?: completo)?)')
+    estrutura = padrao.sub(_troca, estrutura)
+    # Descanso em distância (c/ 200m leves) vira tempo proporcional:
+    # o atleta lento leva mais tempo nos mesmos 200m.
+    def _troca_dist(m):
+        reps, dist_txt, unidade, meio, pace_txt = m.groups()
+        dist_m = float(dist_txt.replace(",", ".")) * (1000 if unidade == "km" else 1)
+        tipo = _tipo_descanso_segmento(estrutura[max(0, m.start()-48):m.end()], dist_m)
+        seg = descanso_proporcional_seg(dist_m, _pace_medio_seg_km(pace_txt), tipo, perfil, dor)
+        return f"{reps}x {dist_txt}{unidade}{meio}({pace_txt}) c/ {_fmt_descanso_motor(seg)} rec"
+    estrutura = re.sub(
+        r"(\d+)x\s+(\d+(?:,\d+)?)(km|m)([^+()]*?)\((\d+:\d{2} a \d+:\d{2}/km[^)]*)\)"
+        r"\s+c/\s+\d+m\s+leves?\s+entre\s+(?:repetições|trechos)",
+        _troca_dist, estrutura)
+    # Blocos sem repetições escritas ("5km em blocos de ritmo Z4 (pace),
+    # com pausas leves curtas"): bloco de referência de 1km no limiar.
+    def _troca_blocos(m):
+        dose, rotulo, pace_txt = m.groups()
+        tipo = "limiar" if "Z4" in rotulo or "limiar" in rotulo.lower() else "fartlek"
+        seg = descanso_proporcional_seg(1000, _pace_medio_seg_km(pace_txt), tipo, perfil, dor)
+        return f"{dose}km {rotulo} ({pace_txt}) c/ {_fmt_descanso_motor(seg)} rec"
+    estrutura = re.sub(
+        r"(\d+(?:,\d+)?)km\s+(em blocos de ritmo Z4|moderados em Z3)\s+\((\d+:\d{2} a \d+:\d{2}/km[^)]*)\),?\s+(?:em blocos\s+)?com pausas leves curtas(?: entre blocos)?",
+        _troca_blocos, estrutura)
+    return estrutura
+
+def intencao_semana(fase, descarga=False, semana_prova=False):
+    """Intencionalidade em 1 linha, linguagem do atleta (HF)."""
+    if semana_prova:
+        return "Objetivo da semana: chegar descansado e executar a prova."
+    if "Polimento" in (fase or ""):
+        return "Objetivo da semana: polimento — menos volume, ritmo vivo, sono em dia."
+    if descarga:
+        return "Objetivo da semana: descarga — absorver o bloco anterior, sem forçar."
+    if "Específica" in (fase or ""):
+        return "Objetivo da semana: fase específica — ritmo de prova e longão com intenção."
+    return "Objetivo da semana: construir base — volume leve, strides e constância."
+
 def _banco_estimulos(fase, dist_nome, experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6, perfil=None):
     """Banco de estímulos EQUIVALENTES por objetivo fisiológico e fase.
 
@@ -4312,6 +4421,9 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
         "rotulo": rotulo,
         "rotulo_curto": rotulo_curto,
     }
+    for _tr in tabela:
+        _tr["Estrutura"] = aplicar_descanso_proporcional(
+            _tr["Estrutura"], perfil_info["perfil"], dor)
     return tabela, volume_treino, resumo_8020
 
 
@@ -4415,7 +4527,7 @@ def _montar_dados_plano(ficha, cod_validado):
     dados_pdf = []
     for info_sem in semanas_planejadas[:ciclo_exibicao]:
         tabela, volume_semana, resumo_8020 = montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=rng_plano)
-        dados_pdf.append({"semana": info_sem["semana"], "fase": info_sem["fase"], "volume": volume_semana, "treinos": tabela, "resumo_8020": resumo_8020})
+        dados_pdf.append({"semana": info_sem["semana"], "fase": info_sem["fase"], "volume": volume_semana, "treinos": tabela, "resumo_8020": resumo_8020, "intencao": intencao_semana(info_sem["fase"], info_sem.get("descarga", False), info_sem.get("semana_prova", False))})
     segunda_prova = data_prova - timedelta(days=data_prova.weekday())
     inicio_ciclo = segunda_prova - timedelta(weeks=semanas_totais - 1)
     fim_exibicao = inicio_ciclo + timedelta(weeks=ciclo_exibicao) - timedelta(days=1)
@@ -4637,28 +4749,54 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", 'B', 10)
         pdf.set_text_color(40, 40, 40)
+        _forca_rotulo = {"nao": "não faz", "vezes": "às vezes", "1x": "1x/semana",
+                         "2x_mais": "2x/semana ou mais"}.get(
+                             getattr(ficha, "fortalecimento", None), "não informado")
         info_atleta = (
             f"Atleta: {ficha.nome} | Nível: {ficha.experiencia.split(' ')[0]}\n"
             f"Prova Alvo: {ficha.distancia} | Data: {data_prova.strftime('%d/%m/%Y')} ({semanas_totais} sem. | Polimento: {polimento_semanas} sem.)\n"
             f"Tempo Atual: {ficha.tempo_atual}  >>>  Tempo Alvo: {ficha.tempo_alvo}\n"
-            f"Perfil: {perfil_info['perfil_nome']}"
+            f"Seus dados de entrada: volume atual {ficha.volume_semanal} km/semana · "
+            f"{len(ficha.dias_treino)} dias ({', '.join(ficha.dias_treino)}), longo no {ficha.dia_longo} · "
+            f"força: {_forca_rotulo}\n"
+            f"Perfil: {perfil_info['perfil_nome']} — {perfil_info['metodologia']}"
         )
-        if perfil_info["travas"]:
-            info_atleta += "\nAjuste de segurança: " + "; ".join(perfil_info["travas"]) + "."
-        for _aviso in avisos:
-            info_atleta += "\nAviso: " + _aviso
-        if aviso_ciclo_longo:
-            info_atleta += (
-                "\nATENÇÃO — ciclo maior que 24 semanas: esta planilha "
-                f"cobre as 24 primeiras semanas ({plano['inicio_ciclo'].strftime('%d/%m/%Y')} "
-                f"a {plano['fim_exibicao'].strftime('%d/%m/%Y')}), SEM o "
-                "polimento e SEM a semana da prova, que ficam no trecho "
-                f"final. A partir de {plano['data_novo_ciclo'].strftime('%d/%m/%Y')} "
-                "(quando faltarem 24 semanas para a prova) gere o novo "
-                "ciclo com um novo código — assim o trecho decisivo "
-                "nasce dos seus tempos de então."
-            )
         pdf.multi_cell(0, 6.5, info_atleta, border=1, align='L')
+        pdf.ln(4)
+        # AVISO IMPORTANTE em cor destacada (pedido do Raul 13/12):
+        # caixa âmbar com borda, logo no topo, impossível de passar batido.
+        _avisos_topo = []
+        if perfil_info["travas"]:
+            _avisos_topo.append("Ajuste de segurança: " + "; ".join(perfil_info["travas"]) + ".")
+        _avisos_topo.extend(avisos)
+        if aviso_ciclo_longo:
+            _avisos_topo.append(
+                "Ciclo maior que 24 semanas: esta planilha cobre as 24 primeiras semanas "
+                f"({plano['inicio_ciclo'].strftime('%d/%m/%Y')} a {plano['fim_exibicao'].strftime('%d/%m/%Y')}), "
+                "SEM o polimento e SEM a semana da prova. A partir de "
+                f"{plano['data_novo_ciclo'].strftime('%d/%m/%Y')} gere o novo ciclo com um novo código."
+            )
+        _avisos_topo.append(
+            "Dia leve é leve de verdade e a véspera do longo é protegida. "
+            "Dor que altera a passada, dor no peito, tontura ou palpitação: pare e procure avaliação profissional."
+        )
+        pdf.set_x(pdf.l_margin)
+        pdf.set_fill_color(254, 243, 199)
+        pdf.set_draw_color(217, 119, 6)
+        pdf.set_line_width(0.7)
+        pdf.set_text_color(146, 64, 14)
+        pdf.set_font("DejaVu", 'B', 10.5)
+        pdf.cell(0, 7, "  AVISO IMPORTANTE — LEIA ANTES DE TREINAR", ln=True, fill=True, border='LTR', align='L')
+        pdf.set_font("DejaVu", 'B', 9)
+        pdf.set_text_color(120, 53, 15)
+        for _av in _avisos_topo:
+            pdf.set_x(pdf.l_margin)
+            pdf.multi_cell(0, 5.6, f"  • {_av}", fill=True, border='LR', align='L')
+        pdf.set_x(pdf.l_margin)
+        pdf.cell(0, 2, "", ln=True, fill=True, border='LBR')
+        pdf.set_line_width(0.2)
+        pdf.set_draw_color(0, 0, 0)
+        pdf.set_text_color(0, 0, 0)
         pdf.ln(5)
 
         # Zonas de Treinamento Coloridas
@@ -4705,6 +4843,27 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             pdf.set_text_color(0, 0, 0)
             pdf.ln(4)
         
+        # Força por frequência declarada (assinatura do Raul, enxuto)
+        pdf.set_x(pdf.l_margin)
+        pdf.set_font("DejaVu", 'B', 10)
+        pdf.set_text_color(11, 42, 74)
+        pdf.cell(0, 6.5, "FORÇA NA SEMANA:", ln=True, align='L')
+        _forca = getattr(ficha, "fortalecimento", None)
+        if _forca == "2x_mais":
+            _txt_forca = ("Você declarou força 2x/semana ou mais: mantenha, longe do dia de qualidade "
+                          "e da véspera do longo. No polimento, reduza a carga e mantenha o gesto.")
+        elif _forca == "1x":
+            _txt_forca = ("Você declarou força 1x/semana: mantenha esse dia, longe da qualidade e do longo. "
+                          "Se sobrar energia na base, uma segunda sessão curta ajuda a sustentar o volume.")
+        else:
+            _txt_forca = ("Força 1-2x/semana, longe do dia de qualidade e da véspera do longo, ajuda a "
+                          "sustentar o volume do ciclo. Comece leve e progressivo; dor articular não é meta.")
+        pdf.set_x(pdf.l_margin)
+        pdf.set_font("DejaVu", '', 9)
+        pdf.set_text_color(50, 50, 50)
+        pdf.multi_cell(0, 5.4, _txt_forca, border=1, align='L')
+        pdf.ln(5)
+
         # Listagem dos Treinos
         for sem_info in dados_pdf:
             pdf.set_x(pdf.l_margin)
@@ -4715,6 +4874,12 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             if pdf.get_y() > 262:
                 pdf.add_page()
             pdf.cell(0, 7.5, cab_sem, ln=True, fill=True, align='L')
+            if sem_info.get("intencao"):
+                pdf.set_x(pdf.l_margin)
+                pdf.set_font("DejaVu", '', 8.5)
+                pdf.set_fill_color(254, 249, 195)
+                pdf.set_text_color(113, 63, 18)
+                pdf.cell(0, 5.6, f" {sem_info['intencao']}", ln=True, fill=True, align='L')
 
             pdf.set_text_color(0, 0, 0)
             for tr in sem_info['treinos']:
@@ -4796,6 +4961,26 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             "É o ciclo específico que você comprou, só em outro formato."
         )
         pdf.multi_cell(0, 5, texto_entrega_pdf, border=1, align='L')
+
+        # Estratégia de prova e contingência (mental/comportamental enxuto)
+        pdf.ln(3)
+        pdf.set_x(pdf.l_margin)
+        pdf.set_font("DejaVu", 'B', 10)
+        pdf.set_text_color(11, 42, 74)
+        pdf.cell(0, 6.5, "ESTRATÉGIA DE PROVA, SONO E CONTINGÊNCIA:", ln=True, align='L')
+        pdf.set_x(pdf.l_margin)
+        pdf.set_font("DejaVu", '', 8.5)
+        pdf.set_text_color(50, 50, 50)
+        texto_estrategia_pdf = (
+            "- Prova: largue no ritmo de prova ou um pouco mais leve nos primeiros quilômetros; "
+            "quem sai forte demais paga no final. Guarde energia para a segunda metade.\n"
+            "- Sono e rotina: nas semanas de polimento, sono e horário regular valem mais que um treino extra.\n"
+            "- Hidratação e gel: teste em treino longo o que você vai usar na prova (água, isotônico, gel); "
+            "nada novo no dia da prova. Em calor forte, reduza o ritmo e aumente a hidratação.\n"
+            "- Contingência: perdeu um treino, não tente compensar dobrando o seguinte — siga o ciclo. "
+            "Semana ruim por doença ou dor: reduza, proteja o longo e retome gradual."
+        )
+        pdf.multi_cell(0, 5, texto_estrategia_pdf, border=1, align='L')
 
         # Orientações Finais e Alertas (Rodapé de Segurança)
         pdf.ln(3)
