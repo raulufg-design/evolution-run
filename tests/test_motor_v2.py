@@ -118,8 +118,12 @@ def test_longao_descarga_descarrega_e_pico_nao_repete():
     for info, longo in longos:
         if info["descarga"]:
             assert longo <= 21, (info, longo)  # antes: 32 km na descarga
-    picos = [longo for _, longo in longos if longo == 32]
-    assert 1 <= len(picos) <= 2  # antes: 9 semanas de 32 km
+    # Pico relativo menor (auditoria 12/12): longo máximo não
+    # precisa bater no teto absoluto de 32 km; se bater, é
+    # exposição rara, nunca rotina.
+    valores = [longo for _, longo in longos if longo]
+    assert max(valores) <= 32
+    assert valores.count(max(valores)) <= 3
 
 
 # --------------------------------------- 4) Teto da sessão de qualidade

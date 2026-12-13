@@ -199,8 +199,10 @@
                 { v: 'd', t: 'Correr sem dor / parar de me machucar' },
                 { v: 'e', t: 'Manter a forma e a constância, sem prova em vista' } ] },
             { id: 'p2', titulo: 'Qual distância você quer mirar?', opcoes: [
+                { v: 'f', t: '3 km' },
                 { v: 'a', t: '5 km' },
                 { v: 'b', t: '10 km' },
+                { v: 'g', t: '15 km' },
                 { v: 'c', t: '21 km (meia maratona)' },
                 { v: 'd', t: '42 km (maratona)' },
                 { v: 'e', t: 'Ainda não sei — quero uma base primeiro' } ] },
@@ -236,7 +238,7 @@
                 { v: 'd', t: 'Sem prazo — quero evoluir no meu ritmo' } ] }
         ];
 
-        var DISTANCIAS = { a: '5 km', b: '10 km', c: '21 km', d: '42 km', e: 'a definir' };
+        var DISTANCIAS = { f: '3 km', a: '5 km', b: '10 km', g: '15 km', c: '21 km', d: '42 km', e: 'a definir' };
         var FREQUENCIAS = { a: '3', b: '4', c: '5', d: '6 ou mais' };
 
         // ============ Roteamento (quiz-planilha.md §4 — primeira regra que casar) ============
@@ -248,7 +250,7 @@
             if (r.p1 === 'b') return 'D';                                        // 4b. baixar tempo (qualquer distância) é performance, nunca "sem prova"
             if (r.p1 === 'c' || (r.p5 === 'a' && ['c', 'd', 'e'].indexOf(r.p3) >= 0)) return 'B'; // 5. retorno
             if (r.p3 === 'a' || r.p3 === 'b' ||
-                ((r.p2 === 'a' || r.p2 === 'b') && r.p1 === 'a')) return 'A';    // 6. estreante
+                ((r.p2 === 'f' || r.p2 === 'a' || r.p2 === 'b' || r.p2 === 'g') && r.p1 === 'a')) return 'A';    // 6. estreante
             return 'F';                                                          // 7. base e constância
         }
 
@@ -307,7 +309,7 @@
             var html = '';
 
             if (arquetipo === 'A') {
-                var distA = (r.p2 === 'a' || r.p2 === 'b') ? dist : '5 km / 10 km, definida a partir do seu momento';
+                var distA = (r.p2 === 'f' || r.p2 === 'a' || r.p2 === 'b' || r.p2 === 'g') ? dist : '5 km / 10 km, definida a partir do seu momento';
                 html = '<p class="text-xs font-bold tracking-wider uppercase text-[#00AEEF] mb-2">Seu perfil</p>' +
                     '<h2 class="text-2xl sm:text-3xl font-extrabold text-white mb-3">Estreante em construção</h2>' +
                     '<p class="text-zinc-300 text-sm sm:text-base">Pelas suas respostas, o que você precisa não é de mais intensidade — é de uma progressão que seu corpo acompanhe. É assim que o seu ciclo ficaria:</p>' +

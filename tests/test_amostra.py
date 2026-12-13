@@ -168,7 +168,7 @@ def test_amostra_respeita_rate_limit(client):
 # --- Mapeamento quiz -> motor (todas as combinações) ---------------------------
 
 def test_mapeamento_respeita_validacoes_do_motor_em_todas_as_combinacoes():
-    for objetivo in ("5 km", "10 km", "21 km", "42 km"):
+    for objetivo in ("3 km", "5 km", "10 km", "15 km", "21 km", "42 km"):
         for nivel in ("iniciante", "intermediario", "avancado"):
             for rotina in ("parado", "leve", "moderada", "forte", "intensa"):
                 for dor in ("nenhuma", "passada", "atual"):
@@ -253,7 +253,7 @@ def test_amostra_tempo_real_muda_os_ritmos_da_semana(client):
         {"tempo_distancia": "5 km", "tempo_recente": "1:30:00"},    # pace 18:00/km (lento demais)
         {"tempo_recente": "50:00"},                                  # tempo sem distância
         {"tempo_distancia": "10 km"},                                # distância sem tempo
-        {"tempo_distancia": "15 km", "tempo_recente": "50:00"},      # distância fora do quiz
+        {"tempo_distancia": "7 km", "tempo_recente": "35:00"},       # distância fora do quiz/geração
     ],
 )
 def test_amostra_rejeita_tempos_invalidos(client, sobrescrever):
@@ -267,9 +267,9 @@ def test_mapeamento_com_tempo_real_respeita_o_motor():
     """Para cada distância de tempo informado (com um tempo plausível
     dela) x cada objetivo: atual/alvo válidos para o motor, alvo mais
     rápido e a semana 1 monta de verdade."""
-    tempos = {"5 km": "27:30", "10 km": "55:00", "21 km": "2:00:00", "42 km": "4:15:00"}
+    tempos = {"3 km": "16:30", "5 km": "27:30", "10 km": "55:00", "15 km": "1:25:00", "21 km": "2:00:00", "42 km": "4:15:00"}
     for dist_tempo, tempo in tempos.items():
-        for objetivo in ("5 km", "10 km", "21 km", "42 km"):
+        for objetivo in ("3 km", "5 km", "10 km", "15 km", "21 km", "42 km"):
             r = main.RespostasQuizCurto(
                 objetivo=objetivo, nivel="intermediario", rotina="moderada",
                 dor="nenhuma", tempo_distancia=dist_tempo, tempo_recente=tempo,

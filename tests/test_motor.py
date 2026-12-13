@@ -356,4 +356,7 @@ def test_peso_longo_iniciante_036():
         50, ["Terça", "Quinta", "Sábado"], "Sábado", "Terça", None, "Quinta",
         "Iniciante", "Base Aeróbica", "42 km",
     )
-    assert vols["Sábado"] == 20  # 3 dias: longo ~40% (hierarquia 12/12)
+    # 3 dias: longo sobe até a semana caber nos tetos (auditoria
+    # 12/12: exibido colapsado); 21 = teto de fração 42% de 50 km.
+    assert vols["Sábado"] == 21
+    assert sum(vols.values()) >= 48

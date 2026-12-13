@@ -148,7 +148,7 @@
    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong>Ciclo completo em PDF</strong><p class="text-slate-600 mt-1">Até ~5 meses, semana a semana, treino a treino.</p></div>
    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong>Ritmos por zona</strong><p class="text-slate-600 mt-1">Paces calculados do seu tempo, com painel do seu perfil.</p></div>
    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong>E-book Guia do Corredor</strong><p class="text-slate-600 mt-1">Bônus com os fundamentos para treinar com autonomia.</p></div>
-   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong>Janela de correção</strong><p class="text-slate-600 mt-1">Errou um dado na geração? Gere novamente dentro da janela.</p></div>
+   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong>Janela de correção de 30 minutos</strong><p class="text-slate-600 mt-1">Errou um dado, fechou a página ou a geração falhou? O mesmo código gera de novo por 30 minutos após a primeira geração, para o mesmo atleta — sem custo. Depois disso, o código é consumido.</p></div>
   </div>
  </section>
 
@@ -189,8 +189,10 @@
         (function () {
             var PERGUNTAS_QE = [
                 { id: 'objetivo', titulo: 'Qual distância você quer mirar?', opcoes: [
+                    { v: '3 km', t: '3 km' },
                     { v: '5 km', t: '5 km' },
                     { v: '10 km', t: '10 km' },
+                    { v: '15 km', t: '15 km' },
                     { v: '21 km', t: '21 km (meia maratona)' },
                     { v: '42 km', t: '42 km (maratona)' } ] },
                 { id: 'nivel', titulo: 'Como você se descreve hoje?', opcoes: [
@@ -225,8 +227,10 @@
             ];
 
             var DISTANCIAS_TEMPO_QE = [
+                { v: '3 km', km: 3, t: '3 km' },
                 { v: '5 km', km: 5, t: '5 km' },
                 { v: '10 km', km: 10, t: '10 km' },
+                { v: '15 km', km: 15, t: '15 km' },
                 { v: '21 km', km: 21.097, t: '21 km' },
                 { v: '42 km', km: 42.195, t: '42 km' } ];
 

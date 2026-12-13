@@ -75,14 +75,15 @@
      <div class="grid grid-cols-3 sm:grid-cols-6 gap-2" id="dist-cards">
       <button type="button" class="dist-card" data-dist="3 km">3 km</button>
       <button type="button" class="dist-card" data-dist="5 km">5 km</button>
-      <button type="button" class="dist-card ativo" data-dist="10 km">10 km</button>
+      <button type="button" class="dist-card" data-dist="10 km">10 km</button>
       <button type="button" class="dist-card" data-dist="15 km">15 km</button>
       <button type="button" class="dist-card" data-dist="21 km">21 km</button>
       <button type="button" class="dist-card" data-dist="42 km">42 km</button>
      </div>
      <select id="distancia" class="hidden" aria-hidden="true" tabindex="-1">
+      <option value="" selected>Selecione a distância</option>
       <option value="3 km">3 km</option><option value="5 km">5 km</option>
-      <option value="10 km" selected>10 km</option><option value="15 km">15 km</option>
+      <option value="10 km">10 km</option><option value="15 km">15 km</option>
       <option value="21 km">21 km (Meia Maratona)</option><option value="42 km">42 km (Maratona)</option>
      </select>
     </div>
@@ -90,6 +91,7 @@
      <label class="rotulo" for="data_prova">Data da prova</label>
      <input type="date" id="data_prova" required class="campo">
      <div id="aviso-ciclo-longo" class="hidden mt-2 p-3 rounded-xl text-sm bg-amber-50 border border-amber-200 text-amber-800"></div>
+     <span class="erro-campo" id="erro-distancia"></span>
      <span class="erro-campo" id="erro-data_prova"></span>
     </div>
     <div class="grid sm:grid-cols-2 gap-4">
@@ -113,7 +115,7 @@
     <div class="grid sm:grid-cols-2 gap-4">
      <div>
       <label class="rotulo" for="volume_semanal">Volume semanal atual (km)</label>
-      <input type="number" id="volume_semanal" required min="5" max="200" value="30" inputmode="numeric" class="campo">
+      <input type="number" id="volume_semanal" required min="5" max="200" placeholder="Ex: 25" inputmode="numeric" class="campo">
       <span class="ajuda">Km que você roda por semana hoje, numa semana normal.</span>
       <span class="erro-campo" id="erro-volume_semanal"></span>
      </div>
@@ -125,9 +127,10 @@
      <div>
       <label class="rotulo" for="anos_corrida">Há quanto tempo corre?</label>
       <select id="anos_corrida" class="campo">
+       <option value="" selected>Selecione</option>
        <option value="comecando">Estou começando agora</option>
        <option value="menos_6m">Menos de 6 meses</option>
-       <option value="6m_2a" selected>De 6 meses a 2 anos</option>
+       <option value="6m_2a">De 6 meses a 2 anos</option>
        <option value="2a_5a">De 2 a 5 anos</option>
        <option value="mais_5a">Mais de 5 anos</option>
       </select>
@@ -135,16 +138,18 @@
      <div>
       <label class="rotulo" for="fortalecimento">Fortalecimento / musculação</label>
       <select id="fortalecimento" class="campo">
+       <option value="" selected>Selecione</option>
        <option value="nao">Não faço</option>
        <option value="vezes">De vez em quando</option>
-       <option value="1x" selected>1 vez por semana</option>
+       <option value="1x">1 vez por semana</option>
        <option value="2x_mais">2 ou mais vezes por semana</option>
       </select>
      </div>
      <div class="sm:col-span-2">
       <label class="rotulo" for="lesao_12m">Lesão por corrida nos últimos 12 meses?</label>
       <select id="lesao_12m" class="campo">
-       <option value="nao" selected>Não</option>
+       <option value="" selected>Selecione</option>
+       <option value="nao">Não</option>
        <option value="voltou">Sim, mas já voltei a treinar normalmente</option>
        <option value="com_dor">Sim, e ainda sinto dor / estou voltando agora</option>
       </select>
@@ -155,8 +160,9 @@
      <div>
       <label class="rotulo" for="maior_distancia">Maior distância que você já correu</label>
       <select id="maior_distancia" class="campo">
+       <option value="" selected>Selecione</option>
        <option value="ate_5km">Até 5 km</option>
-       <option value="10km" selected>10 km</option>
+       <option value="10km">10 km</option>
        <option value="15_21km">15 a 21 km</option>
        <option value="maratona_mais">Maratona ou mais</option>
       </select>
@@ -164,9 +170,10 @@
      <div>
       <label class="rotulo" for="regularidade">Regularidade nos últimos meses</label>
       <select id="regularidade" class="campo">
+       <option value="" selected>Selecione</option>
        <option value="parado">Estou retomando agora</option>
        <option value="metade">Treino em cerca de metade das semanas</option>
-       <option value="quase_todas" selected>Treino quase todas as semanas</option>
+       <option value="quase_todas">Treino quase todas as semanas</option>
       </select>
       <span class="ajuda">Junto com anos, volume e dias, define seu perfil com trava de segurança.</span>
      </div>
@@ -183,15 +190,17 @@
      <div>
       <label class="rotulo" for="experiencia">Nível de experiência</label>
       <select id="experiencia" class="campo">
+       <option value="" selected>Selecione seu nível</option>
        <option value="Iniciante (Completar a Prova)">Iniciante (Completar a Prova)</option>
-       <option value="Intermediário (Melhorar Tempo)" selected>Intermediário (Melhorar Tempo)</option>
+       <option value="Intermediário (Melhorar Tempo)">Intermediário (Melhorar Tempo)</option>
        <option value="Avançado (Alta Performance)">Avançado (Alta Performance)</option>
       </select>
      </div>
      <div>
       <label class="rotulo" for="dia_longo">Dia preferido para o longão</label>
       <select id="dia_longo" class="campo">
-       <option value="Sábado" selected>Sábado</option><option value="Domingo">Domingo</option>
+       <option value="" selected>Selecione o dia</option>
+       <option value="Sábado">Sábado</option><option value="Domingo">Domingo</option>
        <option value="Sexta">Sexta</option><option value="Quinta">Quinta</option>
        <option value="Quarta">Quarta</option><option value="Terça">Terça</option>
        <option value="Segunda">Segunda</option>
@@ -204,11 +213,11 @@
      <span class="rotulo">Dias disponíveis para treinar</span>
      <div class="grid grid-cols-4 sm:grid-cols-7 gap-2">
       <div><input type="checkbox" id="d-seg" value="Segunda" class="hidden"><label for="d-seg" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Seg</label></div>
-      <div><input type="checkbox" id="d-ter" value="Terça" checked class="hidden"><label for="d-ter" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Ter</label></div>
+      <div><input type="checkbox" id="d-ter" value="Terça" class="hidden"><label for="d-ter" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Ter</label></div>
       <div><input type="checkbox" id="d-qua" value="Quarta" class="hidden"><label for="d-qua" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Qua</label></div>
-      <div><input type="checkbox" id="d-qui" value="Quinta" checked class="hidden"><label for="d-qui" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Qui</label></div>
+      <div><input type="checkbox" id="d-qui" value="Quinta" class="hidden"><label for="d-qui" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Qui</label></div>
       <div><input type="checkbox" id="d-sex" value="Sexta" class="hidden"><label for="d-sex" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Sex</label></div>
-      <div><input type="checkbox" id="d-sab" value="Sábado" checked class="hidden"><label for="d-sab" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Sáb</label></div>
+      <div><input type="checkbox" id="d-sab" value="Sábado" class="hidden"><label for="d-sab" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Sáb</label></div>
       <div><input type="checkbox" id="d-dom" value="Domingo" class="hidden"><label for="d-dom" class="dia block text-center py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold cursor-pointer select-none">Dom</label></div>
      </div>
      <span class="erro-campo" id="erro-dias"></span>
@@ -249,8 +258,7 @@ const NOMES_ETAPAS = ['Seu acesso','Sua prova','Seu momento','Sua semana'];
 let etapa = 1, codigoConferido = '';
 
 const dataInput = $('data_prova');
-(function(){ const f=new Date(); f.setDate(f.getDate()+90); dataInput.value=f.toISOString().split('T')[0];
- const m=new Date(); m.setDate(m.getDate()+7); dataInput.min=m.toISOString().split('T')[0]; })();
+(function(){ const m=new Date(); m.setDate(m.getDate()+7); dataInput.min=m.toISOString().split('T')[0]; })();
 
 // ---------- persistência (não perde respostas; código fica fora) ----------
 const CAMPOS = ['nome','distancia','data_prova','tempo_atual','tempo_alvo','volume_semanal','idade','anos_corrida','fortalecimento','lesao_12m','maior_distancia','regularidade','experiencia','dia_longo'];
@@ -289,7 +297,9 @@ function obterRecomendacaoDias(distancia, experiencia){
 }
 function diasEscolhidos(){ return [...document.querySelectorAll('input[type="checkbox"][id^="d-"]:checked')].map(c=>c.value); }
 function atualizarAvisos(){
- $('recomendacao-nivel').textContent = obterRecomendacaoDias($('distancia').value, $('experiencia').value);
+ $('recomendacao-nivel').textContent = ($('distancia').value && $('experiencia').value)
+  ? obterRecomendacaoDias($('distancia').value, $('experiencia').value)
+  : 'Escolha a distância e o seu nível para ver a recomendação de dias e volume.';
  const aviso=$('aviso-ciclo-longo'), valor=dataInput.value;
  if(valor){ const hoje=new Date(); hoje.setHours(0,0,0,0);
   const sem=Math.ceil((new Date(valor+'T00:00:00')-hoje)/(7*864e5));
@@ -304,10 +314,10 @@ function atualizarAvisos(){
 }
 function resumoHTML(){
  const dias=diasEscolhidos();
- const itens=[['Atleta',$('nome').value||'—'],['Prova',`${$('distancia').value} · ${dataInput.value?new Date(dataInput.value+'T00:00:00').toLocaleDateString('pt-BR'):'—'}`],
+ const itens=[['Atleta',$('nome').value||'—'],['Prova',`${$('distancia').value||'—'} · ${dataInput.value?new Date(dataInput.value+'T00:00:00').toLocaleDateString('pt-BR'):'—'}`],
  ['Tempo atual → alvo',`${$('tempo_atual').value||'—'} → ${$('tempo_alvo').value||'—'}`],
  ['Volume hoje',`${$('volume_semanal').value||'—'} km/sem`],
- ['Dias',dias.length?dias.join(', '):'—'],['Longão',$('dia_longo').value]];
+ ['Dias',dias.length?dias.join(', '):'—'],['Longão',$('dia_longo').value||'—']];
  const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  return itens.map(([k,v])=>`<li><strong class="text-[#0b2a4a]">${k}:</strong> ${esc(v)}</li>`).join('');
 }
@@ -347,13 +357,19 @@ async function validarEtapa(){
   return ok;
  }
  if(etapa===2){
-  let ok=erro('data_prova', dataInput.value?'':'Escolha a data da prova.');
+  let ok=erro('distancia', $('distancia').value?'':'Escolha a distância da prova alvo.');
+  ok=erro('data_prova', dataInput.value?'':'Escolha a data da prova.')&&ok;
   ok=erro('tempo_atual', tempoOk($('tempo_atual').value)?'':'Use minutos:segundos — ex.: 50:00 (ou 1:50:00).')&&ok;
   ok=erro('tempo_alvo', tempoOk($('tempo_alvo').value)?'':'Use minutos:segundos — ex.: 45:00 (ou 1:40:00).')&&ok;
   return ok;
  }
  if(etapa===3){ const v=parseInt($('volume_semanal').value);
-  return erro('volume_semanal', (v>=5&&v<=200)?'':'Informe seu volume semanal entre 5 e 200 km.'); }
+  let ok=erro('volume_semanal', (v>=5&&v<=200)?'':'Informe seu volume semanal entre 5 e 200 km.');
+  // Sem default empurrando perfil: cada resposta de lastro é da pessoa.
+  for(const c of ['anos_corrida','fortalecimento','lesao_12m','maior_distancia','regularidade']){
+   if(!$('erro-'+c)){ const e=document.createElement('span'); e.className='erro-campo'; e.id='erro-'+c; $(c).after(e); }
+   ok=erro(c, $(c).value?'':'Selecione uma opção — ela define seu perfil com trava de segurança.')&&ok; }
+  return ok; }
  return true;
 }
 $('btn-continuar').addEventListener('click', async ()=>{ if(await validarEtapa()) mostrarEtapa(Math.min(4,etapa+1)); });
@@ -372,6 +388,7 @@ $('form-planilha').addEventListener('submit', async function(e){
  const btn=$('btn-gerar'), alerta=$('msg-alerta'), msgLongao=$('msg-longao');
  alerta.classList.add('hidden'); msgLongao.classList.add('hidden');
  const dias_treino=diasEscolhidos(), dia_longo=$('dia_longo').value;
+ if(!$('experiencia').value || !dia_longo){ erro('dias','Selecione seu nível de experiência e o dia do longão.'); return; }
  if(dias_treino.length<2){ erro('dias','Selecione pelo menos 2 dias de treino na semana.'); return; }
  erro('dias','');
  let avisoLongao='';
