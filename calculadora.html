@@ -1,0 +1,25 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calculadora de pace e velocidade para esteira | Raul Romão</title>
+<meta name="description" content="Converta pace min/km em km/h para esteira e estime tempos de 5, 10, 21 e 42 km. Grátis.">
+<style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f6f9fc;color:#12263a}header{background:#0b2a4a;color:#fff;padding:18px 5vw}main{width:100%;padding:28px 5vw 48px}h1{font-size:clamp(28px,5vw,44px);margin:8px 0}.sub{color:#47617a;font-size:18px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}.card{background:#fff;border:1px solid #d8e4ee;border-radius:16px;padding:22px}label{font-weight:700;display:block;margin:14px 0 6px}input{width:100%;font-size:22px;padding:14px;border:1px solid #b9cddd;border-radius:12px}.out{font-size:clamp(30px,6vw,48px);font-weight:900;color:#0b2a4a;margin:16px 0 4px}.cta{display:inline-block;background:#00a3e0;color:#fff;font-weight:800;padding:16px 24px;border-radius:12px;text-decoration:none;margin-top:18px}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #e6eef5;text-align:left}small{color:#5b748c}</style></head><body>
+<header><b>RAUL ROMÃO · CORRIDA</b></header><main>
+<p><b>CALCULADORA GRÁTIS</b></p><h1>Pace ⇄ velocidade da esteira</h1>
+<p class="sub">Digite o pace do treino e veja quantos km/h colocar na esteira. Ou digite a velocidade e descubra o pace.</p>
+<div class="grid">
+<section class="card"><label for="pace">Pace (min:seg por km)</label><input id="pace" inputmode="numeric" value="5:30" aria-label="Pace em minutos e segundos por quilômetro">
+<div class="out" id="kmh">10,9 km/h</div><p>Velocidade para colocar na esteira.</p></section>
+<section class="card"><label for="vel">Velocidade (km/h)</label><input id="vel" inputmode="decimal" value="10,9" aria-label="Velocidade em quilômetros por hora">
+<div class="out" id="paceOut">5:30/km</div><p>Pace equivalente na rua.</p></section>
+<section class="card"><h2 style="margin-top:0">Nesse pace, você faz</h2><table><tbody id="tempos"></tbody></table></section>
+</div>
+<p><a class="cta" href="/venda#quiz-embutido">Ver minha semana 1 grátis</a></p>
+<p><small>Conversão matemática: km/h = 60 ÷ pace em minutos. Na planilha, cada zona já vem com pace e km/h lado a lado.</small></p>
+</main><script>
+const $=id=>document.getElementById(id);
+function fmtPace(seg){seg=Math.round(seg);return Math.floor(seg/60)+":"+String(seg%60).padStart(2,"0")}
+function fmtTempo(seg){seg=Math.round(seg);const h=Math.floor(seg/3600),m=Math.floor(seg%3600/60),s=seg%60;return h?h+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0"):m+":"+String(s).padStart(2,"0")}
+function render(segKm){if(!isFinite(segKm)||segKm<120||segKm>1200)return;const kmh=3600/segKm;$("kmh").textContent=kmh.toFixed(1).replace(".",",")+" km/h";$("paceOut").textContent=fmtPace(segKm)+"/km";$("tempos").innerHTML=[5,10,21.0975,42.195].map(d=>"<tr><td>"+(d<21?d+" km":d<42?"Meia maratona":"Maratona")+"</td><td><b>"+fmtTempo(segKm*d)+"</b></td></tr>").join("")}
+$("pace").addEventListener("input",e=>{const p=e.target.value.trim().split(":");if(p.length===2)render(+p[0]*60+ +p[1])});
+$("vel").addEventListener("input",e=>{const v=parseFloat(e.target.value.replace(",","."));if(v>0)render(3600/v)});
+render(330);
+</script></body></html>

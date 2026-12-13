@@ -1558,6 +1558,27 @@ def _garantir_amostra_pdf():
 def amostra_planilha():
     return FileResponse(_garantir_amostra_pdf(), media_type="application/pdf")
 
+
+@app.get("/comparativo")
+def pagina_comparativo():
+    """Comparativo honesto: planilha x app x assessoria (sem prova inventada)."""
+    return FileResponse("comparativo.html", headers=_SEM_CACHE_HTML)
+
+
+@app.get("/calculadora")
+def pagina_calculadora():
+    """Calculadora pública pace <-> km/h (isca gratuita, sem cadastro)."""
+    return FileResponse("calculadora.html", headers=_SEM_CACHE_HTML)
+
+
+@app.get("/exemplo")
+def exemplo_planilha():
+    """PDF de exemplo compartilhável (mesmo arquivo da amostra pública)."""
+    return FileResponse(
+        _garantir_amostra_pdf(), media_type="application/pdf",
+        headers={"Content-Disposition":
+                 'attachment; filename="Exemplo_Planilha_RaulRomao.pdf"'})
+
 # ==========================================
 # CONSTANTES DO MOTOR (decisões de treino)
 # ==========================================
@@ -1741,6 +1762,16 @@ class FichaAluno(BaseModel):
     maior_distancia: Literal["ate_5km", "10km", "15_21km", "maratona_mais"] | None = None
     regularidade: Literal["parado", "metade", "quase_todas"] | None = None
     metodologia_escolhida: Literal["base", "evolucao", "experiente"] | None = None
+    horario_treino: str = Field(default="06:00", max_length=5)  # hora do calendário .ics
+
+    @field_validator("horario_treino")
+    @classmethod
+    def _horario_valido(cls, v):
+        import re as _re
+        v = (v or "06:00").strip()
+        if not _re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v):
+            raise ValueError("Horário de treino inválido. Use HH:MM, ex.: 06:00.")
+        return v
 
     @field_validator("codigo_acesso")
     @classmethod
@@ -4052,6 +4083,34 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.add_font("DejaVu", "", os.path.join(_fonts_dir, "DejaVuSans.ttf"))
         pdf.add_font("DejaVu", "B", os.path.join(_fonts_dir, "DejaVuSans-Bold.ttf"))
         pdf.set_auto_page_break(auto=True, margin=12)
+        # CAPA + CARTA (aperfeicoamento 12/12): primeira pagina do ciclo
+        pdf.add_page()
+        pdf.set_fill_color(11, 42, 74)
+        pdf.rect(0, 0, 210, 297, 'F')
+        pdf.set_text_color(0, 174, 239)
+        pdf.set_font("DejaVu", 'B', 13)
+        pdf.set_y(38)
+        pdf.cell(0, 8, "RAUL ROMÃO ASSESSORIA ESPORTIVA", ln=True, align='C')
+        pdf.set_text_color(255, 255, 255)
+        pdf.set_font("DejaVu", 'B', 27)
+        pdf.ln(10)
+        pdf.multi_cell(0, 13, "Sua planilha\nde corrida", align='C')
+        pdf.set_font("DejaVu", '', 14)
+        pdf.ln(4)
+        pdf.multi_cell(0, 8, f"{ficha.nome}\n{ficha.distancia} · prova em {data_prova.strftime('%d/%m/%Y')}\n{semanas_totais} semanas · perfil {perfil_info['perfil_nome']}", align='C')
+        pdf.ln(14)
+        pdf.set_x(25)
+        pdf.set_font("DejaVu", '', 11)
+        carta = (
+            "Olá! Este é o seu ciclo específico, montado a partir do seu momento: "
+            "seus dias reais, seu tempo atual, seu volume e suas travas de segurança. "
+            "As zonas nascem do seu condicionamento de hoje, a qualidade respeita a faixa "
+            "80/20 e cada semana mostra as contas. Siga os dias leves leves de verdade, "
+            "proteja a véspera do longo e, se a dor aparecer, reduza e procure avaliação "
+            "profissional. Boa prova!\n\n"
+            "Raul Romão — treinador de corrida\nCREF 12582-G/GO · maratona em 2:56:12 (São Paulo)"
+        )
+        pdf.multi_cell(160, 6.5, carta, align='L')
         pdf.add_page()
         
         # Faixa Preta do Cabeçalho
@@ -4485,7 +4544,9 @@ def _plano_para_exportacao(ficha):
 def exportar_calendario(ficha: FichaAluno):
     """Calendário do ciclo (.ics) com lembrete."""
     _plano, treinos = _plano_para_exportacao(ficha)
-    conteudo = gerar_ics(treinos)
+    _h, _m = ficha.horario_treino.split(':')
+    from datetime import time as _time
+    conteudo = gerar_ics(treinos, hora_inicio=_time(int(_h), int(_m)))
     return Response(
         content=conteudo, media_type="text/calendar; charset=utf-8",
         headers={"Content-Disposition":
@@ -4612,6 +4673,7 @@ class RespostasQuizCurto(BaseModel):
     maior_distancia: Literal["ate_5km", "10km", "15_21km", "maratona_mais"] | None = None
     regularidade: Literal["parado", "metade", "quase_todas"] | None = None
     metodologia_escolhida: Literal["base", "evolucao", "experiente"] | None = None
+    horario_treino: str = Field(default="06:00", max_length=5)  # hora do calendário .ics
     tempo_distancia: Literal["3 km", "5 km", "10 km", "15 km", "21 km", "42 km"] | None = None
     tempo_recente: str | None = Field(default=None, max_length=10)
     # Fase 0: identificador do funil + UTMs (opcionais, não mudam a amostra)

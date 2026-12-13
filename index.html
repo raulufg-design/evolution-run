@@ -244,6 +244,7 @@
   <div id="pos-geracao" class="hidden mt-8 border-t-2 border-[#0b2a4a]/10 pt-7">
    <h2 class="text-xl font-extrabold text-[#0b2a4a] mb-2">Leve sua planilha para o calendário e o relógio</h2>
    <p class="text-sm text-slate-600 mb-4">Com o mesmo código e nome da geração — <strong>sem gastar outro código</strong> e sem prazo de 30 minutos. Os arquivos descrevem exatamente o ciclo do seu PDF — é o ciclo específico que você comprou, só em outro formato.</p>
+   <label class="block text-sm font-bold text-slate-700 mb-2">Horário dos treinos no calendário <input type="time" id="horario-treino" value="06:00" class="ml-2 border border-slate-300 rounded-lg px-3 py-2"></label>
    <div class="grid sm:grid-cols-3 gap-3">
     <button type="button" data-exportar="/exportar/calendario.ics" data-arquivo="Planilha_RaulRomao.ics" class="btn-cyan font-extrabold py-4 px-3 rounded-xl shadow cursor-pointer text-sm">📅 Calendário (.ics)<span class="block font-semibold text-xs opacity-90 mt-1">Google/Apple/Outlook, com lembrete</span></button>
     <button type="button" data-exportar="/exportar/garmin.zip" data-arquivo="Planilha_Garmin.zip" class="btn-cyan font-extrabold py-4 px-3 rounded-xl shadow cursor-pointer text-sm">⌚ Garmin (.FIT)<span class="block font-semibold text-xs opacity-90 mt-1">1 arquivo por treino, via USB</span></button>
@@ -454,7 +455,7 @@ document.querySelectorAll('[data-exportar]').forEach(btn=>btn.addEventListener('
  $('pos-erro').classList.add('hidden');
  const textoOriginal=btn.innerHTML; btn.disabled=true; btn.textContent='Preparando arquivo…';
  try{
-  const r=await fetch(btn.dataset.exportar,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payloadAtual())});
+  const r=await fetch(btn.dataset.exportar,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({},payloadAtual(),{horario_treino:($('horario-treino')||{}).value||'06:00'}))});
   if(!r.ok){ let d={}; try{d=await r.json();}catch(e){}
    throw new Error(typeof d.detail==='string'?d.detail:'Confira código, nome e os mesmos dados da geração e tente de novo.'); }
   const blob=await r.blob(); const url=window.URL.createObjectURL(blob);
