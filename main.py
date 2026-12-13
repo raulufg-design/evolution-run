@@ -2124,6 +2124,8 @@ def _banco_estimulos(fase, dist_nome, experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6,
             _estimulo("forca", 1.2, "Subidas Longas: 6x 200m subida firme c/ descida leve (força específica sem impacto de tiro)"),
             _estimulo("coordenacao", 1.6, f"Fartlek Curto Leve: 8x 200m Z3 ({p_Z3}) c/ 200m leves Z2 ({p_Z2}) entre trechos"),
             _estimulo("aerobico", 4, f"Blocos Moderados: 4x 1km em Z3 ({p_Z3}) c/ 1' leve entre blocos"),
+            _estimulo("aerobico", 4, f"Tempo Aeróbico Contínuo: 4km firmes e controlados em Z3 ({p_Z3}), respiração ainda conversável"),
+            _estimulo("aerobico", 4, f"Fartlek de Blocos Crescentes: 1km + 1,5km + 1,5km em Z3 ({p_Z3}) c/ 2' leves entre blocos"),
         ]
         secundario = [
             _estimulo("forca", 0.8, "Rampa Curta: 8x 100m subida controlada c/ descida leve"),
@@ -2133,6 +2135,8 @@ def _banco_estimulos(fase, dist_nome, experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6,
             _estimulo("aerobico", 3, f"Blocos Moderados Curtos: 3x 1km em Z3 ({p_Z3}) c/ 1' leve entre blocos"),
             _estimulo("aerobico", 3, f"Rodagem Moderada Curta: 3km moderados em Z3 ({p_Z3}), sem forçar"),
             _estimulo("aerobico", 3, f"Progressivo Curto: 3km moderados terminando em Z3 ({p_Z3})"),
+            _estimulo("aerobico", 3, f"Fartlek Aeróbico Curto: 3x 1km em Z3 ({p_Z3}) c/ 2' leves entre trechos"),
+            _estimulo("aerobico", 3, f"Rodagem Moderada em Blocos: 2x 1,5km em Z3 ({p_Z3}) c/ 2' leves entre blocos"),
         ]
         return primario, secundario
 
@@ -2713,13 +2717,13 @@ def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte
     pesos, tetos = {}, {}
     for idx, d in enumerate(outros):
         if d == dia_forte:
-            pesos[d] = 1.15 if "Polimento" in fase else 1.35
+            pesos[d] = 1.15 if "Polimento" in fase else 1.22
             tetos[d] = teto_qualidade
         elif d == dia_qualidade_2:
-            pesos[d] = 1.10
+            pesos[d] = 1.02
             tetos[d] = teto_qualidade
         elif d == dia_pre_longo:
-            pesos[d] = 0.78
+            pesos[d] = 0.90  # soltura de verdade, mas perto da faixa 50-60% do longo
             tetos[d] = teto_pre
         else:
             pesos[d] = 0.95 if idx % 2 == 0 else 0.82
@@ -3432,7 +3436,7 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
         if sem >= 5 and n_dias_semana >= 5:
             alvo_q = 0.16
     else:  # Fase Específica
-        alvo_q = 0.18 if n_dias_semana >= 5 else 0.15
+        alvo_q = 0.18 if n_dias_semana >= 5 else 0.16  # 4 dias: fecha a faixa sem furar tetos
     # Teto do perfil (idade/dor já embutidos) e teto duro de 20%.
     fracao_q = min(alvo_q, perfil_info["fracao_qualidade"], FRACAO_QUALIDADE_MAXIMA)
     if perfil_nome_chave in ("evolucao", "experiente") and not dor and not descarga \

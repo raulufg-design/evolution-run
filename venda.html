@@ -64,7 +64,7 @@
  <header class="grid md:grid-cols-2 gap-8 items-center">
   <div>
    <p class="text-xs font-bold tracking-widest uppercase text-[#0077b6] mb-3">5 km • 10 km • 21 km • 42 km</p>
-   <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight text-[#0b2a4a] mb-4">Sua planilha de corrida, feita para o <span class="text-[#0077b6]">seu momento</span>.</h1>
+   <h1 id="hero-titulo" class="text-4xl sm:text-5xl font-extrabold tracking-tight text-[#0b2a4a] mb-4">Sua planilha de corrida, feita para o <span class="text-[#0077b6]">seu momento</span>.</h1>
    <p class="text-slate-600 text-base sm:text-lg mb-5">Um caminho só, em três passos: você responde 1 minuto de perguntas, vê sua semana 1 de verdade e só depois decide. Sem planilha genérica, sem mensalidade.</p>
    <ol class="flex flex-wrap items-center gap-2 mb-6 text-xs font-bold text-[#0b2a4a]" aria-label="Como funciona">
     <li class="bg-[#0b2a4a] text-white rounded-full px-3 py-1.5">1 · Sua amostra grátis</li><li aria-hidden="true" class="text-slate-400">→</li>
@@ -103,7 +103,7 @@
    <button id="qe-voltar" class="hidden mt-5 text-sm text-slate-500 hover:text-slate-800 underline underline-offset-4 cursor-pointer">← Voltar</button>
   </div>
   <div id="qe-carregando" class="hidden text-center py-8">
-   <p class="text-slate-800 font-semibold">Montando a sua semana com o motor da Evolution Run…</p>
+   <p class="text-slate-800 font-semibold">Montando a sua semana com o motor do Raul Romão…</p>
    <p class="text-slate-500 text-sm mt-1.5">Cruzando distância, nível, rotina e progressão.</p>
   </div>
   <div id="qe-erro" class="hidden">
@@ -614,6 +614,26 @@
                 desc.className = 'text-slate-600 text-sm sm:text-[15px] mb-5';
                 desc.textContent = d.perfil_descricao;
                 elResultado.appendChild(rotulo);
+                // Resumo das respostas no topo: a pessoa confere que a
+                // amostra nasceu dos dados dela (e corrige se errou).
+                var chips = document.createElement('div');
+                chips.className = 'flex flex-wrap gap-1.5 mb-4';
+                PERGUNTAS_QE.forEach(function (p) {
+                    if (!p.opcoes || !respostasQE[p.id]) return;
+                    var op = p.opcoes.filter(function (o) { return o.v === respostasQE[p.id]; })[0];
+                    if (!op) return;
+                    var chip = document.createElement('span');
+                    chip.className = 'bg-white border border-slate-200 text-slate-700 text-[11px] font-semibold rounded-full px-2.5 py-1';
+                    chip.textContent = op.t;
+                    chips.appendChild(chip);
+                });
+                if (respostasQE.dias_treino && respostasQE.dias_treino.length) {
+                    var chipDias = document.createElement('span');
+                    chipDias.className = 'bg-[#0b2a4a] text-white text-[11px] font-semibold rounded-full px-2.5 py-1';
+                    chipDias.textContent = respostasQE.dias_treino.join(' · ');
+                    chips.appendChild(chipDias);
+                }
+                if (chips.children.length) elResultado.appendChild(chips);
                 elResultado.appendChild(titulo);
                 elResultado.appendChild(desc);
                 if (d.perfil_corredor) {
@@ -770,5 +790,13 @@
             }
         })();
     </script>
+
+<script>
+// Headline por distância vinda do anúncio (?dist=5|10|21|42): a página
+// continua a promessa do anúncio em vez de reiniciar a conversa.
+(function(){try{var d=new URLSearchParams(location.search).get('dist');
+var nomes={'5':'5 km','10':'10 km','21':'meia maratona (21 km)','42':'maratona (42 km)'};
+if(nomes[d]){document.getElementById('hero-titulo').innerHTML='Sua planilha para '+nomes[d]+', feita para o <span class="text-[#0077b6]">seu momento</span>.';}}catch(e){}})();
+</script>
 </body>
 </html>
