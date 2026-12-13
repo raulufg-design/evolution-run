@@ -28,7 +28,7 @@ import codigos_store as _cs
 
 # Versão do motor registrada em cada plano gerado. Suba a cada
 # mudança de prescrição, para saber qual motor gerou qual plano.
-VERSAO_MOTOR = "motor-2026-12-11-variacao-estimulos"
+VERSAO_MOTOR = "motor-2026-12-12-p0-coerencia"
 
 
 def _schema():

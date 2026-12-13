@@ -167,6 +167,7 @@
    <details class="faq py-4"><summary class="font-bold flex justify-between gap-3">Como recebo depois de comprar? <span class="seta">▾</span></summary><p class="text-slate-600 text-sm mt-2">A compra é processada pela Hotmart. Com o pagamento aprovado, você recebe um código por e-mail, confirma seus dados e gera sua planilha em PDF na hora.</p></details>
    <details class="faq py-4"><summary class="font-bold flex justify-between gap-3">Serve para quem está começando? <span class="seta">▾</span></summary><p class="text-slate-600 text-sm mt-2">Sim. A amostra do passo 1 identifica seu perfil e trava a carga para o seu lastro: base primeiro, qualidade na dose certa.</p></details>
    <details class="faq py-4"><summary class="font-bold flex justify-between gap-3">E se eu sentir dor? <span class="seta">▾</span></summary><p class="text-slate-600 text-sm mt-2">O plano usa progressão conservadora, mas planilha não trata dor. Dor persistente pede médico ou fisioterapeuta.</p></details>
+   <details class="faq py-4"><summary class="font-bold flex justify-between gap-3">Minha prova é daqui a mais de 5 meses. E aí? <span class="seta">▾</span></summary><p class="text-slate-600 text-sm mt-2">Cada código cobre um ciclo de até 24 semanas. Se a prova está mais longe, a planilha traz as 24 primeiras semanas e, quando faltarem 24 semanas para a prova, você gera o trecho final com um novo ciclo — assim ele nasce dos seus tempos de então.</p></details>
    <details class="faq py-4"><summary class="font-bold flex justify-between gap-3">Tem mensalidade? <span class="seta">▾</span></summary><p class="text-slate-600 text-sm mt-2">Não. Pagamento único de R$ 97 no Pix ou 12x de R$ 10,03, com garantia de 15 dias.</p></details>
   </div>
  </section>
@@ -580,12 +581,12 @@
                 dia.textContent = tr.dia;
                 var vol = document.createElement('span');
                 vol.className = 'text-[#0077b6] font-bold';
-                vol.textContent = ' · ' + tr.treino;
+                vol.textContent = tr.treino ? ' · ' + tr.treino : '';
                 cab.appendChild(dia);
                 cab.appendChild(vol);
                 var estr = document.createElement('p');
                 estr.className = 'text-sm text-slate-600 mt-0.5';
-                estr.textContent = tr.estrutura;
+                estr.textContent = tr.estrutura || 'Sessão do seu ciclo completo, com ritmo e estrutura no PDF.';
                 conteudo.appendChild(cab);
                 conteudo.appendChild(estr);
                 if (!tr.visivel) {

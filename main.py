@@ -3127,15 +3127,16 @@ def _corpo_email_texto(nome, codigo, ebook_url):
     linhas = [
         f"Olá, {nome}," if nome else "Olá,",
         "",
-        "Sua compra da Planilha Personalizada Evolution Run foi confirmada.",
+        "Sua compra da Planilha Personalizada de Corrida de Rua — Raul Romão Assessoria Esportiva foi confirmada.",
         "Aqui está o seu código de acesso único:",
         "",
         f"    {codigo}",
         "",
         "Como usar:",
         f"1. Abra {_URL_GERADOR}",
-        "2. Preencha o formulário com os seus dados e o código acima.",
-        "3. Clique em GERAR MINHA PLANILHA (PDF) e baixe a sua planilha.",
+        "2. Informe o código acima e responda às 4 etapas (acesso, prova, momento e sua semana).",
+        "3. Confira o resumo, clique em gerar e baixe sua planilha em PDF.",
+        "4. Na mesma tela, baixe também o calendário do ciclo e os arquivos para relógio, se quiser.",
         "",
         "Atenção: o código é de uso único. Se errar algum dado, você tem",
         "30 minutos após a primeira geração para gerar o PDF de novo com",
@@ -3155,7 +3156,7 @@ def _corpo_email_texto(nome, codigo, ebook_url):
         f"https://wa.me/{_WHATSAPP_SUPORTE}",
         "",
         "Bons treinos!",
-        "Raul Romão — Evolution Run",
+        "Raul Romão Assessoria Esportiva",
     ]
     return "\n".join(linhas)
 
@@ -3171,14 +3172,15 @@ def _corpo_email_html(nome, codigo, ebook_url):
         )
     return f"""<html><body>
 <p>Olá, {nome_seguro},</p>
-<p>Sua compra da <strong>Planilha Personalizada Evolution Run</strong> foi confirmada.
+<p>Sua compra da <strong>Planilha Personalizada de Corrida de Rua — Raul Romão Assessoria Esportiva</strong> foi confirmada.
 Aqui está o seu código de acesso único:</p>
 <p style="font-size: 22px; font-weight: bold; letter-spacing: 1px;">{codigo_seguro}</p>
 <p><strong>Como usar:</strong></p>
 <ol>
 <li>Abra <a href="{_URL_GERADOR}">{_URL_GERADOR}</a></li>
-<li>Preencha o formulário com os seus dados e o código acima.</li>
-<li>Clique em <strong>GERAR MINHA PLANILHA (PDF)</strong> e baixe a sua planilha.</li>
+<li>Informe o código acima e responda às 4 etapas (acesso, prova, momento e sua semana).</li>
+<li>Confira o resumo, clique em gerar e baixe sua planilha em PDF.</li>
+<li>Na mesma tela, baixe também o calendário do ciclo e os arquivos para relógio, se quiser.</li>
 </ol>
 <p><strong>Atenção:</strong> o código é de uso único. Se errar algum dado, você tem
 <strong>30 minutos</strong> após a primeira geração para gerar o PDF de novo com
@@ -3187,7 +3189,7 @@ o mesmo código e o mesmo nome, sem gastar outro código.</p>
 {ebook}
 <p>Dúvidas? Fale com a gente no WhatsApp:
 <a href="https://wa.me/{_WHATSAPP_SUPORTE}">+55 62 98104-5600</a></p>
-<p>Bons treinos!<br>Raul Romão — Evolution Run</p>
+<p>Bons treinos!<br>Raul Romão Assessoria Esportiva</p>
 </body></html>"""
 
 
@@ -3209,7 +3211,7 @@ def enviar_codigo_por_email(email, nome, codigo):
     remetente, senha = config
     ebook_url = os.environ.get("EBOOK_URL", "").strip()
     mensagem = EmailMessage()
-    mensagem["Subject"] = "Sua Planilha Personalizada Evolution Run — seu código de acesso"
+    mensagem["Subject"] = "Sua Planilha Personalizada de Corrida de Rua — seu código de acesso"
     mensagem["From"] = remetente
     mensagem["To"] = email
     mensagem.set_content(_corpo_email_texto(nome, codigo, ebook_url))
@@ -4060,7 +4062,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         try:
             pdf.image("RAUL ROMÃO PNG 2.png", x=35, y=5, w=140)
             pdf.ln(45)
-        except:
+        except Exception:
             pdf.set_y(15)
             pdf.set_font("DejaVu", 'B', 20)
             pdf.set_text_color(0, 174, 239)
@@ -4095,8 +4097,11 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             info_atleta += "\nAviso: " + _aviso
         if aviso_ciclo_longo:
             info_atleta += (
-                "\nATENÇÃO: esta planilha cobre as 24 primeiras semanas do ciclo. "
-                "Gere uma nova planilha quando faltarem 24 semanas para a prova."
+                "\nATENÇÃO: seu código cobre um ciclo de até 24 semanas; "
+                "esta planilha traz as 24 primeiras semanas até a sua prova. "
+                "Para o trecho final, quando faltarem 24 semanas para a "
+                "prova, será necessário um novo ciclo (nova compra/código) "
+                "— assim o trecho decisivo nasce dos seus tempos de então."
             )
         pdf.multi_cell(0, 6.5, info_atleta, border=1, align='L')
         pdf.ln(5)
@@ -4265,8 +4270,23 @@ def gerar_planilha_pdf(ficha: FichaAluno):
 
     except HTTPException as he:
         raise he
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Erro crítico no motor: {str(e)}")
+    except Exception:
+        # Erro interno NUNCA vaza para o comprador: log com traceback
+        # e id de correlação; cliente recebe mensagem humana. O código
+        # só é queimado depois do PDF pronto, então falha aqui não
+        # gasta o código do comprador.
+        import traceback as _tb
+        _cid = secrets.token_hex(4)
+        print(f"ERRO gerar_planilha_pdf [{_cid}]:\n{_tb.format_exc()}")
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                "Não conseguimos gerar sua planilha agora. Seu código "
+                "NÃO foi gasto — tente de novo em alguns minutos. Se "
+                f"persistir, chame no WhatsApp informando o código de "
+                f"suporte {_cid}."
+            ),
+        )
 
 
 # ==========================================
@@ -4911,15 +4931,23 @@ def gerar_amostra(respostas: RespostasQuizCurto):
     info_sem = planejadas[0]
     tabela, volume_total, resumo_8020 = montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=random.Random(secrets.token_hex(4)))
 
-    treinos = [
-        {
-            "dia": tr["Dia"],
-            "treino": tr["Treino"],
-            "estrutura": tr["Estrutura"],
-            "visivel": i < 2,
-        }
-        for i, tr in enumerate(tabela)
-    ]
+    # C1 (auditoria 12/12): o servidor NUNCA serializa a sessão
+    # bloqueada — só as 2 visíveis vão inteiras; do restante vai
+    # apenas o dia (sem volume, estrutura ou ritmo). O blur na
+    # página é só apresentação, não proteção.
+    treinos = []
+    bloqueados_dias = []
+    for i, tr in enumerate(tabela):
+        if i < 2:
+            treinos.append({
+                "dia": tr["Dia"],
+                "treino": tr["Treino"],
+                "estrutura": tr["Estrutura"],
+                "visivel": True,
+            })
+        else:
+            treinos.append({"dia": tr["Dia"], "visivel": False})
+            bloqueados_dias.append(tr["Dia"])
 
     arquetipo = _arquetipo_quiz_curto(respostas)
     titulo, descricao = _PERFIS_QUIZ_CURTO[arquetipo]
@@ -4946,6 +4974,10 @@ def gerar_amostra(respostas: RespostasQuizCurto):
             "volume_km": volume_total,
             "resumo_8020": resumo_8020,
             "treinos": treinos,
+            "bloqueados": {
+                "quantidade": len(bloqueados_dias),
+                "dias": bloqueados_dias,
+            },
         },
         "aviso_dor": respostas.dor == "atual",
         "perfil_corredor": perfil_info,

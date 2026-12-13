@@ -123,7 +123,7 @@ def test_amostra_aceita_6_e_7_dias_nos_dias_reais(client):
         assert resumo["estimulos_qualidade"] == 2
         assert 15 <= resumo["qualidade_pct"] <= 20
         for tr in dados["semana"]["treinos"]:
-            assert not RESIDUO.search(tr["estrutura"])
+            assert not RESIDUO.search(tr.get("estrutura", ""))
 
 
 def test_amostra_6_dias_dias_incomuns_e_contagem_errada(client):

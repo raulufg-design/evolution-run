@@ -67,19 +67,19 @@ def test_amostra_gera_semana_real(client):
     treinos = semana["treinos"]
     # Rotina "moderada" = 4 dias de treino -> 4 sessões na semana
     assert len(treinos) == 4
-    # Estrutura real do motor: dia + volume em km + estrutura com ritmo
+    # Estrutura real do motor nas sessões visíveis
     for tr in treinos:
         assert tr["dia"] in main.dias_semana_ordem
+    for tr in treinos[:2]:
         assert tr["treino"].endswith("km")
         assert tr["estrutura"]
-    # Revelação parcial: as 2 primeiras sessões visíveis, o resto bloqueado
+    # Revelação parcial REAL (C1): bloqueado não é serializado
     assert treinos[0]["visivel"] is True
     assert treinos[1]["visivel"] is True
-    assert treinos[2]["visivel"] is False
-    assert treinos[3]["visivel"] is False
-    # A soma dos volumes das sessões fecha com o volume da semana
-    soma = sum(int(tr["treino"].replace("km", "")) for tr in treinos)
-    assert soma == semana["volume_km"]
+    for tr in treinos[2:]:
+        assert tr["visivel"] is False
+        assert "treino" not in tr and "estrutura" not in tr
+    assert semana["bloqueados"]["quantidade"] == 2
 
     # CTAs do funil
     assert dados["checkout_url"].startswith("https://pay.hotmart.com/K108837364X?utm_source=site")
@@ -374,7 +374,7 @@ def test_amostra_dias_reais_e_kmh():
     assert ficha.dia_longo == "Sexta"
     dados = main.gerar_amostra(r)
     assert [t["dia"] for t in dados["semana"]["treinos"]] == ["Segunda", "Quarta", "Sexta"]
-    assert any("km/h" in t["estrutura"] for t in dados["semana"]["treinos"])
+    assert any("km/h" in t.get("estrutura", "") for t in dados["semana"]["treinos"])
     # contagem errada rejeita
     try:
         main.RespostasQuizCurto(objetivo="5 km", nivel="iniciante",
