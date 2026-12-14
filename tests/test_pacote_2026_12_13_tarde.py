@@ -73,7 +73,7 @@ def test_p0_moderado_sem_tiros_fala_entre_os_blocos():
         "6km", P_Z2, p_z6=P_Z6, p_z5=P_Z5)
     texto = "\n".join(linhas)
     assert "entre cada tiro" not in texto
-    assert "2 km moderado em blocos" in texto
+    assert "2x1 km moderado" in texto
     assert "entre os blocos" in texto
 
 

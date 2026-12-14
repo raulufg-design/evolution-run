@@ -252,7 +252,31 @@ async def _erro_validacao_amigavel(request: Request, exc):
         else:
             loc = [str(x) for x in erro.get("loc", ()) if x != "body"]
             campo = loc[-1] if loc else "dados"
-            mensagens.append(f"Confira o campo '{campo}'.")
+            nomes = {"nome":"nome","codigo_acesso":"código de acesso",
+                     "distancia":"distância","tempo_atual":"tempo atual",
+                     "tempo_alvo":"tempo alvo","experiencia":"experiência",
+                     "volume_semanal":"volume semanal","data_prova":"data da prova",
+                     "dias_treino":"dias de treino","dia_longo":"dia do longo",
+                     "idade":"idade","objetivo":"objetivo","nivel":"nível",
+                     "rotina":"rotina","dor":"dor","tempo_recente":"tempo recente"}
+            rotulo = nomes.get(campo, campo.replace("_"," "))
+            tipo = str(erro.get("type") or "")
+            if tipo == "missing":
+                mensagens.append(f"Informe {rotulo}.")
+            elif "int" in tipo or "float" in tipo:
+                mensagens.append(f"{rotulo.capitalize()} deve ser um número.")
+            elif "bool" in tipo:
+                mensagens.append(f"{rotulo.capitalize()} deve ser sim ou não.")
+            elif "list" in tipo:
+                mensagens.append(f"Confira {rotulo}: escolha as opções da lista.")
+            elif "literal" in tipo or "enum" in tipo:
+                mensagens.append(f"Escolha uma opção válida para {rotulo}.")
+            elif "too_long" in tipo:
+                mensagens.append(f"{rotulo.capitalize()} está longo demais.")
+            elif "greater" in tipo or "less" in tipo:
+                mensagens.append(f"{rotulo.capitalize()} está fora do intervalo aceito.")
+            else:
+                mensagens.append(f"Confira {rotulo} e tente de novo.")
     detalhe = " ".join(dict.fromkeys(mensagens)) or "Confira os dados enviados."
     return JSONResponse(status_code=422, content={"detail": detalhe})
 
@@ -3006,7 +3030,7 @@ def montar_estrutura_qualidade(vol_dia, dist_parte, desc_parte, p_Z2, p_Z1, max_
         leve = round(resto - aq, 2)
         segmentos = []
         if aq > 0:
-            segmentos.append(f"{fmt_km(aq)}km Aq ({p_Z2})")
+            segmentos.append(f"{fmt_km(aq)}km Aq progressivo ({p_Z1})")
         segmentos.append(desc_parte)
         if rec > 0:
             segmentos.append(
@@ -3019,7 +3043,7 @@ def montar_estrutura_qualidade(vol_dia, dist_parte, desc_parte, p_Z2, p_Z1, max_
     if vol_dia == 2:
         resto = round(vol_dia - parte, 2)
         if resto > 0:
-            return vol_dia, f"{fmt_km(resto)}km Aq ({p_Z2}) + {desc_parte}"
+            return vol_dia, f"{fmt_km(resto)}km Aq progressivo ({p_Z1}) + {desc_parte}"
         return vol_dia, desc_parte
     return vol_dia, desc_parte
 
@@ -4669,7 +4693,7 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
             vol_exibido, estr_q2 = montar_estrutura_qualidade(vol_dia, est_dia["dist_parte"], est_dia["desc_parte"], p_Z2, p_Z1, rec_km=est_dia.get("rec_km", 0.0))
             tabela.append({"Dia": dia, "Treino": f"{vol_exibido}km", "Estrutura": estr_q2})
         else:
-            tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": _rodagem_leve_texto(p_Z2, rng, sem_strides=dor) if dia != dia_pre else f"Soltura Leve Pré-Longo ({p_Z2})"})
+            tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": _rodagem_leve_texto(p_Z2, rng, sem_strides=dor) if dia != dia_pre else f"Soltura Leve Pré-Longo ({p_Z1})"})
 
     qualidade_km = round(qualidade_km, 1)
     leve_km = round(max(0, volume_treino - qualidade_km), 1)
@@ -4965,10 +4989,15 @@ def _blocos_enxutos(estrutura, vol_dia_texto, p_z2, p_z6=None, fase=None,
         # "em blocos" para o atleta saber que deve fracionar.
         if "entre cada tiro" in seg and not re.search(r"\d+x", seg):
             seg = seg.replace("entre cada tiro", "entre os blocos")
-            seg = re.sub(r"(\d+(?:,\d+)?) km moderado\b",
-                         r"\1 km moderado em blocos", seg)
-            seg = seg.replace("moderado em blocos em blocos",
-                              "moderado em blocos")
+            def _moderado_blocos(m):
+                km = float(m.group(1).replace(",", "."))
+                n = max(2, round(km / 2))
+                cada = km / n
+                cada_txt = (str(int(cada)) if cada == int(cada)
+                            else f"{cada:.1f}".replace(".", ","))
+                return f"{n}x{cada_txt} km moderado"
+            seg = re.sub(r"(\d+(?:,\d+)?) km moderado(?: em blocos)?\b",
+                         _moderado_blocos, seg)
         # Pace/velocidade em linha própria rotulada — TODAS as faixas
         # do segmento (bloco combinado Z4+Z5, progressivo Z2->Z4),
         # em parênteses ou colchetes, viram linha Pace/Velocidade.
@@ -4993,7 +5022,7 @@ def _blocos_enxutos(estrutura, vol_dia_texto, p_z2, p_z6=None, fase=None,
         else:
             _cabecalho("Parte principal:")
         linhas.append(seg)
-        if "strides" in seg.lower():
+        if "strides de" in seg.lower() and "sem strides" not in seg.lower():
             alvo = _pace_velocidade_texto(p_z6 or faixa or p_z2)
             linhas.append(f"    Alcançar nos strides: {alvo} (progressivo, sem sprint máximo)")
         elif faixas:
@@ -5087,11 +5116,11 @@ def _desenhar_grafico_treino_mini(pdf, estrutura, x0, y0, largura=58, altura=6):
 def _tipo_curto_dia(estrutura):
     e = (estrutura or "").lower()
     if "prova" in e and "dia da prova" in e: return "PROVA"
-    if "longo" in e or "endurance" in e: return "longo"
     if "soltura" in e: return "soltura"
     if "limiar" in e or "tempo run" in e or "cruzeiro" in e: return "limiar"
-    if "tiros" in e or "ativação" in e or "fartlek" in e: return "qualidade"
-    if "moderado" in e or "blocos" in e: return "moderado"
+    if "moderado" in e: return "moderado"
+    if any(k in e for k in ("tiros", "fartlek", "forte", "vo2")): return "qualidade"
+    if "longo" in e or "endurance" in e: return "longo"
     if "descanso" in e: return "descanso"
     return "leve"
 
@@ -5257,7 +5286,10 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             pdf.set_text_color(*cor_texto)
             pdf.cell(48, 5.7, f" {nome_z}", border=1, fill=True, align='L')
             pdf.cell(142, 5.7, f" {_pace_velocidade_texto(pace_z)}", border=1, fill=True, ln=True, align='L')
-
+        pdf.set_x(pdf.l_margin)
+        pdf.set_font("DejaVu", '', 8.5)
+        pdf.set_text_color(50, 50, 50)
+        pdf.multi_cell(0, 4.6, "O limiar (Z4) nasce do seu tempo atual; o ritmo de prova é a meta futura do ciclo, por isso pode aparecer mais rápido que o limiar. Não force o treino de limiar no ritmo de prova.", align='L')
         pdf.ln(3)
 
         # Gráfico (com quebra de página se necessário), em memória
@@ -5442,7 +5474,10 @@ def gerar_planilha_pdf(ficha: FichaAluno):
                     pdf.set_fill_color(*((254, 249, 195) if tipo in ("qualidade", "limiar", "moderado")
                                          else (220, 252, 231) if tipo in ("longo", "PROVA")
                                          else (255, 255, 255)))
-                    pdf.cell(larg, 7.6, f"{tr['Treino'].replace('km', ' km')} {tipo}", border=1, fill=True, align='C')
+                    rotulo_grade = (tr['Treino'].replace('km', ' km')
+                                    if tipo == "PROVA" else
+                                    f"{tr['Treino'].replace('km', ' km')} {tipo}")
+                    pdf.cell(larg, 7.6, rotulo_grade, border=1, fill=True, align='C')
             pdf.ln()
 
         # Converte o PDF para envio (fpdf2: output() sem argumentos
@@ -6109,6 +6144,8 @@ def _arquetipo_quiz_curto(r: RespostasQuizCurto):
     (performance), meia, retorno, estreante e, por fim, base."""
     if r.dor == "atual":
         return "E"
+    if r.nivel == "avancado" and r.rotina != "parado":
+        return "D"
     if r.objetivo == "42 km" and r.nivel != "iniciante" and r.rotina != "parado":
         return "D"
     if r.objetivo == "21 km":

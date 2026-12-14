@@ -244,7 +244,7 @@ def test_estrutura_qualidade_soma_vol_dia(vol_dia, dist_parte):
         assert 1 <= aq <= 3
         assert "Desaq (06:00)" in estrutura
     elif vol_dia == 2:
-        assert estrutura.startswith("1km Aq (05:00) + Tiros")
+        assert estrutura.startswith("1km Aq progressivo (06:00) + Tiros")
     else:
         assert estrutura == "Tiros"
 
