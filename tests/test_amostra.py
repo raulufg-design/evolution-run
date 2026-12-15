@@ -82,7 +82,9 @@ def test_amostra_gera_semana_real(client):
     assert semana["bloqueados"]["quantidade"] == 2
 
     # CTAs do funil
-    assert dados["checkout_url"].startswith("https://pay.hotmart.com/K108837364X?utm_source=site")
+    assert dados["checkout_url"].startswith(
+        "https://pay.hotmart.com/K108837364X?checkoutMode=10&utm_source=site"
+        "&utm_medium=venda&utm_campaign=quiz_embutido&utm_content=")
     assert dados["whatsapp_url"].startswith("https://wa.me/5562981045600")
 
 

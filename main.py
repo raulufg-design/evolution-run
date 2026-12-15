@@ -961,7 +961,7 @@ def admin_painel(request: Request, q: str = ""):
          "O que o corredor vê primeiro"),
         ("Quiz", "https://raulromao.com.br/quiz",
          "Quiz completo com amostra"),
-        ("Checkout Hotmart", "https://pay.hotmart.com/K108837364X",
+        ("Checkout Hotmart", "https://pay.hotmart.com/K108837364X?checkoutMode=10",
          "Pagamento da Planilha"),
         ("Página Hotmart", "https://go.hotmart.com/K108837364X",
          "Anúncio no marketplace"),
@@ -6312,7 +6312,7 @@ def gerar_amostra(respostas: RespostasQuizCurto,
         dados = _copy.deepcopy(em_cache)
         dados["funil_id"] = funil_id
         dados["checkout_url"] = (
-            "https://pay.hotmart.com/K108837364X?utm_source=site"
+            "https://pay.hotmart.com/K108837364X?checkoutMode=10&utm_source=site"
             "&utm_medium=venda&utm_campaign=quiz_embutido"
             "&utm_content=" + funil_id)
         _registrar_evento_amostra(
@@ -6403,7 +6403,7 @@ def gerar_amostra(respostas: RespostasQuizCurto,
         "aviso_dor": respostas.dor == "atual",
         "perfil_corredor": perfil_info,
         "avisos": avisos_do_plano(ficha, semanas_totais),
-        "checkout_url": "https://pay.hotmart.com/K108837364X?utm_source=site&utm_medium=venda&utm_campaign=quiz_embutido&utm_content=" + funil_id,
+        "checkout_url": "https://pay.hotmart.com/K108837364X?checkoutMode=10&utm_source=site&utm_medium=venda&utm_campaign=quiz_embutido&utm_content=" + funil_id,
         "whatsapp_url": "https://wa.me/5562981045600?text=" + _urlquote(
             "Oi, Raul! Fiz o quiz na página da Planilha, vi minha semana de exemplo e quero tirar uma dúvida."
         ),
