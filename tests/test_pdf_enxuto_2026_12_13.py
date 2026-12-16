@@ -11,7 +11,8 @@ def test_blocos_enxutos_rotula_pace_velocidade_e_descanso():
     texto = "\n".join(linhas)
     assert "3 km leve (aquecimento)" in texto
     assert "Pace 04:52–05:24 min/km · Velocidade 11,1–12,3 km/h" in texto
-    assert "descanso de 3 minutos caminhando" in texto
+    assert "descanso de 3 minutos trotando leve" in texto
+    assert "Descanso ativo (leve): Pace 04:52–05:24" in texto
     assert "1 km desaquecimento leve" in texto
     assert "volta calma" not in texto
     assert "já contadas" not in texto and "km Aq" not in texto
@@ -39,7 +40,7 @@ def test_tres_partes_e_strides_explicitos():
         "1km Desaq (05:24 a 05:50/km · 10,3–11,1 km/h)", "5km", PZ2)
     texto = "\n".join(linhas)
     assert "Aquecimento:" in texto and "Parte principal:" in texto and "Desaquecimento:" in texto
-    assert "8 strides de 100 m cada, com descanso de 1 minuto e 15 segundos caminhando" in texto
+    assert "8 strides de 100 m cada, com descanso de 1 minuto e 15 segundos parado ou caminhando" in texto
     assert "recuperação de" not in texto
 
 def test_grafico_treino_blocos():
@@ -65,7 +66,7 @@ def test_strides_com_velocidade_alvo_sem_educativos():
         "3km", PZ2, p_z6=PZ6, fase="Base Aeróbica")
     texto = "\n".join(linhas)
     assert "educativos" not in texto
-    assert "4 strides de 80 m cada, com descanso de 1 minuto e 15 segundos caminhando" in texto
+    assert "4 strides de 80 m cada, com descanso de 1 minuto e 15 segundos parado ou caminhando" in texto
     assert "recuperação de" not in texto
     assert "Alcançar nos strides: Pace 03:30–03:45 min/km · Velocidade 16,0–17,1 km/h" in texto
 

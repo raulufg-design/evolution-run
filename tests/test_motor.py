@@ -239,9 +239,10 @@ def test_estrutura_qualidade_soma_vol_dia(vol_dia, dist_parte):
     vol, estrutura = montar_estrutura_qualidade(vol_dia, dist_parte, "Tiros", "05:00", "06:00")
     assert vol == vol_dia
     if vol_dia >= 3:
-        # Aquecimento limitado a 3 km; excedente vira rodagem leve.
-        aq = int(estrutura.split("km Aq")[0])
-        assert 1 <= aq <= 3
+        # 3 partes (Raul 16/12): excedente leve alonga aq/desaq.
+        aq = float(estrutura.split("km Aq")[0].replace(",", "."))
+        assert aq >= 1
+        assert "Rodagem Leve" not in estrutura
         assert "Desaq (06:00)" in estrutura
     elif vol_dia == 2:
         assert estrutura.startswith("0,5km Aq progressivo (06:00) + Tiros") and "Desaq" in estrutura

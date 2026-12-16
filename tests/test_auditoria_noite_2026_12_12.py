@@ -72,7 +72,7 @@ def test_estrutura_qualidade_caso_do_defeito():
     vol, estr = montar_estrutura_qualidade(
         6, 0.8, "Subidas: 4x 200m subida firme", "05:51", "06:29")
     assert vol == 6
-    assert "1,2km Rodagem Leve" in estr
+    assert "Rodagem Leve" not in estr  # 3 partes (Raul 16/12): excedente vai p/ aq/desaq
     assert not RESIDUO.search(estr)
 
 

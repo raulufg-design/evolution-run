@@ -2471,46 +2471,44 @@ def avisos_do_plano(ficha, semanas_totais=None):
         atual = converter_para_minutos(ficha.tempo_atual)
         alvo = converter_para_minutos(ficha.tempo_alvo)
         if atual > 0 and (atual - alvo) / atual > 0.08:
-            avisos.append("Meta agressiva para um ciclo: melhorar mais de 8% pede ciclo mais longo ou meta intermediária; o plano progride com segurança mesmo assim.")
+            avisos.append("Meta agressiva para um ciclo (mais de 8%): o plano progride com segurança; considere meta intermediária ou ciclo mais longo.")
     except Exception:
         pass
     volume = getattr(ficha, "volume_semanal", 0) or 0
     dist = getattr(ficha, "distancia", "")
     if dist == "42 km" and volume < 25:
-        avisos.append("Volume atual baixo para maratona: o ciclo precisa ser longo e o pico fica limitado pela sua base atual; considere uma prova intermediária.")
+        avisos.append("Volume atual baixo para maratona: pico limitado pela sua base; considere uma prova intermediária.")
     elif dist == "21 km" and volume < 15:
-        avisos.append("Volume atual baixo para meia maratona: o pico fica limitado pela sua base atual neste ciclo.")
+        avisos.append("Volume atual baixo para meia maratona: pico limitado pela sua base neste ciclo.")
     if semanas_totais and semanas_totais > MAX_SEMANAS_EXIBIDAS:
         avisos.append("Ciclo maior que 24 semanas: esta planilha cobre as 24 primeiras; gere uma nova quando faltarem 24 semanas para a prova.")
     if len(getattr(ficha, "dias_treino", []) or []) < 3:
-        avisos.append("Com menos de 3 dias por semana, o longão fica limitado a 30% do volume e a evolução é mais lenta; 3 dias ou mais distribui melhor a carga.")
+        avisos.append("Com menos de 3 dias/semana, o longão fica limitado a 30% do volume e a evolução é mais lenta.")
     n_dias = len(getattr(ficha, "dias_treino", []) or [])
     if n_dias and dist in TETO_LONGAO_KM and volume:
         capacidade = capacidade_semana_coerente(n_dias, dist)
         pico_estimado = round(volume * 1.6)
         if pico_estimado > capacidade:
             avisos.append(
-                f"Volume alto para {n_dias} dias por semana: com hierarquia entre os dias "
-                f"(pré-longo leve de verdade e nenhum dia maior que o longo), o pico coerente "
-                f"fica perto de {capacidade} km/semana. Com um dia a mais de corrida o volume "
-                f"cabe melhor; com {n_dias} dias, o volume do plano (inclusive a semana 1, "
-                f"se o declarado passar da capacidade) será limitado para não virar dois longões seguidos."
+                f"Volume alto para {n_dias} dias/semana: pico limitado a "
+                f"~{capacidade} km/semana para não virar dois longões seguidos. "
+                "Um dia a mais distribuiria melhor."
             )
     perfil = calcular_perfil_corredor(ficha)
     if perfil["perfil"] == "experiente" and getattr(ficha, "fortalecimento", None) in (None, "nao"):
-        avisos.append("Perfil experiente sem fortalecimento declarado: incluir força 1-2x/semana, longe do dia de qualidade, ajuda a sustentar o volume.")
+        avisos.append("Sem fortalecimento declarado: inclua força 1-2x/semana, longe do dia de qualidade.")
     if getattr(ficha, "idade", None) is not None and ficha.idade >= 50:
-        avisos.append("Idade considerada no plano: progressão mais gradual e recuperação priorizada, sem reduzir seu objetivo.")
+        avisos.append("Idade considerada: progressão gradual e recuperação priorizada.")
     # Enriquecimento 16/12: avisos que protegem sem bloquear.
     _dor = dor_diferenciada_cerebro(ficha)
     if _dor["nivel"] != "nenhuma":
         avisos.append(_dor["texto"])
     if getattr(ficha, "maior_sessao_30d_km", None):
         avisos.append(
-            f"Trava de pico de sessão ativa: nenhuma sessão passa de "
+            f"Trava de segurança: nenhuma sessão passa de "
             f"{teto_pico_sessao_km(ficha.maior_sessao_30d_km)} km "
-            f"(maior sessão de 30 dias +10%); se o longo alvo pedir mais, "
-            "o plano insere semana-ponte em vez de saltar.")
+            "(maior dos últimos 30 dias +10%); o plano usa semana-ponte "
+            "em vez de saltar.")
     if getattr(ficha, "calor_prova", None) in ("quente", "muito_quente"):
         avisos.append(ajuste_calor_cerebro(ficha)["texto"])
     _ret = retorno_e_aderencia_cerebro(ficha)
@@ -2604,12 +2602,12 @@ def aplicar_descanso_proporcional(estrutura, perfil=None, dor=False):
         return f"{reps}x {dist_txt}{unidade}{meio}({pace_txt}) c/ {_fmt_descanso_motor(seg)} rec"
     estrutura = re.sub(
         r"(\d+)x\s+(\d+(?:,\d+)?)(km|m)([^+()]*?)\((\d+:\d{2} a \d+:\d{2}/km[^)]*)\)"
-        r"\s+c/\s+\d+m\s+leves?\s+entre\s+(?:repetições|trechos)",
+        r"\s+c/\s+\d+m\s+leves?\s+entre\s+(?:repetições|trechos|blocos)",
         _troca_dist, estrutura)
     # Fartlek "c/ 300m leves Z2 (pace) entre trechos": idem, sem distancia.
     estrutura = re.sub(
         r"(\d+)x\s+(\d+(?:,\d+)?)(km|m)([^+()]*?)\((\d+:\d{2} a \d+:\d{2}/km[^)]*)\)"
-        r"\s+c/\s+\d+m\s+leves?\s+Z\d\s+\([^)]*\)\s+entre\s+(?:repetições|trechos)",
+        r"\s+c/\s+\d+m\s+leves?\s+Z\d\s+\([^)]*\)\s+entre\s+(?:repetições|trechos|blocos)",
         _troca_dist, estrutura)
     # Blocos sem repetições escritas ("5km em blocos de ritmo Z4 (pace),
     # com pausas leves curtas"): bloco de referência de 1km no limiar.
@@ -2857,9 +2855,9 @@ def predicao_e_pacing_cerebro(ficha):
         centro = alvo_min * (1 + correcao)
         return {"correcao_pct": round(correcao * 100, 1),
                 "faixa_min": [round(centro * 0.99, 1), round(centro * 1.02, 1)],
-                "texto": (f"Meta de maratona corrigida pelo seu volume atual: trate o tempo-alvo como teto otimista; "
-                          f"o centro realista fica ~{round(correcao*100,1)}% acima dele até o volume sustentar. "
-                          "Pacing: primeiros 5 km nunca mais de 2% acima do ritmo-alvo; acelerar só depois dos 30 km, se sobrar.")}
+                "texto": (f"Meta de maratona: tempo-alvo é teto otimista; centro realista "
+                          f"~{round(correcao*100,1)}% acima até o volume sustentar. "
+                          "Pacing: primeiros 5 km no máximo 2% acima do ritmo-alvo; acelerar só depois dos 30 km, se sobrar.")}
     if dist == "21 km":
         return {"correcao_pct": 0, "faixa_min": None,
                 "texto": "Pacing da meia: primeiros 5 km controlados, nunca mais de 2% acima do ritmo-alvo; permissão para acelerar só depois dos 15 km."}
@@ -3609,10 +3607,12 @@ def montar_estrutura_qualidade(vol_dia, dist_parte, desc_parte, p_Z2, p_Z1, max_
     EXATAMENTE vol_dia — recuperação entre repetições entra na
     conta do dia (auditoria 12/12), não por fora.
 
-    Aquecimento limitado a 3 km e desaquecimento a 2 km: o excedente
-    de dias volumosos vira rodagem leve (Z2) depois da parte, nunca
-    um aquecimento absurdo. Nunca exibe "0 km Aq": sem espaço para
-    aquecer, o segmento some em vez de sair zerado.
+    Estrutura EXATAMENTE em 3 partes (Raul 16/12): aquecimento,
+    parte principal e desaquecimento. O excedente leve de dias
+    volumosos é dividido entre aquecimento e desaquecimento —
+    nunca vira sub-bloco interno ("3,2 km leves" dentro da parte
+    principal foi removido de vez). Nunca exibe "0 km Aq": sem
+    espaço para aquecer, o segmento some em vez de sair zerado.
     """
     parte = round(_parte_qualidade_km(vol_dia, dist_parte, max_parte), 2)
     rec = round(min(rec_km or 0.0, max(0.0, vol_dia - parte - 1)), 2) \
@@ -3624,7 +3624,12 @@ def montar_estrutura_qualidade(vol_dia, dist_parte, desc_parte, p_Z2, p_Z1, max_
             desaq = 1
             resto = round(vol_dia - parte - rec - desaq, 2)
         aq = round(min(3, max(0.0, resto)), 2)
-        leve = round(resto - aq, 2)
+        excedente = round(resto - aq, 2)
+        if excedente > 0:
+            # Sem sub-bloco leve: metade do excedente alonga o
+            # aquecimento, metade alonga o desaquecimento.
+            aq = round(aq + excedente / 2, 2)
+            desaq = round(desaq + excedente - excedente / 2, 2)
         segmentos = []
         if aq > 0:
             segmentos.append(f"{fmt_km(aq)}km Aq progressivo ({p_Z1})")
@@ -3633,8 +3638,6 @@ def montar_estrutura_qualidade(vol_dia, dist_parte, desc_parte, p_Z2, p_Z1, max_
             segmentos.append(
                 f"recuperações leves somam {fmt_km(rec)}km, já contadas "
                 f"nos {fmt_km(vol_dia)}km do dia")
-        if leve > 0:
-            segmentos.append(f"{fmt_km(leve)}km Rodagem Leve ({p_Z2})")
         segmentos.append(f"{fmt_km(desaq)}km Desaq ({p_Z1})")
         return vol_dia, " + ".join(segmentos)
     if vol_dia == 2:
@@ -5812,10 +5815,41 @@ def _blocos_enxutos(estrutura, vol_dia_texto, p_z2, p_z6=None, fase=None,
         if _parte_atual[0] != parte:
             linhas.append(parte)
             _parte_atual[0] = parte
-    for seg in (estrutura or "").split(" + "):
-        seg = seg.strip()
-        if not seg:
-            continue
+    _segmentos = [s.strip() for s in (estrutura or "").split(" + ")
+                  if s.strip()]
+    # Trava Raul 16/12: sub-bloco leve interno ("3,2km Rodagem Leve"
+    # entre a parte principal e o desaquecimento, vindo de plano
+    # salvo antigo) NÃO aparece — seus km são somados ao
+    # desaquecimento. Estrutura é só aquecimento, parte principal
+    # e desaquecimento.
+    _re_leve_solto = re.compile(
+        r"^(\d+(?:,\d+)?)km (?:Rodagem Leve|rodagem leve|leve)\b")
+    _tem_aq = any(re.search(r"\bAq\b|aquecimento", s, re.I)
+                  for s in _segmentos)
+    _idx_desaq = next(
+        (i for i, s in enumerate(_segmentos)
+         if re.search(r"\bDesaq\b|desaquecimento", s, re.I)), None)
+    if _tem_aq and _idx_desaq is not None:
+        _km_solto = 0.0
+        _limpos = []
+        for _s in _segmentos:
+            _m_solto = _re_leve_solto.match(_s)
+            if _m_solto and "aquecimento" not in _s.lower():
+                _km_solto += float(_m_solto.group(1).replace(",", "."))
+                continue
+            _limpos.append(_s)
+        if _km_solto > 0:
+            _segmentos = []
+            for _s in _limpos:
+                if re.search(r"\bDesaq\b|desaquecimento", _s, re.I):
+                    _s = re.sub(
+                        r"^(\d+(?:,\d+)?)km",
+                        lambda m: fmt_km(
+                            float(m.group(1).replace(",", "."))
+                            + _km_solto) + "km",
+                        _s, count=1)
+                _segmentos.append(_s)
+    for seg in _segmentos:
         # Distancia de recuperacao entre tiros nao vai pro atleta
         # (Raul 13/12): confunde. Fica so o descanso em tempo e
         # como descansar, ja escrito no bloco principal.
@@ -5829,16 +5863,16 @@ def _blocos_enxutos(estrutura, vol_dia_texto, p_z2, p_z6=None, fase=None,
                      lambda m: (f"com descanso de {m.group(1)} minuto"
                                 + ("s" if m.group(1) != "1" else "")
                                 + (f" e {m.group(2)} segundos" if m.group(2) else "")
-                                + " caminhando entre cada bloco"), seg)
+                                + " trotando leve entre cada bloco"), seg)
         seg = re.sub(r"c/ (\d+)m leves entre repetições",
                      r"com descanso de 2 minutos trotando leve entre cada tiro", seg)
         seg = seg.replace("c/ retorno leve",
                           "com descanso de retorno leve caminhando ou trotando")
         seg = seg.replace(", em blocos com pausas leves curtas",
-                          " em blocos, com descanso curto caminhando entre os blocos")
+                          " em blocos, com descanso curto trotando leve entre os blocos")
         seg = seg.replace(", com pausas leves curtas entre blocos",
                           ", com descanso de 1 minuto trotando leve entre os blocos")
-        seg = seg.replace("em blocos, com descanso curto caminhando entre os blocos",
+        seg = seg.replace("em blocos, com descanso curto trotando leve entre os blocos",
                           "em blocos, com descanso de 1 minuto trotando leve entre os blocos")
         # Descanso planejado "c/ X' rec" sempre visível (tabela Daniels).
         seg = re.sub(r"c/ (\d+)'(\d+)?\"? ?rec\b",
@@ -5847,16 +5881,16 @@ def _blocos_enxutos(estrutura, vol_dia_texto, p_z2, p_z6=None, fase=None,
                                 + (f" e {m.group(2)} segundos" if m.group(2) else "")
                                 + " trotando leve entre cada tiro"), seg)
         seg = re.sub(r'c/ (\d+)" ?rec\b',
-                     r"com descanso de \1 segundos caminhando entre cada tiro", seg)
-        seg = re.sub(r"c/ (\d+)m leves entre trechos",
-                     r"com descanso de 2 minutos trotando leve entre cada trecho", seg)
+                     r"com descanso de \1 segundos parado ou caminhando entre cada tiro", seg)
+        seg = re.sub(r"c/ (\d+)m leves entre (?:trechos|blocos)",
+                     r"com descanso de 2 minutos trotando leve entre cada bloco", seg)
         seg = seg.replace("c/ retorno leve completo",
-                          "com descanso de 2 minutos caminhando entre cada tiro")
+                          "com descanso de 2 minutos trotando leve entre cada tiro")
         seg = seg.replace("com descanso de retorno leve caminhando ou trotando",
-                          "com descanso de 1 minuto caminhando entre cada tiro")
+                          "com descanso de 1 minuto trotando leve entre cada tiro")
         # Strides ja trazem descanso em tempo: nao duplicar.
         if "strides de" in seg:
-            seg = re.sub(r" com descanso de 1 minuto caminhando entre cada tiro", "", seg)
+            seg = re.sub(r" com descanso de 1 minuto trotando leve entre cada tiro", "", seg)
         seg = seg.replace("c/ descida leve",
                           "com descanso descendo leve caminhando ou trotando entre cada subida")
         # Vocabulário simples do atleta.
@@ -5887,11 +5921,11 @@ def _blocos_enxutos(estrutura, vol_dia_texto, p_z2, p_z6=None, fase=None,
         seg = seg.replace("educativos curtos", "strides curtos")
         # Strides: distancia do stride + descanso em tempo (sem distancia de recuperacao).
         seg = re.sub(r"(\d+)x (\d+)m progressivos até Z[45]",
-                     r"\1 strides de \2 m cada, com descanso de 1 minuto e 15 segundos caminhando entre cada stride", seg)
+                     r"\1 strides de \2 m cada, com descanso de 1 minuto e 15 segundos parado ou caminhando entre cada stride", seg)
         seg = re.sub(r"(\d+)x (\d+)m (?:educativos|strides)(?: leves)?(?: no final)?",
-                     r"\1 strides de \2 m cada, com descanso de 1 minuto e 15 segundos caminhando entre cada stride", seg)
+                     r"\1 strides de \2 m cada, com descanso de 1 minuto e 15 segundos parado ou caminhando entre cada stride", seg)
         seg = re.sub(r"(\d+)x (\d+)m strides leves(?: no final, voltando trotando/caminhando entre eles| no final)?",
-                     r"\1 strides de \2 m cada, com descanso de 1 minuto e 15 segundos caminhando entre cada stride", seg)
+                     r"\1 strides de \2 m cada, com descanso de 1 minuto e 15 segundos parado ou caminhando entre cada stride", seg)
         seg = re.sub(r"(\d+)x (\d+)m progressivos até Z5", r"\1x\2m forte progressivo", seg)
         if "strides de" in seg or "educativos de" in seg:
             # Descanso dos strides já escrito acima: remove o segundo
@@ -5956,6 +5990,14 @@ def _blocos_enxutos(estrutura, vol_dia_texto, p_z2, p_z6=None, fase=None,
         elif re.search(r"\d+(?:,\d+)? ?km|\d+x ?\d+ ?m", seg):
             # P0: nenhum bloco de corrida sem Pace/Velocidade.
             linhas.append("    " + _pace_velocidade_texto(p_z2))
+        # Raul 16/12: descanso ATIVO (trotando leve) traz o pace do
+        # leve escrito, para não rodar abaixo do leve; descanso
+        # passivo já vem escrito "parado ou caminhando" no bloco.
+        if "trotando leve" in seg.lower() and p_z2 \
+                and p_z2 not in (faixas or []):
+            linhas.append(
+                "    Descanso ativo (leve): "
+                + _pace_velocidade_texto(p_z2))
         # Descanso passivo como observacao em estimulos fortes, por fase.
         if re.search(r"\dx ?(?:800|1000)m forte|\dx ?(?:3000|5000)m|\dx ?[35] km limiar|limiar em blocos", seg):
             if fase and "Polimento" in fase:
@@ -6109,8 +6151,10 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             "proteja a véspera do longo e, se a dor aparecer, reduza e procure avaliação "
             "profissional. Boa prova!\n\n"
             "Como ler cada treino: distância e intensidade, depois Pace em min/km e "
-            "Velocidade em km/h para a esteira. Nos tiros, o descanso vem escrito com "
-            "tempo e como descansar: caminhando, parado ou trotando leve.\n\n"
+            "Velocidade em km/h para a esteira. Cada treino de qualidade tem só "
+            "aquecimento, parte principal e desaquecimento. Nos tiros, o descanso vem "
+            "escrito com tempo e como descansar: parado ou caminhando, ou trotando "
+            "leve no pace do leve indicado.\n\n"
             "Raul Romão — treinador de corrida\nCREF 12582-G/GO · maratona em 2:56:12 (São Paulo)"
         )
         pdf.multi_cell(160, 6.5, carta, align='L')
@@ -6157,7 +6201,10 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         _avisos_topo = []
         if perfil_info["travas"]:
             _avisos_topo.append("Ajuste de segurança: " + "; ".join(perfil_info["travas"]) + ".")
-        _avisos_topo.extend(avisos)
+        _avisos_topo.extend(
+            a for a in avisos
+            if not (aviso_ciclo_longo
+                    and a.startswith("Ciclo maior que 24 semanas")))
         if aviso_ciclo_longo:
             _avisos_topo.append(
                 "Ciclo maior que 24 semanas: esta planilha cobre as 24 primeiras semanas "

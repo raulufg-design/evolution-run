@@ -41,11 +41,13 @@ def test_longao_coerente_no_pico():
     assert sum(vols.values()) == pico  # semana exibida fecha o planejado
 
 
-def test_sem_aquecimento_absurdo():
+def test_sem_subbloco_leve_tres_partes():
+    # Raul 16/12: só aquecimento, parte principal e desaquecimento;
+    # excedente leve alonga aq/desaq, nunca vira sub-bloco interno.
     vol, estr = montar_estrutura_qualidade(15, 2, "8x 200m", "06:00", "06:30")
     assert vol == 15
-    assert estr.startswith("3km Aq")
-    assert "Rodagem Leve" in estr
+    assert "Aq progressivo" in estr and "Desaq" in estr
+    assert "Rodagem Leve" not in estr
 
 
 def test_dor_reduz_pico_e_crescimento():
