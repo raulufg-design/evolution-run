@@ -2050,6 +2050,14 @@ class FichaAluno(BaseModel):
     maior_distancia: Literal["ate_5km", "10km", "15_21km", "maratona_mais"] | None = None
     regularidade: Literal["parado", "metade", "quase_todas"] | None = None
     metodologia_escolhida: Literal["base", "evolucao", "experiente"] | None = None
+    # Enriquecimento do cérebro (16/12): opcionais, compatíveis com
+    # fichas antigas. Alimentam trava de pico, dor diferenciada,
+    # calor, retorno pós-pausa e aderência — sem bloquear a geração.
+    maior_sessao_30d_km: float | None = Field(default=None, ge=1, le=60)
+    tipo_dor: Literal["nenhuma", "tendinea", "ossea_focal", "muscular", "outra"] | None = None
+    dor_escala: int | None = Field(default=None, ge=0, le=10)
+    calor_prova: Literal["ameno", "quente", "muito_quente"] | None = None
+    pausa_recente: Literal["nenhuma", "ate_7d", "7_14d", "mais_14d", "doenca"] | None = None
     horario_treino: str = Field(default="06:00", max_length=5)  # hora do calendário .ics
 
     @field_validator("horario_treino")
@@ -2463,6 +2471,23 @@ def avisos_do_plano(ficha, semanas_totais=None):
         avisos.append("Perfil experiente sem fortalecimento declarado: incluir força 1-2x/semana, longe do dia de qualidade, ajuda a sustentar o volume.")
     if getattr(ficha, "idade", None) is not None and ficha.idade >= 50:
         avisos.append("Idade considerada no plano: progressão mais gradual e recuperação priorizada, sem reduzir seu objetivo.")
+    # Enriquecimento 16/12: avisos que protegem sem bloquear.
+    _dor = dor_diferenciada_cerebro(ficha)
+    if _dor["nivel"] != "nenhuma":
+        avisos.append(_dor["texto"])
+    if getattr(ficha, "maior_sessao_30d_km", None):
+        avisos.append(
+            f"Trava de pico de sessão ativa: nenhuma sessão passa de "
+            f"{teto_pico_sessao_km(ficha.maior_sessao_30d_km)} km "
+            f"(maior sessão de 30 dias +10%); se o longo alvo pedir mais, "
+            "o plano insere semana-ponte em vez de saltar.")
+    if getattr(ficha, "calor_prova", None) in ("quente", "muito_quente"):
+        avisos.append(ajuste_calor_cerebro(ficha)["texto"])
+    _ret = retorno_e_aderencia_cerebro(ficha)
+    if getattr(ficha, "pausa_recente", None) in ("7_14d", "mais_14d", "doenca"):
+        avisos.append(_ret["retorno"])
+    if dist == "42 km":
+        avisos.append(predicao_e_pacing_cerebro(ficha)["texto"])
     return avisos
 
 
@@ -2579,6 +2604,231 @@ def intencao_semana(fase, descarga=False, semana_prova=False):
     if "Específica" in (fase or ""):
         return "Objetivo da semana: fase específica — ritmo de prova e longão com intenção."
     return "Objetivo da semana: construir base — volume leve, strides e constância."
+
+
+# --- Enriquecimento do cérebro especialista (16/12/2026) ---
+# Literatura adicional triada (só o que melhora sem conflitar):
+# Frandsen et al. 2025 (pico de sessão), Rosenblat et al. 2025
+# (piramidal p/ amador), Llanos-Lagos et al. 2024 (força),
+# consenso de combustível/calor, Vickers & Vertosick 2016
+# (predição corrigida por volume), dor tendínea vs. óssea,
+# talk test/PSE, iniciante flexível, retorno e aderência.
+# Fora como regra: double-threshold, train-low, ACWR, 180 spm,
+# sauna e block periodization p/ amador.
+def teto_pico_sessao_km(maior_sessao_30d_km, semana_prova=False):
+    """Teto de uma sessão: maior dos últimos 30 dias +10%.
+
+    Frandsen et al. (BJSM 2025, 5.205 corredores): pico >10-30%
+    sobre a maior sessão de 30 dias associou-se a HRR 1,64 de
+    lesão por overuse; >100%, 2,28. Prova é exceção planejada.
+    """
+    if semana_prova or not maior_sessao_30d_km:
+        return None
+    return max(1, math.floor(float(maior_sessao_30d_km) * 1.10))
+
+
+def aplicar_trava_pico_sessao(vols_dias, maior_sessao_30d_km,
+                              semana_prova=False):
+    """Corta qualquer sessão acima do teto de pico e redistribui.
+
+    O excedente só migra para dias abaixo do teto; o que não cabe
+    NÃO entra na semana — nasce a semana-ponte (repetir o patamar
+    em vez de saltar o longo). Devolve (vols, info).
+    """
+    teto = teto_pico_sessao_km(maior_sessao_30d_km, semana_prova)
+    info = {"teto_km": teto, "maior_30d_km": maior_sessao_30d_km,
+            "cortado_km": 0, "redistribuido_km": 0, "semana_ponte": False}
+    if teto is None:
+        return vols_dias, info
+    vols = dict(vols_dias)
+    excedente = 0
+    for dia, vol in list(vols.items()):
+        if vol > teto:
+            excedente += vol - teto
+            vols[dia] = teto
+    info["cortado_km"] = excedente
+    while excedente > 0:
+        candidatos = [d for d, v in vols.items() if 0 < v < teto]
+        if not candidatos:
+            break
+        destino = min(candidatos, key=lambda d: vols[d])
+        vols[destino] += 1
+        excedente -= 1
+        info["redistribuido_km"] += 1
+    info["semana_ponte"] = excedente > 0
+    info["nao_entrou_km"] = excedente
+    return vols, info
+
+
+def maior_sessao_inicial_estimada(ficha):
+    """Maior sessão de 30 dias: declarada ou estimada do volume.
+
+    Estimativa conservadora pela fração típica do longo na semana
+    inicial; rotulada como estimativa, nunca como medição.
+    """
+    declarada = getattr(ficha, "maior_sessao_30d_km", None)
+    if declarada:
+        return float(declarada), "declarada"
+    volume = getattr(ficha, "volume_semanal", 0) or 0
+    n_dias = len(getattr(ficha, "dias_treino", []) or []) or 4
+    fracao = {2: 0.45, 3: 0.38, 4: 0.35}.get(n_dias, 0.31)
+    return max(3.0, round(volume * fracao, 1)), "estimada do volume atual"
+
+
+def distribuicao_padrao_cerebro(ficha, perfil=None):
+    """Piramidal é o padrão do amador; polarizado é variante.
+
+    Rosenblat et al. (Sports Med 2025, meta-análise em rede):
+    polarizado vs. piramidal sem diferença em VO2máx/contrarrelógio;
+    recreativos tenderam a responder melhor ao piramidal. Só
+    experiente de alto volume recebe a variante polarizada como
+    opção — nunca como dogma que apaga o moderado/limiar.
+    """
+    volume = getattr(ficha, "volume_semanal", 0) or 0
+    if perfil == "experiente" and volume >= 70:
+        return {"modelo": "piramidal com variante polarizada opcional",
+                "texto": "Base piramidal; pelo seu volume, blocos curtos mais polarizados são opção, sem apagar o limiar."}
+    return {"modelo": "piramidal",
+            "texto": "Distribuição piramidal: muito leve, moderado/limiar controlado e pouco forte — o padrão com melhor suporte para amador."}
+
+
+def modulo_forca_cerebro(ficha, fase="", semanas_faltando=None):
+    """Força como módulo separado da corrida (Llanos-Lagos 2024).
+
+    Carga alta + pliometria/combinado melhoraram economia; força
+    submáxima/isométrica, não. Iniciante/dor começa técnico e
+    submáximo por segurança e progride; força não conta como
+    qualidade de corrida nem promete prevenção de lesão.
+    """
+    dor = bool(getattr(ficha, "dor_atual", False)) or \
+        getattr(ficha, "tipo_dor", None) in ("tendinea", "ossea_focal")
+    iniciante = "Iniciante" in (getattr(ficha, "experiencia", "") or "")
+    if "Polimento" in (fase or "") or semanas_faltando == 0:
+        return {"frequencia": "1x leve", "texto": "Força no polimento: 1x leve, só gesto e ativação, sem carga nova nem dor muscular para a prova."}
+    if dor:
+        return {"frequencia": "2x adaptada",
+                "texto": "Força adaptada à dor: sem pliometria nem salto; carga progressiva tolerada e, se for tendão, trabalho lento e pesado orientado (HSR) fora do dia de qualidade."}
+    if iniciante:
+        return {"frequencia": "2x progressiva",
+                "texto": "Força 2x/semana como módulo separado: comece técnico e submáximo nas primeiras semanas e progrida a carga com orientação; o ganho de economia pede carga alta depois da aprendizagem, não no primeiro dia."}
+    return {"frequencia": "2x",
+            "texto": "Força 2x/semana como módulo separado (não conta como qualidade de corrida): multiarticulares pesados progressivos (rumo a ≥80% de 1RM com técnica) + pliometria de baixo volume se tolerar, longe da véspera do longo; bloco mínimo de 8-10 semanas."}
+
+
+def combustivel_longo_cerebro(duracao_min, distancia="", semana=1):
+    """Combustível treinável por duração, com progressão nos longos."""
+    if not duracao_min or duracao_min < 60:
+        return {"alvo_g_h": 0, "texto": "Longo abaixo de 1h: água conforme sede; combustível vira treino quando o longo passar de ~1h30."}
+    if duracao_min < 90:
+        alvo = 30
+    elif duracao_min < 150:
+        alvo = 45 if semana <= 4 else 60
+    else:
+        alvo = 60 if semana <= 6 else 75
+    return {"alvo_g_h": alvo,
+            "texto": (f"Combustível do longo: mire ~{alvo} g/h de carboidrato neste longo, "
+                      "subindo 10-15 g/h a cada 1-2 longos até o alvo tolerado (60-90 g/h em >2h30), "
+                      "registrando desconforto gastrointestinal; na prova, só o que foi treinado.")}
+
+
+def ajuste_calor_cerebro(ficha):
+    """Ajuste de ritmo por calor + aclimatação (consenso IOC 2023)."""
+    calor = getattr(ficha, "calor_prova", None)
+    dist = getattr(ficha, "distancia", "")
+    if calor == "muito_quente":
+        pct = 4 if dist in ("21 km", "42 km") else 3
+        return {"ajuste_pct": -pct,
+                "texto": (f"Calor forte previsto: ritmo-alvo ~{pct}% mais lento que o de clima ameno, "
+                          "qualidade guiada por PSE/talk test e bloco de aclimatação de 10-14 dias antes da prova, sem roubar o polimento.")}
+    if calor == "quente":
+        pct = 3 if dist in ("21 km", "42 km") else 2
+        return {"ajuste_pct": -pct,
+                "texto": f"Calor previsto: ajuste o ritmo-alvo em ~{pct}% e aclimate por 10-14 dias; no treino quente, PSE e talk test mandam mais que o pace do relógio."}
+    return {"ajuste_pct": 0,
+            "texto": "Se a prova cair em calor, reduza o ritmo-alvo em 2-4% (mais em prova longa) e guie a qualidade por PSE/talk test."}
+
+
+def predicao_e_pacing_cerebro(ficha):
+    """Meta corrigida por volume + pacing controlado (Vickers 2016)."""
+    dist = getattr(ficha, "distancia", "")
+    volume = getattr(ficha, "volume_semanal", 0) or 0
+    try:
+        alvo_min = converter_para_minutos(ficha.tempo_alvo)
+    except Exception:
+        alvo_min = None
+    if dist == "42 km" and alvo_min:
+        if volume < 40:
+            correcao = 0.06
+        elif volume < 55:
+            correcao = 0.04
+        elif volume < 70:
+            correcao = 0.025
+        else:
+            correcao = 0.015
+        centro = alvo_min * (1 + correcao)
+        return {"correcao_pct": round(correcao * 100, 1),
+                "faixa_min": [round(centro * 0.99, 1), round(centro * 1.02, 1)],
+                "texto": (f"Meta de maratona corrigida pelo seu volume atual: trate o tempo-alvo como teto otimista; "
+                          f"o centro realista fica ~{round(correcao*100,1)}% acima dele até o volume sustentar. "
+                          "Pacing: primeiros 5 km nunca mais de 2% acima do ritmo-alvo; acelerar só depois dos 30 km, se sobrar.")}
+    if dist == "21 km":
+        return {"correcao_pct": 0, "faixa_min": None,
+                "texto": "Pacing da meia: primeiros 5 km controlados, nunca mais de 2% acima do ritmo-alvo; permissão para acelerar só depois dos 15 km."}
+    return {"correcao_pct": 0, "faixa_min": None,
+            "texto": "Pacing: largue no ritmo-alvo ou um pouco abaixo; quem sai forte demais paga no final."}
+
+
+def dor_diferenciada_cerebro(ficha):
+    """Tendão monitorado não é dor óssea focal: travas diferentes."""
+    tipo = getattr(ficha, "tipo_dor", None)
+    escala = getattr(ficha, "dor_escala", None)
+    dor = bool(getattr(ficha, "dor_atual", False)) or \
+        getattr(ficha, "lesao_12m", None) == "com_dor"
+    if tipo == "ossea_focal":
+        return {"nivel": "trava_dura", "bloqueia_qualidade": True,
+                "texto": "Dor óssea focal é trava dura: sem testar correndo, sem qualidade nem salto; procure avaliação médica/fisioterapêutica antes de progredir."}
+    if tipo == "tendinea":
+        if escala is not None and escala > 5:
+            return {"nivel": "reduzir_e_encaminhar", "bloqueia_qualidade": True,
+                    "texto": "Dor tendínea acima de 5/10: reduza carga e velocidade e procure avaliação; não force o ciclo por cima da dor."}
+        return {"nivel": "monitorada", "bloqueia_qualidade": True,
+                "texto": "Dor tendínea monitorada: só siga leve se ficar ≤5/10, voltar ao basal na manhã seguinte e não piorar semana a semana; corte velocidade/subida/salto e inclua força lenta orientada."}
+    if dor:
+        return {"nivel": "conservadora", "bloqueia_qualidade": True,
+                "texto": "Com dor atual, o plano fica conservador e sem tiro forte; dor que altera a passada, é focal no osso ou acorda à noite pede avaliação presencial."}
+    return {"nivel": "nenhuma", "bloqueia_qualidade": False,
+            "texto": "Sem dor declarada: qualquer dor focal no osso, noturna ou que altere a passada interrompe a progressão e pede avaliação."}
+
+
+def ancoras_campo_cerebro():
+    """Talk test/PSE como trava barata do leve e do limiar."""
+    return {"leve": "fala frases completas com conforto (PSE 2-3/10)",
+            "limiar": "fala só frases curtas, esforço controlado (PSE 6-7/10)",
+            "texto": "Âncoras de campo: leve é conseguir falar frases completas (PSE 2-3/10); limiar é só frases curtas (PSE 6-7/10). Em calor, cansaço ou pace velho, a âncora manda mais que o relógio."}
+
+
+def retorno_e_aderencia_cerebro(ficha):
+    """Retorno pós-pausa, iniciante flexível e aderência."""
+    pausa = getattr(ficha, "pausa_recente", None)
+    iniciante = "Iniciante" in (getattr(ficha, "experiencia", "") or "")
+    if pausa in ("mais_14d", "doenca"):
+        retorno = "Retorno pós-pausa/doença: recomece perto de 50-70% do volume anterior, volume antes de intensidade; cross-training mantém aeróbio, mas não substitui tolerância ao impacto."
+        fator = 0.65
+    elif pausa == "7_14d":
+        retorno = "Retorno de pausa de 7-14 dias: volte uma semana no ciclo e retome a progressão sem compensar o que faltou."
+        fator = 0.85
+    elif pausa == "ate_7d":
+        retorno = "Pausa curta (até 7 dias): retome o ciclo sem dobrar treino para compensar."
+        fator = 1.0
+    else:
+        retorno = "Perdeu um treino, não compense dobrando o seguinte: siga o ciclo."
+        fator = 1.0
+    aderencia = ("Aderência: uma meta de processo por semana (ex.: cumprir os dias leves) + registro simples "
+                 "de feito/PSE/dor/sono; plano B de 20 min vale mais que semana zerada.")
+    if iniciante:
+        aderencia += " Iniciante pode repetir a semana sem punição: concluir o ciclo vale mais que o ritmo."
+    return {"fator_volume_inicial": fator, "retorno": retorno,
+            "aderencia": aderencia, "texto": retorno + " " + aderencia}
 
 def _banco_estimulos(fase, dist_nome, experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6, perfil=None):
     """Banco de estímulos EQUIVALENTES por objetivo fisiológico e fase.
@@ -4596,7 +4846,9 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
         dia_pre = None  # qualidade manda; pré-longo só rotula dia leve
 
     perfil_info = calcular_perfil_corredor(ficha)
-    dor = bool(getattr(ficha, "dor_atual", False)) or getattr(ficha, "lesao_12m", None) == "com_dor"
+    dor_info = dor_diferenciada_cerebro(ficha)
+    dor = bool(getattr(ficha, "dor_atual", False)) or getattr(ficha, "lesao_12m", None) == "com_dor" \
+        or dor_info["bloqueia_qualidade"]
     # Bloco em pace de prova do longo é EXPOSIÇÃO de qualidade
     # (auditoria 12/12: contava no % mas não no contador; semana de
     # 4 dias tinha 2 exposições contra a regra do Raul). Regras:
@@ -4640,6 +4892,14 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
         fator_longao=info_sem.get("fator_longao", 1.0), descarga=descarga,
         pace_longo_seg_km=pace_longo,
     )
+    # Trava de pico de sessão (Frandsen 2025): só com histórico
+    # explícito da semana (sequência do plano completo) ou maior
+    # sessão declarada — chamada isolada sem histórico não inventa
+    # teto a partir da própria semana.
+    _maior_30d = info_sem.get("maior_sessao_30d_km") or \
+        getattr(ficha, "maior_sessao_30d_km", None)
+    vols_dias, trava_pico_info = aplicar_trava_pico_sessao(
+        vols_dias, _maior_30d, semana_prova=semana_prova)
 
     # Semana da prova: a semana culmina no dia da prova (teste
     # 11/12 — antes a última semana era polimento genérico e o
@@ -5215,6 +5475,21 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
         "alvo_qualidade_pct": round(fracao_q * 100),
         "rotulo": rotulo,
         "rotulo_curto": rotulo_curto,
+        # Enriquecimento do cérebro (16/12): módulos auditáveis da
+        # semana, sem prometer adaptação individual do ciclo único.
+        "distribuicao_padrao": distribuicao_padrao_cerebro(
+            ficha, perfil_info["perfil"]),
+        "trava_pico_sessao": trava_pico_info,
+        "modulo_forca": modulo_forca_cerebro(ficha, fase, semanas_faltando),
+        "combustivel_longo": combustivel_longo_cerebro(
+            (vols_dias.get(ficha.dia_longo, 0) * (pace_longo or 360) / 60)
+            if vols_dias.get(ficha.dia_longo) else 0,
+            ficha.distancia, sem),
+        "ajuste_calor": ajuste_calor_cerebro(ficha),
+        "predicao_pacing": predicao_e_pacing_cerebro(ficha),
+        "dor_diferenciada": dor_info,
+        "ancoras_campo": ancoras_campo_cerebro(),
+        "retorno_aderencia": retorno_e_aderencia_cerebro(ficha),
     }
     for _tr in tabela:
         _tr["Estrutura"] = aplicar_descanso_proporcional(
@@ -5264,6 +5539,13 @@ def _hash_ficha(ficha):
         "regularidade": getattr(ficha, "regularidade", None),
         "metodologia_escolhida": getattr(ficha, "metodologia_escolhida", None),
     }
+    # Campos novos só entram no hash quando informados: ficha
+    # antiga (sem eles) mantém o mesmo hash e o download válido.
+    for _campo in ("maior_sessao_30d_km", "tipo_dor", "dor_escala",
+                   "calor_prova", "pausa_recente"):
+        _valor = getattr(ficha, _campo, None)
+        if _valor is not None:
+            campos[_campo] = _valor
     bruto = _json.dumps(campos, ensure_ascii=False, sort_keys=True)
     return hashlib.sha256(bruto.encode("utf-8")).hexdigest()
 
@@ -5308,8 +5590,10 @@ def _montar_dados_plano(ficha, cod_validado):
     semanas_totais = max(1, math.ceil(dias_restantes / 7))
     perfil_info = calcular_perfil_corredor(ficha)
     avisos = avisos_do_plano(ficha, semanas_totais)
+    _fator_retorno = retorno_e_aderencia_cerebro(ficha)["fator_volume_inicial"]
     semanas_planejadas = planejar_semanas(
-        ficha.volume_semanal, semanas_totais, ficha.distancia, ficha.experiencia,
+        max(5, round(ficha.volume_semanal * _fator_retorno)),
+        semanas_totais, ficha.distancia, ficha.experiencia,
         dor_atual=getattr(ficha, 'dor_atual', False),
         perfil=perfil_info["perfil"], idade=getattr(ficha, "idade", None),
         n_dias=len(ficha.dias_treino),
@@ -5320,8 +5604,26 @@ def _montar_dados_plano(ficha, cod_validado):
     semente_variacao = _semente_plano(cod_validado, ficha)
     rng_plano = random.Random(semente_variacao)
     dados_pdf = []
+    # Histórico rolante de 30 dias p/ trava de pico de sessão:
+    # maior sessão exibida nas últimas 4 semanas (ou a inicial
+    # declarada/estimada). A prova não entra como sessão de treino.
+    _maior_inicial, _origem_maior = maior_sessao_inicial_estimada(ficha)
+    _historico_sessoes = [_maior_inicial]
     for info_sem in semanas_planejadas[:ciclo_exibicao]:
+        info_sem = dict(info_sem)
+        info_sem["maior_sessao_30d_km"] = max(_historico_sessoes[-4:])
+        info_sem["maior_sessao_origem"] = _origem_maior
         tabela, volume_semana, resumo_8020 = montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=rng_plano)
+        _vols_exibidos = []
+        for _tr in tabela:
+            try:
+                _v = float(str(_tr.get("Treino", "0")).replace("km", "").replace(",", "."))
+            except ValueError:
+                _v = 0
+            if _v > 0 and not info_sem.get("semana_prova"):
+                _vols_exibidos.append(_v)
+        if _vols_exibidos:
+            _historico_sessoes.append(max(_vols_exibidos))
         dados_pdf.append({"semana": info_sem["semana"], "fase": info_sem["fase"], "volume": volume_semana, "treinos": tabela, "resumo_8020": resumo_8020, "intencao": (resumo_8020.get("explicacao_cerebro") or intencao_semana(info_sem["fase"], info_sem.get("descarga", False), info_sem.get("semana_prova", False)))})
     segunda_prova = data_prova - timedelta(days=data_prova.weekday())
     inicio_ciclo = segunda_prova - timedelta(weeks=semanas_totais - 1)
@@ -5785,15 +6087,15 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.set_text_color(11, 42, 74)
         pdf.cell(0, 5.8, "FORÇA NA SEMANA:", ln=True, align='L')
         _forca = getattr(ficha, "fortalecimento", None)
+        _modulo_forca = modulo_forca_cerebro(ficha)
         if _forca == "2x_mais":
             _txt_forca = ("Você declarou força 2x/semana ou mais: mantenha, longe do dia de qualidade "
-                          "e da véspera do longo. No polimento, reduza a carga e mantenha o gesto.")
+                          "e da véspera do longo. " + _modulo_forca["texto"])
         elif _forca == "1x":
-            _txt_forca = ("Você declarou força 1x/semana: mantenha esse dia, longe da qualidade e do longo. "
-                          "Se sobrar energia na base, uma segunda sessão curta ajuda a sustentar o volume.")
+            _txt_forca = ("Você declarou força 1x/semana: mantenha esse dia e, se sobrar energia na base, "
+                          "some a segunda sessão do módulo. " + _modulo_forca["texto"])
         else:
-            _txt_forca = ("Força 1-2x/semana, longe do dia de qualidade e da véspera do longo, ajuda a "
-                          "sustentar o volume do ciclo. Comece leve e progressivo; dor articular não é meta.")
+            _txt_forca = _modulo_forca["texto"] + " Dor articular não é meta."
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", '', 9)
         pdf.set_text_color(50, 50, 50)
@@ -5880,13 +6182,12 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.set_font("DejaVu", '', 8.5)
         pdf.set_text_color(50, 50, 50)
         texto_estrategia_pdf = (
-            "- Prova: largue no ritmo de prova ou um pouco mais leve nos primeiros quilômetros; "
-            "quem sai forte demais paga no final. Guarde energia para a segunda metade.\n"
+            "- Prova: " + predicao_e_pacing_cerebro(ficha)["texto"] + "\n"
             "- Sono e rotina: nas semanas de polimento, sono e horário regular valem mais que um treino extra.\n"
-            "- Hidratação e gel: teste em treino longo o que você vai usar na prova (água, isotônico, gel); "
-            "nada novo no dia da prova. Em calor forte, reduza o ritmo e aumente a hidratação.\n"
-            "- Contingência: perdeu um treino, não tente compensar dobrando o seguinte — siga o ciclo. "
-            "Semana ruim por doença ou dor: reduza, proteja o longo e retome gradual."
+            "- Combustível: " + combustivel_longo_cerebro(180, ficha.distancia, 8)["texto"] + "\n"
+            "- Calor: " + ajuste_calor_cerebro(ficha)["texto"] + "\n"
+            "- Âncoras: " + ancoras_campo_cerebro()["texto"] + "\n"
+            "- Contingência: " + retorno_e_aderencia_cerebro(ficha)["texto"]
         )
         pdf.multi_cell(0, 4.6, texto_estrategia_pdf, border=1, align='L')
 
