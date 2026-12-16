@@ -170,6 +170,17 @@
   </div>
  </section>
 
+ <section class="card p-6 sm:p-8" id="primeira-maratona">
+  <h2 class="text-2xl font-extrabold text-[#0b2a4a] mb-3">Primeira maratona: construir até 28–30 km</h2>
+  <p class="text-slate-600 mb-3">Quem vai estrear nos 42 km precisa de bagagem de longo: o ciclo se organiza para chegar a <strong>28–30 km de longo</strong> por marcos graduais, com a véspera protegida e os dias comuns aliviados — não é um longo solto de 19–24 km com aviso. Na semana-pico, o longo concentra cerca de <strong>43–48% do volume</strong> de propósito, e o volume total sobe junto para sustentar isso.</p>
+  <div class="grid sm:grid-cols-3 gap-4 text-sm">
+   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong class="text-[#0b2a4a]">Volume abaixo de 35 km/semana.</strong> <span class="text-slate-600">A construção fica incompleta: o maior longo seguro fica abaixo de 28 km e a planilha diz isso com todas as letras. O caminho honesto é subir o volume antes ou alongar o ciclo.</span></div>
+   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong class="text-[#0b2a4a]">Ciclo curto.</strong> <span class="text-slate-600">Com menos de 14 semanas até a prova, não dá para construir sem salto brusco: a meta do longo é reduzida e avisada. Maratona pede tempo de construção.</span></div>
+   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong class="text-[#0b2a4a]">Só 3 dias por semana.</strong> <span class="text-slate-600">Dá para chegar, mas a semana fica concentrada no longo. Um quarto dia distribui melhor a carga — a planilha avisa isso na abertura.</span></div>
+  </div>
+  <p class="text-sm text-slate-600 mt-3">Dor atual, retorno de pausa e idade 70+ também reduzem a meta do longo por segurança, sempre com aviso explícito. É ciclo único e fechado: sem acompanhamento semanal, sem reteste e sem readaptação durante o ciclo.</p>
+ </section>
+
  <section class="grid md:grid-cols-2 gap-8 items-center">
   <img src="/admin/foto-quem-monta.jpg" alt="Raul Romão comemorando em prova de corrida" class="w-full h-80 object-cover object-top rounded-3xl shadow-lg" onerror="this.style.display='none'">
   <div>
@@ -847,6 +858,16 @@
                         linha.textContent = 'Semanas ' + f.semana_inicio + '–' + f.semana_fim + ': ' + f.fase + ' (até ' + String(f.volume_max_km).replace('.', ',') + ' km/semana)';
                         caixaRx.appendChild(linha);
                     });
+                    if (rx.construcao_primeira_maratona) {
+                        var pLongo = document.createElement('p'); pLongo.className = 'text-sm font-semibold text-[#0b2a4a] mt-2';
+                        pLongo.textContent = rx.construcao_primeira_maratona.bloqueado
+                            ? 'Longo construível neste desenho: cerca de ' + rx.longo_alvo_km + ' km — abaixo da faixa de 28–30 km da primeira maratona.'
+                            : 'Construção da primeira maratona: o ciclo sobe por marcos graduais até ' + rx.longo_alvo_km + ' km de longo (piso de 28 km), com véspera protegida.';
+                        caixaRx.appendChild(pLongo);
+                        var pAviso = document.createElement('p'); pAviso.className = 'text-xs text-slate-600 mt-1';
+                        pAviso.textContent = rx.construcao_primeira_maratona.aviso;
+                        caixaRx.appendChild(pAviso);
+                    }
                     var notaRx = document.createElement('p'); notaRx.className = 'text-xs text-slate-500 mt-2';
                     notaRx.textContent = 'É o mapa do ciclo completo: base, construção, específico e polimento nas suas distâncias e dias — os treinos das semanas seguintes ficam no ciclo pago.';
                     caixaRx.appendChild(notaRx); elResultado.appendChild(caixaRx);

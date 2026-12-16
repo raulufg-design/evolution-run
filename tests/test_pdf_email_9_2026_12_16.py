@@ -10,15 +10,17 @@ def test_longao_iniciante_e_performance():
     # semana; piso por marcos rumo ao alvo, limitado pelo
     # suporte de volume da semana.
     a=main.administracao_longao_cerebro(ficha(),"Fase Específica",4,False,375,30,volume_semana=70)
-    assert a["alvo_km"]==32 and a["piso_km"]==26  # suporte 70*0.38
+    # Opcao C (Raul 16/12): primeira maratona piso 28/meta 30.
+    assert a["alvo_km"]==30 and a["piso_km"]==30  # suporte 70*0.50
     b=main.administracao_longao_cerebro(ficha(experiencia="Avançado",volume_semanal=85,anos_corrida=8,maior_distancia="42 km",maior_sessao_30d_km=28),"Fase Específica",4,False,316,32,volume_semana=105)
     assert b["alvo_km"]==34 and b["piso_km"]==34
 
 def test_longao_menor_limite_dor_ponte_tempo():
     assert main.administracao_longao_cerebro(ficha(dor_atual=True),"Fase Específica",4,False,375,30)["piso_km"]==0
     c=main.administracao_longao_cerebro(ficha(),"Fase Específica",4,False,375,20,volume_semana=70)
-    assert c["alvo_km"]==32 and c["teto_semana_km"]==22  # ponte +10% e teto da semana, nao do ciclo
-    assert main.administracao_longao_cerebro(ficha(),"Fase Específica",4,False,450,40)["alvo_km"]==26
+    assert c["alvo_km"]==30 and c["teto_semana_km"]==22  # marco +2 km/exposicao, nao salto
+    # Lento (7:30/km leve) alcanca 30 km dentro do teto de 3h50.
+    assert main.administracao_longao_cerebro(ficha(),"Fase Específica",4,False,450,40)["alvo_km"]==30
 
 def test_distribuicao_piso_especifico():
     vols=main.distribuir_volumes_proporcionais(63,["Segunda","Quarta","Sexta","Sábado","Domingo"],"Domingo","Quarta",None,"Sábado","Iniciante","Fase Específica","42 km",pace_longo_seg_km=375,teto_longao_km=32,duracao_longao_max_min=200,piso_longao_km=26)

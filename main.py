@@ -2464,6 +2464,87 @@ def calcular_perfil_corredor(ficha):
     }
 
 
+def construcao_primeira_maratona(ficha, semanas_totais=None):
+    """Construcao distancia-primeiro da primeira maratona (Raul 16/12).
+
+    Piso-alvo 28 km e meta 30 km cheios: o ciclo se organiza para
+    construir a pessoa ate la (volume-pico, concentracao no longo,
+    vespera/dias comuns aliviados, marcos graduais), em vez de
+    entregar longo de 19-24 km com aviso. So trava real de
+    seguranca/prontidão reduz a meta -- e ai o aviso diz, sem
+    maquiar, que a bagagem para 42 km fica incompleta.
+    """
+    base = {"aplicavel": False, "alvo_km": 0, "piso_km": 0,
+            "duracao_max_min": 200, "travas": [], "bloqueado": False,
+            "aviso": ""}
+    if getattr(ficha, "distancia", "") != "42 km":
+        return base
+    perfil = calcular_perfil_corredor(ficha)["perfil"]
+    experiencia = getattr(ficha, "experiencia", "") or ""
+    # Performance aqui e experiencia avancada; intermediario com
+    # perfil experiente pelos pontos, mas sem maratona no lastro,
+    # continua sendo primeira maratona em construcao.
+    performance = "Avançado" in experiencia
+    primeira = ("Iniciante" in experiencia
+                or getattr(ficha, "maior_distancia", None)
+                in ("ate_5km", "10km", "15_21km"))
+    if performance or not primeira:
+        return base
+    alvo, piso, duracao, travas = 30, 28, 230, []
+    dor = bool(getattr(ficha, "dor_atual", False)) or \
+        getattr(ficha, "lesao_12m", None) == "com_dor"
+    pausa = getattr(ficha, "pausa_recente", None) in ("7_14d", "mais_14d", "doenca") \
+        or getattr(ficha, "regularidade", None) == "parado"
+    idade = getattr(ficha, "idade", None) or 0
+    volume = getattr(ficha, "volume_semanal", 0) or 0
+    if dor:
+        alvo, piso, duracao = 18, 0, 120
+        travas.append("dor atual")
+    elif pausa:
+        alvo, piso, duracao = 24, 0, 200
+        travas.append("pausa/retorno recente")
+    if idade >= 70:
+        alvo, piso = min(alvo, 26), 0
+        travas.append("idade 70+")
+    elif idade >= 60:
+        alvo = min(alvo, 28)
+        travas.append("idade 60+: meta de 28 km, sem forçar 30")
+    if volume and volume < 35:
+        alvo, piso = min(alvo, 26), 0
+        travas.append("volume inicial abaixo de 35 km/semana")
+    if semanas_totais and semanas_totais < 14:
+        alvo = min(alvo, 28)
+        travas.append("ciclo curto para construir sem salto brusco")
+        if semanas_totais <= 13 and volume < 50:
+            alvo, piso = min(alvo, 26), 0
+    bloqueado = alvo < 28 or (volume and volume < 35)
+    aviso = ""
+    if bloqueado:
+        aviso = (
+            "Prontidão para a maratona incompleta neste desenho: com "
+            + ", ".join(travas)
+            + f", o maior longo construível com segurança fica em torno de {alvo} km, "
+            "abaixo da faixa de 28-30 km que dá bagagem para os 42 km "
+            "(resistência, fadiga e teste de gel). Não trate este ciclo como "
+            "prontidão completa: alongue o ciclo, adicione um dia de treino "
+            "ou suba o volume antes de mirar a prova.")
+    elif travas:
+        aviso = (
+            "Construção da primeira maratona ajustada (" + ", ".join(travas)
+            + f"): o ciclo mira {alvo} km de longo por marcos graduais, "
+            "com véspera protegida e dias comuns aliviados.")
+    else:
+        aviso = (
+            "Construção da primeira maratona: este ciclo se organiza para "
+            "chegar a 28-30 km de longo por marcos graduais (piso de 28 km, "
+            "meta de 30 km), concentrando a semana-pico no longo e aliviando "
+            "véspera e dias comuns. É essa bagagem que sustenta os 42 km: "
+            "resistência, fadiga e teste de gel no longo grande.")
+    return {"aplicavel": True, "alvo_km": alvo, "piso_km": piso,
+            "duracao_max_min": duracao, "travas": travas,
+            "bloqueado": bloqueado, "aviso": aviso}
+
+
 def avisos_do_plano(ficha, semanas_totais=None):
     """Avisos explícitos antes de gerar (calibração 11/12): meta
     agressiva, volume baixo para a distância, ciclo longo, poucos
@@ -2487,7 +2568,16 @@ def avisos_do_plano(ficha, semanas_totais=None):
         avisos.append("Ciclo maior que 24 semanas: esta planilha cobre as 24 primeiras; gere uma nova quando faltarem 24 semanas para a prova.")
     if len(getattr(ficha, "dias_treino", []) or []) < 3:
         avisos.append("Com menos de 3 dias/semana, o longão fica limitado a 30% do volume e a evolução é mais lenta.")
-    if dist == "42 km" and len(getattr(ficha, "dias_treino", []) or []) == 3:
+    _construcao = construcao_primeira_maratona(ficha, semanas_totais)
+    if _construcao["aplicavel"]:
+        avisos.append(_construcao["aviso"])
+        if len(getattr(ficha, "dias_treino", []) or []) == 3 and not _construcao["bloqueado"]:
+            avisos.append(
+                "Maratona em 3 dias/semana: para construir o longo de "
+                "28-30 km, ele concentra perto de metade da semana-pico e "
+                "os outros dois dias ficam aliviados. Um quarto dia "
+                "distribuiria melhor a mesma bagagem.")
+    elif dist == "42 km" and len(getattr(ficha, "dias_treino", []) or []) == 3:
         avisos.append(
             "Maratona em 3 dias/semana tem teto real de durabilidade: "
             "neste formato o longão fica em torno de até 26 km, porque "
@@ -2717,12 +2807,24 @@ def maior_sessao_inicial_estimada(ficha):
     _fracao_dist = {"42 km": 0.35, "21 km": 0.34, "15 km": 0.34}.get(
         getattr(ficha, "distancia", ""))
     fracao = {2: 0.45, 3: 0.38}.get(n_dias, _fracao_dist or 0.33)
+    _construcao = construcao_primeira_maratona(ficha)
+    if _construcao["aplicavel"] and not _construcao["bloqueado"]:
+        # Quem ja corre 40-55 km/semana rumo a primeira maratona
+        # parte de um longo em torno de 40% do volume; ancora
+        # menor obrigava salto tardio para chegar a 28-30 km.
+        fracao = max(fracao, 0.40)
     estimativa = max(3.0, round(volume * fracao, 1)) if volume else 3.0
     declarada = getattr(ficha, "maior_sessao_30d_km", None)
     if not declarada:
         return estimativa, "estimada do volume atual"
-    ancora = min(max(float(declarada), 0.90 * estimativa),
-                 1.10 * estimativa)
+    if _construcao["aplicavel"] and not _construcao["bloqueado"]:
+        # Dado declarado baixo/errado nao rebaixa a construcao:
+        # a ancora nasce da estimativa pelo volume; declarado
+        # maior so move ate +10% dela.
+        ancora = min(max(float(declarada), estimativa), 1.10 * estimativa)
+    else:
+        ancora = min(max(float(declarada), 0.90 * estimativa),
+                     1.10 * estimativa)
     if ancora != float(declarada):
         return round(ancora, 1), "declarada limitada a faixa plausivel pelo volume"
     return float(declarada), "declarada"
@@ -2747,7 +2849,8 @@ def distribuicao_padrao_cerebro(ficha, perfil=None):
 
 def administracao_longao_cerebro(ficha, fase="", semanas_faltando=None,
                                  descarga=False, pace_longo_seg_km=None,
-                                 maior_sessao_30d_km=None, volume_semana=None):
+                                 maior_sessao_30d_km=None, volume_semana=None,
+                                 semanas_totais=None):
     """Administra o longão de maratona pelo menor limite aplicável.
 
     Primeira maratona/iniciante mira 30-32 km; performance mira até
@@ -2769,18 +2872,29 @@ def administracao_longao_cerebro(ficha, fase="", semanas_faltando=None,
     experiencia = getattr(ficha, "experiencia", "") or ""
     performance = perfil == "experiente" or "Avançado" in experiencia
     iniciante = perfil == "base" or "Iniciante" in experiencia
+    construcao = construcao_primeira_maratona(ficha, semanas_totais)
     alvo = 34 if performance else 32
+    if construcao["aplicavel"]:
+        # Primeira maratona (Raul 16/12, Opcao C): piso 28, meta
+        # 30 cheios; performance segue 32-34.
+        alvo = construcao["alvo_km"]
     if dist in TETO_LONGAO_KM and dist != "42 km":
         alvo = min(alvo, TETO_LONGAO_KM[dist])  # marcos tb 15/21 km
     duracao_max = 180 if performance else 200
+    if construcao["aplicavel"]:
+        # Quem e lento precisa de tempo para a distancia: teto
+        # de 3h50 so nas exposicoes de pico da construcao.
+        duracao_max = construcao["duracao_max_min"]
     dor = bool(getattr(ficha, "dor_atual", False)) or getattr(ficha, "lesao_12m", None) == "com_dor"
     pausa = getattr(ficha, "pausa_recente", None) in ("7_14d", "mais_14d", "doenca")
-    freios = []
+    freios = list(construcao["travas"]) if construcao["aplicavel"] else []
     if dor:
-        alvo = min(alvo, 18); duracao_max = min(duracao_max, 120); freios.append("dor")
+        alvo = min(alvo, 18); duracao_max = min(duracao_max, 120)
+        if "dor" not in freios: freios.append("dor")
     if pausa:
-        alvo = min(alvo, 24); freios.append("retorno de pausa")
-    if (getattr(ficha, "idade", None) or 0) >= 60:
+        alvo = min(alvo, 24)
+        if "retorno de pausa" not in freios: freios.append("retorno de pausa")
+    if (getattr(ficha, "idade", None) or 0) >= 60 and not construcao["aplicavel"]:
         alvo = min(alvo, 30); freios.append("idade/recuperação")
     if pace_longo_seg_km:
         alvo = min(alvo, max(1, int(duracao_max * 60 // pace_longo_seg_km)))
@@ -2794,10 +2908,20 @@ def administracao_longao_cerebro(ficha, fase="", semanas_faltando=None,
     fracao_suporte = {3: 0.42, 4: 0.34, 5: 0.38, 6: 0.36}.get(n_dias, 0.35)  # 4d nivelado: 5-7d nunca abaixo (16/12)
     if dist in ("15 km", "21 km") and n_dias >= 4:
         fracao_suporte = 0.38
+    if construcao["aplicavel"] and not construcao["bloqueado"]:
+        # Custo honesto da Opcao C: o longo de 28-30 km concentra
+        # ate ~50% da semana-pico de quem parte de 40-45 km/sem;
+        # vespera e dias comuns sao aliviados para compensar.
+        fracao_suporte = 0.50
     suporte_km = int(volume * fracao_suporte) if volume else alvo
     teto_ponte = None
     if maior_sessao_30d_km:
-        teto_ponte = max(1, int(float(maior_sessao_30d_km) * 1.10))
+        if construcao["aplicavel"] and not construcao["bloqueado"]:
+            # Marco de construcao: +2 km por exposicao sobre o
+            # maior ja exibido (10% puro travava a chegada a 30).
+            teto_ponte = int(float(maior_sessao_30d_km)) + 2
+        else:
+            teto_ponte = max(1, int(float(maior_sessao_30d_km) * 1.10))
     teto_semana = min(alvo, teto_ponte) if teto_ponte else alvo
     # Marcos progressivos do piso (exposições espaçadas, não
     # rotina): mantém o maior já feito na base, +2, +4 e o alvo
@@ -2821,6 +2945,28 @@ def administracao_longao_cerebro(ficha, fase="", semanas_faltando=None,
         # Ancora limitada (16/12): declarado nao verificavel nao
         # congela nem autoriza salto; ver maior_sessao_inicial_estimada.
         maior = maior_sessao_inicial_estimada(ficha)[0]
+        if construcao["aplicavel"] and not construcao["bloqueado"] and semanas_totais:
+            # Marcos desde cedo, por semana do ciclo: ancora ->
+            # alvo na semana-pico (5 antes da prova), exposicoes
+            # de +1 a +2 km; descarga (85%) nao colapsa.
+            semana_atual = semanas_totais - semanas_faltando
+            semana_pico = max(2, semanas_totais - 5)
+            progresso = min(1.0, max(0.0, (semana_atual - 1) / (semana_pico - 1)))
+            marco = maior + (alvo - maior) * progresso
+            piso = int(min(marco, alvo, teto_semana, suporte_km))
+            if piso < marco:
+                freios.append("suporte de volume/ponte")
+            return {"alvo_km": alvo, "teto_semana_km": teto_semana,
+                    "suporte_km": suporte_km, "piso_km": piso,
+                    "duracao_max_min": duracao_max,
+                    "performance": performance, "iniciante": iniciante,
+                    "freios": freios, "teto_ponte_km": teto_ponte,
+                    "construcao": construcao,
+                    "texto": ("Longão de primeira maratona em construção por "
+                              "marcos graduais rumo a 28-30 km, com véspera "
+                              "protegida e dias comuns aliviados; prontidão "
+                              "ruim (sono, dor, PSE ou aderência) segura a "
+                              "progressão.")}
         # Marcos interpolam da ancora ao alvo em tercos: com
         # ancora 28 e alvo 34 da 28->30->32->34; com ancora
         # baixa (dado errado) o ciclo ainda chega ao pico sem
@@ -2842,6 +2988,7 @@ def administracao_longao_cerebro(ficha, fase="", semanas_faltando=None,
             "duracao_max_min": duracao_max,
             "performance": performance, "iniciante": iniciante,
             "freios": freios, "teto_ponte_km": teto_ponte,
+            "construcao": construcao,
             "texto": ("Longão administrado pelo menor limite entre perfil, tempo, "
                       "volume, dias, histórico, dor e combustível; prontidão ruim "
                       "(sono, dor, PSE ou aderência) segura a progressão.")}
@@ -2978,12 +3125,12 @@ def retorno_e_aderencia_cerebro(ficha):
     else:
         retorno = "Perdeu um treino, não compense dobrando o seguinte: siga o ciclo."
         fator = 1.0
-    aderencia = ("Aderência: uma meta de processo por semana (ex.: cumprir os dias leves) + registro simples "
+    aderência = ("Aderência: uma meta de processo por semana (ex.: cumprir os dias leves) + registro simples "
                  "de feito/PSE/dor/sono; plano B de 20 min vale mais que semana zerada.")
     if iniciante:
-        aderencia += " Iniciante pode repetir a semana sem punição: concluir o ciclo vale mais que o ritmo."
+        aderência += " Iniciante pode repetir a semana sem punição: concluir o ciclo vale mais que o ritmo."
     return {"fator_volume_inicial": fator, "retorno": retorno,
-            "aderencia": aderencia, "texto": retorno + " " + aderencia}
+            "aderencia": aderência, "texto": retorno + " " + aderência}
 
 def _banco_estimulos(fase, dist_nome, experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6, perfil=None):
     """Banco de estímulos EQUIVALENTES por objetivo fisiológico e fase.
@@ -3774,7 +3921,7 @@ def _crescimento_semanal(dist_nome, nivel, dor_atual=False):
     return 1.07
 
 
-def planejar_semanas(volume_semanal, semanas_totais, dist_nome, experiencia, dor_atual=False, perfil=None, idade=None, n_dias=None, pace_longo_seg_km=None):
+def planejar_semanas(volume_semanal, semanas_totais, dist_nome, experiencia, dor_atual=False, perfil=None, idade=None, n_dias=None, pace_longo_seg_km=None, construcao_longo_km=0):
     """Calcula fase e volume de cada semana do ciclo (1..semanas_totais).
 
     Progressão (auditoria + teste do motor, 11/12):
@@ -3803,7 +3950,9 @@ def planejar_semanas(volume_semanal, semanas_totais, dist_nome, experiencia, dor
         # fechar o planejado em vez de colapsar na distribuição.
         # avisos_do_plano explica isso ao aluno.
         volume_semanal = min(volume_semanal,
-                             capacidade_semana_coerente(n_dias, dist_nome, pace_longo_seg_km))
+                             capacidade_semana_coerente(
+                                 n_dias, dist_nome, pace_longo_seg_km,
+                                 longo_alvo_km=construcao_longo_km or None))
     nivel = _nivel(experiencia)
     teto = TETO_VOLUME_SEMANAL[nivel]
     referencia = PICO_VOLUME_REFERENCIA.get(dist_nome, {}).get(nivel, volume_semanal)
@@ -3816,7 +3965,13 @@ def planejar_semanas(volume_semanal, semanas_totais, dist_nome, experiencia, dor
         teto_rel = 1.5
     pico = min(pico, max(volume_semanal, round(volume_semanal * teto_rel)))
     if n_dias:
-        pico = min(pico, capacidade_semana_coerente(n_dias, dist_nome, pace_longo_seg_km))
+        pico = min(pico, capacidade_semana_coerente(
+            n_dias, dist_nome, pace_longo_seg_km,
+            longo_alvo_km=construcao_longo_km or None))
+    if construcao_longo_km and volume_semanal >= 35 and not dor_atual:
+        # Volume-pico que sustenta o longo de 28-30 km sem passar
+        # de ~50% da semana: o ciclo cresce o necessario.
+        pico = max(pico, min(teto, math.ceil(construcao_longo_km / 0.50) + 2))
     if dor_atual:
         # Com dor, o ciclo quase não sobe volume: no máximo +10%
         # sobre o atual até a dor resolver (progressão conservadora
@@ -3831,8 +3986,13 @@ def planejar_semanas(volume_semanal, semanas_totais, dist_nome, experiencia, dor
         crescimento = min(crescimento, 1.05)
     if perfil == "base":
         crescimento = min(crescimento, 1.05)
+    if construcao_longo_km and volume_semanal < 45 and not dor_atual:
+        # Partindo de 40 km/sem, 5%/semana nao alcanca o pico que
+        # sustenta 30 km em 16 semanas; 6,5% com descarga a cada
+        # 4 e qualidade reduzida e o custo da construcao.
+        crescimento = max(crescimento, 1.065)
     if idade is not None and idade >= 60:
-        crescimento = min(crescimento, 1.03)
+        crescimento = min(crescimento, 1.045 if construcao_longo_km else 1.03)
     elif idade is not None and idade >= 50:
         crescimento = min(crescimento, 1.05)
     retorno = 1 + (crescimento - 1) / 2  # volta suave pós-descarga
@@ -3886,15 +4046,26 @@ def planejar_semanas(volume_semanal, semanas_totais, dist_nome, experiencia, dor
             "semana_prova": semanas_faltando == 0,
             "fator_longao": fator_longao,
         })
+    # Retorno pos-descarga sem salto (auditoria 16/12): em ciclo
+    # longo de iniciante o arredondamento fazia 22 -> 26 km
+    # (+18,2%). Teto de +14% sobre a descarga, fora do polimento.
+    for i in range(1, len(semanas)):
+        if semanas[i - 1]["descarga"] and \
+                "Polimento" not in semanas[i]["fase"]:
+            teto_retorno = int(semanas[i - 1]["volume"] * 1.14)
+            if semanas[i]["volume"] > teto_retorno:
+                semanas[i]["volume"] = max(3, teto_retorno)
     return semanas
 
-def capacidade_semana_coerente(n_dias, dist_nome, pace_longo_seg_km=None):
+def capacidade_semana_coerente(n_dias, dist_nome, pace_longo_seg_km=None, longo_alvo_km=None):
     """Capacidade semanal (km) que cabe com hierarquia entre dias:
     longo no teto da distância (e no teto de duração 2h45 no pace
     leve da pessoa), qualidade no teto da sessão, leve comum até
     80% do longo e pré-longo até 60% do longo."""
     longo = TETO_LONGAO_KM.get(dist_nome, 24)
-    if pace_longo_seg_km:
+    if longo_alvo_km:
+        longo = max(longo, int(longo_alvo_km))
+    elif pace_longo_seg_km:
         longo = min(longo, max(1, math.floor(
             DURACAO_LONGAO_MAX_MIN * 60 / pace_longo_seg_km)))
     qual = TETO_SESSAO_QUALIDADE_KM.get(dist_nome, 15)
@@ -3906,7 +4077,7 @@ def capacidade_semana_coerente(n_dias, dist_nome, pace_longo_seg_km=None):
             + n_pre * math.floor(0.60 * longo))
 
 
-def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte, dia_qualidade_2, dia_pre_longo, experiencia, fase, dist_nome=None, fator_longao=1.0, descarga=False, pace_longo_seg_km=None, teto_longao_km=None, duracao_longao_max_min=None, piso_longao_km=0):
+def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte, dia_qualidade_2, dia_pre_longo, experiencia, fase, dist_nome=None, fator_longao=1.0, descarga=False, pace_longo_seg_km=None, teto_longao_km=None, duracao_longao_max_min=None, piso_longao_km=0, fracao_longao_maxima=None, piso_longao_exato=False, vespera_fracao_maxima=None, teto_qualidade_km=None, leve_fracao_maxima=None):
     """Distribui o volume semanal com HIERARQUIA DURA entre dias
     (correção 12/12, teste do Raul: pré-longo de 22 km na véspera de
     longo de 20 km).
@@ -3933,6 +4104,8 @@ def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte
     # semana; manter 30% com 3 dias + hierarquia colapsaria o
     # volume de quem já corre. Tetos absoluto/duração seguem valendo.
     peso_longo = {2: 0.45, 3: 0.36}.get(n, 0.36)  # >=4d igual: sem paradoxo dos dias (16/12)
+    if fracao_longao_maxima and fracao_longao_maxima >= 0.50:
+        peso_longo = 0.44  # construcao 28-30: concentra no longo
     if v_sem >= 35 and n == 5 and "Polimento" not in fase:
         # Volume alto (auditoria 12/12): com o fator de progressão
         # do bloco, o longo da semana 1 empatava com os dias de
@@ -3942,6 +4115,8 @@ def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte
     if "Polimento" in fase:
         peso_longo -= 0.02
     fracao_maxima = {2: 0.50, 3: 0.38}.get(n, 0.38)  # >=4d igual (16/12)
+    if fracao_longao_maxima:
+        fracao_maxima = max(fracao_maxima, fracao_longao_maxima)
     outros = [d for d in dias_ordenados if d != dia_longo]
 
     def tetos_para(longo):
@@ -3956,20 +4131,21 @@ def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte
             (0.35 if descarga or "Polimento" in fase else
              0.42 if n == 4 else 0.38 if n == 5 else 0.45) if dist_nome in ("21 km", "42 km") and n >= 4 else \
             0.60 if descarga or "Polimento" in fase else 0.45
+        if vespera_fracao_maxima:
+            _frac_pre = min(_frac_pre, vespera_fracao_maxima)
         teto_pre = math.floor(_frac_pre * longo)
         # Com 3 dias, leve <= 80% do longo colapsa a semana de quem
         # já corre (15 km declarados exibiam 13): leve pode empatar
         # com o longo, nunca passar. Com 4+ dias, 80% vale.
         teto_leve = longo if n <= 3 else math.floor(0.80 * longo)
+        if leve_fracao_maxima and n >= 4:
+            # Construcao: dia leve comum nao vira segundo longao.
+            teto_leve = min(teto_leve, math.floor(leve_fracao_maxima * longo))
         if descarga or "Polimento" in fase:
             # Longo reduzido na descarga/polimento nao pode
             # derrubar todos os tetos derivados e colapsar o
             # volume exibido (retorno pos-descarga virava +33%).
             teto_leve = longo if n <= 4 else math.floor(0.82 * longo)
-        if n <= 3 and v_sem < 15 and not descarga and "Polimento" not in fase:
-            # Volume bem baixo: arredondamento inteiro não pode
-            # apagar 1 km da semana nem igualar descarga/construção.
-            teto_leve = longo + 1
         if dist_nome in TETO_SESSAO_QUALIDADE_KM:
             teto_qualidade = max(3, min(TETO_SESSAO_QUALIDADE_KM[dist_nome],
                                         math.ceil(v_sem * 0.30)))
@@ -3979,6 +4155,10 @@ def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte
                 # aquecimento/desaquecimento de enchimento).
                 teto_qualidade = max(3, round(
                     TETO_SESSAO_QUALIDADE_KM[dist_nome] * 0.90))
+                if fracao_longao_maxima:
+                    # Construcao: descarga nao pode colapsar o
+                    # exibido e transformar o retorno em salto.
+                    teto_qualidade = TETO_SESSAO_QUALIDADE_KM[dist_nome]
                 if n >= 5:
                     teto_qualidade = max(3, min(teto_qualidade,
                                                 max(6, round(v_sem * 0.17))))
@@ -3997,6 +4177,8 @@ def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte
             # pode acompanhar o longo (sem passar dele).
             teto_qualidade = max(teto_qualidade, min(longo, math.floor(v_sem * 0.36)))
         teto_qualidade = min(teto_qualidade, longo)
+        if teto_qualidade_km:
+            teto_qualidade = min(teto_qualidade, teto_qualidade_km)
         if v_sem >= 35 and longo >= 10 and "Polimento" not in fase:
             # Hierarquia estrita em volume alto: nenhum outro dia
             # empata com o longo.
@@ -4027,15 +4209,20 @@ def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte
     # colapsam o exibido em distância curta/poucos dias).
     fracao_teto = fracao_maxima + (0.08 if descarga or "Polimento" in fase
                                    or v_sem < 15 else 0.0)
-    if n == 3:
+    if n == 3 and not fracao_longao_maxima:
         # Teto proporcional duro também na descarga/polimento:
         # longo de quem treina 3 dias não passa de ~38% da semana.
-        fracao_teto = min(fracao_teto, 0.38)
+        # Volume bem baixo: 38% de 10 km arredonda o longo p/ 3 km
+        # e a semana nao fecha sem dia maior que o longo; 42% aqui
+        # e arredondamento inteiro, nao concentracao de desenho.
+        fracao_teto = min(fracao_teto, 0.42 if v_sem < 15 else 0.38)
     teto_longao = max(2 if v_sem >= 4 else 1, math.floor(v_sem * fracao_teto))
     if piso_longao_km:
         # Exposição específica de maratona: piso de durabilidade pode
-        # passar da fração usual, sem passar de 42% da semana.
-        teto_longao = max(teto_longao, min(int(piso_longao_km), math.floor(v_sem * 0.42)))
+        # passar da fração usual, sem passar de 42% da semana
+        # (50% na construcao da primeira maratona).
+        _frac_piso = fracao_longao_maxima or 0.42
+        teto_longao = max(teto_longao, min(int(piso_longao_km), math.floor(v_sem * _frac_piso)))
     if dist_nome in TETO_LONGAO_KM:
         teto_abs = teto_longao_km or TETO_LONGAO_KM[dist_nome]
         if descarga:
@@ -4052,7 +4239,7 @@ def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte
         # Marco progressivo tambem e teto suave: sem isso a
         # capacidade empurrava o longo +3 km numa semana so
         # (30 -> 33) e o marco seguinte virava salto.
-        teto_longao = min(teto_longao, int(piso_longao_km) + (3 if descarga else 0) if piso_longao_km >= 28 else int(piso_longao_km) + (3 if descarga else 1))
+        teto_longao = min(teto_longao, int(piso_longao_km) if piso_longao_exato else int(piso_longao_km) + (3 if descarga else 0) if piso_longao_km >= 28 else int(piso_longao_km) + (3 if descarga else 1))
     vol_longo = max(1, min(desejado, teto_longao,
                            v_sem - (n - 1) if v_sem >= n else v_sem))
     while vol_longo < teto_longao and \
@@ -4117,8 +4304,10 @@ def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte
     # quando a capacidade fecha abaixo do planejado, o longo não
     # pode passar de ~38% do que o aluno realmente vê na semana.
     if n == 3:
+        _frac_exibida = (fracao_longao_maxima + 0.005) if fracao_longao_maxima else 0.385
         while vols[dia_longo] >= 5 and sum(vols.values()) > 0 and \
-                vols[dia_longo] / sum(vols.values()) > 0.385:
+                vols[dia_longo] - 1 >= max(vols[d] for d in outros) and \
+                vols[dia_longo] / sum(vols.values()) > _frac_exibida:
             candidatos = [d for d in outros
                           if vols[d] + 1 <= vols[dia_longo] - 2
                           and not (d == dia_pre_longo and
@@ -5105,7 +5294,10 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
         if getattr(ficha, "maior_sessao_30d_km", None) else None)
     admin_longao = administracao_longao_cerebro(
         ficha, fase, semanas_faltando, descarga, pace_longo, _maior_30d_pre,
-        volume_semana=v_sem)
+        volume_semana=v_sem, semanas_totais=info_sem.get("semanas_totais"))
+    _construcao = admin_longao.get("construcao") or {}
+    _construindo = bool(_construcao.get("aplicavel")
+                        and not _construcao.get("bloqueado"))
     vols_dias = distribuir_volumes_proporcionais(
         v_sem, dias_ordenados, ficha.dia_longo, dia_f, q2_ativo, dia_pre,
         ficha.experiencia, fase, ficha.distancia,
@@ -5114,6 +5306,11 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
         teto_longao_km=admin_longao["teto_semana_km"] if ficha.distancia == "42 km" else None,
         duracao_longao_max_min=admin_longao["duracao_max_min"] if ficha.distancia == "42 km" else None,
         piso_longao_km=admin_longao["piso_km"],
+        fracao_longao_maxima=0.50 if _construindo else None,
+        piso_longao_exato=_construindo,
+        vespera_fracao_maxima=0.30 if _construindo else None,
+        teto_qualidade_km=16 if _construindo and not descarga and "Polimento" not in fase else None,
+        leve_fracao_maxima=0.60 if _construindo else None,
     )
     # Trava de pico de sessão (Frandsen 2025): só com histórico
     # explícito da semana (sequência do plano completo) ou maior
@@ -5122,8 +5319,18 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
     _maior_30d = info_sem.get("maior_sessao_30d_km") or (
         maior_sessao_inicial_estimada(ficha)[0]
         if getattr(ficha, "maior_sessao_30d_km", None) else None)
-    vols_dias, trava_pico_info = aplicar_trava_pico_sessao(
-        vols_dias, _maior_30d, semana_prova=semana_prova)
+    if _construindo and _maior_30d and not semana_prova:
+        # Marco de construcao (+2 km/exposicao) substitui o teto
+        # generico de +10% so para o longo; demais dias intactos.
+        _teto_construcao = int(float(_maior_30d)) + 2
+        if vols_dias.get(ficha.dia_longo, 0) > _teto_construcao:
+            vols_dias[ficha.dia_longo] = _teto_construcao
+        trava_pico_info = {"teto_km": _teto_construcao,
+                           "maior_30d_km": _maior_30d, "cortado_km": 0,
+                           "redistribuido_km": 0, "semana_ponte": False}
+    else:
+        vols_dias, trava_pico_info = aplicar_trava_pico_sessao(
+            vols_dias, _maior_30d, semana_prova=semana_prova)
 
     # Semana da prova: a semana culmina no dia da prova (teste
     # 11/12 — antes a última semana era polimento genérico e o
@@ -5532,7 +5739,7 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
                     b_prova,
                     "vo2" if ficha.distancia in ("3 km", "5 km") else "ritmo")
                 estimulos_aplicados += 1  # bloco conta como exposição
-                desaq = max(1, math.floor((vol_dia - b_prova) * 0.15))
+                desaq = min(2.5, max(1, math.floor((vol_dia - b_prova) * 0.15)))
                 leve = (vol_dia - b_prova) - desaq
                 estr = (
                     f"Longo específico: {fmt_km(leve)}km rodagem leve ({p_Z2}) + "
@@ -5844,6 +6051,7 @@ def _montar_dados_plano(ficha, cod_validado):
     perfil_info = calcular_perfil_corredor(ficha)
     avisos = avisos_do_plano(ficha, semanas_totais)
     _fator_retorno = retorno_e_aderencia_cerebro(ficha)["fator_volume_inicial"]
+    _construcao_plano = construcao_primeira_maratona(ficha, semanas_totais)
     semanas_planejadas = planejar_semanas(
         max(5, round(ficha.volume_semanal * _fator_retorno)),
         semanas_totais, ficha.distancia, ficha.experiencia,
@@ -5852,6 +6060,9 @@ def _montar_dados_plano(ficha, cod_validado):
         n_dias=len(ficha.dias_treino),
         pace_longo_seg_km=(converter_para_minutos(ficha.tempo_atual) * 60
                            / distancias[ficha.distancia] * 1.15),
+        construcao_longo_km=(_construcao_plano["alvo_km"]
+                             if _construcao_plano["aplicavel"]
+                             and not _construcao_plano["bloqueado"] else 0),
     )
     ciclo_exibicao = min(semanas_totais, MAX_SEMANAS_EXIBIDAS)
     semente_variacao = _semente_plano(cod_validado, ficha)
@@ -5870,6 +6081,7 @@ def _montar_dados_plano(ficha, cod_validado):
         # no ciclo): voltar a um pico ja feito nao e salto novo.
         # A janela de 4 semanas derrubava o teto apos cada
         # descarga e travava o longo no patamar da descarga.
+        info_sem["semanas_totais"] = semanas_totais
         info_sem["maior_sessao_30d_km"] = max(_historico_sessoes)
         info_sem["maior_sessao_origem"] = _origem_maior
         tabela, volume_semana, resumo_8020 = montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=rng_plano)
@@ -5998,6 +6210,10 @@ def _blocos_enxutos(estrutura, vol_dia_texto, p_z2, p_z6=None, fase=None,
                      r"com descanso de \1 segundos parado ou caminhando entre cada tiro", seg)
         seg = re.sub(r"c/ (\d+)m leves entre (?:trechos|blocos)",
                      r"com descanso de 2 minutos trotando leve entre cada bloco", seg)
+        seg = re.sub(r"c/ (\d+)' ?leves? entre (?:trechos|blocos)",
+                     lambda m: ("com descanso de " + m.group(1) + " minuto"
+                                + ("s" if m.group(1) != "1" else "")
+                                + " trotando leve entre cada trecho"), seg)
         seg = seg.replace("c/ retorno leve completo",
                           "com descanso de 2 minutos trotando leve entre cada tiro")
         seg = seg.replace("com descanso de retorno leve caminhando ou trotando",
@@ -7337,7 +7553,13 @@ def mapear_quiz_para_ficha(respostas: RespostasQuizCurto):
     # Trava de coerência nível x rotina: iniciante que marca 7 dias
     # e 75 km não recebe essa semana como prescrição — a amostra
     # parte de um volume seguro para o nível declarado.
-    volume = min(volume, {"iniciante": 30, "intermediario": 65,
+    # Primeira maratona (16/12): quem declara rotina forte/intensa
+    # (40-55 km/sem) nao pode ser rebaixado a 30 km/sem na amostra --
+    # a semana 1 e o raio-X precisam representar a construcao real
+    # ate 28-30 km da planilha paga. Fora da maratona, o teto
+    # conservador do iniciante continua.
+    teto_iniciante = 55 if respostas.objetivo == "42 km" else 30
+    volume = min(volume, {"iniciante": teto_iniciante, "intermediario": 65,
                           "avancado": 100}[respostas.nivel])
     volume = min(volume, TETO_VOLUME_SEMANAL[_nivel(experiencia)])
     volume = max(volume, n_dias)  # regra do motor: >= 1 km por dia de treino
@@ -7438,7 +7660,7 @@ def _registrar_evento_amostra(background, funil_id, arquetipo,
         _fundacao_segura(*args)
 
 
-def _raio_x_ciclo(planejadas):
+def _raio_x_ciclo(planejadas, construcao=None):
     """Raio-X do ciclo p/ amostra: fases e volumes projetados,
     sem liberar treino pago nem ritmo das semanas bloqueadas."""
     fases = []
@@ -7452,9 +7674,21 @@ def _raio_x_ciclo(planejadas):
                           "semana_fim": info["semana"],
                           "volume_max_km": round(info.get("volume") or 0, 1)})
     volumes = [round(i.get("volume") or 0, 1) for i in planejadas]
-    return {"semanas_totais": len(planejadas), "fases": fases,
-            "volume_inicial_km": volumes[0] if volumes else 0,
-            "volume_pico_km": max(volumes) if volumes else 0}
+    rx = {"semanas_totais": len(planejadas), "fases": fases,
+          "volume_inicial_km": volumes[0] if volumes else 0,
+          "volume_pico_km": max(volumes) if volumes else 0}
+    if construcao and construcao.get("aplicavel"):
+        # Indicacao honesta do longo-alvo do ciclo (agregado, sem
+        # vazar treino/ritmo de semana paga).
+        rx["longo_alvo_km"] = construcao["alvo_km"]
+        rx["construcao_primeira_maratona"] = {
+            "alvo_km": construcao["alvo_km"],
+            "piso_km": construcao["piso_km"],
+            "bloqueado": construcao["bloqueado"],
+            "travas": construcao["travas"],
+            "aviso": construcao["aviso"],
+        }
+    return rx
 
 
 @app.post("/amostra")
@@ -7491,6 +7725,7 @@ def gerar_amostra(respostas: RespostasQuizCurto,
     data_prova = datetime.strptime(ficha.data_prova, "%Y-%m-%d").date()
     semanas_totais = max(1, math.ceil((data_prova - date.today()).days / 7))
     perfil_info = calcular_perfil_corredor(ficha)
+    _construcao_amostra = construcao_primeira_maratona(ficha, semanas_totais)
     planejadas = planejar_semanas(
         ficha.volume_semanal, semanas_totais, ficha.distancia, ficha.experiencia,
         dor_atual=getattr(ficha, 'dor_atual', False),
@@ -7498,8 +7733,12 @@ def gerar_amostra(respostas: RespostasQuizCurto,
         n_dias=len(ficha.dias_treino),
         pace_longo_seg_km=(converter_para_minutos(ficha.tempo_atual) * 60
                            / distancias[ficha.distancia] * 1.15),
+        construcao_longo_km=(_construcao_amostra["alvo_km"]
+                             if _construcao_amostra["aplicavel"]
+                             and not _construcao_amostra["bloqueado"] else 0),
     )
-    info_sem = planejadas[0]
+    info_sem = dict(planejadas[0])
+    info_sem["semanas_totais"] = semanas_totais
     # Amostra determinística: mesmas respostas = mesma semana 1
     # (a semente nasce das respostas, sem funil/UTM).
     tabela, volume_total, resumo_8020 = montar_tabela_semana_detalhada(
@@ -7561,7 +7800,7 @@ def gerar_amostra(respostas: RespostasQuizCurto,
             ), 1),
             "volume_total_km": round(volume_total, 1),
             "resumo_8020": resumo_8020,
-            "raio_x_ciclo": _raio_x_ciclo(planejadas),
+            "raio_x_ciclo": _raio_x_ciclo(planejadas, _construcao_amostra),
             "treinos": treinos,
             "bloqueados": {
                 "quantidade": len(bloqueados_dias),

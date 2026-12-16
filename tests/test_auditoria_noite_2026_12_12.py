@@ -265,7 +265,7 @@ def test_travas_do_experiente_continuam_valendo():
         dor="nenhuma", **{**base, "nivel": "iniciante"}))
     perfil = calcular_perfil_corredor(f)
     assert perfil["perfil"] != "experiente"
-    assert f.volume_semanal <= 30  # trava de coerência nível x rotina
+    assert f.volume_semanal <= 55  # 16/12: maratona iniciante representa 40-55 km/sem
 
 
 # ---------------------------------------------------------------- 5
