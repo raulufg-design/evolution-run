@@ -54,7 +54,9 @@ def test_propriedade_hierarquia_varredura():
         assert sum(vols.values()) <= v, (v, n, fase, dist, fator, vols)
         assert all(vols[d] <= vols[longo] for d in vols), (v, n, vols)
         if pre and vols[longo] >= 5:
-            assert vols[pre] <= 0.60 * vols[longo] + 0.01, (v, n, vols)
+            # +0,99: dias inteiros em km (13/16 = 81,3% é o teto
+            # de 80% com arredondamento, sem destino com folga).
+            assert vols[pre] <= (0.80 if n <= 3 else 0.60) * vols[longo] + 0.99, (v, n, vols)
             leves = [d for d in vols if d not in (longo, pre, forte, q2)]
             if leves:
                 assert vols[pre] <= min(vols[d] for d in leves), (v, n, vols)

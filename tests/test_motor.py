@@ -244,7 +244,7 @@ def test_estrutura_qualidade_soma_vol_dia(vol_dia, dist_parte):
         assert 1 <= aq <= 3
         assert "Desaq (06:00)" in estrutura
     elif vol_dia == 2:
-        assert estrutura.startswith("1km Aq progressivo (06:00) + Tiros")
+        assert estrutura.startswith("0,5km Aq progressivo (06:00) + Tiros") and "Desaq" in estrutura
     else:
         assert estrutura == "Tiros"
 
@@ -253,7 +253,7 @@ def test_estrutura_qualidade_caso_da_auditoria():
     # vol_dia=2, parte 4 ou 6: antes somava 3 km e exibia "2km".
     vol, estrutura = montar_estrutura_qualidade(2, 4, "Fartlek", "05:00", "06:00")
     assert vol == 2
-    assert estrutura.startswith("1km Aq")
+    assert estrutura.startswith("0,5km Aq") and "Desaq" in estrutura
 
 
 # ---------------------------------------------------------------- F8
@@ -358,5 +358,5 @@ def test_peso_longo_iniciante_036():
     )
     # 3 dias: longo sobe até a semana caber nos tetos (auditoria
     # 12/12: exibido colapsado); 21 = teto de fração 42% de 50 km.
-    assert vols["Sábado"] == 21
+    assert vols["Sábado"] == 19  # teto proporcional 38% (refinamento 16/12)
     assert sum(vols.values()) >= 48

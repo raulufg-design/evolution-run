@@ -2261,9 +2261,38 @@ def _recuperacao_km(desc_parte):
     return round((reps - 1) * por_rep / 1000, 2)
 
 
+_EVIDENCIA_OBJETIVO = {
+    "vo2": "Rosenblat et al. (2020); Seiler et al. (2013)",
+    "limiar": "Londeree (1997); Haugen et al. (2022); Casado et al. (2023)",
+    "ritmo": "Haugen et al. (2022); Daniels (2022)",
+    "durabilidade": "Jones (2024); Zanini et al. (2025)",
+    "velocidade": "Daniels (2022)",
+    "aerobico": "Seiler; Haugen et al. (2022)",
+    "forca": "Haugen et al. (2022)",
+    "coordenacao": "Daniels (2022)",
+    "reatividade": "Daniels (2022)",
+    "ativacao": "Daniels (2022)",
+}
+
+
+def _etiqueta_estimulo(objetivo, dist_parte, desc_parte):
+    """Etiqueta auditável do banco de estímulos (cérebro especialista).
+
+    Cada estímulo sabe objetivo, nível mínimo, risco, dose e a
+    evidência que o sustenta — decisão de carga nunca é caixa-preta.
+    """
+    risco = 3 if objetivo in ("vo2", "velocidade") and dist_parte >= 4 else \
+        2 if objetivo in ("vo2", "limiar", "ritmo", "durabilidade") else 1
+    nivel_min = "Intermediário" if objetivo in ("vo2", "velocidade") else "Iniciante"
+    return {"objetivo": objetivo, "dose_km": dist_parte, "risco": risco,
+            "nivel_minimo": nivel_min,
+            "evidencia": _EVIDENCIA_OBJETIVO.get(objetivo, "Daniels (2022)")}
+
+
 def _estimulo(objetivo, dist_parte, desc_parte, rec_km=None):
     return {"objetivo": objetivo, "dist_parte": dist_parte,
             "desc_parte": desc_parte,
+            "etiqueta": _etiqueta_estimulo(objetivo, dist_parte, desc_parte),
             "rec_km": _recuperacao_km(desc_parte) if rec_km is None else rec_km}
 
 
@@ -2572,6 +2601,11 @@ def _banco_estimulos(fase, dist_nome, experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6,
     # teto do limiar (Z4) e velocidade vira ativação controlada.
     z_vo2 = p_Z4 if is_iniciante else p_Z5
     z_vel = p_Z5 if is_iniciante else p_Z6
+    # Nomenclatura honesta do iniciante: pace de limiar não se
+    # chama VO2/Z5 no texto que o aluno lê.
+    rot_vo2 = "Ritmo/Sustentação" if is_iniciante else "VO2/Ritmo"
+    rot_vo2_curto = "Sustentação" if is_iniciante else "VO2"
+    zona_vo2_txt = "Z4" if is_iniciante else "Z5"
 
     if "Polimento" in fase:
         primario = [
@@ -2616,15 +2650,15 @@ def _banco_estimulos(fase, dist_nome, experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6,
 
     if is_curta_media:
         primario = [
-            _estimulo("vo2", 4, f"Tiros 400m (VO2/Ritmo): 8x 400m ({z_vo2}) c/ 1' rec"),
+            _estimulo("vo2", 4, f"Tiros 400m ({rot_vo2}): 8x 400m ({z_vo2}) c/ 1' rec"),
             _estimulo("limiar", 4, f"Limiar de Lactato: 4km contínuos em Ritmo de Limiar ({p_Z4})"),
             _estimulo("velocidade", 2.2, f"Tiros 200m + Rampa: 8x 200m ({z_vel}) c/ 1'30\" rec + 6x 100m subida"),
             _estimulo("vo2", 5, f"Tiros 1000m (Sustentação): 4x 1000m ({z_vo2}) c/ 2' rec"),
-            _estimulo("ritmo", 4, f"Fartlek Específico: 8x 500m Z5 ({z_vo2}) c/ 1' leve entre trechos"),
-            _estimulo("vo2", 4, f"Tiros 800m (VO2): 5x 800m ({z_vo2}) c/ 2' rec"),
+            _estimulo("ritmo", 4, f"Fartlek Específico: 8x 500m {zona_vo2_txt} ({z_vo2}) c/ 1' leve entre trechos"),
+            _estimulo("vo2", 4, f"Tiros 800m ({rot_vo2_curto}): 5x 800m ({z_vo2}) c/ 2' rec"),
             _estimulo("limiar", 4, f"Cruzeiros de Limiar: 4x 1000m ({p_Z4}) c/ 1' rec"),
             _estimulo("velocidade", 2, f"Tiros 200m (Velocidade): 10x 200m ({z_vel}) c/ retorno leve completo"),
-            _estimulo("ritmo", 4, f"Blocos de Ritmo: 3x (1km Z4 [{p_Z4}] + 400m Z5 [{z_vo2}]) c/ 2' rec"),
+            _estimulo("ritmo", 4, f"Blocos de Ritmo: 3x (1km Z4 [{p_Z4}] + 400m {zona_vo2_txt} [{z_vo2}]) c/ 2' rec"),
         ]
         secundario = [
             _estimulo("velocidade", 3, f"Tiros Curtos 200m: 10x 200m ({z_vel}) c/ 1'30\" rec"),
@@ -2635,17 +2669,17 @@ def _banco_estimulos(fase, dist_nome, experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6,
     else:
         primario = [
             _estimulo("limiar", 6, f"Limiar Fracionado: 3x 2000m ({p_Z4}) c/ 2'30\" rec"),
-            _estimulo("vo2", 5, f"Tiros 1000m (VO2/Limiar): 5x 1000m ({z_vo2}) c/ 2' rec"),
+            _estimulo("vo2", 5, f"Tiros 1000m ({rot_vo2_curto}/Limiar): 5x 1000m ({z_vo2}) c/ 2' rec"),
             _estimulo("limiar", 6, f"Tempo Run (Limiar Contínuo): 6km em Ritmo de Limiar ({p_Z4})"),
             _estimulo("vo2", 3, f"Tiros 400m + Rampa: 6x 400m ({z_vo2}) c/ 1' rec + 6x 100m subida"),
             _estimulo("ritmo", 5, f"Fartlek de Prova: 5x 1km Z4 ({p_Z4}) c/ 2' leves entre trechos"),
-            _estimulo("vo2", 5, f"Tiros 800m (VO2): 6x 800m ({z_vo2}) c/ 2' rec"),
+            _estimulo("vo2", 5, f"Tiros 800m ({rot_vo2_curto}): 6x 800m ({z_vo2}) c/ 2' rec"),
             _estimulo("limiar", 6, f"Cruzeiros Estendidos: 2x 3000m ({p_Z4}) c/ 3' rec"),
             _estimulo("ritmo", 6, f"Blocos de Ritmo de Prova: 3x 2km em Z4 ({p_Z4}) c/ 2' leves entre blocos"),
-            _estimulo("vo2", 2.5, "Subidas de VO2: 10x 250m subida forte c/ descida leve (mesmo esforço dos tiros, sem impacto)"),
+            _estimulo("vo2", 2.5, f"Subidas de {rot_vo2_curto}: 10x 250m subida forte c/ descida leve (mesmo esforço dos tiros, sem impacto)"),
         ]
         secundario = [
-            _estimulo("vo2", 4, f"Tiros 400m (Economia): 8x 400m ({z_vo2}) c/ 1' rec"),
+            _estimulo("vo2", 4, f"Tiros 400m (Economia/{rot_vo2_curto}): 8x 400m ({z_vo2}) c/ 1' rec"),
             _estimulo("velocidade", 1.8, f"Tiros 200m + Rampa: 6x 200m ({z_vel}) c/ 1'30\" rec + 6x 100m subida"),
             _estimulo("limiar", 4, f"Limiar Curto Fracionado: 4x 1000m ({p_Z4}) c/ 1' rec"),
             _estimulo("ritmo", 4, f"Fartlek Controlado: 8x 500m Z4 ({p_Z4}) c/ 1' leve entre trechos"),
@@ -2856,11 +2890,24 @@ def _aplicar_tetos_dose(primario, secundario, volume_semana, max_p, max_s, p_Z3,
 # 3/5 km alternam VO2 longo e limiar; 10 km tem limiar como centro
 # com VO2 a cada 2 semanas; 15 km limiar/ritmo com VO2 de manutenção;
 # 21/42 km limiar/ritmo (durabilidade entra pelo bloco do longo).
+# Cérebro especialista (16/12): matriz de prioridades por distância
+# na fase específica (% alvo das exposições de qualidade). Pesos são
+# julgamento informado pela literatura, visíveis e ajustáveis —
+# nunca "a IA decidiu". Durabilidade entra pelo bloco do longo.
+MATRIZ_PRIORIDADES_CEREBRO = {
+    "3 km": {"vo2": 45, "limiar": 25, "ritmo": 20, "durabilidade": 0},
+    "5 km": {"vo2": 40, "limiar": 30, "ritmo": 20, "durabilidade": 0},
+    "10 km": {"vo2": 20, "limiar": 45, "ritmo": 30, "durabilidade": 0},
+    "15 km": {"vo2": 10, "limiar": 40, "ritmo": 30, "durabilidade": 15},
+    "21 km": {"vo2": 10, "limiar": 35, "ritmo": 25, "durabilidade": 25},
+    "42 km": {"vo2": 5, "limiar": 25, "ritmo": 20, "durabilidade": 45},
+}
+
 _ROTACAO_OBJETIVO = {
     "3 km": ("vo2", "limiar", "vo2", "ritmo"),
     "5 km": ("vo2", "limiar", "ritmo", "vo2"),
     "10 km": ("limiar", "vo2", "limiar", "ritmo"),
-    "15 km": ("limiar", "ritmo", "limiar", "vo2"),
+    "15 km": ("vo2", "limiar", "ritmo", "limiar"),
     "21 km": ("limiar", "ritmo", "limiar", "vo2"),
     "42 km": ("limiar", "ritmo", "limiar", "ritmo"),
 }
@@ -2876,6 +2923,31 @@ _PESOS_OBJETIVO_DISTANCIA = {
     "21 km": {"limiar": 3.0, "ritmo": 2.5, "vo2": 0.8, "velocidade": 0.3},
     "42 km": {"limiar": 2.5, "ritmo": 3.0, "vo2": 0.4, "velocidade": 0.2},
 }
+
+
+def _objetivo_por_deficit(dist_nome, historico_objetivos, experiencia):
+    """Otimizador por déficit: objetivo mais atrasado vs. matriz.
+
+    Determinístico (desempate por ordem fixa), com travas: iniciante
+    tem VO2 zerado. Durabilidade fica fora porque entra pelo bloco
+    do longo, que consome a exposição da semana.
+    """
+    pesos = dict(MATRIZ_PRIORIDADES_CEREBRO.get(dist_nome, {}))
+    pesos.pop("durabilidade", None)
+    if "Iniciante" in (experiencia or ""):
+        pesos["vo2"] = 0
+    total_peso = sum(pesos.values()) or 1
+    n = len([o for o in historico_objetivos if o in pesos])
+    ordem = ("limiar", "vo2", "ritmo")
+    melhor, melhor_deficit = None, None
+    for obj in ordem:
+        if pesos.get(obj, 0) <= 0:
+            continue
+        alvo = pesos[obj] / total_peso * (n + 1)
+        deficit = alvo - historico_objetivos.count(obj)
+        if melhor_deficit is None or deficit > melhor_deficit + 1e-9:
+            melhor, melhor_deficit = obj, deficit
+    return melhor
 
 
 def _objetivo_da_semana(sem, fase, dist_nome, experiencia, perfil,
@@ -2924,7 +2996,7 @@ def _escolher_ponderado(pool, dist_nome, rng, objetivo=None):
         k=1)[0]
 
 
-def escolher_estimulos_qualidade(sem, fase, dist_nome, experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6, rng=None, max_dist_parte_primario=None, max_dist_parte_secundario=None, volume_semana=None, perfil=None, descarga=False, unico=False, conservador=False):
+def escolher_estimulos_qualidade(sem, fase, dist_nome, experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6, rng=None, max_dist_parte_primario=None, max_dist_parte_secundario=None, volume_semana=None, perfil=None, descarga=False, unico=False, conservador=False, registrar_historico=True):
     """Estímulos de qualidade da semana.
 
     Sem rng: rotação determinística pelos pools (compatibilidade e
@@ -3021,6 +3093,42 @@ def escolher_estimulos_qualidade(sem, fase, dist_nome, experiencia, p_Z2, p_Z3, 
                                    p_Z3, p_Z4, p_z5_dose, p_z6_dose, unico=unico,
                                    descarga=descarga, conservador=conservador,
                                    dist_nome=dist_nome)
+    # Memória de formato do plano (refinamento 16/12): o mesmo
+    # estímulo nomeado não repete 3+ vezes na específica nem em
+    # semanas seguidas quando há alternativa equivalente.
+    historico = getattr(rng, "_historico_formatos", None)
+    if historico is None:
+        historico = []
+        try:
+            rng._historico_formatos = historico
+        except Exception:
+            historico = []
+
+    def _titulo(est):
+        return est["desc_parte"].split(":")[0].strip()
+
+    def _sem_repetir(pool):
+        if "Específica" not in fase or not historico:
+            return pool
+        filtrado = [e for e in pool
+                    if historico.count(_titulo(e)) < 2
+                    and _titulo(e) != historico[-1]]
+        return filtrado or pool
+
+    pool_primario = _sem_repetir(pool_primario)
+    pool_secundario = _sem_repetir(pool_secundario)
+    # Cérebro especialista: objetivo primário pelo maior déficit
+    # em relação à matriz da distância (determinístico).
+    historico_objetivos = getattr(rng, "_historico_objetivos", None)
+    if historico_objetivos is None:
+        historico_objetivos = []
+        try:
+            rng._historico_objetivos = historico_objetivos
+        except Exception:
+            historico_objetivos = []
+    if objetivo_semana:
+        objetivo_semana = _objetivo_por_deficit(
+            dist_nome, historico_objetivos, experiencia) or objetivo_semana
     primario = _escolher_ponderado(pool_primario, dist_nome, rng,
                                    objetivo=objetivo_semana)
     candidatos = [e for e in pool_secundario if e["desc_parte"] != primario["desc_parte"]]
@@ -3032,11 +3140,20 @@ def escolher_estimulos_qualidade(sem, fase, dist_nome, experiencia, p_Z2, p_Z3, 
             candidatos = complementares
     secundario = _escolher_ponderado(candidatos or pool_secundario,
                                      dist_nome, rng)
-    return _aplicar_tetos_dose(primario, secundario, volume_semana,
-                               max_dist_parte_primario, max_dist_parte_secundario,
-                               p_Z3, p_Z4, p_z5_dose, p_z6_dose, unico=unico,
-                               descarga=descarga, conservador=conservador,
-                               dist_nome=dist_nome)
+    primario, secundario = _aplicar_tetos_dose(
+        primario, secundario, volume_semana,
+        max_dist_parte_primario, max_dist_parte_secundario,
+        p_Z3, p_Z4, p_z5_dose, p_z6_dose, unico=unico,
+        descarga=descarga, conservador=conservador,
+        dist_nome=dist_nome)
+    if "Específica" in fase and registrar_historico:
+        historico.append(_titulo(primario))
+        historico_objetivos.append(primario["objetivo"])
+        if max_dist_parte_secundario:
+            historico.append(_titulo(secundario))
+            # Secundário não entra no déficit: o otimizador decide
+            # o objetivo primário da semana.
+    return primario, secundario
 
 
 def encontrar_dia_pre_longo(dias_ordenados, dia_longo):
@@ -3182,10 +3299,21 @@ def montar_estrutura_qualidade(vol_dia, dist_parte, desc_parte, p_Z2, p_Z1, max_
         segmentos.append(f"{fmt_km(desaq)}km Desaq ({p_Z1})")
         return vol_dia, " + ".join(segmentos)
     if vol_dia == 2:
-        resto = round(vol_dia - parte, 2)
-        if resto > 0:
-            return vol_dia, f"{fmt_km(resto)}km Aq progressivo ({p_Z1}) + {desc_parte}"
-        return vol_dia, desc_parte
+        # Ativação curta também tem desaquecimento e recuperações
+        # contadas no dia (refinamento 16/12): aq + parte + rec +
+        # desaq somam os 2 km.
+        rec2 = round(min(rec_km or 0.0, 0.4), 2)
+        parte2 = round(min(parte, max(0.4, vol_dia - rec2 - 1.0)), 2)
+        resto = round(vol_dia - parte2 - rec2, 2)
+        aq2 = round(max(0.4, resto - 0.5), 2)
+        desaq2 = round(resto - aq2, 2)
+        segmentos = [f"{fmt_km(aq2)}km Aq progressivo ({p_Z1})", desc_parte]
+        if rec2 > 0:
+            segmentos.append(
+                f"recuperações leves somam {fmt_km(rec2)}km, já contadas "
+                f"nos {fmt_km(vol_dia)}km do dia")
+        segmentos.append(f"{fmt_km(desaq2)}km Desaq ({p_Z1})")
+        return vol_dia, " + ".join(segmentos)
     return vol_dia, desc_parte
 
 def _nivel(experiencia):
@@ -3388,7 +3516,7 @@ def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte
     # Com poucos dias, o longo é naturalmente uma fatia maior da
     # semana; manter 30% com 3 dias + hierarquia colapsaria o
     # volume de quem já corre. Tetos absoluto/duração seguem valendo.
-    peso_longo = {2: 0.45, 3: 0.40, 4: 0.34}.get(n, 0.29)
+    peso_longo = {2: 0.45, 3: 0.36, 4: 0.34}.get(n, 0.29)
     if v_sem >= 35 and n == 5 and "Polimento" not in fase:
         # Volume alto (auditoria 12/12): com o fator de progressão
         # do bloco, o longo da semana 1 empatava com os dias de
@@ -3397,16 +3525,23 @@ def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte
         peso_longo += 0.02
     if "Polimento" in fase:
         peso_longo -= 0.02
-    fracao_maxima = {2: 0.50, 3: 0.42, 4: 0.36}.get(n, FRACAO_LONGAO_MAXIMA)
+    fracao_maxima = {2: 0.50, 3: 0.38, 4: 0.36}.get(n, FRACAO_LONGAO_MAXIMA)
     outros = [d for d in dias_ordenados if d != dia_longo]
 
     def tetos_para(longo):
         """Tetos dos outros dias dado o longo (hierarquia dura)."""
-        teto_pre = math.floor(0.60 * longo)
+        # Com 3 dias e longo limitado a 38% da semana, o pré-longo
+        # pode chegar a 80% do longo para a semana fechar sem
+        # concentrar volume num dia só (refinamento 16/12).
+        teto_pre = math.floor((0.80 if n <= 3 and not descarga and "Polimento" not in fase else 0.60) * longo)
         # Com 3 dias, leve <= 80% do longo colapsa a semana de quem
         # já corre (15 km declarados exibiam 13): leve pode empatar
         # com o longo, nunca passar. Com 4+ dias, 80% vale.
         teto_leve = longo if n <= 3 else math.floor(0.80 * longo)
+        if n <= 3 and v_sem < 15 and not descarga and "Polimento" not in fase:
+            # Volume bem baixo: arredondamento inteiro não pode
+            # apagar 1 km da semana nem igualar descarga/construção.
+            teto_leve = longo + 1
         if dist_nome in TETO_SESSAO_QUALIDADE_KM:
             teto_qualidade = max(3, min(TETO_SESSAO_QUALIDADE_KM[dist_nome],
                                         math.ceil(v_sem * 0.30)))
@@ -3422,6 +3557,10 @@ def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte
                 teto_qualidade = max(3, round(teto_qualidade * 0.60))
         else:
             teto_qualidade = longo
+        if n <= 3 and not descarga and "Polimento" not in fase:
+            # Redistribui o excedente do longo: dia de qualidade
+            # pode acompanhar o longo (sem passar dele).
+            teto_qualidade = max(teto_qualidade, min(longo, math.floor(v_sem * 0.36)))
         teto_qualidade = min(teto_qualidade, longo)
         if v_sem >= 35 and longo >= 10 and "Polimento" not in fase:
             # Hierarquia estrita em volume alto: nenhum outro dia
@@ -3453,6 +3592,10 @@ def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte
     # colapsam o exibido em distância curta/poucos dias).
     fracao_teto = fracao_maxima + (0.08 if descarga or "Polimento" in fase
                                    or v_sem < 15 else 0.0)
+    if n == 3:
+        # Teto proporcional duro também na descarga/polimento:
+        # longo de quem treina 3 dias não passa de ~38% da semana.
+        fracao_teto = min(fracao_teto, 0.38)
     teto_longao = max(2 if v_sem >= 4 else 1, math.floor(v_sem * fracao_teto))
     if dist_nome in TETO_LONGAO_KM:
         teto_abs = TETO_LONGAO_KM[dist_nome]
@@ -3522,6 +3665,33 @@ def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte
         destino = min(candidatos, key=lambda d: vols[d] / pesos[d])
         vols[destino] += 1
         restante -= 1
+    # Teto proporcional sobre o total EXIBIDO (refinamento 16/12):
+    # quando a capacidade fecha abaixo do planejado, o longo não
+    # pode passar de ~38% do que o aluno realmente vê na semana.
+    if n == 3:
+        while vols[dia_longo] >= 5 and sum(vols.values()) > 0 and \
+                vols[dia_longo] / sum(vols.values()) > 0.385:
+            candidatos = [d for d in outros
+                          if vols[d] + 1 <= vols[dia_longo] - 2
+                          and not (d == dia_pre_longo and
+                                   vols[d] + 1 > 0.80 * (vols[dia_longo] - 1))]
+            if not candidatos:
+                break
+            destino = min(candidatos, key=lambda d: vols[d])
+            vols[dia_longo] -= 1
+            vols[destino] += 1
+        # Reduzir o longo não pode deixar o pré-longo acima de
+        # 80% dele: excedente migra para o dia forte, se couber.
+        if dia_pre_longo and dia_pre_longo in vols:
+            while vols[dia_pre_longo] > 0.80 * vols[dia_longo] + 0.01:
+                destinos = [d for d in outros
+                            if d != dia_pre_longo
+                            and vols[d] + 1 <= vols[dia_longo] - 1]
+                if not destinos:
+                    break
+                destino = min(destinos, key=lambda d: vols[d])
+                vols[dia_pre_longo] -= 1
+                vols[destino] += 1
     return vols
 
 def _garantir_fontes():
@@ -4379,7 +4549,7 @@ def _rodagem_leve_texto(p_Z2, rng=None, longo=False, sem_strides=False):
     prefixo = "Endurance: " if longo else ""
     variantes = [
         f"Rodagem Leve contínua ({p_Z2})",
-        f"Rodagem Leve ({p_Z2}) + 4x 80m strides leves no final",
+        f"Rodagem Leve ({p_Z2}) + 4x 80m strides leves no final, voltando trotando/caminhando entre eles",
         f"Rodagem Leve progressiva dentro da zona ({p_Z2}), terminando no teto da Z2",
         f"Rodagem Leve ({p_Z2}) em terreno variado, sem forçar as subidas",
     ]
@@ -4443,7 +4613,7 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
     bloco_unico = (
         fase == "Fase Específica" and not dor and not descarga
         and not semana_prova and len(dias_ordenados) < 5
-        and ficha.distancia in ("21 km", "42 km")
+        and ficha.distancia in ("15 km", "21 km", "42 km")
         and perfil_info["perfil"] in ("evolucao", "experiente")
         and semanas_faltando <= 6 and semanas_faltando % 2 == 0
     )
@@ -4683,13 +4853,14 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
             max(1, math.ceil(orcamento_qualidade * 0.45))
         teto_zona_bloco = 0.15 if bloco_unico else TETO_DOSE_ZONA["T"]
         fracao_longo_bloco = 0.40 if bloco_unico else 0.35
-        b_prova = min(b_prova, teto_bloco, 10,
+        teto_abs_bloco = 6 if ficha.distancia == "15 km" else 10
+        b_prova = min(b_prova, teto_bloco, teto_abs_bloco,
                       max(1, math.floor(volume_base * teto_zona_bloco)),
                       max(1, math.floor(vol_longo * fracao_longo_bloco)))
         if bloco_unico:
             # Bloco único progride até o teto permitido conforme a
             # prova aproxima (faltando 6 -> 80% do teto, 2 -> 100%).
-            teto_real = min(teto_bloco, 10,
+            teto_real = min(teto_bloco, teto_abs_bloco,
                             math.floor(volume_base * teto_zona_bloco),
                             math.floor(vol_longo * fracao_longo_bloco))
             fator_prog = 0.8 if semanas_faltando >= 6 else \
@@ -4718,7 +4889,18 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
         max_dist_parte_secundario=aloc_secundario or None,
         volume_semana=volume_base, perfil=perfil_nome_chave, descarga=descarga,
         unico=unico, conservador=dor or perfil_nome_chave == "base",
+        registrar_historico=not bloco_unico,
     )
+    if bloco_previsto and rng is not None:
+        _hist_obj = getattr(rng, "_historico_objetivos", None)
+        if _hist_obj is None:
+            _hist_obj = []
+            try:
+                rng._historico_objetivos = _hist_obj
+            except Exception:
+                _hist_obj = None
+        if _hist_obj is not None and "Específica" in fase:
+            _hist_obj.append("durabilidade")
 
     def _estimulo_no_dia(est, vol_dia):
         """Ajusta o estímulo ao dia: se a dose não cabe no dia
@@ -4741,6 +4923,21 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
         return est, parte
 
 
+    # Piso do polimento: dia de 1 km parece treino de mentira.
+    # Sobe para 2 km tirando 1 km do maior dia da semana (total
+    # preservado); sem doador, vira descanso declarado.
+    if "Polimento" in fase and not semana_prova:
+        for _d in list(vols_dias):
+            if vols_dias.get(_d) == 1 and _d != ficha.dia_longo:
+                doadores = [x for x in vols_dias
+                            if x != _d and vols_dias.get(x, 0) >= 5]
+                if doadores:
+                    doador = max(doadores, key=lambda x: vols_dias[x])
+                    vols_dias[doador] -= 1
+                    vols_dias[_d] = 2
+                else:
+                    vols_dias[_d] = 0
+                    dias_descanso_polimento.add(_d)
     tabela = []
     volume_treino = 0
     qualidade_km = 0
@@ -4755,7 +4952,8 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
         nonlocal qualidade_km, moderado_km, forte_km
         qualidade_km += km
         if objetivo in ("vo2", "velocidade", "reatividade", "ativacao",
-                        "coordenacao", "forca"):
+                        "coordenacao", "forca") and not (
+                "Iniciante" in ficha.experiencia and objetivo == "vo2"):
             forte_km += km
         else:
             moderado_km += km
@@ -4820,7 +5018,7 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
                     rec_km=est_dia.get("rec_km", 0.0))
                 tabela.append({"Dia": dia, "Treino": f"{vol_exibido}km", "Estrutura": estr})
             elif dia == dia_ativacao_prova:
-                tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": f"Rodagem Leve ({p_Z2}) — semana da prova, sem forçar + 4x 80m strides leves no final"})
+                tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": f"Rodagem Leve ({p_Z2}) — semana da prova, sem forçar + 4x 80m strides leves no final, voltando trotando/caminhando entre eles"})
             else:
                 tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": f"Rodagem Leve ({p_Z2}) — semana da prova, sem forçar"})
             continue
@@ -4868,7 +5066,8 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
             elif base_inicial:
                 estr_base = (f"Base inicial: rodagem leve ({p_Z2}) com trechos de "
                              "corrida/caminhada se precisar + 4x 80m strides leves "
-                             "no final (sem tiro forte nas primeiras semanas)")
+                             "no final, voltando trotando/caminhando entre eles "
+                             "(sem tiro forte nas primeiras semanas)")
             else:
                 estr_base = f"Rodagem Leve ({p_Z2})"
             tabela.append({"Dia": dia, "Treino": f"{vol_dia}km",
@@ -4889,7 +5088,7 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
                 motivo = "sem segundo estímulo enquanto houver dor"
             elif descarga:
                 motivo = "semana de descarga"
-            elif bloco_previsto:
+            elif bloco_previsto and longo_especifico and b_prova > 0:
                 motivo = ("o bloco em pace de prova do longo conta como a "
                           "segunda exposição de qualidade da semana")
             elif base_inicial:
@@ -4898,7 +5097,7 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
                 motivo = "qualidade concentrada no estímulo principal da semana"
             vol_exibido, estr_q2 = vol_dia, f"Rodagem Leve ({p_Z2}) — {motivo}"
             if dia in dias_strides and "strides" not in estr_q2:
-                estr_q2 += " + 6x 80m strides leves no final"
+                estr_q2 += " + 6x 80m strides leves no final, voltando trotando/caminhando entre eles"
             tabela.append({"Dia": dia, "Treino": f"{vol_exibido}km", "Estrutura": estr_q2})
         elif dia == dia_q2:
             est_dia, parte_dia = _estimulo_no_dia(t_sec, vol_dia)
@@ -4911,7 +5110,7 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
                          if dia != dia_pre
                          else f"Soltura Leve Pré-Longo ({p_Z1})")
             if dia in dias_strides and "strides" not in estr_leve:
-                estr_leve += " + 6x 80m strides leves no final"
+                estr_leve += " + 6x 80m strides leves no final, voltando trotando/caminhando entre eles"
             tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": estr_leve})
 
     qualidade_km = round(qualidade_km, 1)
@@ -4921,9 +5120,12 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
     qualidade_pct = round(100 * qualidade_km / volume_treino) if volume_treino else 0
     moderado_pct = round(100 * moderado_km / volume_treino) if volume_treino else 0
     forte_pct = round(100 * forte_km / volume_treino) if volume_treino else 0
-    leve_pct = max(0, 100 - moderado_pct - forte_pct) if volume_treino else 100
-    distribuicao_texto = (
-        f"leve {leve_pct}% · moderado {moderado_pct}% · forte {forte_pct}%")
+    leve_pct = max(0, 100 - moderado_pct - forte_pct) if volume_treino else 0
+    if semana_prova or not volume_treino:
+        distribuicao_texto = "semana da prova"
+    else:
+        distribuicao_texto = (
+            f"leve {leve_pct}% · moderado {moderado_pct}% · forte {forte_pct}%")
     # Rótulo honesto da semana (auditoria 12/12): nem toda semana é
     # 80/20 — adaptação, descarga, polimento e perfil conservador
     # ficam abaixo da faixa de propósito e dizem isso.
@@ -4966,7 +5168,34 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
         rotulo_curto = "progressão"
         rotulo = ("Qualidade em progressão nesta semana, a caminho da faixa "
                   "75–85% leve / 15–25% qualidade.")
+    # Explicação semanal do cérebro especialista: por que este
+    # estímulo, nesta distância e fase — sem prometer adaptação
+    # individual que o ciclo único não faz.
+    _nome_obj = {"vo2": "VO2máx", "limiar": "limiar", "ritmo": "ritmo de prova",
+                 "durabilidade": "durabilidade", "aerobico": "aeróbico moderado",
+                 "velocidade": "velocidade", "forca": "força específica",
+                 "coordenacao": "coordenação", "ativacao": "ativação",
+                 "reatividade": "reatividade"}
+    if semana_prova:
+        explicacao_cerebro = "Semana da prova: chegar descansado e executar o ritmo-alvo."
+    elif "Polimento" in fase:
+        explicacao_cerebro = "Polimento: menos volume, toque de ritmo para chegar inteiro."
+    elif descarga:
+        explicacao_cerebro = "Descarga: absorver o bloco anterior, qualidade reduzida de propósito."
+    elif bloco_unico and longo_especifico:
+        explicacao_cerebro = (f"Semana de durabilidade: bloco em ritmo de prova no longo, "
+                              f"prioridade de {ficha.distancia} na fase específica.")
+    elif dor:
+        explicacao_cerebro = "Semana conservadora por causa da dor: leve, sem tiro forte."
+    elif "Base" in fase:
+        explicacao_cerebro = (f"Base piramidal para {ficha.distancia}: muito leve, "
+                              "moderado controlado e strides de coordenação.")
+    else:
+        explicacao_cerebro = (
+            f"Semana de {_nome_obj.get(t_forte['objetivo'], t_forte['objetivo'])}: "
+            f"prioridade de {ficha.distancia} na fase específica, dentro dos tetos de dose.")
     resumo_8020 = {
+        "explicacao_cerebro": explicacao_cerebro,
         "leve_km": leve_km,
         "qualidade_km": qualidade_km,
         "leve_pct": leve_pct,
@@ -5093,7 +5322,7 @@ def _montar_dados_plano(ficha, cod_validado):
     dados_pdf = []
     for info_sem in semanas_planejadas[:ciclo_exibicao]:
         tabela, volume_semana, resumo_8020 = montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=rng_plano)
-        dados_pdf.append({"semana": info_sem["semana"], "fase": info_sem["fase"], "volume": volume_semana, "treinos": tabela, "resumo_8020": resumo_8020, "intencao": intencao_semana(info_sem["fase"], info_sem.get("descarga", False), info_sem.get("semana_prova", False))})
+        dados_pdf.append({"semana": info_sem["semana"], "fase": info_sem["fase"], "volume": volume_semana, "treinos": tabela, "resumo_8020": resumo_8020, "intencao": (resumo_8020.get("explicacao_cerebro") or intencao_semana(info_sem["fase"], info_sem.get("descarga", False), info_sem.get("semana_prova", False)))})
     segunda_prova = data_prova - timedelta(days=data_prova.weekday())
     inicio_ciclo = segunda_prova - timedelta(weeks=semanas_totais - 1)
     fim_exibicao = inicio_ciclo + timedelta(weeks=ciclo_exibicao) - timedelta(days=1)
@@ -5215,7 +5444,7 @@ def _blocos_enxutos(estrutura, vol_dia_texto, p_z2, p_z6=None, fase=None,
                      r"\1 strides de \2 m cada, com descanso de 1 minuto e 15 segundos caminhando entre cada stride", seg)
         seg = re.sub(r"(\d+)x (\d+)m (?:educativos|strides)(?: leves)?(?: no final)?",
                      r"\1 strides de \2 m cada, com descanso de 1 minuto e 15 segundos caminhando entre cada stride", seg)
-        seg = re.sub(r"(\d+)x (\d+)m strides leves(?: no final)?",
+        seg = re.sub(r"(\d+)x (\d+)m strides leves(?: no final, voltando trotando/caminhando entre eles| no final)?",
                      r"\1 strides de \2 m cada, com descanso de 1 minuto e 15 segundos caminhando entre cada stride", seg)
         seg = re.sub(r"(\d+)x (\d+)m progressivos até Z5", r"\1x\2m forte progressivo", seg)
         if "strides de" in seg or "educativos de" in seg:
