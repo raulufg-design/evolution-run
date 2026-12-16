@@ -1892,7 +1892,7 @@ PRAZO_MINIMO_SEMANAS = {"3 km": 4, "5 km": 4, "10 km": 4, "15 km": 8, "21 km": 8
 # passa disso, mesmo com a multiplicação de 1,15/1,25 (F4).
 TETO_VOLUME_SEMANAL = {"Iniciante": 80, "Intermediário": 120, "Avançado": 160}
 # Teto do treino longo num único dia (km), por distância da prova (F4).
-TETO_LONGAO_KM = {"3 km": 10, "5 km": 12, "10 km": 18, "15 km": 22, "21 km": 24, "42 km": 32}
+TETO_LONGAO_KM = {"3 km": 10, "5 km": 12, "10 km": 18, "15 km": 22, "21 km": 24, "42 km": 34}
 # Teto de uma sessão de qualidade (km no dia): sem isso, em semanas de
 # volume alto o dia de qualidade vira um segundo longão disfarçado
 # (teste do motor 11/12: segunda de 21 km + terça de 18 km).
@@ -2722,6 +2722,65 @@ def distribuicao_padrao_cerebro(ficha, perfil=None):
             "texto": "Distribuição piramidal: muito leve, moderado/limiar controlado e pouco forte — o padrão com melhor suporte para amador."}
 
 
+def administracao_longao_cerebro(ficha, fase="", semanas_faltando=None,
+                                 descarga=False, pace_longo_seg_km=None,
+                                 maior_sessao_30d_km=None):
+    """Administra o longão de maratona pelo menor limite aplicável.
+
+    Primeira maratona/iniciante mira 30-32 km; performance mira até
+    34 km. O alvo nunca vence tempo, volume, dias, histórico (+10%
+    ponte), dor, pausa ou combustível ainda não treinado. Fora da
+    fase específica de pico, devolve piso zero (progressão normal).
+    """
+    dist = getattr(ficha, "distancia", "")
+    perfil = calcular_perfil_corredor(ficha)["perfil"]
+    experiencia = getattr(ficha, "experiencia", "") or ""
+    performance = perfil == "experiente" or "Avançado" in experiencia
+    iniciante = perfil == "base" or "Iniciante" in experiencia
+    alvo = 34 if performance else 32
+    duracao_max = 180 if performance else 200
+    dor = bool(getattr(ficha, "dor_atual", False)) or getattr(ficha, "lesao_12m", None) == "com_dor"
+    pausa = getattr(ficha, "pausa_recente", None) in ("7_14d", "mais_14d", "doenca")
+    freios = []
+    if dor:
+        alvo = min(alvo, 18); duracao_max = min(duracao_max, 120); freios.append("dor")
+    if pausa:
+        alvo = min(alvo, 24); freios.append("retorno de pausa")
+    if (getattr(ficha, "idade", None) or 0) >= 60:
+        alvo = min(alvo, 30); freios.append("idade/recuperação")
+    if pace_longo_seg_km:
+        alvo = min(alvo, max(1, int(duracao_max * 60 // pace_longo_seg_km)))
+    volume = getattr(ficha, "volume_semanal", 0) or 0
+    n_dias = len(getattr(ficha, "dias_treino", []) or [])
+    # Piso específico só nas exposições de pico: não vira rotina.
+    pico_especifico = (dist == "42 km" and fase == "Fase Específica"
+                       and not descarga and semanas_faltando is not None
+                       and 3 <= semanas_faltando <= 6)
+    piso = 0
+    if pico_especifico and not dor:
+        piso = min(alvo, 26 if iniciante else 28)
+        if volume < 35 or n_dias < 4:
+            piso = min(piso, 24); freios.append("base/dias")
+    teto_ponte = None
+    if maior_sessao_30d_km:
+        teto_ponte = max(1, int(float(maior_sessao_30d_km) * 1.10))
+        alvo = min(alvo, teto_ponte)
+        piso = min(piso, teto_ponte)
+        # Ponte gradual: nas semanas de construção o longo sobe até
+        # +6% sobre a maior sessão recente (teto duro continua +10%),
+        # para chegar ao piso específico sem salto no pico.
+        if (dist == "42 km" and not dor and not descarga
+                and "Polimento" not in (fase or "")
+                and (semanas_faltando is None or semanas_faltando >= 3)):
+            piso = max(piso, min(alvo, 28 if performance else 26, int(float(maior_sessao_30d_km) * 1.06 + 0.999)))
+    return {"alvo_km": alvo, "piso_km": piso, "duracao_max_min": duracao_max,
+            "performance": performance, "iniciante": iniciante,
+            "freios": freios, "teto_ponte_km": teto_ponte,
+            "texto": ("Longão administrado pelo menor limite entre perfil, tempo, "
+                      "volume, dias, histórico, dor e combustível; prontidão ruim "
+                      "(sono, dor, PSE ou aderência) segura a progressão.")}
+
+
 def modulo_forca_cerebro(ficha, fase="", semanas_faltando=None):
     """Força como módulo separado da corrida (Llanos-Lagos 2024).
 
@@ -2742,7 +2801,7 @@ def modulo_forca_cerebro(ficha, fase="", semanas_faltando=None):
         return {"frequencia": "2x progressiva",
                 "texto": "Força 2x/semana como módulo separado: comece técnico e submáximo nas primeiras semanas e progrida a carga com orientação; o ganho de economia pede carga alta depois da aprendizagem, não no primeiro dia."}
     return {"frequencia": "2x",
-            "texto": "Força 2x/semana como módulo separado (não conta como qualidade de corrida): multiarticulares pesados progressivos (rumo a ≥80% de 1RM com técnica) + pliometria de baixo volume se tolerar, longe da véspera do longo; bloco mínimo de 8-10 semanas."}
+            "texto": "Força 2x/semana como módulo separado (não conta como qualidade de corrida): multiarticulares pesados progressivos (rumo a 80% ou mais de 1RM com técnica) + pliometria de baixo volume se tolerar, longe da véspera do longo; bloco mínimo de 8-10 semanas."}
 
 
 def combustivel_longo_cerebro(duracao_min, distancia="", semana=1):
@@ -3614,7 +3673,7 @@ PICO_VOLUME_REFERENCIA = {
     # Meia do intermediário: 70 km/sem era dobrar o volume de quem
     # parte de 35 (teste 11/12); 60 é o teto de referência.
     "21 km": {"Iniciante": 48, "Intermediário": 60, "Avançado": 95},
-    "42 km": {"Iniciante": 55, "Intermediário": 80, "Avançado": 110},
+    "42 km": {"Iniciante": 70, "Intermediário": 90, "Avançado": 110},
 }
 
 
@@ -3770,7 +3829,7 @@ def capacidade_semana_coerente(n_dias, dist_nome, pace_longo_seg_km=None):
             + n_pre * math.floor(0.60 * longo))
 
 
-def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte, dia_qualidade_2, dia_pre_longo, experiencia, fase, dist_nome=None, fator_longao=1.0, descarga=False, pace_longo_seg_km=None):
+def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte, dia_qualidade_2, dia_pre_longo, experiencia, fase, dist_nome=None, fator_longao=1.0, descarga=False, pace_longo_seg_km=None, teto_longao_km=None, duracao_longao_max_min=None, piso_longao_km=0):
     """Distribui o volume semanal com HIERARQUIA DURA entre dias
     (correção 12/12, teste do Raul: pré-longo de 22 km na véspera de
     longo de 20 km).
@@ -3877,17 +3936,23 @@ def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte
         # longo de quem treina 3 dias não passa de ~38% da semana.
         fracao_teto = min(fracao_teto, 0.38)
     teto_longao = max(2 if v_sem >= 4 else 1, math.floor(v_sem * fracao_teto))
+    if piso_longao_km:
+        # Exposição específica de maratona: piso de durabilidade pode
+        # passar da fração usual, sem passar de 42% da semana.
+        teto_longao = max(teto_longao, min(int(piso_longao_km), math.floor(v_sem * 0.42)))
     if dist_nome in TETO_LONGAO_KM:
-        teto_abs = TETO_LONGAO_KM[dist_nome]
+        teto_abs = teto_longao_km or TETO_LONGAO_KM[dist_nome]
         if descarga:
             # Descarga perto da capacidade: longo não pode ficar no
             # teto absoluto igual ao da construção.
             teto_abs = round(teto_abs * 0.95)
         teto_longao = min(teto_longao, teto_abs)
     if pace_longo_seg_km:
-        teto_duracao = max(1, math.floor(DURACAO_LONGAO_MAX_MIN * 60 / pace_longo_seg_km))
+        teto_duracao = max(1, math.floor((duracao_longao_max_min or DURACAO_LONGAO_MAX_MIN) * 60 / pace_longo_seg_km))
         teto_longao = min(teto_longao, teto_duracao)
     desejado = round(v_sem * peso_longo * (fator_longao if fator_longao < 1 else 1.0))
+    if piso_longao_km:
+        desejado = max(desejado, min(int(piso_longao_km), teto_longao))
     vol_longo = max(1, min(desejado, teto_longao,
                            v_sem - (n - 1) if v_sem >= n else v_sem))
     while vol_longo < teto_longao and \
@@ -4008,6 +4073,17 @@ def gerar_grafico_bytes(dados_pdf):
     ax.set_facecolor("#f8fafc")
     
     x = list(range(len(semanas)))
+    # Faixa de fases atrás da curva: leitura macro do ciclo.
+    _cores_fase = {"Base": "#dbeafe", "Específica": "#fef3c7", "Polimento": "#ffedd5"}
+    _inicio = 0
+    for _i in range(1, len(fases) + 1):
+        if _i == len(fases) or fases[_i] != fases[_inicio]:
+            _rotulo = ("Base" if "Base" in fases[_inicio] else
+                       "Específica" if "Específica" in fases[_inicio] else "Polimento")
+            ax.axvspan(_inicio - .5, _i - .5, color=_cores_fase[_rotulo], alpha=.55, zorder=0)
+            ax.text((_inicio + _i - 1) / 2, max(volumes) * 1.13 if volumes else 1,
+                    _rotulo, ha="center", fontsize=7.5, fontweight="bold", color="#475569")
+            _inicio = _i
     ax.plot(x, volumes, color="#0077b6", linewidth=3.2, marker="o", markersize=6.5, zorder=3)
     ax.fill_between(x, volumes, color="#00AEEF", alpha=0.38, zorder=2)
     
@@ -4264,7 +4340,8 @@ def enviar_pdf_por_email(email, nome, distancia, data_prova, pdf_bytes,
         f"{data_prova.strftime('%d/%m/%Y') if hasattr(data_prova, 'strftime') else data_prova}.",
         "",
         "Em anexo:",
-        "- o PDF completo da sua planilha;",
+        "- o PDF completo da sua planilha, com checklist semanal de prontidão;",
+        "- na página de geração, com o mesmo código e nome, os arquivos Garmin (.FIT) e a folha guiada COROS do mesmo ciclo;",
     ]
     if ics_bytes:
         linhas.append("- o calendário do ciclo (.ics), para importar "
@@ -4279,6 +4356,7 @@ def enviar_pdf_por_email(email, nome, distancia, data_prova, pdf_bytes,
         ]
     linhas += [
         "",
+        "Se este e-mail cair em spam ou promoções, marque como não é spam para receber as próximas cópias.",
         "Guarde este e-mail: ele é a cópia do ciclo que você gerou. "
         "O código continua de uso único — este link não gera um "
         "ciclo novo.",
@@ -4327,7 +4405,8 @@ def _corpo_email_texto(nome, codigo, ebook_url):
         "3. Confira o resumo, clique em gerar e baixe sua planilha em PDF.",
         "   Depois de gerar, você também recebe o PDF e o calendário",
         "   do ciclo neste e-mail, como cópia de segurança.",
-        "4. Na mesma tela, baixe também o calendário do ciclo e os arquivos para relógio, se quiser.",
+        "4. Na mesma tela, baixe também o calendário do ciclo (.ics), os arquivos Garmin (.FIT) e a folha guiada COROS, se quiser.",
+        "   Depois de gerar, o PDF e o calendário também chegam neste e-mail; se cair em spam/promoções, marque como não é spam.",
         "",
         "Atenção: o código é de uso único. Se errar algum dado, você tem",
         "30 minutos após a primeira geração para gerar o PDF de novo com",
@@ -4371,7 +4450,7 @@ Aqui está o seu código de acesso único:</p>
 <li>Abra <a href="{_URL_GERADOR}">{_URL_GERADOR}</a></li>
 <li>Informe o código acima e responda às 4 etapas (acesso, prova, momento e sua semana).</li>
 <li>Confira o resumo, clique em gerar e baixe sua planilha em PDF. Depois de gerar, você também recebe o PDF e o calendário do ciclo neste e-mail, como cópia de segurança.</li>
-<li>Na mesma tela, baixe também o calendário do ciclo e os arquivos para relógio, se quiser.</li>
+<li>Na mesma tela, baixe também o calendário do ciclo (.ics), os arquivos Garmin (.FIT) e a folha guiada COROS, se quiser. Depois de gerar, o PDF e o calendário também chegam neste e-mail; se cair em spam/promoções, marque como não é spam.</li>
 </ol>
 <p><strong>Atenção:</strong> o código é de uso único. Se errar algum dado, você tem
 <strong>30 minutos</strong> após a primeira geração para gerar o PDF de novo com
@@ -4918,11 +4997,17 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
         pace_longo = converter_para_minutos(ficha.tempo_atual) * 60 / distancias[ficha.distancia] * 1.15
     except Exception:
         pace_longo = None
+    _maior_30d_pre = info_sem.get("maior_sessao_30d_km") or getattr(ficha, "maior_sessao_30d_km", None)
+    admin_longao = administracao_longao_cerebro(
+        ficha, fase, semanas_faltando, descarga, pace_longo, _maior_30d_pre)
     vols_dias = distribuir_volumes_proporcionais(
         v_sem, dias_ordenados, ficha.dia_longo, dia_f, q2_ativo, dia_pre,
         ficha.experiencia, fase, ficha.distancia,
         fator_longao=info_sem.get("fator_longao", 1.0), descarga=descarga,
         pace_longo_seg_km=pace_longo,
+        teto_longao_km=admin_longao["alvo_km"] if ficha.distancia == "42 km" else None,
+        duracao_longao_max_min=admin_longao["duracao_max_min"] if ficha.distancia == "42 km" else None,
+        piso_longao_km=admin_longao["piso_km"],
     )
     # Trava de pico de sessão (Frandsen 2025): só com histórico
     # explícito da semana (sequência do plano completo) ou maior
@@ -5544,6 +5629,7 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
         "dor_diferenciada": dor_info,
         "ancoras_campo": ancoras_campo_cerebro(),
         "retorno_aderencia": retorno_e_aderencia_cerebro(ficha),
+        "administracao_longao": admin_longao,
     }
     for _tr in tabela:
         _tr["Estrutura"] = aplicar_descanso_proporcional(
@@ -5663,6 +5749,8 @@ def _montar_dados_plano(ficha, cod_validado):
     # declarada/estimada). A prova não entra como sessão de treino.
     _maior_inicial, _origem_maior = maior_sessao_inicial_estimada(ficha)
     _historico_sessoes = [_maior_inicial]
+    _segunda_prova_tmp = data_prova - timedelta(days=data_prova.weekday())
+    _inicio_ciclo_tmp = _segunda_prova_tmp - timedelta(weeks=semanas_totais - 1)
     for info_sem in semanas_planejadas[:ciclo_exibicao]:
         info_sem = dict(info_sem)
         info_sem["maior_sessao_30d_km"] = max(_historico_sessoes[-4:])
@@ -5678,7 +5766,7 @@ def _montar_dados_plano(ficha, cod_validado):
                 _vols_exibidos.append(_v)
         if _vols_exibidos:
             _historico_sessoes.append(max(_vols_exibidos))
-        dados_pdf.append({"semana": info_sem["semana"], "fase": info_sem["fase"], "volume": volume_semana, "treinos": tabela, "resumo_8020": resumo_8020, "intencao": (resumo_8020.get("explicacao_cerebro") or intencao_semana(info_sem["fase"], info_sem.get("descarga", False), info_sem.get("semana_prova", False)))})
+        dados_pdf.append({"inicio_semana": _inicio_ciclo_tmp + timedelta(weeks=info_sem["semana"] - 1), "semana": info_sem["semana"], "fase": info_sem["fase"], "volume": volume_semana, "treinos": tabela, "resumo_8020": resumo_8020, "intencao": (resumo_8020.get("explicacao_cerebro") or intencao_semana(info_sem["fase"], info_sem.get("descarga", False), info_sem.get("semana_prova", False)))})
     segunda_prova = data_prova - timedelta(days=data_prova.weekday())
     inicio_ciclo = segunda_prova - timedelta(weeks=semanas_totais - 1)
     fim_exibicao = inicio_ciclo + timedelta(weeks=ciclo_exibicao) - timedelta(days=1)
@@ -6167,7 +6255,9 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             pdf.set_font("DejaVu", 'B', 10.5)
             pdf.set_fill_color(45, 45, 45)
             pdf.set_text_color(255, 255, 255)
-            cab_sem = f" SEMANA {sem_info['semana']} — {sem_info['fase']} | Volume: {fmt_km(sem_info['volume'])} km"
+            _ini = sem_info.get("inicio_semana")
+            _datas = f" | {_ini.strftime('%d/%m/%Y')} a {(_ini + timedelta(days=6)).strftime('%d/%m/%Y')}" if _ini else ""
+            cab_sem = f" SEMANA {sem_info['semana']} — {sem_info['fase']} | Volume: {fmt_km(sem_info['volume'])} km{_datas}"
             if pdf.get_y() > 262:
                 pdf.add_page()
             pdf.cell(0, 6.6, cab_sem, ln=True, fill=True, align='L')
@@ -6186,6 +6276,13 @@ def gerar_planilha_pdf(ficha: FichaAluno):
                 pdf.cell(0, 4.6, f" Distribuição da semana: {_dist_txt}",
                          ln=True, fill=True, align='L')
 
+            _resumo_sem = sem_info.get("resumo_8020") or {}
+            _forca_sem = (_resumo_sem.get("modulo_forca") or {}).get("texto", "")
+            _comb_sem = (_resumo_sem.get("combustivel_longo") or {}).get("texto", "")
+            if _forca_sem or _comb_sem:
+                pdf.set_x(pdf.l_margin); pdf.set_font("DejaVu", '', 7.8)
+                pdf.set_fill_color(236, 253, 245); pdf.set_text_color(6, 78, 59)
+                pdf.multi_cell(0, 4.2, f" Força da semana: {_forca_sem} Combustível: {_comb_sem}", fill=True, align='L')
             pdf.set_text_color(0, 0, 0)
             for tr in sem_info['treinos']:
                 _linhas_tr = _blocos_enxutos(tr['Estrutura'], tr['Treino'], p_Z2, p_z6=p_Z6, fase=sem_info.get('fase'), p_z5=p_Z5)
@@ -6198,7 +6295,11 @@ def gerar_planilha_pdf(ficha: FichaAluno):
                 vol_txt = ("Descanso" if tr['Treino'].strip().startswith("0")
                            else tr['Treino'].replace("km", " km"))
                 _y_cab = pdf.get_y()
-                pdf.cell(104, 8.6, f" {tr['Dia']} — {vol_txt}", fill=True, align='L', border='LT')
+                _dia_base = tr['Dia'].split(' —')[0]
+                _data_tr = ""
+                if sem_info.get("inicio_semana") and _dia_base in dias_semana_ordem:
+                    _data_tr = " " + (sem_info["inicio_semana"] + timedelta(days=dias_semana_ordem[_dia_base])).strftime("%d/%m")
+                pdf.cell(104, 8.6, f" {tr['Dia']}{_data_tr} — {vol_txt}", fill=True, align='L', border='LT')
                 pdf.set_fill_color(255, 255, 255)
                 pdf.cell(86, 8.6, "", ln=True, fill=True, border='TR')
                 _desenhar_grafico_treino_mini(pdf, tr['Estrutura'], pdf.l_margin+120, _y_cab+1.6, largura=58, altura=5.2)
@@ -6271,6 +6372,12 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.multi_cell(0, 4.6, texto_final_pdf, border=1, align='L')
 
 
+        # Material extra de valor: checklist de prontidão (sem assessoria).
+        pdf.add_page(); pdf.set_x(pdf.l_margin)
+        pdf.set_font("DejaVu", 'B', 13); pdf.set_text_color(11, 42, 74)
+        pdf.cell(0, 8, "CHECKLIST SEMANAL DE PRONTIDÃO", ln=True)
+        pdf.set_font("DejaVu", '', 9.5); pdf.set_text_color(50, 50, 50)
+        pdf.multi_cell(0, 5.2, "Antes do treino de qualidade e do longo, marque mentalmente: sono suficiente; dor que não altera a passada; PSE dos leves realmente leve; combustível testado no longo anterior; tênis/roupa e rota definidos. Se dois sinais estiverem ruins, reduza o treino do dia e não compense depois. Este checklist ajuda você a executar o ciclo; ele não substitui avaliação profissional nem promete adaptação individual.\n\nNa véspera da prova: número de peito, tênis, combustível já treinado, horário de acordar, café da manhã conhecido e ritmo dos primeiros quilômetros controlado.", border=1)
         # Resumo do ciclo em grade (paisagem): dias lado a lado.
         pdf.add_page(orientation='L')
         pdf.set_fill_color(13, 13, 13)
