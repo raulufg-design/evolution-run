@@ -305,12 +305,14 @@ def test_volume_como_teto_quando_nao_cabe():
 
 # ---------------------------------------------------------------- 6
 def test_venda_preco_garantia_sob_cta_e_quiz_7_dias(client):
+    # Entrada aprovada 16/12: hero pede a distância (grátis) antes
+    # do preço; preço/garantia seguem no bloco de compra/resultado.
     html = client.get("/venda").text
-    cta = html.index("Passo 1: ver minha semana 1 grátis")
-    depois = html[cta:cta + 600]
-    assert "R$ 97 no Pix" in depois
-    assert "12x de R$ 10,03" in depois
-    assert "Garantia de 15 dias" in depois
+    assert "Semana 1 grátis · sem cadastro · sem cartão" in html
+    assert "Qual é a sua prova?" in html
+    assert "R$ 97" in html
+    assert "12x de R$ 10,03" in html
+    assert "15 dias" in html
     assert "alta6" in html and "alta7" in html
     assert "6 dias por semana" in html and "7 dias por semana" in html
     assert "resumo_8020" in html  # linha honesta no resultado

@@ -161,9 +161,13 @@ def test_exposicoes_contadas_e_bloco_so_5_mais_dias(nome):
         assert res["exposicoes_qualidade"] <= teto_exp, (nome, info, res)
         assert res["estimulos_qualidade"] == res["exposicoes_qualidade"]
         if res["bloco_pace_prova_km"] > 0:
-            assert len(f.dias_treino) >= 5, (nome, info)
-            # Bloco entra no contador: estímulo + bloco = 2.
-            assert res["exposicoes_qualidade"] == 2, (nome, info, res)
+            # Bloco entra no contador: 5+ dias estímulo+bloco=2;
+            # <=4 dias (21/42 km, P1) bloco é a exposição única.
+            if len(f.dias_treino) >= 5:
+                assert res["exposicoes_qualidade"] == 2, (nome, info, res)
+            else:
+                assert f.distancia in ("21 km", "42 km"), (nome, info)
+                assert res["exposicoes_qualidade"] == 1, (nome, info, res)
             assert any("pace de prova" in t["Estrutura"] for t in tab)
         assert res["qualidade_pct"] <= 20, (nome, info, res)
 

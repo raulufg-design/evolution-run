@@ -51,8 +51,9 @@ def test_venda_blocos_da_nova_embalagem(client):
     # Bloco 0/8 — autoridade real
     assert "2:56:12" in html
     assert "CREF 12582-G/GO" in html
-    # Hero neutro por distância + foto (layout aprovado 12/12)
-    assert "feita para o" in html and "seu momento" in html
+    # Hero entrada pela distância (prévia aprovada 16/12) + foto
+    assert "Veja sua semana 1 de treino" in html
+    assert "Qual é a sua prova?" in html
     assert "/admin/foto-corrida.jpg" in html
     # Anti-"planilha genérica" enxuto + caminho em 3 passos
     assert "Por que não é genérica" in html

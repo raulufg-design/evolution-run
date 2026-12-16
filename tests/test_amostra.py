@@ -344,8 +344,8 @@ def test_painel_sem_tempo_e_estimativa_por_nivel(client):
 def test_venda_contem_quiz_embutido(client):
     html = client.get("/venda").text
     assert 'id="quiz-embutido"' in html
-    assert 'id="qe-comecar"' in html
-    assert "Veja a semana 1 do seu ciclo" in html
+    assert 'class="qe-distancia' in html  # entrada pela distância
+    assert "Veja sua semana 1 de treino" in html
     # O JS da seção chama o endpoint da amostra
     assert "fetch('/amostra'" in html
     # Eventos de Pixel do funil embutido
@@ -356,7 +356,7 @@ def test_venda_contem_quiz_embutido(client):
 def test_venda_quiz_embutido_tem_quinta_pergunta(client):
     html = client.get("/venda").text
     # Fluxo com lastro/idade (8 perguntas) e a pergunta de tempo
-    assert "Pergunta 1 de 8" in html
+    assert "Pergunta 1 de 9" in html
     assert "idade_faixa" in html and "anos_corrida" in html
     assert "qe-tempo-input" in html
     assert "tempo_distancia" in html
