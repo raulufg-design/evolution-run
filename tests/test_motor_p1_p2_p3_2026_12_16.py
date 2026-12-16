@@ -217,5 +217,7 @@ def test_sem_prova_nao_mostra_chip_10km_no_resultado():
     assert "var semProvaQE = false;" in html
     assert "semProvaQE = btn.getAttribute('data-sem-prova') === '1';" in html
     assert "if (p.id === 'objetivo' && semProvaQE) return;" in html
-    # Voltar e escolher uma distância de verdade restaura o chip.
-    assert "if (id === 'objetivo') semProvaQE = false;" in html
+    # Voltar/refazer e escolher distância de verdade restaura o chip;
+    # "Ainda sem prova" também existe na pergunta refeita (16/12).
+    assert "semProvaQE = !!op.semProva" in html
+    assert "{ v: '10 km', t: 'Ainda sem prova', semProva: true }" in html

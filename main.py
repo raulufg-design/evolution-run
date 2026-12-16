@@ -85,7 +85,7 @@ async def lifespan(app):
 
 
 app = FastAPI(
-    title="Evolution Run - Motor Científico",
+    title="Raul Romão - Motor Científico",
     description="API que gera planilhas de treinamento periodizadas em PDF",
     version="2.0",
     lifespan=lifespan,
@@ -1761,6 +1761,20 @@ def admin_foto_corrida():
             f.write(dados)
     return FileResponse(caminho, media_type="image/jpeg")
 
+@app.get("/admin/foto-quem-monta.jpg")
+def admin_foto_quem_monta():
+    """Segunda foto limpa da /venda (sem repetir a do hero)."""
+    import base64
+    pasta = os.path.dirname(os.path.abspath(__file__))
+    caminho = os.path.join(pasta, "foto-quem-monta.jpg")
+    if not os.path.exists(caminho):
+        with open(caminho + ".b64", "r", encoding="ascii") as f:
+            dados = base64.b64decode(f.read())
+        with open(caminho, "wb") as f:
+            f.write(dados)
+    return FileResponse(caminho, media_type="image/jpeg")
+
+
 @app.get("/admin/logo-clara.png")
 def admin_logo_clara():
     """Versão clara da logo para o fundo azul-marinho do login."""
@@ -2385,22 +2399,22 @@ def calcular_perfil_corredor(ficha):
     travas = []
     teto = "experiente"
     if dor:
-        teto = "base"; travas.append("dor atual ou lesão recente com dor: neste ciclo, caminho de base gradual")
+        teto = "base"; travas.append("dor hoje: carga conservadora e progressão gradual neste ciclo")
     if anos in ("comecando", "menos_6m"):
         teto = "evolucao" if _ORDEM_PERFIL.index(teto) > 1 else teto
-        travas.append("menos de 6 meses de corrida: sem caminho experiente neste ciclo")
+        travas.append("menos de 6 meses correndo: progressão gradual neste ciclo")
     if idade is not None and idade >= 60:
         teto = "evolucao" if _ORDEM_PERFIL.index(teto) > 1 else teto
         travas.append("idade 60+: progressão e qualidade mais conservadoras")
     if _nivel(getattr(ficha, "experiencia", "Intermediário")) == "Iniciante":
         teto = "evolucao" if _ORDEM_PERFIL.index(teto) > 1 else teto
-        travas.append("nível iniciante declarado: sem caminho experiente neste ciclo")
+        travas.append("começando agora: base primeiro, qualidade na dose certa")
     if reg == "parado":
         teto = "evolucao" if _ORDEM_PERFIL.index(teto) > 1 else teto
-        travas.append("retomando agora (regularidade baixa): sem caminho experiente neste ciclo")
+        travas.append("retomando agora: rampa gradual, sem atalho")
     if idade is not None and idade < 18:
         teto = "evolucao" if _ORDEM_PERFIL.index(teto) > 1 else teto
-        travas.append("menor de 18 anos: sem caminho experiente")
+        travas.append("menor de 18 anos: progressão conservadora")
     if _ORDEM_PERFIL.index(indicado) > _ORDEM_PERFIL.index(teto):
         indicado = teto
     escolhida = getattr(ficha, "metodologia_escolhida", None)
@@ -4787,7 +4801,7 @@ def _dia_semana_da_prova(ficha):
     return [d for d, i in dias_semana_ordem.items() if i == data.weekday()][0]
 
 
-def _rodagem_leve_texto(p_Z2, rng=None, longo=False, sem_strides=False):
+def _rodagem_leve_texto(p_Z2, rng=None, longo=False, sem_strides=False, sem_progressivo=False):
     """Texto da rodagem leve, com formato variado por plano.
 
     As variantes são fisiologicamente equivalentes (tudo em Z2;
@@ -4805,6 +4819,8 @@ def _rodagem_leve_texto(p_Z2, rng=None, longo=False, sem_strides=False):
     ]
     if sem_strides:
         variantes = [v for v in variantes if "strides" not in v]
+    if sem_progressivo:
+        variantes = [v for v in variantes if "progressiva" not in v]
     return prefixo + rng.choice(variantes)
 
 
@@ -5057,13 +5073,20 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
     # Perfil base nas 4 primeiras semanas: só leve/strides/run-walk,
     # sem estímulo de qualidade (fundação protegida).
     base_inicial = perfil_nome_chave == "base" and sem <= 4 and not semana_prova
+    iniciante_absoluto = (getattr(ficha, "anos_corrida", None) == "comecando"
+                          and getattr(ficha, "fortalecimento", None) in (None, "nao"))
     if semana_prova or "Polimento" in fase:
         alvo_q = 0.08
     elif descarga:
         alvo_q = 0.08
     elif base_inicial:
         alvo_q = 0.0
-    elif perfil_nome_chave == "base" or dor:
+    elif dor:
+        # Trava global de dor (auditoria Gemini 16/12): enquanto
+        # houver dor, sem progressivo, strides, limiar ou qualquer
+        # qualidade — só leve. Planilha não trata dor.
+        alvo_q = 0.0
+    elif perfil_nome_chave == "base":
         alvo_q = 0.12 if "Base" in fase else 0.15
     elif "Base" in fase:
         alvo_q = 0.15 if n_dias_semana >= 5 else 0.10
@@ -5307,7 +5330,7 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
             elif descarga:
                 estr = f"Longo de descarga: rodagem leve ({p_Z2}), sem bloco de prova"
             else:
-                estr = _rodagem_leve_texto(p_Z2, rng, longo=True, sem_strides=dor)
+                estr = _rodagem_leve_texto(p_Z2, rng, longo=True, sem_strides=dor or iniciante_absoluto, sem_progressivo=dor)
             tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": estr})
         elif dia == dia_f and (base_inicial or aloc_primario <= 0):
             # Texto certo para cada motivo (auditoria 12/12: dor
@@ -5324,10 +5347,25 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
                              "se a dor aumentar durante o treino, pare — "
                              "planilha não trata dor.")
             elif base_inicial:
-                estr_base = (f"Base inicial: rodagem leve ({p_Z2}) com trechos de "
-                             "corrida/caminhada se precisar + 4x 80m strides leves "
-                             "no final, voltando trotando/caminhando entre eles "
-                             "(sem tiro forte nas primeiras semanas)")
+                _absoluto = (getattr(ficha, "anos_corrida", None) == "comecando"
+                             and getattr(ficha, "fortalecimento", None) in (None, "nao"))
+                if _absoluto and sem <= 2:
+                    # Decisão segura (16/12): iniciante absoluto sem
+                    # fortalecimento não recebe strides nas semanas
+                    # 1-2; primeiro constância e tecido.
+                    estr_base = (f"Base inicial: rodagem leve ({p_Z2}) com trechos de "
+                                 "corrida/caminhada se precisar, sem strides "
+                                 "nas duas primeiras semanas")
+                elif _absoluto:
+                    estr_base = (f"Base inicial: rodagem leve ({p_Z2}) com trechos de "
+                                 "corrida/caminhada se precisar + 4x 80m strides leves "
+                                 "por esforço (PSE 6/10, aceleração solta e "
+                                 "confortável, sem pace-alvo) no final")
+                else:
+                    estr_base = (f"Base inicial: rodagem leve ({p_Z2}) com trechos de "
+                                 "corrida/caminhada se precisar + 4x 80m strides leves "
+                                 "no final, voltando trotando/caminhando entre eles "
+                                 "(sem tiro forte nas primeiras semanas)")
             else:
                 estr_base = f"Rodagem Leve ({p_Z2})"
             tabela.append({"Dia": dia, "Treino": f"{vol_dia}km",
@@ -5366,7 +5404,7 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
             vol_exibido, estr_q2 = montar_estrutura_qualidade(vol_dia, est_dia["dist_parte"], est_dia["desc_parte"], p_Z2, p_Z1, rec_km=est_dia.get("rec_km", 0.0))
             tabela.append({"Dia": dia, "Treino": f"{vol_exibido}km", "Estrutura": estr_q2})
         else:
-            estr_leve = (_rodagem_leve_texto(p_Z2, rng, sem_strides=dor)
+            estr_leve = (_rodagem_leve_texto(p_Z2, rng, sem_strides=dor or iniciante_absoluto, sem_progressivo=dor)
                          if dia != dia_pre
                          else f"Soltura Leve Pré-Longo ({p_Z1})")
             if dia in dias_strides and "strides" not in estr_leve:
@@ -5446,7 +5484,7 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
         explicacao_cerebro = (f"Semana de durabilidade: bloco em ritmo de prova no longo, "
                               f"prioridade de {ficha.distancia} na fase específica.")
     elif dor:
-        explicacao_cerebro = "Semana conservadora por causa da dor: leve, sem tiro forte."
+        explicacao_cerebro = "Semana conservadora por causa da dor: só leve, sem progressivo, strides ou limiar enquanto houver dor."
     elif "Base" in fase:
         explicacao_cerebro = (f"Base piramidal para {ficha.distancia}: muito leve, "
                               "moderado controlado e strides de coordenação.")
@@ -5728,6 +5766,8 @@ def _blocos_enxutos(estrutura, vol_dia_texto, p_z2, p_z6=None, fase=None,
         seg = re.sub(r"^Rodagem Leve( progressiva dentro da zona| contínua)?\b",
                      f"{vol} km leve", seg)
         seg = seg.replace(", terminando no teto da Z2", ", terminando um pouco mais rápido")
+        seg = seg.replace(", voltando trotando/caminhando entre eles", "")
+        seg = seg.replace(" voltando trotando/caminhando entre eles", "")
         seg = seg.replace(" em terreno variado, sem forçar as subidas", "")
         seg = seg.replace(" — semana de descarga", " (descarga)")
         seg = seg.replace(" — semana da prova, sem forçar", " (semana da prova)")
@@ -5793,8 +5833,11 @@ def _blocos_enxutos(estrutura, vol_dia_texto, p_z2, p_z6=None, fase=None,
             _cabecalho("Parte principal:")
         linhas.append(seg)
         if "strides de" in seg.lower() and "sem strides" not in seg.lower():
-            alvo = _pace_velocidade_texto(p_z6 or faixa or p_z2)
-            linhas.append(f"    Alcançar nos strides: {alvo} (progressivo, sem sprint máximo)")
+            if "por esforço" in seg.lower() or "pse" in seg.lower():
+                linhas.append("    Nos strides: aceleração solta e confortável (PSE 6/10), sem pace-alvo e sem sprint máximo")
+            else:
+                alvo = _pace_velocidade_texto(p_z6 or faixa or p_z2)
+                linhas.append(f"    Alcançar nos strides: {alvo} (progressivo, sem sprint máximo)")
         elif faixas:
             for _fx in faixas:
                 linhas.append("    " + _pace_velocidade_texto(_fx))
@@ -7068,6 +7111,25 @@ def _registrar_evento_amostra(background, funil_id, arquetipo,
         _fundacao_segura(*args)
 
 
+def _raio_x_ciclo(planejadas):
+    """Raio-X do ciclo p/ amostra: fases e volumes projetados,
+    sem liberar treino pago nem ritmo das semanas bloqueadas."""
+    fases = []
+    for info in planejadas:
+        fase = info.get("fase") or "Base"
+        if fases and fases[-1]["fase"] == fase:
+            fases[-1]["semana_fim"] = info["semana"]
+            fases[-1]["volume_max_km"] = max(fases[-1]["volume_max_km"], round(info.get("volume") or 0, 1))
+        else:
+            fases.append({"fase": fase, "semana_inicio": info["semana"],
+                          "semana_fim": info["semana"],
+                          "volume_max_km": round(info.get("volume") or 0, 1)})
+    volumes = [round(i.get("volume") or 0, 1) for i in planejadas]
+    return {"semanas_totais": len(planejadas), "fases": fases,
+            "volume_inicial_km": volumes[0] if volumes else 0,
+            "volume_pico_km": max(volumes) if volumes else 0}
+
+
 @app.post("/amostra")
 def gerar_amostra(respostas: RespostasQuizCurto,
                   background: BackgroundTasks = None):
@@ -7170,7 +7232,9 @@ def gerar_amostra(respostas: RespostasQuizCurto,
                 for tr in treinos if tr.get("visivel")
                 and re.match(r"([\d.,]+)\s*km", tr.get("treino") or "")
             ), 1),
+            "volume_total_km": round(volume_total, 1),
             "resumo_8020": resumo_8020,
+            "raio_x_ciclo": _raio_x_ciclo(planejadas),
             "treinos": treinos,
             "bloqueados": {
                 "quantidade": len(bloqueados_dias),

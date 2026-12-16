@@ -72,12 +72,10 @@ def test_venda_cta_principal_vai_para_o_quiz_nao_para_o_checkout(client):
     assert 'href="/quiz"' not in html
     assert html.count('href="#quiz-embutido"') <= 3
     assert "Passo 1" in html
-    # Funil novo: nenhum LINK direto ao checkout frio da Hotmart na /venda.
-    # (O domínio pode aparecer só dentro do script do Meta Pixel, no seletor
-    # que liga o InitiateCheckout a cliques em links da Hotmart — herança do
-    # bloco de Pixel de produção; link clicável é o que o funil proíbe.)
-    assert 'href="https://pay.hotmart.com' not in html
-    assert "href='https://pay.hotmart.com" not in html
+    # CTA principal continua sendo o quiz; compra direta é só link
+    # secundário discreto para quem já decidiu (auditoria Gemini 16/12).
+    assert html.count('href="https://pay.hotmart.com') == 2
+    assert "Já decidiu? Comprar direto" in html
 
 
 def test_venda_sem_prova_social_inventada(client):
