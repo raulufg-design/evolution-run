@@ -94,3 +94,30 @@ def test_fartlek_descanso_distancia_vira_tempo():
         "Fartlek Leve de Reatividade: 4x 300m Z5 (04:00 a 04:10/km · 14,4–15,0 km/h) "
         "c/ 300m leves Z2 (05:00 a 05:30/km · 10,9–12,0 km/h) entre trechos")
     assert "300m leves" not in estr and "rec" in estr
+
+def test_mini_grafico_opcao_b_altinho_aprovado():
+    # Trava da aprovacao de Raul (B+): 54 mm de comprimento, ate 11 mm
+    # de altura; leve ~4,4 mm e moderado ~6,9 mm.
+    assert main._MINI_GRAFICO_LARGURA == 54
+    assert main._MINI_GRAFICO_ALTURA == 11
+    assert abs(main._ALTURA_ZONA_GRAFICO["Z2"] * 11 - 4.4) < 0.05
+    assert abs(main._ALTURA_ZONA_GRAFICO["Z3"] * 11 - 6.9) < 0.05
+    assert main._ALTURA_ZONA_GRAFICO["Z6"] * 11 == 11
+
+    class FakePDF:
+        def __init__(self):
+            self.rects = []
+        def set_fill_color(self, *a): pass
+        def set_draw_color(self, *a): pass
+        def set_line_width(self, *a): pass
+        def rect(self, x, y, w, h, style=""):
+            self.rects.append((x, y, w, h))
+        def line(self, *a): pass
+
+    pdf = FakePDF()
+    main._desenhar_grafico_treino_mini(
+        pdf, "3km Aq Z2 + 8x 1000m moderados Z3 c/ 200m leves + 1km Desaq Z1",
+        138, 10)
+    assert pdf.rects
+    assert max(r[3] for r in pdf.rects) >= 6.8
+    assert max(r[0] + r[2] for r in pdf.rects) <= 138 + 54 + 0.01

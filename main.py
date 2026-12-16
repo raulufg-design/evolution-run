@@ -5975,8 +5975,13 @@ _CORES_ZONA_GRAFICO = {
     "Z4": (251, 191, 36), "Z5": (248, 113, 113), "Z6": (239, 68, 68),
     "PROVA": (56, 189, 248),
 }
-_ALTURA_ZONA_GRAFICO = {"Z1": 0.30, "Z2": 0.42, "Z3": 0.58, "Z4": 0.72,
+# Opcao B aprovada por Raul (2026-12-16): mini-grafico do treino mais
+# curto e altinho; versao B+ um pouco maior (54 mm x ate 11 mm)
+# para ficar bem visivel. Leve ~4,4 mm, moderado ~6,9 mm.
+_ALTURA_ZONA_GRAFICO = {"Z1": 0.30, "Z2": 0.40, "Z3": 0.63, "Z4": 0.74,
                         "Z5": 0.88, "Z6": 1.0, "PROVA": 0.78}
+_MINI_GRAFICO_LARGURA = 54
+_MINI_GRAFICO_ALTURA = 11
 
 def _zona_grafico(baixo, padrao="Z2"):
     if "ritmo de prova" in baixo or "pace de prova" in baixo: return "PROVA"
@@ -6012,7 +6017,9 @@ def _blocos_grafico_treino(estrutura):
         blocos.append((km,_ALTURA_ZONA_GRAFICO[zona],_CORES_ZONA_GRAFICO[zona]))
     return blocos
 
-def _desenhar_grafico_treino_mini(pdf, estrutura, x0, y0, largura=58, altura=6):
+def _desenhar_grafico_treino_mini(pdf, estrutura, x0, y0,
+                                 largura=_MINI_GRAFICO_LARGURA,
+                                 altura=_MINI_GRAFICO_ALTURA):
     """Mini grafico na frente do treino, no espaco em branco a direita
     do cabecalho do dia. Sem legenda repetida: cores = zonas."""
     blocos=_blocos_grafico_treino(estrutura)
@@ -6302,7 +6309,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
                 pdf.cell(104, 8.6, f" {tr['Dia']}{_data_tr} — {vol_txt}", fill=True, align='L', border='LT')
                 pdf.set_fill_color(255, 255, 255)
                 pdf.cell(86, 8.6, "", ln=True, fill=True, border='TR')
-                _desenhar_grafico_treino_mini(pdf, tr['Estrutura'], pdf.l_margin+120, _y_cab+1.6, largura=58, altura=5.2)
+                _desenhar_grafico_treino_mini(pdf, tr['Estrutura'], pdf.l_margin+124, _y_cab+1.2)
                 for linha in _linhas_tr:
                     pdf.set_x(pdf.l_margin)
                     pdf.set_font("DejaVu", 'B' if linha.endswith(':') else '', 9)
