@@ -6,14 +6,18 @@ def ficha(**kw):
     base.update(kw); return SimpleNamespace(**base)
 
 def test_longao_iniciante_e_performance():
-    a=main.administracao_longao_cerebro(ficha(),"Fase Específica",4,False,375,30)
-    assert a["alvo_km"]==32 and a["piso_km"]==26
-    b=main.administracao_longao_cerebro(ficha(experiencia="Avançado",volume_semanal=85,anos_corrida=8,maior_distancia="42 km"),"Fase Específica",4,False,316,32)
-    assert b["alvo_km"]==34 and b["piso_km"]==28
+    # Distribuicao 16/12: alvo do ciclo separado do teto da
+    # semana; piso por marcos rumo ao alvo, limitado pelo
+    # suporte de volume da semana.
+    a=main.administracao_longao_cerebro(ficha(),"Fase Específica",4,False,375,30,volume_semana=70)
+    assert a["alvo_km"]==32 and a["piso_km"]==26  # suporte 70*0.38
+    b=main.administracao_longao_cerebro(ficha(experiencia="Avançado",volume_semanal=85,anos_corrida=8,maior_distancia="42 km",maior_sessao_30d_km=28),"Fase Específica",4,False,316,32,volume_semana=105)
+    assert b["alvo_km"]==34 and b["piso_km"]==34
 
 def test_longao_menor_limite_dor_ponte_tempo():
     assert main.administracao_longao_cerebro(ficha(dor_atual=True),"Fase Específica",4,False,375,30)["piso_km"]==0
-    assert main.administracao_longao_cerebro(ficha(),"Fase Específica",4,False,375,20)["alvo_km"]==22
+    c=main.administracao_longao_cerebro(ficha(),"Fase Específica",4,False,375,20,volume_semana=70)
+    assert c["alvo_km"]==32 and c["teto_semana_km"]==22  # ponte +10% e teto da semana, nao do ciclo
     assert main.administracao_longao_cerebro(ficha(),"Fase Específica",4,False,450,40)["alvo_km"]==26
 
 def test_distribuicao_piso_especifico():

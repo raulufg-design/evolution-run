@@ -2270,8 +2270,11 @@ def obter_recomendacao_dias(dist_nome, experiencia):
             return "5 a 7 dias/semana (essencial para metas de performance alta, como buscar sub-3h com volume elevado; referência ~80–110+ km/sem)"
 
 def semanas_polimento_por_distancia(dist_nome):
+    # Raul 16/12: meia e maratona tem 4 semanas de polimento
+    # JA CONTANDO a semana da prova (pre-requisito, nao encurtar).
+    # 5/10/15 km: 2 semanas contando a prova (1 de reducao + prova),
+    # que e o taper curto sustentado para distancia curta.
     if dist_nome in ["3 km", "5 km", "10 km", "15 km"]: return 2
-    elif dist_nome == "21 km": return 3
     else: return 4
 
 def _recuperacao_km(desc_parte):
@@ -2484,6 +2487,13 @@ def avisos_do_plano(ficha, semanas_totais=None):
         avisos.append("Ciclo maior que 24 semanas: esta planilha cobre as 24 primeiras; gere uma nova quando faltarem 24 semanas para a prova.")
     if len(getattr(ficha, "dias_treino", []) or []) < 3:
         avisos.append("Com menos de 3 dias/semana, o longão fica limitado a 30% do volume e a evolução é mais lenta.")
+    if dist == "42 km" and len(getattr(ficha, "dias_treino", []) or []) == 3:
+        avisos.append(
+            "Maratona em 3 dias/semana tem teto real de durabilidade: "
+            "neste formato o longão fica em torno de até 26 km, porque "
+            "não há dias suficientes para distribuir um longo maior sem "
+            "concentrar a semana. Para longos de 30-34 km, o formato "
+            "precisa de 4 ou mais dias/semana e volume que sustente.")
     n_dias = len(getattr(ficha, "dias_treino", []) or [])
     if n_dias and dist in TETO_LONGAO_KM and volume:
         capacidade = capacidade_semana_coerente(n_dias, dist)
@@ -2505,10 +2515,8 @@ def avisos_do_plano(ficha, semanas_totais=None):
         avisos.append(_dor["texto"])
     if getattr(ficha, "maior_sessao_30d_km", None):
         avisos.append(
-            f"Trava de segurança: nenhuma sessão passa de "
-            f"{teto_pico_sessao_km(ficha.maior_sessao_30d_km)} km "
-            "(maior dos últimos 30 dias +10%); o plano usa semana-ponte "
-            "em vez de saltar.")
+            "Progressão do longo: o plano sobe por marcos dentro do "
+            "ciclo, sem salto brusco de uma semana para outra.")
     if getattr(ficha, "calor_prova", None) in ("quente", "muito_quente"):
         avisos.append(ajuste_calor_cerebro(ficha)["texto"])
     _ret = retorno_e_aderencia_cerebro(ficha)
@@ -2675,32 +2683,49 @@ def aplicar_trava_pico_sessao(vols_dias, maior_sessao_30d_km,
             excedente += vol - teto
             vols[dia] = teto
     info["cortado_km"] = excedente
-    while excedente > 0:
-        candidatos = [d for d, v in vols.items() if 0 < v < teto]
-        if not candidatos:
-            break
-        destino = min(candidatos, key=lambda d: vols[d])
-        vols[destino] += 1
-        excedente -= 1
-        info["redistribuido_km"] += 1
+    # Correcao de distribuicao (16/12): o excedente cortado do
+    # longo NAO migra para os dias comuns. Redistribuir inchava
+    # vespera e dias leves ate igualarem o longo (meia iniciante
+    # 5 dias: todos os dias com 9 km) e sobrecarregava a semana
+    # que a trava devia proteger. Semana-ponte honesta: o volume
+    # exibido fica abaixo do planejado ate o longo alcancar.
     info["semana_ponte"] = excedente > 0
     info["nao_entrou_km"] = excedente
     return vols, info
 
 
 def maior_sessao_inicial_estimada(ficha):
-    """Maior sessão de 30 dias: declarada ou estimada do volume.
+    """Ancora inicial da progressao interna do longo.
 
-    Estimativa conservadora pela fração típica do longo na semana
-    inicial; rotulada como estimativa, nunca como medição.
+    Reavaliacao da trava de pico (Raul 16/12): vendemos uma
+    planilha automatizada de geracao unica, nao acompanhamento
+    personalizado; a maior sessao declarada nao e verificavel.
+    Como trava personalizada ela NAO vale: dado baixo/errado
+    subdosificava o ciclo e dado inflado autorizava salto.
+    O que fica e protecao contra salto absurdo DENTRO do ciclo:
+    a ancora e a estimativa pelo volume/dias declarados e o
+    dado declarado so a move dentro de uma faixa plausivel
+    (90-110% da estimativa). A partir dai, quem manda e a
+    progressao interna (marcos + teto de +10% sobre o maior
+    ja exibido no plano), coerente com volume/dias/objetivo.
     """
-    declarada = getattr(ficha, "maior_sessao_30d_km", None)
-    if declarada:
-        return float(declarada), "declarada"
     volume = getattr(ficha, "volume_semanal", 0) or 0
     n_dias = len(getattr(ficha, "dias_treino", []) or []) or 4
-    fracao = {2: 0.45, 3: 0.38, 4: 0.35}.get(n_dias, 0.31)
-    return max(3.0, round(volume * fracao, 1)), "estimada do volume atual"
+    # Ancora considera a distancia-alvo (residuo 16/12): na
+    # maratona a fracao NAO cai quando os dias sobem de 4 para
+    # 5-7, senao mais dias sustentava longo menor (paradoxo).
+    _fracao_dist = {"42 km": 0.35, "21 km": 0.34, "15 km": 0.34}.get(
+        getattr(ficha, "distancia", ""))
+    fracao = {2: 0.45, 3: 0.38}.get(n_dias, _fracao_dist or 0.33)
+    estimativa = max(3.0, round(volume * fracao, 1)) if volume else 3.0
+    declarada = getattr(ficha, "maior_sessao_30d_km", None)
+    if not declarada:
+        return estimativa, "estimada do volume atual"
+    ancora = min(max(float(declarada), 0.90 * estimativa),
+                 1.10 * estimativa)
+    if ancora != float(declarada):
+        return round(ancora, 1), "declarada limitada a faixa plausivel pelo volume"
+    return float(declarada), "declarada"
 
 
 def distribuicao_padrao_cerebro(ficha, perfil=None):
@@ -2722,13 +2747,22 @@ def distribuicao_padrao_cerebro(ficha, perfil=None):
 
 def administracao_longao_cerebro(ficha, fase="", semanas_faltando=None,
                                  descarga=False, pace_longo_seg_km=None,
-                                 maior_sessao_30d_km=None):
+                                 maior_sessao_30d_km=None, volume_semana=None):
     """Administra o longão de maratona pelo menor limite aplicável.
 
     Primeira maratona/iniciante mira 30-32 km; performance mira até
-    34 km. O alvo nunca vence tempo, volume, dias, histórico (+10%
-    ponte), dor, pausa ou combustível ainda não treinado. Fora da
-    fase específica de pico, devolve piso zero (progressão normal).
+    34 km (regra do Raul, 16/12). Correção de distribuição
+    (16/12, auditoria sub-3h): alvo do ciclo e teto da semana são
+    coisas diferentes. Antes, alvo era cortado pelo teto-ponte
+    inicial (maior30d+10%) e o piso era fixo (28 performance /
+    26 iniciante): o piso virava teto de fato, o longo ficava
+    travado em 28 km e o excedente inchava os dias comuns.
+    Agora o piso sobe por marcos espaçados rumo ao alvo
+    (maior -> +2 -> +4 -> alvo nas semanas de pico), sempre pelo
+    menor limite entre teto-ponte rolante (+10% sobre o maior já
+    alcançado), suporte de volume da semana, tempo, dor e pausa.
+    Longo grande no pico alivia os outros dias em vez de
+    sobrecarregar a semana inteira.
     """
     dist = getattr(ficha, "distancia", "")
     perfil = calcular_perfil_corredor(ficha)["perfil"]
@@ -2736,6 +2770,8 @@ def administracao_longao_cerebro(ficha, fase="", semanas_faltando=None,
     performance = perfil == "experiente" or "Avançado" in experiencia
     iniciante = perfil == "base" or "Iniciante" in experiencia
     alvo = 34 if performance else 32
+    if dist in TETO_LONGAO_KM and dist != "42 km":
+        alvo = min(alvo, TETO_LONGAO_KM[dist])  # marcos tb 15/21 km
     duracao_max = 180 if performance else 200
     dor = bool(getattr(ficha, "dor_atual", False)) or getattr(ficha, "lesao_12m", None) == "com_dor"
     pausa = getattr(ficha, "pausa_recente", None) in ("7_14d", "mais_14d", "doenca")
@@ -2748,30 +2784,62 @@ def administracao_longao_cerebro(ficha, fase="", semanas_faltando=None,
         alvo = min(alvo, 30); freios.append("idade/recuperação")
     if pace_longo_seg_km:
         alvo = min(alvo, max(1, int(duracao_max * 60 // pace_longo_seg_km)))
-    volume = getattr(ficha, "volume_semanal", 0) or 0
+    volume = volume_semana or getattr(ficha, "volume_semanal", 0) or 0
     n_dias = len(getattr(ficha, "dias_treino", []) or [])
-    # Piso específico só nas exposições de pico: não vira rotina.
-    pico_especifico = (dist == "42 km" and fase == "Fase Específica"
-                       and not descarga and semanas_faltando is not None
-                       and 3 <= semanas_faltando <= 6)
-    piso = 0
-    if pico_especifico and not dor:
-        piso = min(alvo, 26 if iniciante else 28)
-        if volume < 35 or n_dias < 4:
-            piso = min(piso, 24); freios.append("base/dias")
+    # Suporte de volume: fração máxima do longo na semana de pico
+    # por dias de treino. Com 6-7 dias, 34 km em ~105 km = 32% —
+    # cabe sem concentrar; com volume baixo, o suporte segura o
+    # longo (30-32 km de primeira maratona exige semana que
+    # sustente, não é meta automática).
+    fracao_suporte = {3: 0.42, 4: 0.34, 5: 0.38, 6: 0.36}.get(n_dias, 0.35)  # 4d nivelado: 5-7d nunca abaixo (16/12)
+    if dist in ("15 km", "21 km") and n_dias >= 4:
+        fracao_suporte = 0.38
+    suporte_km = int(volume * fracao_suporte) if volume else alvo
     teto_ponte = None
     if maior_sessao_30d_km:
         teto_ponte = max(1, int(float(maior_sessao_30d_km) * 1.10))
-        alvo = min(alvo, teto_ponte)
-        piso = min(piso, teto_ponte)
-        # Ponte gradual: nas semanas de construção o longo sobe até
-        # +6% sobre a maior sessão recente (teto duro continua +10%),
-        # para chegar ao piso específico sem salto no pico.
-        if (dist == "42 km" and not dor and not descarga
-                and "Polimento" not in (fase or "")
-                and (semanas_faltando is None or semanas_faltando >= 3)):
-            piso = max(piso, min(alvo, 28 if performance else 26, int(float(maior_sessao_30d_km) * 1.06 + 0.999)))
-    return {"alvo_km": alvo, "piso_km": piso, "duracao_max_min": duracao_max,
+    teto_semana = min(alvo, teto_ponte) if teto_ponte else alvo
+    # Marcos progressivos do piso (exposições espaçadas, não
+    # rotina): mantém o maior já feito na base, +2, +4 e o alvo
+    # só nas semanas de pico (3-4 semanas antes da prova).
+    piso = 0
+    if (dist in ("42 km", "21 km", "15 km") and not dor and descarga
+            and maior_sessao_30d_km and semanas_faltando is not None
+            and semanas_faltando >= 3):
+        # Descarga reduz, nao colapsa: longo ~85% do maior ja
+        # alcancado (antes caia de 27 para 13-16 km e o retorno
+        # virava salto).
+        piso = int(min(0.85 * float(maior_sessao_30d_km), alvo,
+                       teto_semana, suporte_km))
+    if (dist in ("42 km", "21 km", "15 km") and not dor and not descarga
+            and "Polimento" not in (fase or "")
+            and semanas_faltando is not None and semanas_faltando >= 3
+            and maior_sessao_30d_km):
+        # Marco ancorado na maior sessao INICIAL declarada (nao
+        # na rolante, que sobe a cada exposicao e faria o marco
+        # fugir para frente: 30 -> marco 34 uma semana depois).
+        # Ancora limitada (16/12): declarado nao verificavel nao
+        # congela nem autoriza salto; ver maior_sessao_inicial_estimada.
+        maior = maior_sessao_inicial_estimada(ficha)[0]
+        # Marcos interpolam da ancora ao alvo em tercos: com
+        # ancora 28 e alvo 34 da 28->30->32->34; com ancora
+        # baixa (dado errado) o ciclo ainda chega ao pico sem
+        # salto unico, porque as exposicoes sao espacadas e o
+        # teto de +10% sobre o maior exibido continua valendo.
+        if semanas_faltando >= 10:
+            marco = maior
+        elif semanas_faltando >= 8:
+            marco = maior + (alvo - maior) / 3
+        elif semanas_faltando >= 6:
+            marco = maior + 2 * (alvo - maior) / 3
+        else:
+            marco = alvo
+        piso = int(min(marco, alvo, teto_semana, suporte_km))
+        if piso < marco:
+            freios.append("suporte de volume/ponte")
+    return {"alvo_km": alvo, "teto_semana_km": teto_semana,
+            "suporte_km": suporte_km, "piso_km": piso,
+            "duracao_max_min": duracao_max,
             "performance": performance, "iniciante": iniciante,
             "freios": freios, "teto_ponte_km": teto_ponte,
             "texto": ("Longão administrado pelo menor limite entre perfil, tempo, "
@@ -3626,10 +3694,16 @@ def montar_estrutura_qualidade(vol_dia, dist_parte, desc_parte, p_Z2, p_Z1, max_
         aq = round(min(3, max(0.0, resto)), 2)
         excedente = round(resto - aq, 2)
         if excedente > 0:
-            # Sem sub-bloco leve: metade do excedente alonga o
-            # aquecimento, metade alonga o desaquecimento.
-            aq = round(aq + excedente / 2, 2)
-            desaq = round(desaq + excedente - excedente / 2, 2)
+            # Sem sub-bloco leve e sem enchimento (16/12): aq ate
+            # 3,5 km e desaq ate 2,5 km; o que passar vira
+            # recuperacao leve entre repeticoes da parte
+            # principal, nao aquecimento de 5-7 km.
+            sobe_aq = min(0.5, excedente)
+            aq = round(aq + sobe_aq, 2); excedente = round(excedente - sobe_aq, 2)
+            sobe_desaq = min(max(0.0, 2.5 - desaq), excedente)
+            desaq = round(desaq + sobe_desaq, 2); excedente = round(excedente - sobe_desaq, 2)
+            if excedente > 0:
+                rec = round(rec + excedente, 2)
         segmentos = []
         if aq > 0:
             segmentos.append(f"{fmt_km(aq)}km Aq progressivo ({p_Z1})")
@@ -3787,7 +3861,7 @@ def planejar_semanas(volume_semanal, semanas_totais, dist_nome, experiencia, dor
                 patamar = float(v_sem)
             elif sem % 4 == 0:
                 descarga = True
-                v_sem = max(3, round(patamar * 0.88))
+                v_sem = max(3, round(patamar * 0.90))  # descarga menos profunda (16/12)
             elif sem % 4 == 1:
                 # Retorno da descarga: metade do crescimento, sem o
                 # salto de ~26% sobre a semana descarregada.
@@ -3798,7 +3872,7 @@ def planejar_semanas(volume_semanal, semanas_totais, dist_nome, experiencia, dor
                 v_sem = min(round(patamar), teto)
             pico_alcancado = max(pico_alcancado, v_sem)
             if descarga:
-                fator_longao = 0.65
+                fator_longao = 0.85  # descarga reduz, nao colapsa (16/12)
             elif fase == "Base Aeróbica":
                 fator_longao = {1: 0.80, 2: 0.88, 3: 0.95}.get(sem % 4, 0.88)
             else:
@@ -3858,7 +3932,7 @@ def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte
     # Com poucos dias, o longo é naturalmente uma fatia maior da
     # semana; manter 30% com 3 dias + hierarquia colapsaria o
     # volume de quem já corre. Tetos absoluto/duração seguem valendo.
-    peso_longo = {2: 0.45, 3: 0.36, 4: 0.34}.get(n, 0.29)
+    peso_longo = {2: 0.45, 3: 0.36}.get(n, 0.36)  # >=4d igual: sem paradoxo dos dias (16/12)
     if v_sem >= 35 and n == 5 and "Polimento" not in fase:
         # Volume alto (auditoria 12/12): com o fator de progressão
         # do bloco, o longo da semana 1 empatava com os dias de
@@ -3867,7 +3941,7 @@ def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte
         peso_longo += 0.02
     if "Polimento" in fase:
         peso_longo -= 0.02
-    fracao_maxima = {2: 0.50, 3: 0.38, 4: 0.36}.get(n, FRACAO_LONGAO_MAXIMA)
+    fracao_maxima = {2: 0.50, 3: 0.38}.get(n, 0.38)  # >=4d igual (16/12)
     outros = [d for d in dias_ordenados if d != dia_longo]
 
     def tetos_para(longo):
@@ -3875,11 +3949,23 @@ def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte
         # Com 3 dias e longo limitado a 38% da semana, o pré-longo
         # pode chegar a 80% do longo para a semana fechar sem
         # concentrar volume num dia só (refinamento 16/12).
-        teto_pre = math.floor((0.80 if n <= 3 and not descarga and "Polimento" not in fase else 0.60) * longo)
+        # Vespara protegida (16/12): soltura de verdade, nao dia
+        # comum disfarcado. 21/42 km com 5+ dias: <=45% do longo;
+        # demais casos <=50% (3 dias mantem 80% p/ a semana caber).
+        _frac_pre = 0.80 if n <= 3 and not descarga and "Polimento" not in fase else \
+            (0.35 if descarga or "Polimento" in fase else
+             0.42 if n == 4 else 0.38 if n == 5 else 0.45) if dist_nome in ("21 km", "42 km") and n >= 4 else \
+            0.60 if descarga or "Polimento" in fase else 0.45
+        teto_pre = math.floor(_frac_pre * longo)
         # Com 3 dias, leve <= 80% do longo colapsa a semana de quem
         # já corre (15 km declarados exibiam 13): leve pode empatar
         # com o longo, nunca passar. Com 4+ dias, 80% vale.
         teto_leve = longo if n <= 3 else math.floor(0.80 * longo)
+        if descarga or "Polimento" in fase:
+            # Longo reduzido na descarga/polimento nao pode
+            # derrubar todos os tetos derivados e colapsar o
+            # volume exibido (retorno pos-descarga virava +33%).
+            teto_leve = longo if n <= 4 else math.floor(0.82 * longo)
         if n <= 3 and v_sem < 15 and not descarga and "Polimento" not in fase:
             # Volume bem baixo: arredondamento inteiro não pode
             # apagar 1 km da semana nem igualar descarga/construção.
@@ -3888,15 +3974,22 @@ def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte
             teto_qualidade = max(3, min(TETO_SESSAO_QUALIDADE_KM[dist_nome],
                                         math.ceil(v_sem * 0.30)))
             if descarga:
-                # Corte único de descarga sobre o teto de sessão
-                # (sem empilhar o corte de 30% da semana, que
-                # colapsava a descarga de distância curta).
-                teto_qualidade = max(3, round(min(
-                    TETO_SESSAO_QUALIDADE_KM[dist_nome], longo) * 0.90))
+                # Descarga: dia de qualidade encolhe de verdade
+                # (antes ficava no teto e o excedente virava
+                # aquecimento/desaquecimento de enchimento).
+                teto_qualidade = max(3, round(
+                    TETO_SESSAO_QUALIDADE_KM[dist_nome] * 0.90))
+                if n >= 5:
+                    teto_qualidade = max(3, min(teto_qualidade,
+                                                max(6, round(v_sem * 0.17))))
             if "Polimento" in fase:
-                # Dia de qualidade do taper encolhe de verdade, não
-                # fica no teto de sessão da construção.
+                # Polimento: ativacao curta, nao deposito de volume
+                # (semana de 86 km tinha dia de 16 km com 1,2 km de
+                # parte principal).
                 teto_qualidade = max(3, round(teto_qualidade * 0.60))
+                if n >= 4:
+                    teto_qualidade = max(3, min(teto_qualidade,
+                                                max(5, round(v_sem * 0.15))))
         else:
             teto_qualidade = longo
         if n <= 3 and not descarga and "Polimento" not in fase:
@@ -3956,6 +4049,10 @@ def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte
     desejado = round(v_sem * peso_longo * (fator_longao if fator_longao < 1 else 1.0))
     if piso_longao_km:
         desejado = max(desejado, min(int(piso_longao_km), teto_longao))
+        # Marco progressivo tambem e teto suave: sem isso a
+        # capacidade empurrava o longo +3 km numa semana so
+        # (30 -> 33) e o marco seguinte virava salto.
+        teto_longao = min(teto_longao, int(piso_longao_km) + (3 if descarga else 0) if piso_longao_km >= 28 else int(piso_longao_km) + (3 if descarga else 1))
     vol_longo = max(1, min(desejado, teto_longao,
                            v_sem - (n - 1) if v_sem >= n else v_sem))
     while vol_longo < teto_longao and \
@@ -3973,9 +4070,12 @@ def distribuir_volumes_proporcionais(v_sem, dias_ordenados, dia_longo, dia_forte
         elif d == dia_qualidade_2:
             pesos[d] = 1.15 if "Específica" in fase else 1.02
         elif d == dia_pre_longo:
-            pesos[d] = 0.90  # soltura: faixa 45-60% do longo, <= menor leve
+            pesos[d] = 0.45 if descarga or "Polimento" in fase else 0.55  # soltura protegida tb 4-5d, sem virar treino-token
         else:
-            pesos[d] = 0.90
+            # Descarga/polimento: dia leve nao absorve o volume
+            # que saiu do longo/qualidade (senao a descarga fica
+            # maior que a construcao no dia leve).
+            pesos[d] = 0.72 if descarga or "Polimento" in fase else 0.90
 
     vols = {dia_longo: vol_longo}
     vols.update({d: 0 for d in outros})
@@ -5000,15 +5100,18 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
         pace_longo = converter_para_minutos(ficha.tempo_atual) * 60 / distancias[ficha.distancia] * 1.15
     except Exception:
         pace_longo = None
-    _maior_30d_pre = info_sem.get("maior_sessao_30d_km") or getattr(ficha, "maior_sessao_30d_km", None)
+    _maior_30d_pre = info_sem.get("maior_sessao_30d_km") or (
+        maior_sessao_inicial_estimada(ficha)[0]
+        if getattr(ficha, "maior_sessao_30d_km", None) else None)
     admin_longao = administracao_longao_cerebro(
-        ficha, fase, semanas_faltando, descarga, pace_longo, _maior_30d_pre)
+        ficha, fase, semanas_faltando, descarga, pace_longo, _maior_30d_pre,
+        volume_semana=v_sem)
     vols_dias = distribuir_volumes_proporcionais(
         v_sem, dias_ordenados, ficha.dia_longo, dia_f, q2_ativo, dia_pre,
         ficha.experiencia, fase, ficha.distancia,
         fator_longao=info_sem.get("fator_longao", 1.0), descarga=descarga,
         pace_longo_seg_km=pace_longo,
-        teto_longao_km=admin_longao["alvo_km"] if ficha.distancia == "42 km" else None,
+        teto_longao_km=admin_longao["teto_semana_km"] if ficha.distancia == "42 km" else None,
         duracao_longao_max_min=admin_longao["duracao_max_min"] if ficha.distancia == "42 km" else None,
         piso_longao_km=admin_longao["piso_km"],
     )
@@ -5016,8 +5119,9 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
     # explícito da semana (sequência do plano completo) ou maior
     # sessão declarada — chamada isolada sem histórico não inventa
     # teto a partir da própria semana.
-    _maior_30d = info_sem.get("maior_sessao_30d_km") or \
-        getattr(ficha, "maior_sessao_30d_km", None)
+    _maior_30d = info_sem.get("maior_sessao_30d_km") or (
+        maior_sessao_inicial_estimada(ficha)[0]
+        if getattr(ficha, "maior_sessao_30d_km", None) else None)
     vols_dias, trava_pico_info = aplicar_trava_pico_sessao(
         vols_dias, _maior_30d, semana_prova=semana_prova)
 
@@ -5196,8 +5300,12 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
         alvo_q = 0.15 if n_dias_semana >= 5 else 0.10
         if sem >= 5 and n_dias_semana >= 5:
             alvo_q = 0.16
+        if ficha.distancia == "5 km":
+            alvo_q = min(alvo_q, 0.14)  # forte nao encosta no teto (16/12)
     else:  # Fase Específica
         alvo_q = 0.18 if n_dias_semana >= 5 else 0.16  # 4 dias: fecha a faixa sem furar tetos
+        if ficha.distancia == "5 km":
+            alvo_q = min(alvo_q, 0.16)  # 5 km: faixa sem encostar em 20%
     # Teto do perfil (idade/dor já embutidos) e teto duro de 20%.
     fracao_q = min(alvo_q, perfil_info["fracao_qualidade"], FRACAO_QUALIDADE_MAXIMA)
     if perfil_nome_chave in ("evolucao", "experiente") and not dor and not descarga \
@@ -5434,7 +5542,9 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
             elif descarga:
                 estr = f"Longo de descarga: rodagem leve ({p_Z2}), sem bloco de prova"
             else:
-                estr = _rodagem_leve_texto(p_Z2, rng, longo=True, sem_strides=dor or iniciante_absoluto, sem_progressivo=dor)
+                # Strides nunca depois do longo (16/12): longo e durabilidade,
+                # velocidade fica nos dias leves curtos.
+                estr = _rodagem_leve_texto(p_Z2, rng, longo=True, sem_strides=True, sem_progressivo=dor)
             tabela.append({"Dia": dia, "Treino": f"{vol_dia}km", "Estrutura": estr})
         elif dia == dia_f and (base_inicial or aloc_primario <= 0):
             # Texto certo para cada motivo (auditoria 12/12: dor
@@ -5756,7 +5866,11 @@ def _montar_dados_plano(ficha, cod_validado):
     _inicio_ciclo_tmp = _segunda_prova_tmp - timedelta(weeks=semanas_totais - 1)
     for info_sem in semanas_planejadas[:ciclo_exibicao]:
         info_sem = dict(info_sem)
-        info_sem["maior_sessao_30d_km"] = max(_historico_sessoes[-4:])
+        # Maior sessao ja alcancada (inicial declarada ou exibida
+        # no ciclo): voltar a um pico ja feito nao e salto novo.
+        # A janela de 4 semanas derrubava o teto apos cada
+        # descarga e travava o longo no patamar da descarga.
+        info_sem["maior_sessao_30d_km"] = max(_historico_sessoes)
         info_sem["maior_sessao_origem"] = _origem_maior
         tabela, volume_semana, resumo_8020 = montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=rng_plano)
         _vols_exibidos = []
@@ -6182,19 +6296,26 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.cell(0, 5.8, "DADOS DO ATLETA:", ln=True, align='L')
 
         pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", 'B', 10)
+        pdf.set_font("DejaVu", '', 9.5)
         pdf.set_text_color(40, 40, 40)
         _forca_rotulo = {"nao": "não faz", "vezes": "às vezes", "1x": "1x/semana",
                          "2x_mais": "2x/semana ou mais"}.get(
                              getattr(ficha, "fortalecimento", None), "não informado")
+        _idade_txt = f" · {ficha.idade} anos" if getattr(ficha, "idade", None) else ""
+        # Dados completos do atleta (Raul 16/12): abertura rica e
+        # organizada, sem recomendacao repetida.
         info_atleta = (
-            f"{ficha.nome} · {ficha.experiencia.split(' ')[0]} · {perfil_info['perfil_nome']}\n"
-            f"{ficha.distancia} em {data_prova.strftime('%d/%m/%Y')} · {semanas_totais} semanas (polimento {polimento_semanas}) · "
-            f"tempo atual {_tempo_legivel(ficha.tempo_atual)} para alvo {_tempo_legivel(ficha.tempo_alvo)}\n"
-            f"{ficha.volume_semanal} km/semana · {len(ficha.dias_treino)} dias ({', '.join(ficha.dias_treino)}) · "
-            f"longo no {ficha.dia_longo} · força {_forca_rotulo}"
+            f"Nome: {ficha.nome}{_idade_txt}\n"
+            f"Prova/objetivo: {ficha.distancia} em {data_prova.strftime('%d/%m/%Y')} · "
+            f"tempo atual {_tempo_legivel(ficha.tempo_atual)} · meta {_tempo_legivel(ficha.tempo_alvo)}\n"
+            f"Nível: {ficha.experiencia} · perfil {perfil_info['perfil_nome']}\n"
+            f"Volume atual: {ficha.volume_semanal} km/semana · {len(ficha.dias_treino)} dias/semana "
+            f"({', '.join(ficha.dias_treino)}) · longo no {ficha.dia_longo}\n"
+            f"Ciclo: {plano['inicio_ciclo'].strftime('%d/%m/%Y')} a {data_prova.strftime('%d/%m/%Y')} · "
+            f"{semanas_totais} semanas (polimento de {polimento_semanas}, contando a semana da prova) · "
+            f"força atual: {_forca_rotulo}"
         )
-        pdf.multi_cell(0, 5.0, info_atleta, border=1, align='L')
+        pdf.multi_cell(0, 4.9, info_atleta, border=1, align='L')
         pdf.ln(1.8)
         # AVISO IMPORTANTE em cor destacada (pedido do Raul 13/12):
         # caixa âmbar com borda, logo no topo, impossível de passar batido.
@@ -6255,24 +6376,24 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             pdf.set_x(pdf.l_margin)
             pdf.set_fill_color(*cor_fundo)
             pdf.set_text_color(*cor_texto)
-            pdf.cell(48, 5.7, f" {nome_z}", border=1, fill=True, align='L')
-            pdf.cell(142, 5.7, f" {_pace_velocidade_texto(pace_z)}", border=1, fill=True, ln=True, align='L')
+            pdf.cell(48, 5.2, f" {nome_z}", border=1, fill=True, align='L')
+            pdf.cell(142, 5.2, f" {_pace_velocidade_texto(pace_z)}", border=1, fill=True, ln=True, align='L')
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", '', 8.5)
         pdf.set_text_color(50, 50, 50)
-        pdf.multi_cell(0, 4.6, "O limiar (Z4) nasce do seu tempo atual; o ritmo de prova é a meta futura do ciclo, por isso pode aparecer mais rápido que o limiar. Não force o treino de limiar no ritmo de prova.", align='L')
-        pdf.ln(3)
+        pdf.multi_cell(0, 4.4, "O limiar (Z4) nasce do seu tempo atual; o ritmo de prova é a meta do ciclo — não force o limiar no ritmo de prova.", align='L')
+        pdf.ln(2)
 
         # Gráfico (com quebra de página se necessário), em memória
         # (BytesIO). Se a geração falhar, o erro fica no log e o PDF
         # avisa no lugar do gráfico — nada de falha silenciosa (F13).
         try:
             grafico_buf = gerar_grafico_bytes(dados_pdf)
-            if pdf.get_y() > 215:
+            if pdf.get_y() > 200:
                 pdf.add_page()
             pdf.set_x(pdf.l_margin)
-            pdf.image(grafico_buf, x=pdf.l_margin+7, y=pdf.get_y(), w=176)
-            pdf.ln(64)
+            pdf.image(grafico_buf, x=pdf.l_margin+11, y=pdf.get_y(), w=168)
+            pdf.ln(61)
         except Exception as e:
             print(f"ERRO ao gerar o gráfico de evolução: {e!r}")
             pdf.set_x(pdf.l_margin)
@@ -6282,7 +6403,13 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             pdf.set_text_color(0, 0, 0)
             pdf.ln(4)
         
-        # Força por frequência declarada (assinatura do Raul, enxuto)
+        # Forca por frequencia declarada, UMA vez abaixo do
+        # grafico, com o TEXTO ANTIGO de umas tres versoes atras
+        # (commit 9c7c893), nessa cor e nessa posicao (Raul
+        # 16/12 19:04): titulo azul-marinho sem fundo e texto
+        # cinza em caixa branca de borda fina, branquinho/
+        # transparente, sem amarelo. Nao repete nas semanas
+        # nem no final.
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", 'B', 10)
         pdf.set_text_color(11, 42, 74)
@@ -6302,8 +6429,14 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.set_text_color(50, 50, 50)
         pdf.multi_cell(0, 4.9, _txt_forca, border=1, align='L')
         pdf.ln(3)
-
+        pdf.set_draw_color(0, 0, 0)
+        pdf.set_text_color(0, 0, 0)
         # Listagem dos Treinos
+        # Abertura limpa (Raul 16/12): logo/dados/grafico ficam
+        # nas paginas de abertura; as semanas comecam SEMPRE em
+        # pagina propria, mesmo sobrando espaco em branco.
+        pdf.add_page()
+        _comb_alvo_anterior = 0
         for sem_info in dados_pdf:
             pdf.set_x(pdf.l_margin)
             pdf.set_font("DejaVu", 'B', 10.5)
@@ -6312,7 +6445,10 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             _ini = sem_info.get("inicio_semana")
             _datas = f" | {_ini.strftime('%d/%m/%Y')} a {(_ini + timedelta(days=6)).strftime('%d/%m/%Y')}" if _ini else ""
             cab_sem = f" SEMANA {sem_info['semana']} — {sem_info['fase']} | Volume: {fmt_km(sem_info['volume'])} km{_datas}"
-            if pdf.get_y() > 262:
+            # Nunca deixar o cabecalho da semana orfao no pe da
+            # pagina: precisa caber cabecalho + intencao +
+            # distribuicao + primeiro cartao (~55 mm).
+            if pdf.get_y() > 235:
                 pdf.add_page()
             pdf.cell(0, 6.6, cab_sem, ln=True, fill=True, align='L')
             if sem_info.get("intencao"):
@@ -6331,12 +6467,15 @@ def gerar_planilha_pdf(ficha: FichaAluno):
                          ln=True, fill=True, align='L')
 
             _resumo_sem = sem_info.get("resumo_8020") or {}
-            _forca_sem = (_resumo_sem.get("modulo_forca") or {}).get("texto", "")
-            _comb_sem = (_resumo_sem.get("combustivel_longo") or {}).get("texto", "")
-            if _forca_sem or _comb_sem:
+            # Combustivel so aparece quando a meta MUDA (progressao
+            # real), nao o mesmo texto verbatim toda semana.
+            _comb = _resumo_sem.get("combustivel_longo") or {}
+            _alvo_g = _comb.get("alvo_g_h") or 0
+            if _alvo_g and _alvo_g != _comb_alvo_anterior:
                 pdf.set_x(pdf.l_margin); pdf.set_font("DejaVu", '', 7.8)
                 pdf.set_fill_color(236, 253, 245); pdf.set_text_color(6, 78, 59)
-                pdf.multi_cell(0, 4.2, f" Força da semana: {_forca_sem} Combustível: {_comb_sem}", fill=True, align='L')
+                pdf.multi_cell(0, 4.2, f" Combustível do longo: mire ~{_alvo_g} g/h de carboidrato, só o que tolerar e já tiver testado.", fill=True, align='L')
+            _comb_alvo_anterior = _alvo_g or _comb_alvo_anterior
             pdf.set_text_color(0, 0, 0)
             for tr in sem_info['treinos']:
                 _linhas_tr = _blocos_enxutos(tr['Estrutura'], tr['Treino'], p_Z2, p_z6=p_Z6, fase=sem_info.get('fase'), p_z5=p_Z5)
@@ -6365,8 +6504,63 @@ def gerar_planilha_pdf(ficha: FichaAluno):
                 pdf.cell(0, 1.1, "", ln=True, border='LBR')
             pdf.ln(2.2)
 
+        # Resumo do ciclo em grade (paisagem): dias lado a lado.
+        pdf.add_page(orientation='L')
+        pdf.set_fill_color(13, 13, 13)
+        pdf.rect(0, 0, 297, 22, 'F')
+        pdf.set_y(6)
+        pdf.set_font("DejaVu", 'B', 13)
+        pdf.set_text_color(255, 255, 255)
+        pdf.cell(0, 8, "RESUMO DO CICLO — TODAS AS SEMANAS", ln=True, align='C')
+        pdf.ln(6)
+        dias_grade = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"]
+        larg = (297 - 20 - 22) / 7
+        pdf.set_x(pdf.l_margin)
+        pdf.set_font("DejaVu", 'B', 8)
+        pdf.set_fill_color(11, 42, 74)
+        pdf.set_text_color(255, 255, 255)
+        pdf.cell(22, 6, "Semana", border=1, fill=True, align='C')
+        for d in dias_grade:
+            pdf.cell(larg, 6, d, border=1, fill=True, align='C')
+        pdf.ln()
+        for sem_info in dados_pdf:
+            if pdf.get_y() > 192:
+                pdf.add_page(orientation='L')
+            por_dia = {tr['Dia'].split(' —')[0]: tr for tr in sem_info['treinos']}
+            pdf.set_x(pdf.l_margin)
+            pdf.set_font("DejaVu", 'B', 7.5)
+            pdf.set_fill_color(224, 242, 254)
+            pdf.set_text_color(0, 0, 0)
+            pdf.cell(22, 7.6, f"S{sem_info['semana']} · {fmt_km(sem_info['volume'])}km", border=1, fill=True, align='C')
+            pdf.set_font("DejaVu", '', 7.5)
+            for d in dias_grade:
+                tr = por_dia.get(d)
+                if not tr or tr['Treino'].startswith("0"):
+                    pdf.set_fill_color(241, 245, 249)
+                    pdf.cell(larg, 7.6, "Descanso", border=1, fill=True, align='C')
+                else:
+                    tipo = _tipo_curto_dia(tr['Estrutura'])
+                    pdf.set_fill_color(*((254, 249, 195) if tipo in ("qualidade", "limiar", "moderado")
+                                         else (220, 252, 231) if tipo in ("longo", "PROVA")
+                                         else (255, 255, 255)))
+                    rotulo_grade = (tr['Treino'].replace('km', ' km')
+                                    if tipo == "PROVA" else
+                                    f"{tr['Treino'].replace('km', ' km')} {tipo}")
+                    pdf.cell(larg, 7.6, rotulo_grade, border=1, fill=True, align='C')
+            pdf.ln()
+
+        # Avisos finais TODOS numa pagina so, na ULTIMA pagina
+        # (Raul 16/12 19:04): quebra obrigatoria antes, sem
+        # comecar colado no fim da ultima semana e sem espalhar.
+        # O resumo do ciclo vem antes; entrega/calendario,
+        # estrategia, seguranca e checklist fecham o material.
+        pdf.add_page()
+        pdf.set_x(pdf.l_margin)
+        pdf.set_font("DejaVu", 'B', 13)
+        pdf.set_text_color(11, 42, 74)
+        pdf.cell(0, 8, "AVISOS FINAIS", ln=True, align='L')
+        pdf.ln(1)
         # Entrega do ciclo: calendário e relógio (mesmo ciclo do PDF)
-        pdf.ln(3)
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", 'B', 10)
         pdf.set_text_color(11, 42, 74)
@@ -6427,56 +6621,12 @@ def gerar_planilha_pdf(ficha: FichaAluno):
 
 
         # Material extra de valor: checklist de prontidão (sem assessoria).
-        pdf.add_page(); pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", 'B', 13); pdf.set_text_color(11, 42, 74)
-        pdf.cell(0, 8, "CHECKLIST SEMANAL DE PRONTIDÃO", ln=True)
-        pdf.set_font("DejaVu", '', 9.5); pdf.set_text_color(50, 50, 50)
-        pdf.multi_cell(0, 5.2, "Antes do treino de qualidade e do longo, marque mentalmente: sono suficiente; dor que não altera a passada; PSE dos leves realmente leve; combustível testado no longo anterior; tênis/roupa e rota definidos. Se dois sinais estiverem ruins, reduza o treino do dia e não compense depois. Este checklist ajuda você a executar o ciclo; ele não substitui avaliação profissional nem promete adaptação individual.\n\nNa véspera da prova: número de peito, tênis, combustível já treinado, horário de acordar, café da manhã conhecido e ritmo dos primeiros quilômetros controlado.", border=1)
-        # Resumo do ciclo em grade (paisagem): dias lado a lado.
-        pdf.add_page(orientation='L')
-        pdf.set_fill_color(13, 13, 13)
-        pdf.rect(0, 0, 297, 22, 'F')
-        pdf.set_y(6)
-        pdf.set_font("DejaVu", 'B', 13)
-        pdf.set_text_color(255, 255, 255)
-        pdf.cell(0, 8, "RESUMO DO CICLO — TODAS AS SEMANAS", ln=True, align='C')
-        pdf.ln(6)
-        dias_grade = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"]
-        larg = (297 - 20 - 22) / 7
+        pdf.ln(3)
         pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", 'B', 8)
-        pdf.set_fill_color(11, 42, 74)
-        pdf.set_text_color(255, 255, 255)
-        pdf.cell(22, 6, "Semana", border=1, fill=True, align='C')
-        for d in dias_grade:
-            pdf.cell(larg, 6, d, border=1, fill=True, align='C')
-        pdf.ln()
-        for sem_info in dados_pdf:
-            if pdf.get_y() > 192:
-                pdf.add_page(orientation='L')
-            por_dia = {tr['Dia'].split(' —')[0]: tr for tr in sem_info['treinos']}
-            pdf.set_x(pdf.l_margin)
-            pdf.set_font("DejaVu", 'B', 7.5)
-            pdf.set_fill_color(224, 242, 254)
-            pdf.set_text_color(0, 0, 0)
-            pdf.cell(22, 7.6, f"S{sem_info['semana']} · {fmt_km(sem_info['volume'])}km", border=1, fill=True, align='C')
-            pdf.set_font("DejaVu", '', 7.5)
-            for d in dias_grade:
-                tr = por_dia.get(d)
-                if not tr or tr['Treino'].startswith("0"):
-                    pdf.set_fill_color(241, 245, 249)
-                    pdf.cell(larg, 7.6, "Descanso", border=1, fill=True, align='C')
-                else:
-                    tipo = _tipo_curto_dia(tr['Estrutura'])
-                    pdf.set_fill_color(*((254, 249, 195) if tipo in ("qualidade", "limiar", "moderado")
-                                         else (220, 252, 231) if tipo in ("longo", "PROVA")
-                                         else (255, 255, 255)))
-                    rotulo_grade = (tr['Treino'].replace('km', ' km')
-                                    if tipo == "PROVA" else
-                                    f"{tr['Treino'].replace('km', ' km')} {tipo}")
-                    pdf.cell(larg, 7.6, rotulo_grade, border=1, fill=True, align='C')
-            pdf.ln()
-
+        pdf.set_font("DejaVu", 'B', 10); pdf.set_text_color(11, 42, 74)
+        pdf.cell(0, 6.5, "CHECKLIST SEMANAL DE PRONTIDÃO:", ln=True)
+        pdf.set_font("DejaVu", '', 8.5); pdf.set_text_color(50, 50, 50)
+        pdf.multi_cell(0, 4.6, "Antes do treino de qualidade e do longo, marque mentalmente: sono suficiente; dor que não altera a passada; PSE dos leves realmente leve; combustível testado no longo anterior; tênis/roupa e rota definidos. Se dois sinais estiverem ruins, reduza o treino do dia e não compense depois. Este checklist ajuda você a executar o ciclo; ele não substitui avaliação profissional nem promete adaptação individual.\n\nNa véspera da prova: número de peito, tênis, combustível já treinado, horário de acordar, café da manhã conhecido e ritmo dos primeiros quilômetros controlado.", border=1)
         # Converte o PDF para envio (fpdf2: output() sem argumentos
         # devolve bytearray; o `dest='S'` antigo está depreciado).
         pdf_bytes = bytes(pdf.output())

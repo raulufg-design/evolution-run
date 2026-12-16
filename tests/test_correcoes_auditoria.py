@@ -37,7 +37,7 @@ def test_longao_coerente_no_pico():
     vols = main.distribuir_volumes_proporcionais(
         pico, ["Terça", "Quinta", "Sábado", "Domingo"], "Domingo",
         "Terça", "Quinta", "Sábado", "Iniciante", "Fase Específica", "42 km")
-    assert vols["Domingo"] == 13  # 4 dias: longo ~34% do pico de 38 km (hierarquia 12/12)
+    assert vols["Domingo"] == 14  # 16/12: fracao igual 4-7 dias (sem paradoxo); 14/38=37% no pico
     assert sum(vols.values()) == pico  # semana exibida fecha o planejado
 
 

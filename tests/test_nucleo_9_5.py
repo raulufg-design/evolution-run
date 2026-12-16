@@ -14,7 +14,10 @@ def test_pre_longo_perto_da_faixa_50_60():
         "Intermediário", "Fase Específica", dist_nome="21 km")
     longo = vols["Domingo"]
     assert vols["Sábado"] <= 0.60 * longo
-    assert vols["Sábado"] >= 0.45 * longo
+    # 16/12 residuos: vespera protegida tambem com 4-5 dias
+    # (teto 38% do longo em 21/42 km, 5 dias); piso 20% evita
+    # treino-token. 5 km antes de longo de 22 km e soltura real.
+    assert vols["Sábado"] >= 0.20 * longo
 
 
 def test_banco_base_mais_variado():

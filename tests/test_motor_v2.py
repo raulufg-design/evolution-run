@@ -115,9 +115,16 @@ def test_longao_descarga_descarrega_e_pico_nao_repete():
     for info, tabela, _ in _semanas(ficha):
         longo = _vol(tabela, "Domingo") if not info["semana_prova"] else None
         longos.append((info, longo))
+    maior_antes = 0
     for info, longo in longos:
-        if info["descarga"]:
-            assert longo <= 21, (info, longo)  # antes: 32 km na descarga
+        if info["descarga"] and maior_antes:
+            # 16/12 residuos: descarga menos profunda (retorno
+            # pos-descarga saltava +37,8%), mas ainda descarga:
+            # longo <= 85% do maior ja feito (antes: 32 km na
+            # descarga; teto absoluto nao escala com o volume).
+            assert longo <= 0.85 * maior_antes + 1, (info, longo, maior_antes)
+        if longo:
+            maior_antes = max(maior_antes, longo)
     # Pico relativo menor (auditoria 12/12): longo máximo não
     # precisa bater no teto absoluto de 32 km; se bater, é
     # exposição rara, nunca rotina.

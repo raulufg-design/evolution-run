@@ -26,7 +26,13 @@ def test_motor_sem_subbloco_leve_excedente_vai_para_aq_desaq():
         # soma aq + parte + rec + desaq fecha o dia (display 1 casa)
         aq = float(re.match(r"([\d,]+)km Aq", estr).group(1).replace(",", "."))
         desaq = float(re.search(r"([\d,]+)km Desaq", estr).group(1).replace(",", "."))
-        assert abs(aq + desaq + parte + 0.1 - vol_dia) <= 0.15, estr
+        m_rec = re.search(r"recuperações leves somam ([\d,]+)km", estr)
+        rec = float(m_rec.group(1).replace(",", ".")) if m_rec else 0.0
+        # Distribuicao 16/12: sem enchimento — aq <= 3,5 e
+        # desaq <= 2,5; excedente vira recuperacao da parte
+        # principal e a soma continua fechando o dia.
+        assert aq <= 3.5 and desaq <= 2.5, estr
+        assert abs(aq + desaq + parte + rec - vol_dia) <= 0.15, estr
 
 
 def test_pdf_tres_partes_e_descanso_ativo_com_pace_do_leve():
@@ -78,8 +84,10 @@ def test_avisos_simplificados_mantem_seguranca():
         maior_sessao_30d_km=27, codigo_acesso="EVO-TEST-AVISO")
     avisos = main.avisos_do_plano(ficha, 16)
     texto = " ".join(avisos)
-    # Segurança preservada: trava de pico, força, pacing da maratona.
-    assert "Trava de segurança" in texto and "29 km" in texto
+    # Seguranca preservada sem fingir precisao personalizada
+    # (reavaliacao da trava, Raul 16/12): progressao por marcos
+    # dentro do ciclo, pacing da maratona.
+    assert "Progressão do longo" in texto and "sem salto brusco" in texto
     assert "primeiros 5 km" in texto and "30 km" in texto
     # Simplificado: nenhum aviso vira parágrafo longo.
     assert all(len(a) <= 220 for a in avisos), avisos

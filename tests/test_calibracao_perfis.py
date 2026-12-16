@@ -48,9 +48,10 @@ def test_longao_nunca_acima_teto_pct_nem_duracao():
             v, ["Terça", "Quinta", "Sábado", "Domingo"], "Domingo", "Terça",
             None, "Sábado", "Intermediário", "Fase Específica", "42 km",
             pace_longo_seg_km=420)  # 7:00/km leve -> teto 23 km
-        # 4 dias: teto 36% (volume pequeno arredonda p/ cima p/ a
-        # semana fechar o planejado — auditoria 12/12 comprador).
-        assert vols["Domingo"] <= max(1, int(v * (0.44 if v < 15 else 0.36))), (v, vols)
+        # 16/12 residuos: fracao do longo igual entre 4-7 dias
+        # (paradoxo dos dias: mais dias nao pode sustentar longo
+        # menor). Teto 38% + arredondamento de 1 km.
+        assert vols["Domingo"] <= max(1, int(v * (0.44 if v < 15 else 0.38)) + 1), (v, vols)
         assert vols["Domingo"] <= 23
         assert sum(vols.values()) <= v  # volume é teto (12/12)
 
