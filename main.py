@@ -1887,12 +1887,21 @@ def exemplo_planilha():
 PACE_MIN_SEG_KM = 150   # 2:30 min/km
 PACE_MAX_SEG_KM = 720   # 12:00 min/km
 # Prazo mínimo (semanas) entre hoje e a prova, por distância (F9).
-PRAZO_MINIMO_SEMANAS = {"3 km": 4, "5 km": 4, "10 km": 4, "15 km": 8, "21 km": 8, "42 km": 12}
+# Maratona 13 (auditoria 16/12): declarado 12, mas o ciclo exibido
+# (ceil dias/7, alinhado a semana da prova) virava 13 conforme o dia
+# da semana -- declaracao e validacao agora dizem o mesmo numero.
+PRAZO_MINIMO_SEMANAS = {"3 km": 4, "5 km": 4, "10 km": 4, "15 km": 8, "21 km": 8, "42 km": 13}
 # Teto de volume semanal (km/sem) por nível — a progressão nunca
 # passa disso, mesmo com a multiplicação de 1,15/1,25 (F4).
 TETO_VOLUME_SEMANAL = {"Iniciante": 80, "Intermediário": 120, "Avançado": 160}
 # Teto do treino longo num único dia (km), por distância da prova (F4).
 TETO_LONGAO_KM = {"3 km": 10, "5 km": 12, "10 km": 18, "15 km": 22, "21 km": 24, "42 km": 34}
+# Dor atual / pausa recente reduzem o longo em TODAS as distancias
+# (auditoria 16/12: meia performance com dor mantinha 24 km, igual
+# sem dor, porque o teto so era aplicado na maratona). Geracao
+# unica nao acompanha a dor: o teto nasce menor e o aviso diz.
+TETO_LONGAO_DOR_KM = {"3 km": 7, "5 km": 10, "10 km": 15, "15 km": 18, "21 km": 20, "42 km": 18}
+TETO_LONGAO_PAUSA_KM = {"3 km": 8, "5 km": 11, "10 km": 16, "15 km": 19, "21 km": 21, "42 km": 24}
 # Teto de uma sessão de qualidade (km no dia): sem isso, em semanas de
 # volume alto o dia de qualidade vira um segundo longão disfarçado
 # (teste do motor 11/12: segunda de 21 km + terça de 18 km).
@@ -2485,7 +2494,12 @@ def construcao_primeira_maratona(ficha, semanas_totais=None):
     # perfil experiente pelos pontos, mas sem maratona no lastro,
     # continua sendo primeira maratona em construcao.
     performance = "Avançado" in experiencia
+    # Sem maior distancia informada (auditoria 16/12): intermediario
+    # nao entrava na construcao e ficava com longo de 28 km sem
+    # aviso. Dado ausente nao e lastro de maratona: entra com a
+    # ancora estimada pelo volume, respeitando as travas.
     primeira = ("Iniciante" in experiencia
+                or getattr(ficha, "maior_distancia", None) is None
                 or getattr(ficha, "maior_distancia", None)
                 in ("ate_5km", "10km", "15_21km"))
     if performance or not primeira:
@@ -2584,6 +2598,35 @@ def avisos_do_plano(ficha, semanas_totais=None):
             "não há dias suficientes para distribuir um longo maior sem "
             "concentrar a semana. Para longos de 30-34 km, o formato "
             "precisa de 4 ou mais dias/semana e volume que sustente.")
+    # Limite do formato 4 dias (auditoria 16/12): performance em
+    # 4 dias constroi ate ~32 km; 32-34 km pede 5+ dias. Explicito
+    # na ficha, sem prometer o que o formato nao distribui.
+    if dist == "42 km" and len(getattr(ficha, "dias_treino", []) or []) == 4 \
+            and not _construcao["aplicavel"]:
+        avisos.append(
+            "Maratona em 4 dias/semana: com volume que sustente, o "
+            "formato constrói longos de 32-34 km, mas a semana-pico "
+            "concentra mais no longo (perto de 37% dela) e a véspera "
+            "fica maior que com 5+ dias. Sem volume para sustentar, "
+            "o longo para antes -- o teto é do formato, não da forma.")
+    # Dor/pausa: longo reduzido em qualquer distancia, dito na ficha.
+    _dor_aviso = bool(getattr(ficha, "dor_atual", False)) or \
+        getattr(ficha, "lesao_12m", None) == "com_dor"
+    _pausa_aviso = getattr(ficha, "pausa_recente", None) in \
+        ("7_14d", "mais_14d", "doenca")
+    if _dor_aviso and dist in TETO_LONGAO_DOR_KM:
+        avisos.append(
+            f"Com dor atual, o treino longo fica limitado a "
+            f"{TETO_LONGAO_DOR_KM[dist]} km neste ciclo (abaixo do teto "
+            f"de {TETO_LONGAO_KM[dist]} km sem dor) e sem tiro forte: "
+            "geração única não acompanha a dor, então a dose nasce "
+            "conservadora. Dor que altera a passada ou não melhora "
+            "pede avaliação presencial.")
+    elif _pausa_aviso and dist in TETO_LONGAO_PAUSA_KM:
+        avisos.append(
+            f"Retorno de pausa: o treino longo fica limitado a "
+            f"{TETO_LONGAO_PAUSA_KM[dist]} km neste ciclo, com rampa "
+            "gradual de volume, para não transformar o retorno em salto.")
     n_dias = len(getattr(ficha, "dias_treino", []) or [])
     if n_dias and dist in TETO_LONGAO_KM and volume:
         capacidade = capacidade_semana_coerente(n_dias, dist)
@@ -2888,11 +2931,14 @@ def administracao_longao_cerebro(ficha, fase="", semanas_faltando=None,
     dor = bool(getattr(ficha, "dor_atual", False)) or getattr(ficha, "lesao_12m", None) == "com_dor"
     pausa = getattr(ficha, "pausa_recente", None) in ("7_14d", "mais_14d", "doenca")
     freios = list(construcao["travas"]) if construcao["aplicavel"] else []
+    teto_dor_pausa = None
     if dor:
-        alvo = min(alvo, 18); duracao_max = min(duracao_max, 120)
+        teto_dor_pausa = TETO_LONGAO_DOR_KM.get(dist, 18)
+        alvo = min(alvo, teto_dor_pausa); duracao_max = min(duracao_max, 120)
         if "dor" not in freios: freios.append("dor")
-    if pausa:
-        alvo = min(alvo, 24)
+    elif pausa:
+        teto_dor_pausa = TETO_LONGAO_PAUSA_KM.get(dist, 24)
+        alvo = min(alvo, teto_dor_pausa)
         if "retorno de pausa" not in freios: freios.append("retorno de pausa")
     if (getattr(ficha, "idade", None) or 0) >= 60 and not construcao["aplicavel"]:
         alvo = min(alvo, 30); freios.append("idade/recuperação")
@@ -2905,7 +2951,7 @@ def administracao_longao_cerebro(ficha, fase="", semanas_faltando=None,
     # cabe sem concentrar; com volume baixo, o suporte segura o
     # longo (30-32 km de primeira maratona exige semana que
     # sustente, não é meta automática).
-    fracao_suporte = {3: 0.42, 4: 0.34, 5: 0.38, 6: 0.36}.get(n_dias, 0.35)  # 4d nivelado: 5-7d nunca abaixo (16/12)
+    fracao_suporte = {3: 0.42, 4: 0.38 if dist == "42 km" else 0.34, 5: 0.38, 6: 0.36}.get(n_dias, 0.35)  # 4d maratona 0,38: constroi 32 km sem concentrar (16/12)
     if dist in ("15 km", "21 km") and n_dias >= 4:
         fracao_suporte = 0.38
     if construcao["aplicavel"] and not construcao["bloqueado"]:
@@ -2961,6 +3007,7 @@ def administracao_longao_cerebro(ficha, fase="", semanas_faltando=None,
                     "duracao_max_min": duracao_max,
                     "performance": performance, "iniciante": iniciante,
                     "freios": freios, "teto_ponte_km": teto_ponte,
+                    "teto_dor_pausa_km": teto_dor_pausa,
                     "construcao": construcao,
                     "texto": ("Longão de primeira maratona em construção por "
                               "marcos graduais rumo a 28-30 km, com véspera "
@@ -2988,6 +3035,7 @@ def administracao_longao_cerebro(ficha, fase="", semanas_faltando=None,
             "duracao_max_min": duracao_max,
             "performance": performance, "iniciante": iniciante,
             "freios": freios, "teto_ponte_km": teto_ponte,
+                    "teto_dor_pausa_km": teto_dor_pausa,
             "construcao": construcao,
             "texto": ("Longão administrado pelo menor limite entre perfil, tempo, "
                       "volume, dias, histórico, dor e combustível; prontidão ruim "
@@ -4012,8 +4060,16 @@ def planejar_semanas(volume_semanal, semanas_totais, dist_nome, experiencia, dor
             # TREINO (a prova entra fora da soma): ~25% do pico de
             # treino + a distância da prova fecha ~60% do pico.
             f_pol = {0: 0.16, 1: 0.52, 2: 0.70, 3: 0.82}.get(semanas_faltando, 0.85)
-            v_sem = min(max(3, round(pico_alcancado * f_pol)), pico_alcancado, teto)
             fator_longao = {0: 0.35, 1: 0.50, 2: 0.65}.get(semanas_faltando, 0.80)
+            if n_dias and n_dias <= 3 and dist_nome in ("21 km", "42 km"):
+                # Polimento 3 dias (auditoria 16/12): longos de
+                # 21/18/14 km apos pico de 30 eram pesados para quem
+                # so tem 3 dias -- cada sessao concentra a semana.
+                # Mantem 4 semanas contando a prova (Raul), alivia
+                # volume e longo: ~74/60/42% do pico.
+                f_pol = {0: 0.16, 1: 0.42, 2: 0.60, 3: 0.74}.get(semanas_faltando, 0.78)
+                fator_longao = {0: 0.35, 1: 0.42, 2: 0.55}.get(semanas_faltando, 0.68)
+            v_sem = min(max(3, round(pico_alcancado * f_pol)), pico_alcancado, teto)
         else:
             fase = "Base Aeróbica" if sem <= base_fim else "Fase Específica"
             if sem == 1:
@@ -5303,12 +5359,16 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
         ficha.experiencia, fase, ficha.distancia,
         fator_longao=info_sem.get("fator_longao", 1.0), descarga=descarga,
         pace_longo_seg_km=pace_longo,
-        teto_longao_km=admin_longao["teto_semana_km"] if ficha.distancia == "42 km" else None,
-        duracao_longao_max_min=admin_longao["duracao_max_min"] if ficha.distancia == "42 km" else None,
+        teto_longao_km=(admin_longao["teto_semana_km"] if ficha.distancia == "42 km"
+                        else admin_longao.get("teto_dor_pausa_km")),
+        duracao_longao_max_min=(admin_longao["duracao_max_min"]
+                                if ficha.distancia == "42 km" or dor else None),
         piso_longao_km=admin_longao["piso_km"],
         fracao_longao_maxima=0.50 if _construindo else None,
         piso_longao_exato=_construindo,
-        vespera_fracao_maxima=0.30 if _construindo else None,
+        vespera_fracao_maxima=(0.30 if _construindo else
+                              0.38 if ficha.distancia == "42 km"
+                              and len(dias_ordenados) in (4, 5) else None),
         teto_qualidade_km=16 if _construindo and not descarga and "Polimento" not in fase else None,
         leve_fracao_maxima=0.60 if _construindo else None,
     )

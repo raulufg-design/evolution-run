@@ -287,7 +287,7 @@ def test_pre_longo_devolvido_mesmo_quando_eh_dia_forte():
         ("10 km", 4, "30:00", "25:00"),
         ("15 km", 8, "120:00", "100:00"),
         ("21 km", 8, "120:00", "100:00"),
-        ("42 km", 12, "180:00", "150:00"),
+        ("42 km", 13, "180:00", "150:00")  # 13: declarado=validado (16/12),
     ],
 )
 def test_prazo_minimo_por_distancia(distancia, semanas_minimas, tempo_atual, tempo_alvo):

@@ -88,7 +88,9 @@ def test_talk_test_pse_retorno_iniciante_aderencia():
 
 
 def test_semana_enriquecida_no_resumo_e_trava_aplicada():
-    ficha = _ficha(maior_sessao_30d_km=12)
+    # maior_distancia declarada: fora da construcao 28-30, a
+    # trava generica de pico (+10%) e o que esta em teste.
+    ficha = _ficha(maior_sessao_30d_km=12, maior_distancia="maratona_mais")
     zonas = main._calcular_zonas_pace(ficha.tempo_atual, ficha.distancia,
                                       ficha.tempo_alvo)
     info = {"semana": 8, "fase": "Fase Específica", "volume": 55,

@@ -125,13 +125,13 @@ def test_data_limite_7_dias_falha_10km():
 
 
 def test_data_limite_minimo_por_distancia_passa():
-    # Bordas do prazo mínimo (F9): 4 semanas para 10 km, 12 para 42 km.
+    # Bordas do prazo mínimo (F9): 4 semanas para 10 km, 13 para 42 km (16/12).
     _ficha_valida(data_prova=(date.today() + timedelta(weeks=4)).isoformat())
     _ficha_valida(
         distancia="42 km",
         tempo_atual="240:00",
         tempo_alvo="200:00",
-        data_prova=(date.today() + timedelta(weeks=12)).isoformat(),
+        data_prova=(date.today() + timedelta(weeks=13)).isoformat(),
     )
 
 

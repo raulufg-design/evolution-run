@@ -98,7 +98,9 @@ def test_trava_real_aviso_bagagem_incompleta():
         _ficha(45, 5, dor_atual=True),
         _ficha(45, 5, pausa_recente="mais_14d"),
         _ficha(45, 5, idade=72),
-        _ficha(40, 5, semanas=13),
+        # ciclo de 13 semanas exibidas = prova a 13 semanas exatas
+        # (prazo minimo da maratona, alinhado em 16/12).
+        _ficha(40, 5, data_prova=(date.today() + timedelta(weeks=13)).isoformat()),
         _ficha(30, 5),
     ]
     for ficha in casos:
