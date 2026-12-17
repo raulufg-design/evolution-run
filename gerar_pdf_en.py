@@ -132,13 +132,31 @@ def _label_en(estrutura: str, treino: str, dia_longo: str, dia: str) -> str:
         return "REST"
     if "soltura" in e:
         return "SHAKEOUT"
-    if dia == dia_longo or "longo" in e or "endurance" in e:
+    # Classificação a partir do próprio plano (paridade 17/12):
+    # toda sessão de qualidade montada pelo cérebro tem a marca
+    # estrutural "Aq progressivo" (montar_estrutura_qualidade);
+    # textos leves/de base podem CITAR "tiro forte" numa negação
+    # ("sem tiro forte...") e nunca são qualidade.
+    if "aq progressivo" in e:
+        return "QUALITY"
+    if dia == dia_longo or e.startswith("longo") \
+            or e.startswith("endurance"):
         return "LONG"
+    if e.startswith("base inicial") or e.startswith("rodagem"):
+        return "EASY"
     if any(k in e for k in ("limiar", "moderado", "tiros", "fartlek",
                             "forte", "vo2", "ritmo de prova", "z3",
                             "z4", "z5")):
         return "QUALITY"
     return "EASY"
+
+
+def _bloco_prova_no_longo(estrutura: str) -> bool:
+    """Longo com bloco em pace de prova: o cérebro conta essa
+    sessão como a exposição de qualidade da semana (durabilidade),
+    embora o rótulo do dia continue LONG."""
+    e = (estrutura or "").lower()
+    return e.startswith("longo") and "em pace de prova" in e
 
 
 def _tempo_legivel(tempo: str) -> str:
@@ -251,12 +269,51 @@ def adaptar_plano_real(plano: dict, ficha, blocos_enxutos=None,
                 "etiqueta": _label_en(
                     str(tr.get("Estrutura", "")), str(tr.get("Treino", "")),
                     ficha.dia_longo, dia_pt),
+                "_estrutura_pt": str(tr.get("Estrutura", "")),
+                "_bloco_prova": _bloco_prova_no_longo(
+                    str(tr.get("Estrutura", ""))),
                 "distancia_km": _parse_km(tr.get("Treino", "")),
                 "linhas": linhas,
                 "mini_blocos": (
                     blocos_grafico(tr.get("Estrutura", ""))
                     if blocos_grafico is not None else []),
             })
+        # Reconciliação com a contagem 80/20 do cérebro (paridade
+        # 17/12): exposições de qualidade exibidas na semana =
+        # QUALITY + longo com bloco de prova (LONG) devem igualar
+        # resumo_8020.estimulos_qualidade do próprio plano.
+        esperado = int(resumo.get("estimulos_qualidade") or 0)
+
+        def _exposicoes():
+            return sum(
+                1 for t in treinos
+                if t["etiqueta"] == "QUALITY"
+                or (t["etiqueta"] == "LONG" and t["_bloco_prova"]))
+
+        while _exposicoes() > esperado:
+            alvo = next(
+                (t for t in reversed(treinos)
+                 if t["etiqueta"] == "QUALITY"
+                 and "aq progressivo" not in t["_estrutura_pt"].lower()),
+                None)
+            if alvo is None:
+                break
+            alvo["etiqueta"] = "EASY"
+        while _exposicoes() < esperado:
+            alvo = next(
+                (t for t in treinos
+                 if t["etiqueta"] in ("EASY", "SHAKEOUT")
+                 and any(k in t["_estrutura_pt"].lower() for k in (
+                     "aq progressivo", "limiar", "moderado", "tiros",
+                     "fartlek", "vo2", "ritmo de prova", "blocos",
+                     "ativação"))),
+                None)
+            if alvo is None:
+                break
+            alvo["etiqueta"] = "QUALITY"
+        for t in treinos:
+            t.pop("_estrutura_pt", None)
+            t.pop("_bloco_prova", None)
         semanas.append({
             "numero": sem.get("semana"),
             "fase": translate_text(str(sem.get("fase", ""))),

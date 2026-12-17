@@ -964,8 +964,15 @@ def admin_painel(request: Request, q: str = ""):
     desfechos = [d for d in fundacao_store.admin_desfechos(200)
                  if _bate(d.get("nome"), d.get("email"),
                           d.get("transacao"), d.get("evento"))][:50]
+    def _rotulo_produto(d):
+        nome = (d.get("produto") or "").lower()
+        if "personalized running plan" in nome:
+            return "EN · US$ 39 · 9306927"
+        if "planilha" in nome:
+            return "BR · R$ 97 · 9177196"
+        return _esc(d.get("produto") or "sem produto")
     linhas_desfechos = [[
-        _esc(d.get("criado_em")), _esc(d.get("provedor")),
+        _esc(d.get("criado_em")), _rotulo_produto(d),
         _esc(d.get("evento")), _esc(d.get("status")), _esc(d.get("nome")),
         _esc(d.get("email")), _esc(d.get("transacao")),
     ] for d in desfechos]
@@ -995,10 +1002,22 @@ def admin_painel(request: Request, q: str = ""):
          "O que o corredor vê primeiro"),
         ("Quiz", "https://raulromao.com.br/quiz",
          "Quiz completo com amostra"),
-        ("Checkout Hotmart", "https://pay.hotmart.com/K108837364X?checkoutMode=10",
-         "Pagamento da Planilha"),
-        ("Página Hotmart", "https://go.hotmart.com/K108837364X",
-         "Anúncio no marketplace"),
+        ("Checkout Hotmart BR", "https://pay.hotmart.com/K108837364X?checkoutMode=10",
+         "Planilha brasileira · R$ 97 · 9177196"),
+        ("Página Hotmart BR", "https://go.hotmart.com/K108837364X",
+         "Produto brasileiro no marketplace"),
+        ("Página de vendas EN", "https://raulromao.com.br/en",
+         "Personalized Running Plan · US$ 39"),
+        ("Quiz EN", "https://raulromao.com.br/en/quiz",
+         "Free Week 1 sample em milhas"),
+        ("Checkout Hotmart EN",
+         "https://pay.hotmart.com/D109028906H?off=v4tn6czs&checkoutMode=10",
+         "US$ 39 + impostos · garantia 15 dias visível"),
+        ("Página Hotmart EN", "https://go.hotmart.com/D109028906H",
+         "Produto americano 9306927"),
+        ("Afiliados EN (recrutamento)",
+         "https://affiliate.hotmart.com/affiliate-recruiting/view/2283P109028927",
+         "30% a partir de 20/12/2026 (40% até lá), aprovação manual — não divulgar sem palavra"),
         ("Hotmart (painel)", "https://app.hotmart.com/",
          "Vendas, afiliados e produto"),
         ("Gerenciador de Anúncios",
@@ -1022,8 +1041,10 @@ def admin_painel(request: Request, q: str = ""):
         "<p class='sub'>Dados reais do banco, dia a dia. "
         "Passe o mouse ou toque numa barra para ver o número do dia.</p>"
         "<div class='graficos'>"
-        + _grafico_barras("Vendas aprovadas por dia", serie, "vendas",
-                          "#0b6ea8")
+        + _grafico_barras("Vendas BR aprovadas por dia", serie,
+                          "vendas_pt", "#0b6ea8")
+        + _grafico_barras("Vendas EN aprovadas por dia", serie,
+                          "vendas_en", "#f5a623")
         + _grafico_barras("Leads do quiz por dia", serie, "leads",
                           "#00aeef")
         + _grafico_barras("Planilhas geradas por dia", serie, "planos",
@@ -1058,8 +1079,10 @@ def admin_painel(request: Request, q: str = ""):
         "recente, sempre rotulada com a base: nunca número inventado "
         "como fato.</p>"
         "<div class='metas'>"
-        + _meta_barra("Vendas no mês", "vendas",
-                      mes["vendas"], metas["vendas_mes"])
+        + _meta_barra("Vendas BR no mês", "vendas-br",
+                      mes["vendas_pt"], metas["vendas_br_mes"])
+        + _meta_barra("Vendas EN no mês", "vendas-en",
+                      mes["vendas_en"], metas["vendas_en_mes"])
         + _meta_barra("Leads no mês", "leads",
                       mes["leads"], metas["leads_mes"])
         + _meta_barra("Planilhas no mês", "planilhas",
@@ -1067,9 +1090,12 @@ def admin_painel(request: Request, q: str = ""):
         + "</div>"
         "<form class='metas-form' method='post' action='/admin/metas'>"
         + _admin_campo_csrf(request)
-        + "<div><label for='meta-vendas'>Meta de vendas/mês</label>"
-        f"<input id='meta-vendas' type='number' name='vendas_mes' min='0' "
-        f"max='100000' value='{metas['vendas_mes']}'></div>"
+        + "<div><label for='meta-vendas-br'>Meta vendas BR/mês</label>"
+        f"<input id='meta-vendas-br' type='number' name='vendas_br_mes' "
+        f"min='0' max='100000' value='{metas['vendas_br_mes']}'></div>"
+        + "<div><label for='meta-vendas-en'>Meta vendas EN/mês</label>"
+        f"<input id='meta-vendas-en' type='number' name='vendas_en_mes' "
+        f"min='0' max='100000' value='{metas['vendas_en_mes']}'></div>"
         "<div><label for='meta-leads'>Meta de leads/mês</label>"
         f"<input id='meta-leads' type='number' name='leads_mes' min='0' "
         f"max='100000' value='{metas['leads_mes']}'></div>"
@@ -1179,8 +1205,12 @@ def admin_painel(request: Request, q: str = ""):
            "planilhas, leads e vendas filtrados por esse termo. "
            "<a href='/admin'>Limpar busca</a></div>" if q else "")
         + "<h2 id='visao'>" + _icone("visao", 22) + "Visão geral</h2><div class='cards'>"
-        + _card("Compras aprovadas", resumo["compras"],
-                f"{cod['vendas_7d']} vendas nos últimos 7 dias", "c-amarelo")
+        + _card("Vendas BR · R$ 97", resumo["compras_pt"],
+                f"{cod['vendas_7d_pt']} nos últimos 7 dias · 9177196",
+                "c-amarelo")
+        + _card("Vendas EN · US$ 39", resumo["compras_en"],
+                f"{cod['vendas_7d_en']} nos últimos 7 dias · 9306927",
+                "c-amarelo")
         + _card("Planilhas geradas", resumo["planos_total"],
                 f"{resumo['planos_7d']} nos últimos 7 dias", "c-verde")
         + _card("Leads do quiz", resumo["leads_total"],
@@ -1213,16 +1243,26 @@ def admin_painel(request: Request, q: str = ""):
 
         "<h2 id='vendas'>" + _icone("vendas", 22) + "Vendas e desfechos</h2>"
         "<p class='sub'>Fonte: webhooks da Hotmart e do Asaas salvos no "
-        "banco. Valores e extrato completos ficam no painel da Hotmart "
-        "(link na seção Links).</p>"
+        "banco, separados por produto/idioma. Atenção: valor, moeda, "
+        "imposto, comissão e afiliado ainda NÃO são gravados no banco "
+        "— extrato financeiro completo fica no painel da Hotmart "
+        "(link na seção Links). Nunca somar R$ com US$ sem câmbio "
+        "rotulado.</p>"
         "<div class='cards'>"
-        + _card("Vendas registradas", cod["vendas_total"],
-                f"{cod['vendas_7d']} nos últimos 7 dias")
-        + _card("Compras aprovadas", resumo["compras"], "via webhook")
-        + _card("Reembolsos", resumo["reembolsos"], "via webhook")
+        + _card("Vendas BR registradas", cod["vendas_pt"],
+                f"{cod['vendas_7d_pt']} nos últimos 7 dias · R$ 97")
+        + _card("Vendas EN registradas", cod["vendas_en"],
+                f"{cod['vendas_7d_en']} nos últimos 7 dias · US$ 39")
+        + _card("Reembolsos BR / EN",
+                f"{resumo['reembolsos_pt']} / {resumo['reembolsos_en']}",
+                "via webhook, por produto")
+        + _card("E-mails pendentes BR / EN",
+                f"{cod['emails_pendentes_pt']} / "
+                f"{cod['emails_pendentes_en']}",
+                "código vendido ainda não enviado, por idioma")
         + "</div>"
         + _tabela(
-            ["Quando", "Provedor", "Evento", "Status", "Nome", "E-mail",
+            ["Quando", "Produto", "Evento", "Status", "Nome", "E-mail",
              "Transação"],
             linhas_desfechos,
         )
@@ -1243,6 +1283,21 @@ def admin_painel(request: Request, q: str = ""):
                 f"{ev7('planilha_gerada')} nos últimos 7 dias")
         + "</div>"
         + funil_visual
+        + "<h3>Funil por idioma (total)</h3>"
+        + _tabela(
+            ["Etapa", "Português (BR)", "English (EN)", "Total"],
+            [[rotulo, str(resumo["eventos_pt"].get(chave, 0)),
+              str(resumo["eventos_en"].get(chave, 0)),
+              str(ev(chave))]
+             for rotulo, chave in (
+                 ("Quiz iniciado", "quiz_iniciado"),
+                 ("Amostra gerada", "amostra_gerada"),
+                 ("Contato deixado", "lead_capturado"),
+                 ("Clique no checkout", "checkout_clicado"),
+                 ("Planilha gerada", "planilha_gerada"))])
+        + "<p class='sub'>Eventos EN só contam a partir da "
+          "instrumentação em inglês; antes disso, zero aqui é ausência "
+          "de registro, não prova de zero visita.</p>"
         + "<h3>Eventos recentes</h3>"
         + _tabela(["Quando", "Evento", "Origem", "Funil"], linhas_eventos)
 
@@ -1279,12 +1334,14 @@ def admin_painel(request: Request, q: str = ""):
         + "</div>"
 
         + "<h2 id='parceiros'>" + _icone("parceiros", 22) + "Parceiros e afiliados</h2>"
-        "<p class='sub'>Último registro conhecido em 11/12/2026: "
-        "Corridas da Bahia respondeu e recebeu a proposta com código de "
-        "teste; outros 6 microparceiros sem resposta. Afiliados Hotmart "
-        "em 40%. Quando houver venda por parceiro, ela aparece em "
-        "Vendas e desfechos; o detalhe por afiliado fica no painel da "
-        "Hotmart.</p>"
+        "<p class='sub'>BR: Corridas da Bahia respondeu em 11/12/2026; "
+        "afiliados Hotmart: comissão de 30% decidida em 17/12/2026, "
+        "em vigor a partir de 20/12/2026 (40% até lá) nos dois "
+        "produtos. EN (9306927): afiliados com "
+        "aprovação manual e link de recrutamento pronto, ainda sem "
+        "divulgação. Venda por "
+        "parceiro aparece em Vendas e desfechos, mas afiliado/comissão "
+        "ainda não são gravados no banco; detalhe fica na Hotmart.</p>"
 
         + secao_acessos
         + "<h2 id='links'>" + _icone("links", 22) + "Links operacionais</h2>"
@@ -2051,6 +2108,11 @@ async def amostra_en(request: Request):
     resultado["checkout_url"] = "https://pay.hotmart.com/D109028906H?off=v4tn6czs&checkoutMode=10"
     resultado["checkout_status"] = "hotmart_en_active"
     resultado.pop("whatsapp_url", None)
+    _fundacao_segura(
+        "evento amostra en", fundacao_store.registrar_evento,
+        str(dados.get("funil_id") or "en-sem-funil")[:64],
+        "amostra_gerada", "quiz_en",
+        {"idioma": "en", "goal": str(dados.get("goal") or "")}, {})
     return resultado
 
 
@@ -5342,12 +5404,17 @@ def _link_ebook_assinado(idioma="pt"):
     """
     from entrega_email import token_ebook, verificar_ebook_url
     if idioma == "en":
-        # Manual EN servido do próprio domínio (opção B, 17/12):
-        # sem hospedagem externa nem EBOOK_URL_EN; basta o fonte
-        # do manual existir no repo para emitir o link assinado.
-        fonte = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                             "runners-guide-en.md")
-        ok, motivo = (os.path.isfile(fonte),
+        # Manual EN servido do próprio domínio (opção B, 17/12).
+        # Paridade (autorizada por Raul em 17/12): basta o PDF
+        # paridade existir no repo para emitir o link assinado;
+        # sem ele, vale o fonte enxuto atual (rollback simples).
+        base = os.path.dirname(os.path.abspath(__file__))
+        fonte = os.path.join(base, "runners-guide-en-parity.pdf")
+        if not os.path.isfile(fonte) and not os.path.isfile(
+                fonte + ".b64"):
+            fonte = os.path.join(base, "runners-guide-en.md")
+        ok, motivo = (os.path.isfile(fonte)
+                      or os.path.isfile(fonte + ".b64"),
                       "manual EN ausente no repo")
     else:
         ok, motivo = verificar_ebook_url()
@@ -5371,6 +5438,19 @@ def _manual_en_pdf():
     """PDF do manual EN gerado do fonte do repo, com cache por
     mtime/tamanho. Servido do próprio domínio atrás do token
     assinado (opção B, 17/12) — sem hospedagem externa."""
+    # Paridade: se o PDF integral (tradução do Guia do Corredor)
+    # estiver no repo, ele é o manual servido; apagar o arquivo
+    # faz rollback automático para o manual enxuto. O binário
+    # viaja como .b64 (padrão do repo para anexos grandes).
+    pronto = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                          "runners-guide-en-parity.pdf")
+    if os.path.isfile(pronto):
+        with open(pronto, "rb") as fh:
+            return fh.read()
+    if os.path.isfile(pronto + ".b64"):
+        import base64
+        with open(pronto + ".b64", "r", encoding="ascii") as fh:
+            return base64.b64decode(fh.read())
     fonte = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                          "runners-guide-en.md")
     st = os.stat(fonte)
@@ -7276,7 +7356,8 @@ def _finalizar_geracao_pdf(ficha, cod_validado, plano, pdf_bytes,
     _fundacao_segura(
         "evento plano", fundacao_store.registrar_evento,
         _funil, "planilha_gerada", "gerador",
-        {"distancia": ficha.distancia, "nivel": ficha.experiencia}, {},
+        {"distancia": ficha.distancia, "nivel": ficha.experiencia,
+         "idioma": idioma}, {},
     )
 
     # A10 híbrido: PDF + .ics + link de re-download no e-mail do

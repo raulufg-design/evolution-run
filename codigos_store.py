@@ -862,6 +862,10 @@ def estatisticas_codigos():
         "gerados": 0, "usados_venda": 0, "usados_sem_venda": 0,
         "consumo_7d": 0, "consumo_30d": 0,
         "vendas_total": 0, "vendas_7d": 0, "emails_pendentes": 0,
+        "vendas_pt": 0, "vendas_en": 0, "vendas_7d_pt": 0,
+        "vendas_7d_en": 0, "emails_pendentes_pt": 0,
+        "emails_pendentes_en": 0, "reservados_pt": 0,
+        "reservados_en": 0,
     }
     with _banco() as conn:
         with _cursor(conn) as cur:
@@ -897,11 +901,18 @@ def estatisticas_codigos():
                     stats["consumo_7d"] += 1
                 if quando >= agora - timedelta(days=30):
                     stats["consumo_30d"] += 1
-            cur.execute("SELECT criado_em, email_enviado FROM vendas WHERE revogado = 0")
-            for criado_em, email_enviado in cur.fetchall():
+            cur.execute("SELECT v.criado_em, v.email_enviado, v.idioma,"
+                        " c.usado_em FROM vendas v LEFT JOIN codigos c"
+                        " ON c.codigo = v.codigo WHERE v.revogado = 0")
+            for criado_em, email_enviado, idioma, usado_em in cur.fetchall():
+                idioma = "en" if idioma == "en" else "pt"
                 stats["vendas_total"] += 1
+                stats[f"vendas_{idioma}"] += 1
+                if usado_em is None:
+                    stats[f"reservados_{idioma}"] += 1
                 if email_enviado != 1:
                     stats["emails_pendentes"] += 1
+                    stats[f"emails_pendentes_{idioma}"] += 1
                 quando = criado_em
                 if isinstance(quando, str):
                     try:
@@ -915,6 +926,7 @@ def estatisticas_codigos():
                     quando = quando.replace(tzinfo=timezone.utc)
                 if quando >= agora - timedelta(days=7):
                     stats["vendas_7d"] += 1
+                    stats[f"vendas_7d_{idioma}"] += 1
     # Ritmo e projeção simples, só com dado real de consumo.
     stats["ritmo_semana"] = round(stats["consumo_30d"] / 30 * 7, 1)
     stats["semanas_restantes"] = (

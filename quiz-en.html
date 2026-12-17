@@ -209,4 +209,8 @@ function renderResult(d){
 }
 $('q-back').onclick=()=>{if(idx>0)show(idx-1);};
 show(0);
-</script></body></html>
+</script><script>
+(function(){var enviado=false;function ev(nome){fetch('/eventos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({funil_id:'en-'+Date.now(),evento:nome,origem:'quiz_en',dados:{idioma:'en'},utms:{}})}).catch(function(){});}
+document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.href.indexOf('pay.hotmart.com/D109028906H')>-1)ev('checkout_clicado');if(!enviado){enviado=true;ev('quiz_iniciado');}});})();
+</script>
+</body></html>

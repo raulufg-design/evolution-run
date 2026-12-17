@@ -21,7 +21,7 @@ def test_metas_secao_e_projecao_rotulada(monkeypatch):
     client = _client_logado(monkeypatch)
     resp = client.get("/admin")
     assert resp.status_code == 200
-    for trecho in ("Metas e projeções", "Vendas no mês", "Leads no mês",
+    for trecho in ("Metas e projeções", "Vendas BR no mês", "Vendas EN no mês", "Leads no mês",
                    "Planilhas no mês", "Salvar metas",
                    "Projeções para os próximos 30 dias (estimativa)",
                    "aria-label='Metas'", "meta-trilho"):
@@ -43,10 +43,10 @@ def test_salvar_meta_e_meta_batida(monkeypatch):
                        follow_redirects=False)
     assert resp.status_code == 403
     resp = client.post("/admin/metas", data={
-        "vendas_mes": "10", "leads_mes": "1", "planilhas_mes": "0",
+        "vendas_mes": "10", "vendas_br_mes": "10", "leads_mes": "1", "planilhas_mes": "0",
         "csrf": csrf})
     assert resp.status_code == 200
-    assert fs.admin_metas() == {"vendas_mes": 10, "leads_mes": 1,
+    assert fs.admin_metas() == {"vendas_mes": 10, "vendas_br_mes": 10, "vendas_en_mes": 0, "leads_mes": 1,
                                 "planilhas_mes": 0}
     resp = client.get("/admin")
     assert "Meta batida" in resp.text  # 1 lead no mês, meta 1

@@ -419,6 +419,69 @@ _GLOSSARY = [
     ("seguinte", "next"),
     ("próximo", "next"),
     ("próxima", "next"),
+    # Paridade 17/12 (auditoria PT x EN): frases inteiras das três
+    # famílias que saíam em língua mista no PDF EN — strides/base
+    # do iniciante, estímulo de subida e nota de segurança da dor,
+    # mais os avisos/módulos que as acompanham.
+    ("sem tiro forte nas primeiras semanas", "no hard intervals in the first weeks"),
+    ("nas duas primeiras semanas", "in the first two weeks"),
+    ("com trechos de corrida/caminhada se precisar", "with run/walk segments if you need them"),
+    ("comece técnico e submáximo nas primeiras semanas e progrida a carga com orientação; o ganho de economia pede carga alta depois da aprendizagem, não no primeiro dia", "start technical and submaximal in the first weeks and build the load with guidance; the running-economy gain calls for heavy loads after the learning phase, not on day one"),
+    ("com descanso descendo leve caminhando ou trotando entre cada subida", "with recovery coming back down easy, walking or jogging, between each climb"),
+    ("descendo leve caminhando ou trotando", "coming back down easy, walking or jogging"),
+    ("entre cada subida", "between each climb"),
+    ("sem forçar as subidas", "without pushing the climbs"),
+    ("c/ descida leve", "with an easy descent"),
+    ("descida leve", "easy descent"),
+    ("subida firme", "firm uphill"),
+    ("subida forte", "hard uphill"),
+    ("subida controlada", "controlled uphill"),
+    ("subidas", "climbs"),
+    ("subida", "climb"),
+    ("descida", "descent"),
+    ("Rodagem leve com dor em observação", "Easy run with pain under observation"),
+    ("rodagem leve com dor em observação", "easy run with pain under observation"),
+    ("com dor em observação", "with pain under observation"),
+    ("sem tiro e sem strides enquanto houver dor", "no intervals and no strides while there is pain"),
+    ("se a dor aumentar durante o treino, pare", "if the pain increases during the workout, stop"),
+    ("planilha não trata dor", "a plan does not treat pain"),
+    ("enquanto houver dor", "while there is pain"),
+    ("sem tiro forte", "no hard intervals"),
+    ("sem tiro", "no intervals"),
+    ("Com dor atual, o treino longo fica limitado a", "With current pain, the long run is capped at"),
+    ("neste ciclo (abaixo do teto de", "in this cycle (below the ceiling of"),
+    ("sem dor) e sem tiro forte: geração única não acompanha a dor, então a dose nasce conservadora", "without pain) and with no hard intervals: a one-time generation does not track the pain, so the dose starts conservative"),
+    ("Dor que altera a passada ou não melhora pede avaliação presencial", "Pain that changes your stride or does not improve calls for an in-person evaluation"),
+    ("Com dor atual, o plano fica conservador e sem tiro forte; dor que altera a passada, é focal no osso ou acorda à noite pede avaliação presencial", "With current pain, the plan stays conservative, with no hard intervals; pain that changes your stride, is focal on the bone or wakes you at night calls for an in-person evaluation"),
+    ("Retorno de pausa: o treino longo fica limitado a", "Returning from a break: the long run is capped at"),
+    ("neste ciclo, com rampa gradual de volume, para não transformar o retorno em salto", "in this cycle, with a gradual volume ramp, so the return does not become a jump"),
+    ("Sem fortalecimento declarado: inclua força 1-2x/semana, longe do dia de qualidade", "No strength training reported: add strength 1-2x/week, away from the quality day"),
+    ("Idade considerada: progressão gradual e recuperação priorizada", "Age taken into account: gradual progression and prioritized recovery"),
+    ("Volume alto para", "High volume for"),
+    ("dias/semana: pico limitado a", "days/week: peak capped at"),
+    ("para não virar dois longões seguidos. Um dia a mais distribuiria melhor", "so it does not become two long runs back to back. One more day would spread it better"),
+    ("Dor óssea focal é trava dura: sem testar correndo, sem qualidade nem salto; procure avaliação médica/fisioterapêutica antes de progredir", "Focal bone pain is a hard stop: no test runs, no quality work and no jumping; seek medical/physiotherapy evaluation before progressing"),
+    ("Dor tendínea acima de 5/10: reduza carga e velocidade e procure avaliação; não force o ciclo por cima da dor", "Tendon pain above 5/10: reduce load and speed and seek evaluation; do not force the cycle through the pain"),
+    ("Dor tendínea monitorada: só siga leve se ficar ≤5/10, voltar ao basal na manhã seguinte e não piorar semana a semana; corte velocidade/subida/salto e inclua força lenta orientada", "Monitored tendon pain: keep it easy only if it stays at or below 5/10, returns to baseline the next morning and does not worsen week to week; cut speed/climbs/jumping and add slow guided strength work"),
+    ("Sem dor declarada: qualquer dor focal no osso, noturna ou que altere a passada interrompe a progressão e pede avaliação", "No pain reported: any focal bone pain, night pain or pain that changes your stride stops the progression and calls for evaluation"),
+    ("Semana conservadora por causa da dor: só leve, sem progressivo, strides ou limiar enquanto houver dor", "Conservative week because of the pain: easy only, no progression run, strides or threshold work while there is pain"),
+    ("Força adaptada à dor: sem pliometria nem salto; carga progressiva tolerada e, se for tendão, trabalho lento e pesado orientado (HSR) fora do dia de qualidade", "Strength adapted to the pain: no plyometrics or jumping; progressive load as tolerated and, if it is tendon pain, slow heavy guided work (HSR) away from the quality day"),
+    ("carga conservadora e progressão gradual neste ciclo", "conservative load and gradual progression in this cycle"),
+    ("menos de 6 meses correndo: progressão gradual neste ciclo", "running for less than 6 months: gradual progression in this cycle"),
+    ("idade 60+: progressão e qualidade mais conservadoras", "age 60+: more conservative progression and quality work"),
+    ("começando agora: base primeiro, qualidade na dose certa", "starting now: base first, quality work in the right dose"),
+    ("retomando agora: rampa gradual, sem atalho", "returning now: gradual ramp, no shortcuts"),
+    ("menor de 18 anos: progressão conservadora", "under 18: conservative progression"),
+    ("dor atual", "current pain"),
+    ("Rodagem", "Easy run"),
+    ("rodagem", "easy run"),
+    ("voltando trotando/caminhando entre eles", "jogging back easy between them"),
+    ("strides leves no final", "easy strides at the end"),
+    ("Rampa de Força", "Strength Ramp"),
+    ("Rampa", "Ramp"),
+    ("rampa", "ramp"),
+    ("esforço forte", "hard effort"),
+    ("esforço", "effort"),
 
 ]
 
@@ -533,8 +596,8 @@ _FOOTER_EN = (
 )
 FALLBACK_EBOOK_EN = (
     "Bonus: The Runner's Guide download link is temporarily "
-    "unavailable in this email. Message us on WhatsApp support and "
-    "we will send you the file — your bonus is guaranteed.")
+    "unavailable in this email. Email us at raul.ufg@gmail.com "
+    "and we will send you the file — your bonus is guaranteed.")
 _WHATSAPP = "https://wa.me/5562981045600"
 _GENERATOR_EN = "https://raulromao.com.br/en"
 
@@ -565,7 +628,7 @@ def build_code_email_en(name: str, code: str,
         "if you want. If it lands in spam/promotions, mark it as "
         "not spam.\n\n"
         "Important: the code is one-time use. If you mistype "
-        "anything, you have a 30-minute window (30 minutes) after "
+        "anything, you have 30 minutes after "
         "the first generation "
         "to generate the PDF again with the same code and the same "
         "name, without spending another code.\n\n"
@@ -616,11 +679,14 @@ def build_code_email_en(name: str, code: str,
         "the cycle calendar in this email, as a backup copy.</li>"
         "<li>On the same screen, also download the cycle calendar "
         "(.ics), the Garmin files (.FIT) and the guided COROS sheet, "
-        "if you want.</li></ol>"
+        "if you want. After generating, the PDF and the calendar "
+        "also arrive in this email; if it lands in spam/promotions, "
+        "mark it as not spam.</li></ol>"
         "<p><strong>Important:</strong> the code is one-time use. "
         "If you mistype anything, you have <strong>30 minutes</"
         "strong> after the first generation to generate the PDF "
-        "again with the same code and the same name.</p>"
+        "again with the same code and the same name, without "
+        "spending another code.</p>"
         "<p>Your purchase has an unconditional 15-day money-back "
         "guarantee. For runners 18+ only.</p>"
         f"{bonus_html}"
@@ -644,8 +710,17 @@ def build_pdf_email_en(name: str, distance_km: float,
                        has_ics: bool = True) -> dict:
     """Mirror of the PT post-generation PDF email (A10 hybrid)."""
     first = ((name or "").strip().split() or ["runner"])[0]
+    # Paridade 17/12: mês por extenso no assunto e no corpo —
+    # data numérica mm/dd/yyyy é ambígua para leitura rápida.
+    data_extenso = race_date_mmddyyyy
+    try:
+        from datetime import datetime as _dt
+        _d = _dt.strptime(str(race_date_mmddyyyy).strip(), "%m/%d/%Y")
+        data_extenso = f"{_d.strftime('%b')} {_d.day}, {_d.year}"
+    except (ValueError, TypeError):
+        pass
     subject = (f"Your plan is ready (PDF attached) — "
-               f"{fmt_mi(distance_km)} by {race_date_mmddyyyy}")
+               f"{fmt_mi(distance_km)} by {data_extenso}")
     if updated:
         subject += " (updated version)"
     lines = [
@@ -654,7 +729,7 @@ def build_pdf_email_en(name: str, distance_km: float,
         ("Your plan was updated and the corrected version is "
          "attached." if updated else
          "Your plan is ready and attached to this email."),
-        f"{fmt_mi(distance_km)} cycle, race on {race_date_mmddyyyy}.",
+        f"{fmt_mi(distance_km)} cycle, race on {data_extenso}.",
         "",
         "Attached:",
         "- the complete PDF of your plan, with a weekly readiness "

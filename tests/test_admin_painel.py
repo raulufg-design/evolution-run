@@ -76,13 +76,13 @@ def test_painel_graficos_e_icones(monkeypatch):
     serie = fs.admin_series(30)
     assert len(serie) == 30
     assert serie[-1]["eventos"] >= 1
-    assert all(set(d) == {"dia", "vendas", "leads", "planos", "eventos"}
+    assert all(set(d) == {"dia", "vendas", "vendas_pt", "vendas_en", "leads", "planos", "eventos"}
                for d in serie)
     client = _client_logado(monkeypatch)
     resp = client.get("/admin")
     assert resp.status_code == 200
     for trecho in ("Evolução (últimos 30 dias)",
-                   "Vendas aprovadas por dia", "Leads do quiz por dia",
+                   "Vendas BR aprovadas por dia", "Vendas EN aprovadas por dia", "Leads do quiz por dia",
                    "Planilhas geradas por dia", "Eventos do funil por dia",
                    "class='grafico'", "funil-barra",
                    "aria-label='Visão geral'", "aria-label='Códigos'",

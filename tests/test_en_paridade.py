@@ -109,7 +109,7 @@ def test_emails_en_espelho_pt():
     assert "lang=en" in com_bonus["text"]
     pdf = build_pdf_email_en("Ana", 42.195, "04/11/2027",
                              redownload_url="https://x.test/r")
-    assert "26.22 mi by 04/11/2027" in pdf["subject"]
+    assert "26.22 mi by Apr 11, 2027" in pdf["subject"]
     for marker in ("Pace min/mi", "Speed mph", "30 days",
                    "seek medical advice", "Garmin", "COROS"):
         assert marker in pdf["text"], marker

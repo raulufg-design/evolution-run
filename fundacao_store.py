@@ -407,7 +407,25 @@ def admin_resumo():
         "leads_total": 0, "leads_7d": 0,
         "eventos_por_tipo": {}, "eventos_7d_por_tipo": {},
         "desfechos_por_evento": {}, "compras": 0, "reembolsos": 0,
+        "compras_pt": 0, "compras_en": 0, "compras_outro": 0,
+        "reembolsos_pt": 0, "reembolsos_en": 0,
+        "eventos_pt": {}, "eventos_en": {},
+        "eventos_7d_pt": {}, "eventos_7d_en": {},
     }
+
+    def _idioma_evento(origem, dados_json):
+        texto = f"{origem or ''} {dados_json or ''}".lower()
+        return "en" if ("quiz_en" in texto or "venda_en" in texto
+                        or '"idioma": "en"' in texto
+                        or '"idioma":"en"' in texto) else "pt"
+
+    def _idioma_produto(produto):
+        nome = (produto or "").lower()
+        if "personalized running plan" in nome:
+            return "en"
+        if "planilha" in nome:
+            return "pt"
+        return "outro"
 
     def _quando(valor):
         if valor is None:
@@ -432,25 +450,36 @@ def admin_resumo():
                     quando = _quando(criado_em)
                     if quando and quando >= agora - timedelta(days=7):
                         resumo[f"{chave}_7d"] += 1
-            cur.execute("SELECT evento, criado_em FROM eventos_funil")
-            for evento, criado_em in cur.fetchall():
+            cur.execute("SELECT evento, criado_em, origem, dados_json"
+                        " FROM eventos_funil")
+            for evento, criado_em, origem, dados_json in cur.fetchall():
                 evento = evento or "(sem nome)"
                 resumo["eventos_por_tipo"][evento] = (
                     resumo["eventos_por_tipo"].get(evento, 0) + 1)
+                idioma = _idioma_evento(origem, dados_json)
+                chave = f"eventos_{idioma}"
+                resumo[chave][evento] = resumo[chave].get(evento, 0) + 1
                 quando = _quando(criado_em)
                 if quando and quando >= agora - timedelta(days=7):
                     resumo["eventos_7d_por_tipo"][evento] = (
                         resumo["eventos_7d_por_tipo"].get(evento, 0) + 1)
-            cur.execute("SELECT evento, status FROM desfechos")
-            for evento, status in cur.fetchall():
+                    chave7 = f"eventos_7d_{idioma}"
+                    resumo[chave7][evento] = (
+                        resumo[chave7].get(evento, 0) + 1)
+            cur.execute("SELECT evento, status, produto FROM desfechos")
+            for evento, status, produto in cur.fetchall():
                 chave = evento or "(sem nome)"
                 resumo["desfechos_por_evento"][chave] = (
                     resumo["desfechos_por_evento"].get(chave, 0) + 1)
                 texto = f"{evento} {status}".upper()
+                idioma = _idioma_produto(produto)
                 if "APPROVED" in texto or "COMPLETE" in texto or "PAID" in texto:
                     resumo["compras"] += 1
+                    resumo[f"compras_{idioma}"] += 1
                 if "REFUND" in texto or "REEMBOLSO" in texto:
                     resumo["reembolsos"] += 1
+                    if idioma in ("pt", "en"):
+                        resumo[f"reembolsos_{idioma}"] += 1
     return resumo
 
 
@@ -467,7 +496,8 @@ def admin_series(dias=30):
     hoje = datetime.now(timezone.utc).date()
     base = {hoje - timedelta(days=i): {
         "dia": (hoje - timedelta(days=i)).isoformat(),
-        "vendas": 0, "leads": 0, "planos": 0, "eventos": 0,
+        "vendas": 0, "vendas_pt": 0, "vendas_en": 0,
+        "leads": 0, "planos": 0, "eventos": 0,
     } for i in range(dias)}
 
     def _data(valor):
@@ -491,8 +521,9 @@ def admin_series(dias=30):
                     d = _data(criado_em)
                     if d in base:
                         base[d][chave] += 1
-            cur.execute("SELECT criado_em, evento, status FROM desfechos")
-            for criado_em, evento, status in cur.fetchall():
+            cur.execute("SELECT criado_em, evento, status, produto"
+                        " FROM desfechos")
+            for criado_em, evento, status, produto in cur.fetchall():
                 texto = f"{evento} {status}".upper()
                 if not ("APPROVED" in texto or "COMPLETE" in texto
                         or "PAID" in texto):
@@ -500,12 +531,18 @@ def admin_series(dias=30):
                 d = _data(criado_em)
                 if d in base:
                     base[d]["vendas"] += 1
+                    nome = (produto or "").lower()
+                    if "personalized running plan" in nome:
+                        base[d]["vendas_en"] += 1
+                    elif "planilha" in nome:
+                        base[d]["vendas_pt"] += 1
     return [base[d] for d in sorted(base)]
 
 
 # --- Metas do painel (editáveis pelo administrador) ------------------------
 
-METAS_CHAVES = ("vendas_mes", "leads_mes", "planilhas_mes")
+METAS_CHAVES = ("vendas_mes", "vendas_br_mes", "vendas_en_mes",
+                "leads_mes", "planilhas_mes")
 
 
 def admin_metas():
@@ -560,7 +597,8 @@ def admin_mes_atual():
 
     brasilia = timezone(timedelta(hours=-3))
     agora = datetime.now(brasilia)
-    resultado = {"vendas": 0, "leads": 0, "planos": 0,
+    resultado = {"vendas": 0, "vendas_pt": 0, "vendas_en": 0,
+                 "leads": 0, "planos": 0,
                  "mes": agora.strftime("%m/%Y"),
                  "dia": agora.day,
                  "dias_no_mes": _dias_no_mes(agora.year, agora.month)}
@@ -588,12 +626,18 @@ def admin_mes_atual():
                 resultado[chave] = sum(
                     1 for (criado_em,) in cur.fetchall()
                     if _no_mes(criado_em))
-            cur.execute("SELECT criado_em, evento, status FROM desfechos")
-            for criado_em, evento, status in cur.fetchall():
+            cur.execute("SELECT criado_em, evento, status, produto"
+                        " FROM desfechos")
+            for criado_em, evento, status, produto in cur.fetchall():
                 texto = f"{evento} {status}".upper()
                 if ("APPROVED" in texto or "COMPLETE" in texto
                         or "PAID" in texto) and _no_mes(criado_em):
                     resultado["vendas"] += 1
+                    nome = (produto or "").lower()
+                    if "personalized running plan" in nome:
+                        resultado["vendas_en"] += 1
+                    elif "planilha" in nome:
+                        resultado["vendas_pt"] += 1
     return resultado
 
 

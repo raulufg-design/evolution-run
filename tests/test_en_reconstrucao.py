@@ -100,10 +100,11 @@ def test_amostra_en_menor_18_e_sem_idade(monkeypatch):
 def test_emails_en_e_failsafe_pt():
     codigo = build_code_email_en("Ana", "ABC123")
     assert "Your code is here" in codigo["subject"]
-    assert "30-minute" in codigo["text"]
+    assert "30 minutes" in codigo["text"]
+    assert "(30 minutes)" not in codigo["text"]
     assert "15-day" in codigo["text"] and "CREF" in codigo["text"]
     pdf = build_pdf_email_en("Ana", 42.195, "04/11/2027")
-    assert "26.22 mi by 04/11/2027" in pdf["subject"]
+    assert "26.22 mi by Apr 11, 2027" in pdf["subject"]
     assert detect_language({}) == "pt"
     assert detect_language({"language": "en"}) == "en"
     assert detect_language(
