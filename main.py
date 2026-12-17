@@ -2088,7 +2088,7 @@ class FichaAluno(BaseModel):
     funil_id: str = Field(default="", max_length=64)  # Fase 0: liga quiz/amostra/checkout/plano
     # Lastro/perfil (11/12): opcionais p/ compatibilidade; alimentam
     # perfil, metodologia indicada e ajuste conservador por idade.
-    idade: int | None = Field(default=None, ge=10, le=90)
+    idade: int | None = Field(default=None, ge=10, le=90)  # trava 18+ no validador abaixo
     anos_corrida: Literal["comecando", "menos_6m", "6m_2a", "2a_5a", "mais_5a"] | None = None
     fortalecimento: Literal["nao", "vezes", "1x", "2x_mais"] | None = None
     lesao_12m: Literal["nao", "voltou", "com_dor"] | None = None
@@ -2104,6 +2104,21 @@ class FichaAluno(BaseModel):
     calor_prova: Literal["ameno", "quente", "muito_quente"] | None = None
     pausa_recente: Literal["nenhuma", "ate_7d", "7_14d", "mais_14d", "doenca"] | None = None
     horario_treino: str = Field(default="06:00", max_length=5)  # hora do calendário .ics
+
+    @field_validator("idade")
+    @classmethod
+    def _idade_maioridade(cls, v):
+        # B1 (auditoria 16/12): produto para maiores de 18 anos.
+        # Menor não gera planilha nem amostra paga; mensagem clara em
+        # vez de erro genérico de faixa.
+        if v is not None and v < 18:
+            raise ValueError(
+                "A Planilha Personalizada é para maiores de 18 anos. "
+                "Se você tem menos de 18, peça a um responsável para "
+                "falar com o Raul no WhatsApp antes de comprar.")
+        if v is not None and v > 90:
+            raise ValueError("Confira a idade informada.")
+        return v
 
     @field_validator("horario_treino")
     @classmethod
@@ -4819,6 +4834,9 @@ async def _payload_json(request: Request):
 # devolvendo 200: o código já está reservado e nada se perde.
 
 _URL_GERADOR = "https://raulromao.com.br/"
+_FALLBACK_EBOOK = ("o link do e-book Guia do Corredor está temporariamente "
+                   "indisponível neste e-mail. Chame no WhatsApp de suporte "
+                   "que enviamos o arquivo para você — seu bônus está garantido.")
 _WHATSAPP_SUPORTE = "5562981045600"
 
 
@@ -5026,6 +5044,9 @@ def _corpo_email_texto(nome, codigo, ebook_url):
             "Bônus: baixe o e-book Guia do Corredor aqui:",
             ebook_url,
         ]
+    else:
+        # B2: bônus nunca some em silêncio.
+        linhas += ["", _FALLBACK_EBOOK]
     linhas += [
         "",
         "Dúvidas? Fale com a gente no WhatsApp:",
@@ -5046,6 +5067,8 @@ def _corpo_email_html(nome, codigo, ebook_url):
             "<p><strong>Bônus:</strong> baixe o e-book Guia do Corredor aqui: "
             f'<a href="{html.escape(ebook_url)}">{html.escape(ebook_url)}</a></p>'
         )
+    else:
+        ebook = f"<p><strong>Bônus:</strong> {html.escape(_FALLBACK_EBOOK)}</p>"
     return f"""<html><body>
 <p>Olá, {nome_seguro},</p>
 <p>Sua compra da <strong>Planilha Personalizada de Corrida de Rua — Raul Romão Assessoria Esportiva</strong> foi confirmada.
@@ -5086,6 +5109,12 @@ def enviar_codigo_por_email(email, nome, codigo):
         return False
     remetente, senha = config
     ebook_url = os.environ.get("EBOOK_URL", "").strip()
+    if ebook_url and not ebook_url.startswith("https://"):
+        print("ALERTA EBOOK_URL invalida (nao https); fallback no e-mail.")
+        ebook_url = ""
+    if not ebook_url:
+        print("ALERTA EBOOK_URL ausente/invalida; e-mail sai com fallback "
+              "visivel do bonus, nunca em silencio.")
     mensagem = EmailMessage()
     mensagem["Subject"] = _assunto_codigo(nome)
     mensagem["From"] = _from_email(remetente)
@@ -7670,7 +7699,7 @@ class RespostasQuizCurto(BaseModel):
     dias_treino: list[Literal["Segunda", "Terça", "Quarta", "Quinta",
                                "Sexta", "Sábado", "Domingo"]] | None = None
     dor: Literal["nenhuma", "passada", "atual"]
-    idade_faixa: Literal["ate_29", "30_39", "40_49", "50_59", "60_mais"] | None = None
+    idade_faixa: Literal["menor_18", "18_29", "ate_29", "30_39", "40_49", "50_59", "60_mais"] | None = None
     anos_corrida: Literal["comecando", "menos_6m", "6m_2a", "2a_5a", "mais_5a"] | None = None
     fortalecimento: Literal["nao", "vezes", "1x", "2x_mais"] | None = None
     lesao_12m: Literal["nao", "voltou", "com_dor"] | None = None
@@ -7683,6 +7712,16 @@ class RespostasQuizCurto(BaseModel):
     # Fase 0: identificador do funil + UTMs (opcionais, não mudam a amostra)
     funil_id: str = Field(default="", max_length=64)
     utms: dict = Field(default_factory=dict)
+
+    @field_validator("idade_faixa")
+    @classmethod
+    def _idade_faixa_maioridade(cls, v):
+        if v == "menor_18":
+            raise ValueError(
+                "A Planilha Personalizada é para maiores de 18 anos. "
+                "Se você tem menos de 18, peça a um responsável para "
+                "falar com o Raul no WhatsApp antes de comprar.")
+        return v
 
     @field_validator("tempo_recente", mode="before")
     @classmethod
@@ -7957,7 +7996,7 @@ def mapear_quiz_para_ficha(respostas: RespostasQuizCurto):
         tempo_alvo=tempo_alvo,
         data_prova=data_prova,
         dor_atual=respostas.dor == "atual",
-        idade={"ate_29": 25, "30_39": 35, "40_49": 45, "50_59": 55, "60_mais": 65}.get(respostas.idade_faixa),
+        idade={"18_29": 25, "ate_29": 25, "30_39": 35, "40_49": 45, "50_59": 55, "60_mais": 65}.get(respostas.idade_faixa),
         anos_corrida=respostas.anos_corrida,
         fortalecimento=respostas.fortalecimento,
         lesao_12m=respostas.lesao_12m,
