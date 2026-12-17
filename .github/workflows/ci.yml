@@ -33,7 +33,6 @@ jobs:
       - name: Suíte completa (porteira)
         run: python -m pytest tests/ -q
       - name: Harness de matriz/invariantes (porteira)
-        run: |
-          if [ -f harness_matriz.py ]; then python harness_matriz.py; fi
-      - name: Lint (não bloqueia nesta fase)
+        run: python harness_matriz.py
+        - name: Lint (não bloqueia nesta fase)
         run: ruff check . || true
