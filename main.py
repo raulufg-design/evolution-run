@@ -4416,41 +4416,55 @@ def gerar_grafico_bytes(dados_pdf):
     volumes = [d['volume'] for d in dados_pdf]
     fases = [d['fase'] for d in dados_pdf]
     
-    fig, ax = plt.subplots(figsize=(8.5, 3.0), dpi=180)
+    fig, ax = plt.subplots(figsize=(8.5, 3.15), dpi=200)
     fig.patch.set_facecolor("#ffffff")
-    ax.set_facecolor("#f8fafc")
-    
+    ax.set_facecolor("#ffffff")
+
     x = list(range(len(semanas)))
-    # Faixa de fases atrás da curva: leitura macro do ciclo.
-    _cores_fase = {"Base": "#dbeafe", "Específica": "#fef3c7", "Polimento": "#ffedd5"}
+    # Faixas de fase bem sutis atras das barras (leitura macro).
+    _cores_fase = {"Base": "#eff6ff", "Específica": "#fffbeb", "Polimento": "#fff7ed"}
+    _cor_barra = {"Base": "#38bdf8", "Específica": "#0b6fa4", "Polimento": "#f59e0b"}
+    def _rot(fase):
+        return ("Base" if "Base" in fase else
+                "Específica" if "Específica" in fase else "Polimento")
     _inicio = 0
     for _i in range(1, len(fases) + 1):
         if _i == len(fases) or fases[_i] != fases[_inicio]:
-            _rotulo = ("Base" if "Base" in fases[_inicio] else
-                       "Específica" if "Específica" in fases[_inicio] else "Polimento")
-            ax.axvspan(_inicio - .5, _i - .5, color=_cores_fase[_rotulo], alpha=.55, zorder=0)
-            ax.text((_inicio + _i - 1) / 2, max(volumes) * 1.13 if volumes else 1,
-                    _rotulo, ha="center", fontsize=7.5, fontweight="bold", color="#475569")
+            _rotulo = _rot(fases[_inicio])
+            ax.axvspan(_inicio - .5, _i - .5, color=_cores_fase[_rotulo], zorder=0)
+            ax.text((_inicio + _i - 1) / 2, max(volumes) * 1.16 if volumes else 1,
+                    _rotulo.upper(), ha="center", fontsize=7.5,
+                    fontweight="bold", color="#64748b")
             _inicio = _i
-    ax.plot(x, volumes, color="#0077b6", linewidth=3.2, marker="o", markersize=6.5, zorder=3)
-    ax.fill_between(x, volumes, color="#00AEEF", alpha=0.38, zorder=2)
-    
-    for idx, fase in enumerate(fases):
-        if "Polimento" in fase: ax.scatter([x[idx]], [volumes[idx]], color="#e07a00", s=45, zorder=4)
-        
+    # Barras de volume coloridas pela fase + linha de tendencia navy.
+    ax.bar(x, volumes, width=0.62, zorder=2,
+           color=[_cor_barra[_rot(f)] for f in fases], edgecolor="none")
+    ax.plot(x, volumes, color="#0b2a4a", linewidth=2.2, marker="o",
+            markersize=4.5, markerfacecolor="#ffffff",
+            markeredgewidth=1.6, zorder=4)
+    _pico = max(range(len(volumes)), key=lambda i: volumes[i]) if volumes else 0
     for idx, vol in enumerate(volumes):
-        ax.annotate(f"{vol}k", (x[idx], volumes[idx]), xytext=(0, 6), textcoords="offset points", ha="center", fontsize=7.5, fontweight="bold", color="#1e293b")
-        
-    ax.set_title("EVOLUÇÃO SEMANAL DE VOLUME (KM / SEMANA)", fontsize=9.5, fontweight="bold", color="#0f172a", loc="left", pad=10)
+        ax.annotate(f"{vol}k", (x[idx], volumes[idx]), xytext=(0, 5),
+                    textcoords="offset points", ha="center", fontsize=7.5,
+                    fontweight="bold",
+                    color="#0b2a4a" if idx == _pico else "#475569")
+    if volumes:
+        ax.annotate("pico do ciclo", (x[_pico], volumes[_pico]),
+                    xytext=(0, 16), textcoords="offset points", ha="center",
+                    fontsize=7.5, style="italic", color="#0b6fa4")
+    ax.set_title("EVOLUÇÃO SEMANAL DE VOLUME (KM / SEMANA)", fontsize=10.5,
+                 fontweight="bold", color="#0b2a4a", loc="left", pad=12)
     ax.set_xticks(x)
-    ax.set_xticklabels(semanas, fontsize=7.5, color="#334155")
-    ax.set_ylabel("Volume (km)", fontsize=8, color="#334155")
-    ax.tick_params(axis="y", labelsize=7.5, colors="#475569")
-    ax.set_ylim(0, max(volumes) * 1.22 if volumes else 10)
-    ax.grid(axis="y", linestyle="--", linewidth=0.6, alpha=0.5, color="#cbd5e1", zorder=1)
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-    ax.spines["left"].set_color("#cbd5e1")
+    ax.set_xticklabels(semanas, fontsize=8, color="#334155")
+    ax.set_ylabel("Volume (km)", fontsize=8.5, color="#475569")
+    ax.tick_params(axis="y", labelsize=8, colors="#64748b", length=0)
+    ax.tick_params(axis="x", length=0)
+    ax.set_ylim(0, max(volumes) * 1.28 if volumes else 10)
+    ax.grid(axis="y", linestyle="--", linewidth=0.6, alpha=0.45,
+            color="#cbd5e1", zorder=1)
+    ax.set_axisbelow(True)
+    for _lado in ("top", "right", "left"):
+        ax.spines[_lado].set_visible(False)
     ax.spines["bottom"].set_color("#cbd5e1")
     plt.tight_layout()
     buf = io.BytesIO()
@@ -6512,7 +6526,21 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         # como .b64 (o .ttf é binário e é gerado na primeira execução).
         # No fpdf2 2.8.x, add_font NÃO tem parâmetro `uni`.
         _fonts_dir = _garantir_fontes()
-        pdf = FPDF()
+
+        class _PdfPlanilha(FPDF):
+            def footer(self):
+                if self.page_no() == 1:
+                    return
+                self.set_y(-11)
+                self.set_font("DejaVu", '', 7.5)
+                self.set_text_color(148, 163, 184)
+                self.cell(0, 5, "Raul Romão Assessoria Esportiva",
+                          align='L')
+                self.set_y(-11)
+                self.cell(0, 5, f"página {self.page_no()}",
+                          align='R')
+
+        pdf = _PdfPlanilha()
         pdf.add_font("DejaVu", "", os.path.join(_fonts_dir, "DejaVuSans.ttf"))
         pdf.add_font("DejaVu", "B", os.path.join(_fonts_dir, "DejaVuSans-Bold.ttf"))
         pdf.set_auto_page_break(auto=True, margin=12)
@@ -6572,8 +6600,8 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.cell(0, 5.8, "DADOS DO ATLETA:", ln=True, align='L')
 
         pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", '', 9.5)
-        pdf.set_text_color(40, 40, 40)
+        pdf.set_font("DejaVu", '', 9.8)
+        pdf.set_text_color(30, 41, 59)
         _forca_rotulo = {"nao": "não faz", "vezes": "às vezes", "1x": "1x/semana",
                          "2x_mais": "2x/semana ou mais"}.get(
                              getattr(ficha, "fortalecimento", None), "não informado")
@@ -6591,7 +6619,10 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             f"{semanas_totais} semanas (polimento de {polimento_semanas}, contando a semana da prova) · "
             f"força atual: {_forca_rotulo}"
         )
-        pdf.multi_cell(0, 4.9, info_atleta, border=1, align='L')
+        pdf.set_fill_color(248, 250, 252)
+        pdf.set_draw_color(203, 213, 225)
+        pdf.multi_cell(0, 5.3, info_atleta, border=1, fill=True, align='L')
+        pdf.set_draw_color(0, 0, 0)
         pdf.ln(1.8)
         # AVISO IMPORTANTE em cor destacada (pedido do Raul 13/12):
         # caixa âmbar com borda, logo no topo, impossível de passar batido.
@@ -6647,13 +6678,13 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             ("Z6 Tiro curto", p_Z6, (239, 68, 68), (255, 255, 255)),
             ("Ritmo de prova", p_Alvo, (56, 189, 248), (12, 74, 110)),
         ]
-        pdf.set_font("DejaVu", 'B', 9)
+        pdf.set_font("DejaVu", 'B', 9.4)
         for nome_z, pace_z, cor_fundo, cor_texto in zonas_linhas:
             pdf.set_x(pdf.l_margin)
             pdf.set_fill_color(*cor_fundo)
             pdf.set_text_color(*cor_texto)
-            pdf.cell(48, 5.2, f" {nome_z}", border=1, fill=True, align='L')
-            pdf.cell(142, 5.2, f" {_pace_velocidade_texto(pace_z)}", border=1, fill=True, ln=True, align='L')
+            pdf.cell(48, 5.9, f" {nome_z}", border=1, fill=True, align='L')
+            pdf.cell(142, 5.9, f" {_pace_velocidade_texto(pace_z)}", border=1, fill=True, ln=True, align='L')
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", '', 8.5)
         pdf.set_text_color(50, 50, 50)
@@ -6668,8 +6699,8 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             if pdf.get_y() > 200:
                 pdf.add_page()
             pdf.set_x(pdf.l_margin)
-            pdf.image(grafico_buf, x=pdf.l_margin+11, y=pdf.get_y(), w=168)
-            pdf.ln(61)
+            pdf.image(grafico_buf, x=pdf.l_margin+8, y=pdf.get_y(), w=174)
+            pdf.ln(65)
         except Exception as e:
             print(f"ERRO ao gerar o gráfico de evolução: {e!r}")
             pdf.set_x(pdf.l_margin)
@@ -6701,9 +6732,11 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         else:
             _txt_forca = _modulo_forca["texto"] + " Dor articular não é meta."
         pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", '', 9)
+        pdf.set_font("DejaVu", '', 9.4)
         pdf.set_text_color(50, 50, 50)
-        pdf.multi_cell(0, 4.9, _txt_forca, border=1, align='L')
+        pdf.set_draw_color(203, 213, 225)
+        pdf.multi_cell(0, 5.3, _txt_forca, border=1, align='L')
+        pdf.set_draw_color(0, 0, 0)
         pdf.ln(3)
         pdf.set_draw_color(0, 0, 0)
         pdf.set_text_color(0, 0, 0)
@@ -6715,8 +6748,8 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         _comb_alvo_anterior = 0
         for sem_info in dados_pdf:
             pdf.set_x(pdf.l_margin)
-            pdf.set_font("DejaVu", 'B', 10.5)
-            pdf.set_fill_color(45, 45, 45)
+            pdf.set_font("DejaVu", 'B', 12)
+            pdf.set_fill_color(11, 42, 74)
             pdf.set_text_color(255, 255, 255)
             _ini = sem_info.get("inicio_semana")
             _datas = f" | {_ini.strftime('%d/%m/%Y')} a {(_ini + timedelta(days=6)).strftime('%d/%m/%Y')}" if _ini else ""
@@ -6726,20 +6759,27 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             # distribuicao + primeiro cartao (~55 mm).
             if pdf.get_y() > 235:
                 pdf.add_page()
-            pdf.cell(0, 6.6, cab_sem, ln=True, fill=True, align='L')
+            _y_sem = pdf.get_y()
+            pdf.cell(0, 8.6, cab_sem, ln=True, fill=True, align='L')
+            _cor_fase_sem = ((245, 158, 11) if "Polimento" in sem_info['fase']
+                             else (0, 174, 239) if "Base" in sem_info['fase']
+                             else (14, 116, 144))
+            pdf.set_fill_color(*_cor_fase_sem)
+            pdf.rect(pdf.l_margin, _y_sem + 8.6, 190, 1.1, 'F')
+            pdf.ln(1.1)
             if sem_info.get("intencao"):
                 pdf.set_x(pdf.l_margin)
-                pdf.set_font("DejaVu", '', 8.5)
+                pdf.set_font("DejaVu", '', 9)
                 pdf.set_fill_color(254, 249, 195)
                 pdf.set_text_color(113, 63, 18)
-                pdf.cell(0, 5.0, f" {sem_info['intencao']}", ln=True, fill=True, align='L')
+                pdf.cell(0, 5.6, f" {sem_info['intencao']}", ln=True, fill=True, align='L')
             _dist_txt = (sem_info.get("resumo_8020") or {}).get("distribuicao_texto")
             if _dist_txt:
                 pdf.set_x(pdf.l_margin)
-                pdf.set_font("DejaVu", '', 8)
+                pdf.set_font("DejaVu", '', 8.6)
                 pdf.set_fill_color(241, 245, 249)
                 pdf.set_text_color(71, 85, 105)
-                pdf.cell(0, 4.6, f" Distribuição da semana: {_dist_txt}",
+                pdf.cell(0, 5.2, f" Distribuição da semana: {_dist_txt}",
                          ln=True, fill=True, align='L')
 
             _resumo_sem = sem_info.get("resumo_8020") or {}
@@ -6758,8 +6798,23 @@ def gerar_planilha_pdf(ficha: FichaAluno):
                 if pdf.get_y() > 268:
                     pdf.add_page()
                 pdf.set_x(pdf.l_margin)
-                pdf.set_font("DejaVu", 'B', 9.5)
-                pdf.set_fill_color(224, 242, 254)
+                pdf.set_font("DejaVu", 'B', 10.2)
+                _tipo_dia = _tipo_curto_dia(tr['Estrutura'])
+                _cores_dia = {
+                    "longo": ((220, 252, 231), (22, 101, 52), "LONGO"),
+                    "qualidade": ((254, 243, 199), (146, 64, 14), "QUALIDADE"),
+                    "limiar": ((254, 243, 199), (146, 64, 14), "LIMIAR"),
+                    "moderado": ((254, 249, 195), (133, 77, 14), "MODERADO"),
+                    "PROVA": ((186, 230, 253), (12, 74, 110), "PROVA"),
+                    "descanso": ((241, 245, 249), (100, 116, 139), "DESCANSO"),
+                }
+                _fundo_dia, _cor_tag, _tag_dia = _cores_dia.get(
+                    _tipo_dia, ((224, 242, 254), (3, 105, 161), "LEVE"))
+                if tr['Treino'].strip().startswith("0"):
+                    _fundo_dia, _cor_tag, _tag_dia = _cores_dia["descanso"]
+                pdf.set_fill_color(*_fundo_dia)
+                pdf.set_text_color(15, 23, 42)
+                pdf.set_draw_color(203, 213, 225)
                 # P0: cartão de 0 km vira Descanso no cabeçalho.
                 vol_txt = ("Descanso" if tr['Treino'].strip().startswith("0")
                            else tr['Treino'].replace("km", " km"))
@@ -6768,17 +6823,32 @@ def gerar_planilha_pdf(ficha: FichaAluno):
                 _data_tr = ""
                 if sem_info.get("inicio_semana") and _dia_base in dias_semana_ordem:
                     _data_tr = " " + (sem_info["inicio_semana"] + timedelta(days=dias_semana_ordem[_dia_base])).strftime("%d/%m")
-                pdf.cell(104, 8.6, f" {tr['Dia']}{_data_tr} — {vol_txt}", fill=True, align='L', border='LT')
+                pdf.cell(104, 9.4, f" {tr['Dia']}{_data_tr} — {vol_txt}", fill=True, align='L', border='LT')
                 pdf.set_fill_color(255, 255, 255)
-                pdf.cell(86, 8.6, "", ln=True, fill=True, border='TR')
-                _desenhar_grafico_treino_mini(pdf, tr['Estrutura'], pdf.l_margin+124, _y_cab+1.2)
+                pdf.cell(86, 9.4, "", ln=True, fill=True, border='TR')
+                pdf.set_xy(pdf.l_margin + 105, _y_cab + 2.6)
+                pdf.set_font("DejaVu", 'B', 7.2)
+                pdf.set_text_color(*_cor_tag)
+                pdf.cell(18, 4, _tag_dia, align='L')
+                pdf.set_text_color(15, 23, 42)
+                pdf.set_xy(pdf.l_margin, _y_cab + 9.4)
+                _desenhar_grafico_treino_mini(pdf, tr['Estrutura'], pdf.l_margin+124, _y_cab+1.4)
                 for linha in _linhas_tr:
                     pdf.set_x(pdf.l_margin)
-                    pdf.set_font("DejaVu", 'B' if linha.endswith(':') else '', 9)
-                    pdf.multi_cell(0, 4.9, f"  {linha}", align='L', border='LR')
+                    if linha.endswith(':'):
+                        pdf.set_font("DejaVu", 'B', 9.4)
+                        pdf.set_text_color(11, 42, 74)
+                    elif "Pace " in linha:
+                        pdf.set_font("DejaVu", '', 9)
+                        pdf.set_text_color(71, 85, 105)
+                    else:
+                        pdf.set_font("DejaVu", '', 9.4)
+                        pdf.set_text_color(15, 23, 42)
+                    pdf.multi_cell(0, 5.3, f"  {linha}", align='L', border='LR')
                 pdf.set_x(pdf.l_margin)
-                pdf.cell(0, 1.1, "", ln=True, border='LBR')
-            pdf.ln(2.2)
+                pdf.cell(0, 1.4, "", ln=True, border='LBR')
+                pdf.ln(2.0)
+            pdf.ln(3.2)
 
         # Resumo do ciclo em grade (paisagem): dias lado a lado.
         pdf.add_page(orientation='L')
@@ -6804,16 +6874,16 @@ def gerar_planilha_pdf(ficha: FichaAluno):
                 pdf.add_page(orientation='L')
             por_dia = {tr['Dia'].split(' —')[0]: tr for tr in sem_info['treinos']}
             pdf.set_x(pdf.l_margin)
-            pdf.set_font("DejaVu", 'B', 7.5)
+            pdf.set_font("DejaVu", 'B', 8.2)
             pdf.set_fill_color(224, 242, 254)
             pdf.set_text_color(0, 0, 0)
-            pdf.cell(22, 7.6, f"S{sem_info['semana']} · {fmt_km(sem_info['volume'])}km", border=1, fill=True, align='C')
-            pdf.set_font("DejaVu", '', 7.5)
+            pdf.cell(22, 8.4, f"S{sem_info['semana']} · {fmt_km(sem_info['volume'])}km", border=1, fill=True, align='C')
+            pdf.set_font("DejaVu", '', 8.2)
             for d in dias_grade:
                 tr = por_dia.get(d)
                 if not tr or tr['Treino'].startswith("0"):
                     pdf.set_fill_color(241, 245, 249)
-                    pdf.cell(larg, 7.6, "Descanso", border=1, fill=True, align='C')
+                    pdf.cell(larg, 8.4, "Descanso", border=1, fill=True, align='C')
                 else:
                     tipo = _tipo_curto_dia(tr['Estrutura'])
                     pdf.set_fill_color(*((254, 249, 195) if tipo in ("qualidade", "limiar", "moderado")
@@ -6822,7 +6892,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
                     rotulo_grade = (tr['Treino'].replace('km', ' km')
                                     if tipo == "PROVA" else
                                     f"{tr['Treino'].replace('km', ' km')} {tipo}")
-                    pdf.cell(larg, 7.6, rotulo_grade, border=1, fill=True, align='C')
+                    pdf.cell(larg, 8.4, rotulo_grade, border=1, fill=True, align='C')
             pdf.ln()
 
         # Avisos finais TODOS numa pagina so, na ULTIMA pagina
@@ -6842,8 +6912,8 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.set_text_color(11, 42, 74)
         pdf.cell(0, 6.5, "LEVE ESTE CICLO PARA O CALENDÁRIO E O RELÓGIO:", ln=True, align='L')
         pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", '', 8.5)
-        pdf.set_text_color(50, 50, 50)
+        pdf.set_font("DejaVu", '', 9.2)
+        pdf.set_text_color(51, 65, 85)
         texto_entrega_pdf = (
             "Na mesma página em que você gerou esta planilha, com o mesmo código e nome, você baixa sem gastar outro código "
             "o mesmo ciclo deste PDF em outros formatos: "
@@ -6854,7 +6924,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             "(a COROS não importa arquivo de treino planejado — por isso é folha de montagem, não arquivo). "
             "É o ciclo específico que você comprou, só em outro formato."
         )
-        pdf.multi_cell(0, 4.6, texto_entrega_pdf, border=1, align='L')
+        pdf.multi_cell(0, 5.1, texto_entrega_pdf, border=1, align='L')
 
         # Estratégia de prova e contingência (mental/comportamental enxuto)
         pdf.ln(3)
@@ -6873,7 +6943,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             "- Âncoras: " + ancoras_campo_cerebro()["texto"] + "\n"
             "- Contingência: " + retorno_e_aderencia_cerebro(ficha)["texto"]
         )
-        pdf.multi_cell(0, 4.6, texto_estrategia_pdf, border=1, align='L')
+        pdf.multi_cell(0, 5.1, texto_estrategia_pdf, border=1, align='L')
 
         # Orientações Finais e Alertas (Rodapé de Segurança)
         pdf.ln(3)
@@ -6893,7 +6963,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             "- Nestes casos de alerta: interrompa ou adapte o treino e procure avaliação de um médico, fisioterapeuta e "
             "do seu profissional de educação física. O lastro fisiológico leva tempo para se adaptar. Respeite as cargas."
         )
-        pdf.multi_cell(0, 4.6, texto_final_pdf, border=1, align='L')
+        pdf.multi_cell(0, 5.1, texto_final_pdf, border=1, align='L')
 
 
         # Material extra de valor: checklist de prontidão (sem assessoria).
@@ -6902,7 +6972,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.set_font("DejaVu", 'B', 10); pdf.set_text_color(11, 42, 74)
         pdf.cell(0, 6.5, "CHECKLIST SEMANAL DE PRONTIDÃO:", ln=True)
         pdf.set_font("DejaVu", '', 8.5); pdf.set_text_color(50, 50, 50)
-        pdf.multi_cell(0, 4.6, "Antes do treino de qualidade e do longo, marque mentalmente: sono suficiente; dor que não altera a passada; PSE dos leves realmente leve; combustível testado no longo anterior; tênis/roupa e rota definidos. Se dois sinais estiverem ruins, reduza o treino do dia e não compense depois. Este checklist ajuda você a executar o ciclo; ele não substitui avaliação profissional nem promete adaptação individual.\n\nNa véspera da prova: número de peito, tênis, combustível já treinado, horário de acordar, café da manhã conhecido e ritmo dos primeiros quilômetros controlado.", border=1)
+        pdf.multi_cell(0, 5.1, "Antes do treino de qualidade e do longo, marque mentalmente: sono suficiente; dor que não altera a passada; PSE dos leves realmente leve; combustível testado no longo anterior; tênis/roupa e rota definidos. Se dois sinais estiverem ruins, reduza o treino do dia e não compense depois. Este checklist ajuda você a executar o ciclo; ele não substitui avaliação profissional nem promete adaptação individual.\n\nNa véspera da prova: número de peito, tênis, combustível já treinado, horário de acordar, café da manhã conhecido e ritmo dos primeiros quilômetros controlado.", border=1)
         # Converte o PDF para envio (fpdf2: output() sem argumentos
         # devolve bytearray; o `dest='S'` antigo está depreciado).
         pdf_bytes = bytes(pdf.output())
