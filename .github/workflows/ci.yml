@@ -1,0 +1,37 @@
+# CI como porteira (prévia B4, auditoria 16/12/2026)
+# Bloqueia merge se suíte, invariantes ou harness falharem.
+# Tempo estimado: suíte ~55s + setup ~40s = ~2 min por push/PR.
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-teste
+          POSTGRES_DB: planilha_ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Instalar dependências
+        run: pip install -r requirements.txt -r requirements-dev.txt
+      - name: Suíte completa (porteira)
+        run: python -m pytest tests/ -q
+      - name: Harness de matriz/invariantes (porteira)
+        run: |
+          if [ -f harness_matriz.py ]; then python harness_matriz.py; fi
+      - name: Lint (não bloqueia nesta fase)
+        run: ruff check . || true
