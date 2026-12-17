@@ -5316,8 +5316,13 @@ def _link_ebook_assinado(idioma="pt"):
     """
     from entrega_email import token_ebook, verificar_ebook_url
     if idioma == "en":
-        ok, motivo = verificar_ebook_url(
-            os.environ.get("EBOOK_URL_EN", ""))
+        # Manual EN servido do próprio domínio (opção B, 17/12):
+        # sem hospedagem externa nem EBOOK_URL_EN; basta o fonte
+        # do manual existir no repo para emitir o link assinado.
+        fonte = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                             "runners-guide-en.md")
+        ok, motivo = (os.path.isfile(fonte),
+                      "manual EN ausente no repo")
     else:
         ok, motivo = verificar_ebook_url()
     if not ok:
@@ -5333,24 +5338,59 @@ def _link_ebook_assinado(idioma="pt"):
     return link + "&lang=en" if idioma == "en" else link
 
 
+_MANUAL_EN_CACHE = {"chave": None, "pdf": None}
+
+
+def _manual_en_pdf():
+    """PDF do manual EN gerado do fonte do repo, com cache por
+    mtime/tamanho. Servido do próprio domínio atrás do token
+    assinado (opção B, 17/12) — sem hospedagem externa."""
+    fonte = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                         "runners-guide-en.md")
+    st = os.stat(fonte)
+    chave = (st.st_mtime_ns, st.st_size)
+    if _MANUAL_EN_CACHE["chave"] != chave:
+        from gerar_manual_en import gerar_manual_en_bytes
+        _MANUAL_EN_CACHE["pdf"] = gerar_manual_en_bytes(fonte)
+        _MANUAL_EN_CACHE["chave"] = chave
+    return _MANUAL_EN_CACHE["pdf"]
+
+
 @app.get("/bonus/ebook")
 def bonus_ebook(t: str = "", lang: str = "pt"):
-    """Redireciona o link assinado do bônus para o arquivo real.
+    """Entrega o bônus do link assinado.
 
-    A URL real (EBOOK_URL) nunca vai no e-mail nem em log; token
-    vencido/adulterado recebe 410 com orientação de suporte.
+    PT: redireciona para o arquivo real (EBOOK_URL, que nunca vai
+    no e-mail nem em log). EN: serve o manual gerado do próprio
+    domínio, sem URL externa. Token vencido/adulterado recebe
+    410 com orientação de suporte, no idioma do link.
     """
     from entrega_email import token_ebook_valido
-    destino = os.environ.get(
-        "EBOOK_URL_EN" if lang == "en" else "EBOOK_URL", "").strip()
+    if lang == "en":
+        if not token_ebook_valido(t):
+            raise HTTPException(
+                status_code=410,
+                detail=("This bonus link has expired or is not "
+                        "valid. Message us on WhatsApp support and "
+                        "we will resend The Runner's Guide to you."))
+        try:
+            pdf = _manual_en_pdf()
+        except Exception:
+            raise HTTPException(
+                status_code=410,
+                detail=("This bonus link has expired or is not "
+                        "valid. Message us on WhatsApp support and "
+                        "we will resend The Runner's Guide to you."))
+        return Response(
+            content=pdf, media_type="application/pdf",
+            headers={"Content-Disposition":
+                     'attachment; '
+                     'filename="The_Runners_Guide_RaulRomao.pdf"'})
+    destino = os.environ.get("EBOOK_URL", "").strip()
     if not destino.startswith("https://") or not token_ebook_valido(t):
         raise HTTPException(
             status_code=410,
-            detail=("This bonus link has expired or is not valid. "
-                    "Message us on WhatsApp support and we will "
-                    "resend The Runner's Guide to you."
-                    if lang == "en" else
-                    "Este link do bônus expirou ou não é válido. "
+            detail=("Este link do bônus expirou ou não é válido. "
                     "Chame no WhatsApp de suporte que reenviamos o "
                     "Guia do Corredor para você."))
     return _RedirectResponse(destino, status_code=302)

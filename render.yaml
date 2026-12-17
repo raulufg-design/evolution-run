@@ -31,5 +31,10 @@ services:
         sync: false
       - key: EBOOK_URL
         sync: false
+      # Edicao EN dormente (17/12): EN_ENABLED=0 mantem as rotas
+      # /en em 404. Manual EN servido do proprio dominio atras de
+      # token assinado: sem hospedagem externa nem EBOOK_URL_EN.
+      - key: EN_ENABLED
+        value: "0"
       - key: ALERTA_EMAIL_DESTINO
         sync: false

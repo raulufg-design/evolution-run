@@ -30,8 +30,10 @@ class _PDF(FPDF):
         return super().multi_cell(w, h, _limpar(text), *a, **k)
 
 
-def gerar_manual_en(destino: str = "manual-en.pdf",
-                    fonte: str = "runners-guide-en.md") -> str:
+def _montar_manual_en(fonte: str = "runners-guide-en.md") -> _PDF:
+    if not os.path.isabs(fonte):
+        fonte = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                             fonte)
     with open(fonte, encoding="utf-8") as f:
         linhas = f.read().splitlines()
     pdf = _PDF()
@@ -69,8 +71,19 @@ def gerar_manual_en(destino: str = "manual-en.pdf",
             continue
         pdf.set_font("helvetica", "", 11)
         pdf.multi_cell(0, 6, texto.lstrip("- "))
-    pdf.output(destino)
+    return pdf
+
+
+def gerar_manual_en(destino: str = "manual-en.pdf",
+                    fonte: str = "runners-guide-en.md") -> str:
+    _montar_manual_en(fonte).output(destino)
     return os.path.abspath(destino)
+
+
+def gerar_manual_en_bytes(fonte: str = "runners-guide-en.md") -> bytes:
+    """Manual EN em memória, para servir do próprio domínio atrás
+    do token assinado do bônus (sem hospedagem externa)."""
+    return bytes(_montar_manual_en(fonte).output())
 
 
 if __name__ == "__main__":
