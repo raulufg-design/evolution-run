@@ -44,3 +44,13 @@ def banco_teste(tmp_path, monkeypatch):
 
     main._limpar_limites_taxa()
     yield tmp_path
+
+
+@pytest.fixture(autouse=True)
+def _limpar_replay_webhook():
+    try:
+        import main as _main
+        _main._REPLAY_WEBHOOK.clear()
+    except Exception:
+        pass
+    yield

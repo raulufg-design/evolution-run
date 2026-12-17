@@ -26,7 +26,7 @@ def test_dor_sem_progressivo_strides_limiar_qualidade():
                      for b in t["blocos"]).lower()
     assert "terminando um pouco mais rápido" not in texto
     assert "strides de" not in texto and "limiar" not in texto
-    assert d["semana"]["resumo_8020"]["qualidade_km"] == 0
+    assert d["semana"]["resumo_8020"]["qualidade_pct"] == 0  # B6: sem km agregado
     assert d["semana"]["resumo_8020"]["leve_pct"] == 100
 
 
@@ -50,12 +50,12 @@ def test_contraste_alertas_e_copy_humana():
 
 def test_amostra_volume_total_forca_combustivel_raiox():
     d = _amostra(objetivo="21 km", nivel="intermediario", dor="nenhuma")
-    assert d["semana"]["volume_total_km"] >= d["semana"]["volume_visivel_km"]
+    assert "volume_total_km" not in d["semana"]  # B6: vazamento fechado
     assert d["semana"]["resumo_8020"]["modulo_forca"]["texto"]
     assert d["semana"]["resumo_8020"]["combustivel_longo"]["texto"]
     rx = d["semana"]["raio_x_ciclo"]
     assert rx["semanas_totais"] > 4 and rx["fases"] and rx["volume_pico_km"] >= rx["volume_inicial_km"]
-    for trecho in ("volume_total_km", "modulo_forca", "combustivel_longo",
+    for trecho in ("modulo_forca", "combustivel_longo",
                    "Raio-X do seu ciclo", "semana completa"):
         assert trecho in VENDA
 

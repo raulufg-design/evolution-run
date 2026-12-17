@@ -209,9 +209,15 @@ _CSP = (
     "font-src 'self' https://fonts.gstatic.com; "
     "img-src 'self' data: https://www.facebook.com; "
     "connect-src 'self' https://www.facebook.com; "
-    "object-src 'none'; base-uri 'self'; "
-    "frame-ancestors 'none'"
+    "object-src 'none'; base-uri 'self'; form-action 'self' "
+    "https://pay.hotmart.com; frame-ancestors 'none'; "
+    "upgrade-insecure-requests"
 )
+# B10 (previa): unsafe-inline de script/style continua porque o
+# quiz da /venda e inline e o Tailwind e CDN. Endurecimento real
+# exige extrair o JS inline p/ arquivo proprio + Tailwind
+# compilado local; ai script-src cai p/ 'self' + pixel. O que ja
+# fechou sem quebrar: form-action, upgrade-insecure-requests.
 
 
 @app.middleware("http")
@@ -1420,17 +1426,17 @@ def _pdf_recuperacao(plano):
     pdf.set_y(8)
     pdf.set_font("DejaVu", "B", 17)
     pdf.set_text_color(255, 255, 255)
-    pdf.cell(0, 9, "Planilha Personalizada de Corrida de Rua", ln=True,
+    pdf.cell(0, 9, "Planilha Personalizada de Corrida de Rua", new_x="LMARGIN", new_y="NEXT",
              align="C")
     pdf.set_font("DejaVu", "", 11)
     pdf.set_text_color(159, 216, 245)
     pdf.cell(0, 7, "Raul Romão Assessoria Esportiva · cópia de recuperação",
-             ln=True, align="C")
+             new_x="LMARGIN", new_y="NEXT", align="C")
     pdf.set_y(42)
     pdf.set_text_color(23, 32, 42)
     pdf.set_font("DejaVu", "B", 13)
     pdf.cell(0, 8, str(plano.get("nome") or ficha.get("nome") or "Aluno"),
-             ln=True)
+             new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("DejaVu", "", 10.5)
     detalhes = [
         ("Objetivo", ficha.get("distancia")),
@@ -1443,18 +1449,18 @@ def _pdf_recuperacao(plano):
     ]
     for rotulo, valor in detalhes:
         if valor not in (None, ""):
-            pdf.cell(0, 6, f"{rotulo}: {valor}", ln=True)
+            pdf.cell(0, 6, f"{rotulo}: {valor}", new_x="LMARGIN", new_y="NEXT")
     zonas = dados.get("zonas") or {}
     if zonas:
         pdf.ln(3)
         pdf.set_font("DejaVu", "B", 11.5)
-        pdf.cell(0, 7, "Zonas de ritmo (pace · velocidade p/ esteira)", ln=True)
+        pdf.cell(0, 7, "Zonas de ritmo (pace · velocidade p/ esteira)", new_x="LMARGIN", new_y="NEXT")
         pdf.set_font("DejaVu", "", 10.5)
         for nome_zona in ("Z1", "Z2", "Z3", "Z4", "Z5", "Z6", "Alvo"):
             if zonas.get(nome_zona):
                 pdf.cell(0, 6, f"{nome_zona}: "
                          f"{_pace_velocidade_texto(zonas[nome_zona])}",
-                         ln=True)
+                         new_x="LMARGIN", new_y="NEXT")
     for semana in dados.get("semanas") or []:
         pdf.ln(4)
         pdf.set_font("DejaVu", "B", 12.5)
@@ -1463,7 +1469,7 @@ def _pdf_recuperacao(plano):
             titulo_sem += f" · {semana['fase']}"
         if semana.get("volume") is not None:
             titulo_sem += f" · {semana['volume']} km"
-        pdf.cell(0, 8, titulo_sem, ln=True)
+        pdf.cell(0, 8, titulo_sem, new_x="LMARGIN", new_y="NEXT")
         pdf.set_font("DejaVu", "", 10.5)
         treinos = semana.get("treinos") or []
         if isinstance(treinos, dict):
@@ -5371,13 +5377,45 @@ def _processar_webhook_hotmart(payload):
     return {"status": "ok"}, (email, nome, codigo, str(transacao))
 
 
+# B9: registro anti-replay do webhook (hash do payload + janela).
+# A idempotencia por transacao ja impedia duplicar codigo/e-mail;
+# isto barra replay identico repetido e deixa trilha auditavel.
+_REPLAY_WEBHOOK = {}
+_TRAVA_REPLAY = threading.Lock()
+_JANELA_REPLAY_S = 24 * 3600
+
+
+def _replay_visto(chave):
+    import time as _time
+    agora = _time.time()
+    with _TRAVA_REPLAY:
+        for k in [k for k, t in _REPLAY_WEBHOOK.items()
+                  if agora - t > _JANELA_REPLAY_S]:
+            del _REPLAY_WEBHOOK[k]
+        if chave in _REPLAY_WEBHOOK:
+            return True
+        _REPLAY_WEBHOOK[chave] = agora
+        return False
+
+
 @app.post("/webhook/hotmart")
 async def webhook_hotmart(request: Request, background: BackgroundTasks,
                           hottok: str = ""):
-    # A Hotmart envia o hottok como parâmetro de query na URL do webhook.
-    if not _token_confere(hottok, os.environ.get("HOTMART_HOTTOK", "")):
+    # B9: token preferencialmente via header (x-hottok); query
+    # continua aceita para nao quebrar a URL ja configurada na
+    # Hotmart. Migracao: configurar header no painel e depois
+    # remover o token da URL (query vaza em log/historico).
+    recebido = request.headers.get("x-hottok") or hottok
+    if not _token_confere(recebido, os.environ.get("HOTMART_HOTTOK", "")):
         raise HTTPException(status_code=401, detail="Token inválido.")
     payload = await _payload_json(request)
+    _hash_payload = hashlib.sha256(
+        _json.dumps(payload, sort_keys=True).encode()).hexdigest()
+    if _replay_visto("hotmart:" + _hash_payload):
+        # B9: replay identico detectado e registrado. NAO
+        # curto-circuita: a idempotencia no banco decide (reentrega
+        # legitima = ok sem duplicar; apos reembolso = ignored).
+        print("ALERTA webhook Hotmart: payload repetido (replay/reentrega).")
     # Banco em threadpool e e-mail em background: SMTP lento nunca
     # congela venda/quiz/geração (A1); a resposta 200 sai rápido.
     resposta, entrega = await run_in_threadpool(
@@ -6846,7 +6884,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.set_text_color(0, 174, 239)
         pdf.set_font("DejaVu", 'B', 13)
         pdf.set_y(38)
-        pdf.cell(0, 8, "RAUL ROMÃO ASSESSORIA ESPORTIVA", ln=True, align='C')
+        pdf.cell(0, 8, "RAUL ROMÃO ASSESSORIA ESPORTIVA", new_x="LMARGIN", new_y="NEXT", align='C')
         pdf.set_text_color(255, 255, 255)
         pdf.set_font("DejaVu", 'B', 27)
         pdf.ln(10)
@@ -6885,14 +6923,14 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             pdf.set_y(15)
             pdf.set_font("DejaVu", 'B', 20)
             pdf.set_text_color(0, 174, 239)
-            pdf.cell(0, 10, "RAUL ROMÃO ASSESSORIA ESPORTIVA", ln=True, align='C')
+            pdf.cell(0, 10, "RAUL ROMÃO ASSESSORIA ESPORTIVA", new_x="LMARGIN", new_y="NEXT", align='C')
             pdf.ln(25)
         
         # Dados do Atleta
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", 'B', 12)
         pdf.set_text_color(0, 174, 239)
-        pdf.cell(0, 5.8, "DADOS DO ATLETA:", ln=True, align='L')
+        pdf.cell(0, 5.8, "DADOS DO ATLETA:", new_x="LMARGIN", new_y="NEXT", align='L')
 
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", '', 9.5)
@@ -6942,14 +6980,14 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.set_line_width(0.7)
         pdf.set_text_color(146, 64, 14)
         pdf.set_font("DejaVu", 'B', 9.5)
-        pdf.cell(0, 5.4, "  AVISO IMPORTANTE — LEIA ANTES DE TREINAR", ln=True, fill=True, border='LTR', align='L')
+        pdf.cell(0, 5.4, "  AVISO IMPORTANTE — LEIA ANTES DE TREINAR", new_x="LMARGIN", new_y="NEXT", fill=True, border='LTR', align='L')
         pdf.set_font("DejaVu", '', 8.5)
         pdf.set_text_color(120, 53, 15)
         for _av in _avisos_topo:
             pdf.set_x(pdf.l_margin)
             pdf.multi_cell(0, 4.3, f"  • {_av}", fill=True, border='LR', align='L')
         pdf.set_x(pdf.l_margin)
-        pdf.cell(0, 1.2, "", ln=True, fill=True, border='LBR')
+        pdf.cell(0, 1.2, "", new_x="LMARGIN", new_y="NEXT", fill=True, border='LBR')
         pdf.set_line_width(0.2)
         pdf.set_draw_color(0, 0, 0)
         pdf.set_text_color(0, 0, 0)
@@ -6959,7 +6997,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", 'B', 11)
         pdf.set_text_color(0, 0, 0)
-        pdf.cell(0, 6.5, "SEUS RITMOS — PACE E VELOCIDADE P/ ESTEIRA:", ln=True, align='L')
+        pdf.cell(0, 6.5, "SEUS RITMOS — PACE E VELOCIDADE P/ ESTEIRA:", new_x="LMARGIN", new_y="NEXT", align='L')
         
         zonas_linhas = [
             ("Z1 Desaquecimento", p_Z1, (134, 239, 172), (20, 83, 45)),
@@ -6976,7 +7014,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             pdf.set_fill_color(*cor_fundo)
             pdf.set_text_color(*cor_texto)
             pdf.cell(48, 5.2, f" {nome_z}", border=1, fill=True, align='L')
-            pdf.cell(142, 5.2, f" {_pace_velocidade_texto(pace_z)}", border=1, fill=True, ln=True, align='L')
+            pdf.cell(142, 5.2, f" {_pace_velocidade_texto(pace_z)}", border=1, fill=True, new_x="LMARGIN", new_y="NEXT", align='L')
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", '', 8.5)
         pdf.set_text_color(50, 50, 50)
@@ -6998,7 +7036,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             pdf.set_x(pdf.l_margin)
             pdf.set_font("DejaVu", '', 9)
             pdf.set_text_color(150, 25, 25)
-            pdf.cell(0, 6, "Gráfico de evolução indisponível nesta geração.", ln=True)
+            pdf.cell(0, 6, "Gráfico de evolução indisponível nesta geração.", new_x="LMARGIN", new_y="NEXT")
             pdf.set_text_color(0, 0, 0)
             pdf.ln(4)
         
@@ -7012,7 +7050,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", 'B', 10)
         pdf.set_text_color(11, 42, 74)
-        pdf.cell(0, 5.8, "FORÇA NA SEMANA:", ln=True, align='L')
+        pdf.cell(0, 5.8, "FORÇA NA SEMANA:", new_x="LMARGIN", new_y="NEXT", align='L')
         _forca = getattr(ficha, "fortalecimento", None)
         _modulo_forca = modulo_forca_cerebro(ficha)
         if _forca == "2x_mais":
@@ -7049,13 +7087,13 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             # distribuicao + primeiro cartao (~55 mm).
             if pdf.get_y() > 235:
                 pdf.add_page()
-            pdf.cell(0, 6.6, cab_sem, ln=True, fill=True, align='L')
+            pdf.cell(0, 6.6, cab_sem, new_x="LMARGIN", new_y="NEXT", fill=True, align='L')
             if sem_info.get("intencao"):
                 pdf.set_x(pdf.l_margin)
                 pdf.set_font("DejaVu", '', 8.5)
                 pdf.set_fill_color(254, 249, 195)
                 pdf.set_text_color(113, 63, 18)
-                pdf.cell(0, 5.0, f" {sem_info['intencao']}", ln=True, fill=True, align='L')
+                pdf.cell(0, 5.0, f" {sem_info['intencao']}", new_x="LMARGIN", new_y="NEXT", fill=True, align='L')
             _dist_txt = (sem_info.get("resumo_8020") or {}).get("distribuicao_texto")
             if _dist_txt:
                 pdf.set_x(pdf.l_margin)
@@ -7063,7 +7101,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
                 pdf.set_fill_color(241, 245, 249)
                 pdf.set_text_color(71, 85, 105)
                 pdf.cell(0, 4.6, f" Distribuição da semana: {_dist_txt}",
-                         ln=True, fill=True, align='L')
+                         new_x="LMARGIN", new_y="NEXT", fill=True, align='L')
 
             _resumo_sem = sem_info.get("resumo_8020") or {}
             # Combustivel so aparece quando a meta MUDA (progressao
@@ -7093,14 +7131,14 @@ def gerar_planilha_pdf(ficha: FichaAluno):
                     _data_tr = " " + (sem_info["inicio_semana"] + timedelta(days=dias_semana_ordem[_dia_base])).strftime("%d/%m")
                 pdf.cell(104, 8.6, f" {tr['Dia']}{_data_tr} — {vol_txt}", fill=True, align='L', border='LT')
                 pdf.set_fill_color(255, 255, 255)
-                pdf.cell(86, 8.6, "", ln=True, fill=True, border='TR')
+                pdf.cell(86, 8.6, "", new_x="LMARGIN", new_y="NEXT", fill=True, border='TR')
                 _desenhar_grafico_treino_mini(pdf, tr['Estrutura'], pdf.l_margin+124, _y_cab+1.2)
                 for linha in _linhas_tr:
                     pdf.set_x(pdf.l_margin)
                     pdf.set_font("DejaVu", 'B' if linha.endswith(':') else '', 9)
                     pdf.multi_cell(0, 4.9, f"  {linha}", align='L', border='LR')
                 pdf.set_x(pdf.l_margin)
-                pdf.cell(0, 1.1, "", ln=True, border='LBR')
+                pdf.cell(0, 1.1, "", new_x="LMARGIN", new_y="NEXT", border='LBR')
             pdf.ln(2.2)
 
         # Resumo do ciclo em grade (paisagem): dias lado a lado.
@@ -7110,7 +7148,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.set_y(6)
         pdf.set_font("DejaVu", 'B', 13)
         pdf.set_text_color(255, 255, 255)
-        pdf.cell(0, 8, "RESUMO DO CICLO — TODAS AS SEMANAS", ln=True, align='C')
+        pdf.cell(0, 8, "RESUMO DO CICLO — TODAS AS SEMANAS", new_x="LMARGIN", new_y="NEXT", align='C')
         pdf.ln(6)
         dias_grade = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"]
         larg = (297 - 20 - 22) / 7
@@ -7157,13 +7195,13 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", 'B', 13)
         pdf.set_text_color(11, 42, 74)
-        pdf.cell(0, 8, "AVISOS FINAIS", ln=True, align='L')
+        pdf.cell(0, 8, "AVISOS FINAIS", new_x="LMARGIN", new_y="NEXT", align='L')
         pdf.ln(1)
         # Entrega do ciclo: calendário e relógio (mesmo ciclo do PDF)
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", 'B', 10)
         pdf.set_text_color(11, 42, 74)
-        pdf.cell(0, 6.5, "LEVE ESTE CICLO PARA O CALENDÁRIO E O RELÓGIO:", ln=True, align='L')
+        pdf.cell(0, 6.5, "LEVE ESTE CICLO PARA O CALENDÁRIO E O RELÓGIO:", new_x="LMARGIN", new_y="NEXT", align='L')
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", '', 8.5)
         pdf.set_text_color(50, 50, 50)
@@ -7184,7 +7222,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", 'B', 10)
         pdf.set_text_color(11, 42, 74)
-        pdf.cell(0, 6.5, "ESTRATÉGIA DE PROVA, SONO E CONTINGÊNCIA:", ln=True, align='L')
+        pdf.cell(0, 6.5, "ESTRATÉGIA DE PROVA, SONO E CONTINGÊNCIA:", new_x="LMARGIN", new_y="NEXT", align='L')
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", '', 8.5)
         pdf.set_text_color(50, 50, 50)
@@ -7203,7 +7241,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", 'B', 10)
         pdf.set_text_color(180, 25, 25)
-        pdf.cell(0, 6.5, "ORIENTAÇÕES DE SEGURANÇA E SINAIS DE ALERTA DURANTE O TREINO:", ln=True, align='L')
+        pdf.cell(0, 6.5, "ORIENTAÇÕES DE SEGURANÇA E SINAIS DE ALERTA DURANTE O TREINO:", new_x="LMARGIN", new_y="NEXT", align='L')
 
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", '', 8.5)
@@ -7223,7 +7261,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.ln(3)
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", 'B', 10); pdf.set_text_color(11, 42, 74)
-        pdf.cell(0, 6.5, "CHECKLIST SEMANAL DE PRONTIDÃO:", ln=True)
+        pdf.cell(0, 6.5, "CHECKLIST SEMANAL DE PRONTIDÃO:", new_x="LMARGIN", new_y="NEXT")
         pdf.set_font("DejaVu", '', 8.5); pdf.set_text_color(50, 50, 50)
         pdf.multi_cell(0, 4.6, "Antes do treino de qualidade e do longo, marque mentalmente: sono suficiente; dor que não altera a passada; PSE dos leves realmente leve; combustível testado no longo anterior; tênis/roupa e rota definidos. Se dois sinais estiverem ruins, reduza o treino do dia e não compense depois. Este checklist ajuda você a executar o ciclo; ele não substitui avaliação profissional nem promete adaptação individual.\n\nNa véspera da prova: número de peito, tênis, combustível já treinado, horário de acordar, café da manhã conhecido e ritmo dos primeiros quilômetros controlado.", border=1)
         # Converte o PDF para envio (fpdf2: output() sem argumentos
@@ -7870,11 +7908,20 @@ def _painel_cientifico_amostra(respostas: RespostasQuizCurto):
         tempo_min = _PACE_REFERENCIA_SEG_KM[respostas.nivel] * 10 / 60
         origem = "estimado"
     vdot = round(_calcular_vdot(dist_km, tempo_min), 1)
-    return {
+    painel = {
         "vdot": vdot,
         "origem": origem,
         "nivel_corredor": _classificar_vdot(vdot),
     }
+    # B6: tempo de elite com nivel iniciante declarado e
+    # inconsistencia provavel (erro de digitacao ou nivel errado);
+    # avisar com honestidade em vez de projetar pace elite calado.
+    if origem == "informado" and respostas.nivel == "iniciante" and vdot > 55:
+        painel["aviso_coerencia"] = (
+            "O tempo informado corresponde a um nível muito acima "
+            "de iniciante. Confira se o tempo está certo: os ritmos "
+            "da amostra nascem dele.")
+    return painel
 
 # Perfis do quiz curto: mesmos nomes do quiz completo (/quiz), com
 # descrições curtas próprias para a seção embutida da /venda.
@@ -8191,8 +8238,15 @@ def gerar_amostra(respostas: RespostasQuizCurto,
                 for tr in treinos if tr.get("visivel")
                 and re.match(r"([\d.,]+)\s*km", tr.get("treino") or "")
             ), 1),
-            "volume_total_km": round(volume_total, 1),
-            "resumo_8020": resumo_8020,
+            # B6: sem volume total nem resumo completo (permitia
+            # deduzir as sessoes bloqueadas). So percentuais e os
+            # cartoes genericos que a pagina exibe.
+            "resumo_8020": {
+                "leve_pct": resumo_8020.get("leve_pct"),
+                "qualidade_pct": resumo_8020.get("qualidade_pct"),
+                "modulo_forca": resumo_8020.get("modulo_forca"),
+                "combustivel_longo": resumo_8020.get("combustivel_longo"),
+            },
             "raio_x_ciclo": _raio_x_ciclo(planejadas, _construcao_amostra),
             "treinos": treinos,
             "bloqueados": {

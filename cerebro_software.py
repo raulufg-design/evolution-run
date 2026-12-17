@@ -54,7 +54,12 @@ def verificar_invariantes(plano, ficha):
     dist = getattr(ficha, "distancia", "")
     polimento = [s for s in plano["dados_pdf"] if "Polimento" in s["fase"]]
     esperado_pol = 4 if dist in ("21 km", "42 km") else 2
-    if plano["semanas_totais"] >= 8 and len(polimento) != esperado_pol:
+    # B5: ciclo >24 sem e exibido truncado (polimento fora da
+    # exibicao); acusar aqui e falso positivo. So cobra polimento
+    # quando o plano exibido cobre o ciclo inteiro.
+    _truncado = plano.get("aviso_ciclo_longo") or \
+        plano["semanas_totais"] > len(plano["dados_pdf"])
+    if not _truncado and plano["semanas_totais"] >= 8 and len(polimento) != esperado_pol:
         violacoes.append(
             f"polimento {len(polimento)} semanas, esperado {esperado_pol}")
     for sem in plano["dados_pdf"]:

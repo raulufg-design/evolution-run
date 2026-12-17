@@ -121,7 +121,7 @@ def test_amostra_aceita_6_e_7_dias_nos_dias_reais(client):
         assert "volume_km" not in dados["semana"]
         assert dados["perfil_corredor"]["perfil"] == "experiente"
         resumo = dados["semana"]["resumo_8020"]
-        assert resumo["estimulos_qualidade"] == 2
+        assert "estimulos_qualidade" not in resumo  # B6: agregado minimo
         assert 15 <= resumo["qualidade_pct"] <= 20
         for tr in dados["semana"]["treinos"]:
             assert not RESIDUO.search(tr.get("estrutura", ""))

@@ -812,13 +812,13 @@
 
                 var cabSemana = document.createElement('p');
                 cabSemana.className = 'font-bold text-slate-900 text-sm sm:text-[15px] mb-3';
-                cabSemana.textContent = 'Semana ' + d.semana.numero + ' completa: ' + String(d.semana.volume_total_km).replace('.', ',') + ' km — ' + d.semana.fase + ' · 2 sessões liberadas abaixo (' + String(d.semana.volume_visivel_km).replace('.', ',') + ' km visíveis)';
+                cabSemana.textContent = 'Semana ' + d.semana.numero + ' — ' + d.semana.fase + ' · 2 sessões liberadas abaixo (' + String(d.semana.volume_visivel_km).replace('.', ',') + ' km visíveis)';
                 elResultado.appendChild(cabSemana);
                 if (d.semana.resumo_8020) {
                     var r8020 = d.semana.resumo_8020;
                     var linha8020 = document.createElement('p');
                     linha8020.className = 'text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 mb-3';
-                    linha8020.textContent = 'Equilíbrio da semana completa (' + String(d.semana.volume_total_km).replace('.', ',') + ' km): ' +
+                    linha8020.textContent = 'Equilíbrio da semana completa: ' +
                         (r8020.distribuicao_texto || (r8020.leve_pct + '% leve / ' +
                         r8020.qualidade_pct + '% qualidade')) + ' (' +
                         String(r8020.qualidade_km).replace('.', ',') +
