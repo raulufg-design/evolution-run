@@ -58,7 +58,7 @@ def test_plano_pt_nao_mutado():
 
 
 def test_flag_desligada_404_e_pt_intacto(monkeypatch):
-    monkeypatch.delenv("EN_ENABLED", raising=False)
+    monkeypatch.setenv("EN_ENABLED", "0")
     for rota in ("/en", "/en/quiz", "/en/calculator"):
         assert client.get(rota).status_code == 404
     assert client.post("/en/sample", json={}).status_code == 404

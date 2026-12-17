@@ -1903,14 +1903,15 @@ def pagina_calculadora():
 
 
 # ==========================================
-# ENGLISH EDITION (dormant: EN_ENABLED off by default)
+# ENGLISH EDITION (live since 17/12/2026, authorized by Raul)
 # ==========================================
 # Rebuilt directly in the official repo from the approved previews
 # (17/12/2026), parity rule: same product/quality, only language and
-# units change. With the flag off every /en route answers 404 and the
-# PT site is untouched; turning EN on is a separate, approved step.
+# units change. EN is on by default (render.yaml EN_ENABLED=1);
+# setting EN_ENABLED=0 turns every /en route back to 404 (reversal)
+# without touching the PT site.
 def _en_ativo():
-    return os.environ.get("EN_ENABLED", "").strip() == "1"
+    return os.environ.get("EN_ENABLED", "1").strip() != "0"
 
 
 def _en_ou_404():

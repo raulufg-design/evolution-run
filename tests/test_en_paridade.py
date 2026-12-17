@@ -80,7 +80,7 @@ def test_store_idioma_failsafe_pt(tmp_path, monkeypatch):
 
 
 def test_webhook_en_so_com_flag_ligada(monkeypatch):
-    monkeypatch.delenv("EN_ENABLED", raising=False)
+    monkeypatch.setenv("EN_ENABLED", "0")
     monkeypatch.delenv("PRODUTO_ESPERADO", raising=False)
     assert main._produto_confere("Personalized Running Plan") is False
     assert main._produto_confere(
@@ -134,7 +134,7 @@ def test_amostra_en_campos_milhas(monkeypatch):
 
 
 def test_flag_desligada_rotas_en_404(monkeypatch):
-    monkeypatch.delenv("EN_ENABLED", raising=False)
+    monkeypatch.setenv("EN_ENABLED", "0")
     for rota in ("/en", "/en/quiz", "/en/calculator"):
         assert client.get(rota).status_code == 404
     assert client.get("/venda").status_code == 200

@@ -4,7 +4,7 @@ Rebuilt directly in the official repository on 2026-12-17 from the
 approved previews/reports (parity rule: same product, same quality;
 only language and units change). The training engine keeps computing
 in km/PT; this module only localizes what is displayed, never mutates
-the PT plan, and is dormant unless EN_ENABLED=1 (see main.py routes).
+the PT plan. EN is live by default; EN_ENABLED=0 reverses it.
 """
 from __future__ import annotations
 
@@ -16,8 +16,8 @@ KM_PER_MILE = 1.609344
 
 
 def en_enabled() -> bool:
-    """EN routes are off by default; only an explicit flag turns them on."""
-    return os.environ.get("EN_ENABLED", "").strip() == "1"
+    """EN routes are live by default; EN_ENABLED=0 turns them off."""
+    return os.environ.get("EN_ENABLED", "1").strip() != "0"
 
 
 def km_to_mi(km: float) -> float:
