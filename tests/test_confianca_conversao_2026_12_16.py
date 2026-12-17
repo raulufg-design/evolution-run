@@ -11,7 +11,7 @@ def test_miniaturas():
     assert "/miniatura-pdf.jpg" in V and "/miniatura-ebook.jpg" in V and "/exemplo" in V
     assert (W/"miniatura-pdf.jpg.b64").exists() and (W/"miniatura-ebook.jpg.b64").exists()
     assert '"/miniatura-pdf.jpg"' in M
-def test_fit_pratico(): assert "USB" in V and "sem promessa de sincronização mágica" in V
+def test_fit_pratico(): assert "Arquivos para Garmin" in V and "calendário do celular" in V and "folha guiada COROS" in V and "passo a passo no e-book" in V
 def test_rpe_amostra(): assert "Esforço percebido (PSE)" in V
 def test_sem_duplicar():
     assert V.count("Quem vende")==1 and V.count("miniatura-pdf.jpg")==1

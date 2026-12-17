@@ -66,7 +66,7 @@ def test_sete_dias_preselecionados():
 
 def test_oferta_24_semanas_fit_ics_coros_cta_direto():
     assert "5 meses" not in VENDA and "24 semanas" in VENDA
-    for trecho in (".FIT", ".ics", "COROS", "Comprar direto"):
+    for trecho in ("Garmin", "calendário do celular", "COROS", "Comprar direto"):
         assert trecho in VENDA
     assert VENDA.count("checkoutMode=10") >= 2
 

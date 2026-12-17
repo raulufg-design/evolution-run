@@ -31,9 +31,9 @@ def test_amostra_maratona_mostra_longo_alvo_30():
 
 def test_venda_conta_regra_28_30():
     venda = (RAIZ / "venda.html").read_text(encoding="utf-8")
-    for trecho in ("28–30 km", "abaixo de 35 km/semana", "Ciclo curto",
-                   "3 dias por semana", "R$ 97", "12x de R$ 10,03",
-                   "Garantia incondicional de 15 dias"):
+    for trecho in ("28–30 km", "pelo menos 13 semanas", "volume ainda baixo",
+                   "ciclo curto", "reduz a meta por segurança", "R$ 97",
+                   "12x de R$ 10,03", "Garantia incondicional de 15 dias"):
         assert trecho in venda, trecho
 
 def test_geracao_conta_regra_28_30():

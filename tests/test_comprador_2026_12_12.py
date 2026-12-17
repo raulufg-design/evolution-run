@@ -266,8 +266,7 @@ def test_paginas_distancias_janela_e_defaults():
     for dist in ("3 km", "5 km", "10 km", "15 km", "21 km", "42 km"):
         assert f"'{dist}'" in venda, dist
     assert "Janela de correção de 30 minutos" in venda
-    assert "30 minutos após a primeira geração" in venda
-    assert "mesmo atleta" in venda
+    assert "O mesmo código gera de novo por 30 minutos, sem custo" in venda
 
     index = (RAIZ / "index.html").read_text(encoding="utf-8")
     # Nenhum default empurrando perfil: selected só em placeholder
