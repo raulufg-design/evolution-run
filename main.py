@@ -4870,6 +4870,12 @@ def _config_email():
 
 # A11: assuntos exatos aprovados + remetente nomeado.
 _REMETENTE_NOME = "Raul Romão — Corrida"
+_RODAPE_EMAIL_TEXTO = (
+    "Raul Romão Assessoria Esportiva · CREF 12582-G/GO\n"
+    "MEI Raul Romão Costa · CNPJ 38.424.267/0001-89 · Goiânia/GO\n"
+    "Você recebeu este e-mail porque comprou a Planilha "
+    "Personalizada; seus dados são usados só para entregar "
+    "seu produto (LGPD).")
 # A10: hash do último PDF enviado por código (regeneração na janela
 # de 30 min com PDF diferente = "versão atualizada"; igual = não
 # reenvia). Em memória: restart só pode gerar um reenvio a mais.
@@ -5008,7 +5014,9 @@ def enviar_pdf_por_email(email, nome, distancia, data_prova, pdf_bytes,
         f"https://wa.me/{_WHATSAPP_SUPORTE}",
         "",
         "Bons treinos!",
-        "Raul Romão Assessoria Esportiva",
+        "Raul Romão, maratonista 2:56:12",
+        "",
+        _RODAPE_EMAIL_TEXTO,
     ]
     mensagem = EmailMessage()
     mensagem["Subject"] = _assunto_pdf(distancia, data_prova, atualizada)
@@ -5072,7 +5080,9 @@ def _corpo_email_texto(nome, codigo, ebook_url):
         f"https://wa.me/{_WHATSAPP_SUPORTE}",
         "",
         "Bons treinos!",
-        "Raul Romão Assessoria Esportiva",
+        "Raul Romão, maratonista 2:56:12",
+        "",
+        _RODAPE_EMAIL_TEXTO,
     ]
     return "\n".join(linhas)
 
@@ -5088,11 +5098,16 @@ def _corpo_email_html(nome, codigo, ebook_url):
         )
     else:
         ebook = f"<p><strong>Bônus:</strong> {html.escape(_FALLBACK_EBOOK)}</p>"
-    return f"""<html><body>
-<p>Olá, {nome_seguro},</p>
+    return f"""<html><body style="margin:0;background:#f7f8fa;font-family:Arial,sans-serif;color:#223">
+<div style="display:none">Seu código chegou: gere sua planilha em 2 minutos.</div>
+<div style="max-width:600px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden">
+<div style="background:#112036;color:#fff;padding:24px 32px"><strong style="font-size:24px">RAUL ROMÃO</strong><br><span style="color:#00b0f8;font-size:13px">ASSESSORIA ESPORTIVA · CORRIDA · CREF 12582-G/GO</span></div>
+<div style="padding:28px 32px">
+<p>Olá, {nome_seguro} — sua planilha está a um passo.</p>
 <p>Sua compra da <strong>Planilha Personalizada de Corrida de Rua — Raul Romão Assessoria Esportiva</strong> foi confirmada.
 Aqui está o seu código de acesso único:</p>
 <p style="font-size: 22px; font-weight: bold; letter-spacing: 1px;">{codigo_seguro}</p>
+<p><a href="{_URL_GERADOR}" style="display:block;text-align:center;background:#0077b6;color:#fff;padding:14px;border-radius:999px;text-decoration:none;font-weight:bold">Gerar minha planilha</a></p>
 <p><strong>Como usar:</strong></p>
 <ol>
 <li>Abra <a href="{_URL_GERADOR}">{_URL_GERADOR}</a></li>
@@ -5107,8 +5122,9 @@ o mesmo código e o mesmo nome, sem gastar outro código.</p>
 {ebook}
 <p>Dúvidas? Fale com a gente no WhatsApp:
 <a href="https://wa.me/{_WHATSAPP_SUPORTE}">+55 62 98104-5600</a></p>
-<p>Bons treinos!<br>Raul Romão Assessoria Esportiva</p>
-</body></html>"""
+<p>Bons treinos!<br><strong>Raul Romão, maratonista 2:56:12</strong></p>
+<hr><p style="font-size:12px;color:#778">Raul Romão Assessoria Esportiva · CREF 12582-G/GO<br>MEI Raul Romão Costa · CNPJ 38.424.267/0001-89 · Goiânia/GO<br>Você recebeu este e-mail porque comprou a Planilha Personalizada; seus dados são usados só para entregar seu produto (LGPD).</p>
+</div></div></body></html>"""
 
 
 def enviar_codigo_por_email(email, nome, codigo):
