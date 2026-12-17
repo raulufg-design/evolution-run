@@ -32,7 +32,7 @@ summary{font-weight:800;cursor:pointer}.cta{display:inline-block;background:#00a
 .err{background:#fdecec;border:1px solid #f3b8b8;color:#8c1d1d;border-radius:12px;padding:14px 16px}
 .workout{background:#f4f9fd;border:1px solid #d8e4ee;border-radius:14px;padding:18px;margin:12px 0;white-space:pre-wrap}
 .locked{opacity:.75}.small{font-size:14px;color:#5b748c}footer{padding:30px 5vw;background:#0b2a4a;color:#cfe6f5;font-size:14px}
-footer a{color:#9fd8f5}input[type=text]{width:100%;font-size:20px;padding:14px;border:2px solid #b9cddd;border-radius:12px}
+footer a{color:#9fd8f5}input[type=text],input[type=number],input[type=date],input[type=time],select{width:100%;font-size:17px;padding:13px;border:2px solid #b9cddd;border-radius:12px;background:#fff;color:#12263a}.gen{background:#fff;border:1px solid #d8e4ee;border-radius:18px;padding:26px;max-width:920px;box-shadow:0 10px 30px rgba(11,42,74,.08)}.gen-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}.gen-days{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}.gen-days label{border:2px solid #cfe2ef;border-radius:12px;padding:12px 2px;text-align:center;cursor:pointer;background:#f4f9fd}.gen-days input{accent-color:#00a3e0}.ok{background:#e7f8ee;border:1px solid #9fd8b4;color:#14532d;border-radius:12px;padding:14px 16px}
 label{font-weight:700;display:block;margin:14px 0 6px}.out{font-size:clamp(30px,6vw,48px);font-weight:900;color:#0b2a4a;margin:16px 0 4px}
 table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #e6eef5;text-align:left}
 @media(max-width:640px){.days{grid-template-columns:repeat(4,1fr)}main{padding:0 18px 44px}}
@@ -159,6 +159,106 @@ with your times from then.</p></details>
 Speed mph already come side by side.</p>
 <p><a class="cta ghost" href="/en/calculator">Open the free calculator</a></p>
 <p><a class="cta" href="#quiz">Step 1: see my free Week 1 →</a></p>
+</section>
+
+<section id="generate"><h2>Already bought? Generate your complete plan</h2>
+<p class="sub">Use the access code from your purchase e-mail. Checking the code does not spend it. Miles first, Pace min/mi and Speed mph labeled. For runners 18+ only.</p>
+<div class="gen">
+ <h3>Step 1 · Your access</h3>
+ <div class="gen-grid">
+  <div><label for="gen-code">Access code (after purchase)</label>
+  <input type="text" id="gen-code" required placeholder="Ex: EVO-XXXX-XXXX" autocomplete="off">
+  <p class="small">We check it now, before the rest — checking does not spend the code.</p>
+  <button type="button" class="cta ghost" id="gen-check">Check code</button>
+  <p class="ok" id="gen-code-ok" hidden>✓ Code checked. You can continue.</p></div>
+  <div><label for="gen-name">Athlete full name</label>
+  <input type="text" id="gen-name" required placeholder="Ex: Jane Smith" autocomplete="name">
+  <p class="small">This is the name on the cover of your plan.</p></div>
+ </div>
+ <h3>Step 2 · Your race</h3>
+ <div class="gen-grid">
+  <div><label for="gen-goal">Goal race distance</label>
+  <select id="gen-goal" required><option value="">Select the distance</option>
+  <option value="5k">3.11 mi (5K)</option><option value="10k">6.21 mi (10K)</option>
+  <option value="15k">9.32 mi</option><option value="half">13.11 mi (half marathon)</option>
+  <option value="marathon">26.22 mi (marathon)</option></select></div>
+  <div><label for="gen-race-date">Race date</label>
+  <input type="date" id="gen-race-date" required></div>
+  <div><label for="gen-current-time">Your current time at this distance</label>
+  <input type="text" id="gen-current-time" required placeholder="Ex: 50:00" inputmode="numeric">
+  <p class="small">Minutes:seconds — ex.: 50:00. Over 1 hour: 1:50:00. Your paces come from this.</p></div>
+  <div><label for="gen-goal-time">Time you want to chase</label>
+  <input type="text" id="gen-goal-time" required placeholder="Ex: 45:00" inputmode="numeric">
+  <p class="small">A realistic goal helps the cycle progress without jumps.</p></div>
+ </div>
+ <h3>Step 3 · Your moment</h3>
+ <div class="gen-grid">
+  <div><label for="gen-weekly-miles">Current weekly volume (miles)</label>
+  <input type="number" id="gen-weekly-miles" required min="3" max="125" step="0.1" placeholder="Ex: 25" inputmode="decimal">
+  <p class="small">Miles you run per week today, in a normal week.</p></div>
+  <div><label for="gen-age">Age</label>
+  <input type="number" id="gen-age" required min="18" max="90" placeholder="Ex: 38" inputmode="numeric">
+  <p class="small">For runners 18+ only. Adjusts progression and recovery safely.</p></div>
+  <div><label for="gen-years">How long have you been running?</label>
+  <select id="gen-years"><option value="">Select</option>
+  <option value="starting">I am just starting now</option><option value="under_6m">Under 6 months</option>
+  <option value="6m_2y">6 months to 2 years</option><option value="2y_5y">2 to 5 years</option>
+  <option value="over_5y">Over 5 years</option></select></div>
+  <div><label for="gen-strength">Strength training</label>
+  <select id="gen-strength"><option value="">Select</option>
+  <option value="none">I do not</option><option value="sometimes">Now and then</option>
+  <option value="once">Once a week</option><option value="twice_plus">2 or more times a week</option></select></div>
+  <div><label for="gen-injury">Running injury in the last 12 months?</label>
+  <select id="gen-injury"><option value="">Select</option>
+  <option value="none">No</option><option value="returned">Yes, but I am back training normally</option>
+  <option value="current_pain">Yes, and I still feel pain / I am returning now</option></select>
+  <p class="small">With pain, the cycle starts with conservative progression. A plan does not treat pain: persistent pain calls for a doctor or physiotherapist.</p></div>
+  <div><label for="gen-longest-distance">Longest distance you have ever run</label>
+  <select id="gen-longest-distance"><option value="">Select</option>
+  <option value="up_to_3_11mi">Up to 3.11 mi</option><option value="6_21mi">6.21 mi</option>
+  <option value="9_32_13_11mi">9.32 to 13.11 mi</option><option value="marathon_plus">Marathon or more</option></select></div>
+  <div><label for="gen-regularity">Regularity in recent months</label>
+  <select id="gen-regularity"><option value="">Select</option>
+  <option value="returning">I am returning now</option>
+  <option value="half">I train in about half of the weeks</option>
+  <option value="almost_all">I train almost every week</option></select></div>
+  <div><label for="gen-longest-session">Longest session in the last 30 days (miles, optional)</label>
+  <input type="number" id="gen-longest-session" min="0.6" max="37.3" step="0.1" placeholder="Ex: 11" inputmode="decimal"></div>
+ </div>
+ <label><input type="checkbox" id="gen-current-pain"> I have pain now or I am returning from injury
+ <span class="small">(safety lock: lighter load at the start)</span></label>
+ <h3>Step 4 · Your week</h3>
+ <div class="gen-grid">
+  <div><label for="gen-experience">Experience level</label>
+  <select id="gen-experience" required><option value="">Select your level</option>
+  <option value="beginner">Beginner (Complete the Race)</option>
+  <option value="intermediate">Intermediate (Improve Time)</option>
+  <option value="advanced">Advanced (High Performance)</option></select></div>
+  <div><label for="gen-long-day">Preferred long-run day</label>
+  <select id="gen-long-day" required><option value="">Select the day</option>
+  <option value="Sat">Saturday</option><option value="Sun">Sunday</option>
+  <option value="Fri">Friday</option><option value="Thu">Thursday</option>
+  <option value="Wed">Wednesday</option><option value="Tue">Tuesday</option>
+  <option value="Mon">Monday</option></select>
+  <p class="small">The day before the long run is a truly easy shakeout.</p></div>
+  <div><label for="gen-workout-time">Workout time for the calendar</label>
+  <input type="time" id="gen-workout-time" value="06:00"></div>
+ </div>
+ <p><strong>Days available to train</strong></p>
+ <div class="gen-days" id="gen-days">
+  <label><input type="checkbox" value="Mon"> Mon</label>
+  <label><input type="checkbox" value="Tue"> Tue</label>
+  <label><input type="checkbox" value="Wed"> Wed</label>
+  <label><input type="checkbox" value="Thu"> Thu</label>
+  <label><input type="checkbox" value="Fri"> Fri</label>
+  <label><input type="checkbox" value="Sat"> Sat</label>
+  <label><input type="checkbox" value="Sun"> Sun</label>
+ </div>
+ <p class="small">Before generating, check your data. A purchase code covers 1 generation; if generation fails or you mistype, the same code works for 30 minutes to generate again (same athlete). After generating, you also receive the PDF and cycle calendar by e-mail as a backup.</p>
+ <p class="err" id="gen-error" hidden></p>
+ <p class="ok" id="gen-done" hidden>Your plan PDF was generated and downloaded. Keep the e-mail backup copy too.</p>
+ <button type="button" class="cta" id="gen-submit">I checked it — generate my plan (PDF)</button>
+</div>
 </section>
 </main>
 <footer>
@@ -308,4 +408,70 @@ function renderResult(d){
 }
 $('q-back').onclick=()=>{if(idx>0)show(idx-1);};
 show(0);
-</script></body></html>
+</script>
+<script>
+(function(){
+ const $=id=>document.getElementById(id);
+ const err=$('gen-error');
+ function showError(msg){err.textContent=msg;err.hidden=!msg;}
+ function payload(){
+  const days=[...document.querySelectorAll('#gen-days input:checked')].map(x=>x.value);
+  const longest=$('gen-longest-session').value;
+  return {
+   access_code:$('gen-code').value.trim().toUpperCase(),
+   name:$('gen-name').value.trim(),
+   goal:$('gen-goal').value,
+   race_date:$('gen-race-date').value,
+   current_time:$('gen-current-time').value.trim(),
+   goal_time:$('gen-goal-time').value.trim(),
+   experience:$('gen-experience').value,
+   weekly_miles:parseFloat($('gen-weekly-miles').value),
+   training_days:days,
+   long_day:$('gen-long-day').value,
+   current_pain:$('gen-current-pain').checked,
+   age:parseInt($('gen-age').value,10),
+   years_running:$('gen-years').value||null,
+   strength:$('gen-strength').value||null,
+   injury_12m:$('gen-injury').value||null,
+   longest_distance:$('gen-longest-distance').value||null,
+   regularity:$('gen-regularity').value||null,
+   longest_session_miles:longest?parseFloat(longest):null,
+   workout_time:$('gen-workout-time').value||'06:00'
+  };
+ }
+ $('gen-check').onclick=async()=>{
+  showError('');$('gen-code-ok').hidden=true;
+  const code=$('gen-code').value.trim().toUpperCase();
+  if(!code){showError('Paste the code you received after purchase.');return;}
+  try{
+   const r=await fetch('/en/validate-code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({access_code:code})});
+   const d=await r.json().catch(()=>({}));
+   if(!r.ok){showError(d.detail||'Invalid or already used access code.');return;}
+   $('gen-code-ok').hidden=false;
+  }catch(e){showError('Could not check it right now (connection). Try again.');}
+ };
+ $('gen-submit').onclick=async()=>{
+  showError('');$('gen-done').hidden=true;
+  const p=payload();
+  if(!p.access_code||!p.name||!p.goal||!p.race_date||!p.current_time||!p.goal_time||!p.experience||!p.long_day||p.training_days.length<2){
+   showError('Please complete access, race, current moment and your week (at least 2 training days).');return;
+  }
+  if(!(p.age>=18)){showError('The Personalized Running Plan is for runners 18 and over.');return;}
+  if(!p.training_days.includes(p.long_day)){showError('The long-run day must be one of your training days.');return;}
+  const btn=$('gen-submit');btn.disabled=true;btn.textContent='Generating your plan…';
+  try{
+   const r=await fetch('/en/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
+   if(!r.ok){const d=await r.json().catch(()=>({}));showError(d.detail||'We could not generate your plan right now. Your code was not spent — try again.');return;}
+   const blob=await r.blob();
+   const a=document.createElement('a');
+   a.href=URL.createObjectURL(blob);
+   a.download='Personalized_Running_Plan.pdf';
+   document.body.appendChild(a);a.click();a.remove();
+   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+   $('gen-done').hidden=false;
+  }catch(e){showError('Could not generate right now (connection). Your code was not spent — try again.');}
+  finally{btn.disabled=false;btn.textContent='I checked it — generate my plan (PDF)';}
+ };
+})();
+</script>
+</body></html>

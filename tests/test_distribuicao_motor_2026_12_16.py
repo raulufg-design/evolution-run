@@ -125,7 +125,7 @@ def test_semana1_nunca_na_pagina_de_abertura():
     # Trava de layout (Raul 16/12): quebra obrigatoria antes da
     # Semana 1 no gerador do PDF.
     import inspect
-    fonte = inspect.getsource(main.gerar_planilha_pdf)
+    fonte = inspect.getsource(main._gerar_planilha_pdf)
     trecho = fonte[fonte.index("# Listagem dos Treinos"):]
     assert "pdf.add_page()" in trecho.split("for sem_info in dados_pdf")[0]
 

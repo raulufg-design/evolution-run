@@ -114,7 +114,7 @@ def test_forte_5km_sem_encostar_no_teto():
 
 
 def test_abertura_rica_forca_uma_vez_abaixo_do_grafico():
-    fonte = inspect.getsource(main.gerar_planilha_pdf)
+    fonte = inspect.getsource(main._gerar_planilha_pdf)
     # dados completos do atleta na abertura
     for trecho in ("Nome:", "Prova/objetivo:", "Nível:", "Volume atual:",
                    "Ciclo:", "força atual:"):
@@ -153,7 +153,7 @@ def test_abertura_rica_forca_uma_vez_abaixo_do_grafico():
 
 
 def test_avisos_finais_todos_na_ultima_pagina():
-    fonte = inspect.getsource(main.gerar_planilha_pdf)
+    fonte = inspect.getsource(main._gerar_planilha_pdf)
     # Raul 16/12 19:04: avisos nao comecam colados no fim da
     # ultima semana nem se espalham; resumo do ciclo vem antes
     # e entrega/estrategia/seguranca/checklist fecham juntos,

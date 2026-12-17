@@ -120,6 +120,8 @@ _LIMITES_TAXA = {
     # do motor, só que de 1 semana e sem código (ver /amostra).
     "/amostra": (10, 60),
     "/en/sample": (10, 60),  # EN sample: same cap as /amostra
+    "/en/generate": (10, 60),  # EN post-purchase generation
+    "/en/validate-code": (10, 60),
     "/eventos": (60, 60),
     "/leads": (10, 60),
     "/admin/entrar": (10, 60),
@@ -257,7 +259,8 @@ def saude():
 
 @app.exception_handler(RequestValidationError)
 async def _erro_validacao_amigavel(request: Request, exc):
-    """422 em português, sem ecoar a entrada nem expor schema."""
+    """422 amigável PT/EN, sem ecoar a entrada nem expor schema."""
+    _en = request.url.path.startswith("/en")
     mensagens = []
     for erro in exc.errors():
         msg = str(erro.get("msg") or "")
@@ -274,32 +277,38 @@ async def _erro_validacao_amigavel(request: Request, exc):
         else:
             loc = [str(x) for x in erro.get("loc", ()) if x != "body"]
             campo = loc[-1] if loc else "dados"
-            nomes = {"nome":"nome","codigo_acesso":"código de acesso",
+            nomes = ({"access_code":"access code","name":"name",
+                     "goal":"goal","race_date":"race date",
+                     "current_time":"current time","goal_time":"goal time",
+                     "experience":"experience","weekly_miles":"weekly miles",
+                     "training_days":"training days","long_day":"long-run day",
+                     "age":"age"} if _en else
+                     {"nome":"nome","codigo_acesso":"código de acesso",
                      "distancia":"distância","tempo_atual":"tempo atual",
                      "tempo_alvo":"tempo alvo","experiencia":"experiência",
                      "volume_semanal":"volume semanal","data_prova":"data da prova",
                      "dias_treino":"dias de treino","dia_longo":"dia do longo",
                      "idade":"idade","objetivo":"objetivo","nivel":"nível",
-                     "rotina":"rotina","dor":"dor","tempo_recente":"tempo recente"}
+                     "rotina":"rotina","dor":"dor","tempo_recente":"tempo recente"})
             rotulo = nomes.get(campo, campo.replace("_"," "))
             tipo = str(erro.get("type") or "")
             if tipo == "missing":
-                mensagens.append(f"Informe {rotulo}.")
+                mensagens.append(f"Please enter {rotulo}." if _en else f"Informe {rotulo}.")
             elif "int" in tipo or "float" in tipo:
-                mensagens.append(f"{rotulo.capitalize()} deve ser um número.")
+                mensagens.append(f"{rotulo.capitalize()} must be a number." if _en else f"{rotulo.capitalize()} deve ser um número.")
             elif "bool" in tipo:
-                mensagens.append(f"{rotulo.capitalize()} deve ser sim ou não.")
+                mensagens.append(f"{rotulo.capitalize()} must be yes or no." if _en else f"{rotulo.capitalize()} deve ser sim ou não.")
             elif "list" in tipo:
-                mensagens.append(f"Confira {rotulo}: escolha as opções da lista.")
+                mensagens.append(f"Check {rotulo}: choose from the list." if _en else f"Confira {rotulo}: escolha as opções da lista.")
             elif "literal" in tipo or "enum" in tipo:
-                mensagens.append(f"Escolha uma opção válida para {rotulo}.")
+                mensagens.append(f"Choose a valid option for {rotulo}." if _en else f"Escolha uma opção válida para {rotulo}.")
             elif "too_long" in tipo:
-                mensagens.append(f"{rotulo.capitalize()} está longo demais.")
+                mensagens.append(f"{rotulo.capitalize()} is too long." if _en else f"{rotulo.capitalize()} está longo demais.")
             elif "greater" in tipo or "less" in tipo:
-                mensagens.append(f"{rotulo.capitalize()} está fora do intervalo aceito.")
+                mensagens.append(f"{rotulo.capitalize()} is outside the accepted range." if _en else f"{rotulo.capitalize()} está fora do intervalo aceito.")
             else:
-                mensagens.append(f"Confira {rotulo} e tente de novo.")
-    detalhe = " ".join(dict.fromkeys(mensagens)) or "Confira os dados enviados."
+                mensagens.append(f"Check {rotulo} and try again." if _en else f"Confira {rotulo} e tente de novo.")
+    detalhe = " ".join(dict.fromkeys(mensagens)) or ("Check the data you sent." if _en else "Confira os dados enviados.")
     return JSONResponse(status_code=422, content={"detail": detalhe})
 
 
@@ -323,7 +332,9 @@ async def _erro_http_amigavel(request: Request, exc):
                 status_code=404)
         return JSONResponse(
             status_code=404,
-            content={"detail": "Página ou recurso não encontrado."})
+            content={"detail": ("Page or resource not found."
+                                if request.url.path.startswith("/en")
+                                else "Página ou recurso não encontrado.")})
     return JSONResponse(
         status_code=exc.status_code,
         content={"detail": exc.detail if isinstance(exc.detail, str)
@@ -1903,15 +1914,15 @@ def pagina_calculadora():
 
 
 # ==========================================
-# ENGLISH EDITION (HELD 17/12/2026: post-purchase generation audit)
+# ENGLISH EDITION (live 17/12/2026, authorized by Raul; generation fixed)
 # ==========================================
 # Rebuilt directly in the official repo from the approved previews
 # (17/12/2026), parity rule: same product/quality, only language and
-# units change. HELD OFF after audit found /en has no access-code
-# generation form and the EN PDF is not wired to the real plan:
-# EN_ENABLED must be explicitly "1" (only after generation fix).
+# units change. Post-purchase generation form + real EN PDF wired
+# and proven locally (17/12). EN is on by default (render.yaml
+# EN_ENABLED=1); EN_ENABLED=0 reverses every /en route to 404.
 def _en_ativo():
-    return os.environ.get("EN_ENABLED", "").strip() == "1"
+    return os.environ.get("EN_ENABLED", "1").strip() != "0"
 
 
 def _en_ou_404():
@@ -7186,16 +7197,152 @@ def _tipo_curto_dia(estrutura):
     return "leve"
 
 
-@app.post("/gerar_planilha")
-def gerar_planilha_pdf(ficha: FichaAluno):
+def _finalizar_geracao_pdf(ficha, cod_validado, plano, pdf_bytes,
+                           idioma="pt"):
+    """Burn code, save plan, e-mail backup and return the PDF.
+
+    Shared by PT and EN generation so post-purchase behavior
+    (one-time code, 30-minute window, e-mail backup) is identical;
+    only PDF language/units and e-mail language change.
+    """
+    perfil_info = plano["perfil_info"]
+    avisos = plano["avisos"]
+    zonas = plano["zonas"]
+    semente_variacao = plano["semente_variacao"]
+    semanas_totais = plano["semanas_totais"]
+    ciclo_exibicao = plano["ciclo_exibicao"]
+    dados_pdf = plano["dados_pdf"]
+    data_prova = plano["data_prova"]
+    # Marcar código como usado
+    try:
+        queimar_codigo_acesso(cod_validado, ficha.nome, _hash_ficha(ficha))
+    except HTTPException:
+        if idioma == "en":
+            raise HTTPException(
+                status_code=401,
+                detail=("This code has already been used to generate "
+                        "a plan. The 30-minute regeneration window "
+                        "covers the same data; different data needs "
+                        "a new code."))
+        raise
+
+    # Fase 0: memória do sistema — ficha (sem código), plano e
+    # versão do motor salvos a cada geração. Falha aqui NUNCA
+    # bloqueia a entrega do PDF.
+    _funil = _funil_id_valido(getattr(ficha, "funil_id", ""))
+    _plano_id = _fundacao_segura(
+        "plano gerado", fundacao_store.salvar_plano_gerado,
+        {
+            "nome": ficha.nome, "distancia": ficha.distancia,
+            "tempo_atual": ficha.tempo_atual, "tempo_alvo": ficha.tempo_alvo,
+            "experiencia": ficha.experiencia,
+            "volume_semanal": ficha.volume_semanal,
+            "data_prova": ficha.data_prova,
+            "dias_treino": ficha.dias_treino, "dia_longo": ficha.dia_longo,
+            "dor_atual": getattr(ficha, "dor_atual", False),
+            "idade": getattr(ficha, "idade", None),
+            "anos_corrida": getattr(ficha, "anos_corrida", None),
+            "fortalecimento": getattr(ficha, "fortalecimento", None),
+            "lesao_12m": getattr(ficha, "lesao_12m", None),
+            "maior_distancia": getattr(ficha, "maior_distancia", None),
+            "regularidade": getattr(ficha, "regularidade", None),
+            "metodologia_escolhida": getattr(ficha, "metodologia_escolhida", None),
+            "horario_treino": getattr(ficha, "horario_treino", "06:00"),
+            "perfil": perfil_info, "avisos": avisos,
+        },
+        {
+            "zonas": zonas, "semente_variacao": semente_variacao,
+            "semanas_totais": semanas_totais,
+            "semanas_exibidas": ciclo_exibicao, "semanas": dados_pdf,
+        },
+        _funil,
+        codigo_hash=hashlib.sha256(
+            cod_validado.encode("utf-8")).hexdigest(),
+        ficha_hash=_hash_ficha(ficha),
+    )
+    _fundacao_segura(
+        "evento plano", fundacao_store.registrar_evento,
+        _funil, "planilha_gerada", "gerador",
+        {"distancia": ficha.distancia, "nivel": ficha.experiencia}, {},
+    )
+
+    # A10 híbrido: PDF + .ics + link de re-download no e-mail do
+    # comprador (o da venda), em thread — o download na tela não
+    # espera SMTP. Sem venda (VIP/teste) ou sem SMTP configurado,
+    # nada sai e nada quebra. Regeneração com PDF diferente na
+    # janela de 30 min sai identificada como versão atualizada.
+    try:
+        _venda = codigos_store.buscar_venda_por_codigo(cod_validado)
+        _email_compra = ((_venda or {}).get("email") or "").strip()
+        if _email_compra and _config_email() is not None:
+            _hash_pdf = hashlib.sha256(pdf_bytes).hexdigest()
+            _hash_codigo = hashlib.sha256(
+                cod_validado.encode("utf-8")).hexdigest()
+            _anterior = _PDF_EMAIL_ENVIADO.get(_hash_codigo)
+            if _anterior != _hash_pdf:
+                _PDF_EMAIL_ENVIADO[_hash_codigo] = _hash_pdf
+                try:
+                    _h, _m = ficha.horario_treino.split(":")
+                    from datetime import time as _time
+                    _ics = gerar_ics(
+                        _treinos_do_plano(ficha, plano),
+                        hora_inicio=_time(int(_h), int(_m)))
+                except Exception:
+                    _ics = None
+                _token = _token_redownload(_plano_id)
+                _link = (f"https://raulromao.com.br/re-download/"
+                         f"{_token}" if _token else None)
+                threading.Thread(
+                    target=enviar_pdf_por_email,
+                    args=(_email_compra, ficha.nome, ficha.distancia,
+                          data_prova, pdf_bytes),
+                    kwargs={"ics_bytes": _ics,
+                            "link_redownload": _link,
+                            "atualizada": _anterior is not None,
+                            "idioma": ((_venda or {}).get("idioma")
+                                       or "pt")},
+                    name="pdf-email", daemon=True).start()
+    except Exception as exc:
+        print(f"AVISO e-mail híbrido: {type(exc).__name__}")
+
+    # O nome do arquivo vai no cabeçalho HTTP e precisa ser ASCII:
+    # aqui os acentos do nome SÃO removidos (limpa_texto), só no
+    # nome do arquivo — dentro do PDF os acentos são preservados.
+    # B1 — nome sanitizado ([A-Za-z0-9_-], máx. 60) e entre aspas.
+    _arquivo = (
+        f"Personalized_Running_Plan_{_nome_arquivo_seguro(ficha.nome)}.pdf"
+        if idioma == "en" else
+        f"Planilha_RaulRomao_{_nome_arquivo_seguro(ficha.nome)}.pdf")
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition":
+                 f'attachment; filename="{_arquivo}"'}
+    )
+
+
+def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
+    idioma = idioma_forcado or "pt"
     if ficha.idade is None:
-        raise HTTPException(status_code=422,
-                            detail="Informe a idade: a Planilha "
-                                   "Personalizada é para maiores de "
-                                   "18 anos.")
+        raise HTTPException(
+            status_code=422,
+            detail=("Please enter your age: the Personalized "
+                    "Running Plan is for runners 18 and over."
+                    if idioma == "en" else
+                    "Informe a idade: a Planilha Personalizada é "
+                    "para maiores de 18 anos."))
     # Validar o código uma única vez, antes de gerar o PDF. O nome vai
     # junto (M1): dentro da janela de 30 min, só o mesmo atleta regenera.
-    cod_validado = validar_codigo_acesso(ficha.codigo_acesso, ficha.nome)
+    try:
+        cod_validado = validar_codigo_acesso(
+            ficha.codigo_acesso, ficha.nome)
+    except HTTPException:
+        if idioma == "en":
+            raise HTTPException(
+                status_code=401,
+                detail=("Invalid or already used access code. "
+                        "Check the code you received after purchase."))
+        raise
 
     try:
         plano = _montar_dados_plano(ficha, cod_validado)
@@ -7213,6 +7360,26 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         aviso_ciclo_longo = plano["aviso_ciclo_longo"]
         semente_variacao = plano["semente_variacao"]
         dados_pdf = plano["dados_pdf"]
+
+        # Sale language decides the PDF: EN purchase (or the EN
+        # generation form) gets the EN PDF in miles; PT purchase
+        # keeps the PT PDF byte-for-byte path below.
+        if idioma_forcado is None:
+            try:
+                _venda_idioma = codigos_store.buscar_venda_por_codigo(
+                    cod_validado)
+                idioma = ((_venda_idioma or {}).get("idioma")
+                          or "pt")
+            except Exception:
+                idioma = "pt"
+        if idioma == "en":
+            from gerar_pdf_en import (
+                adaptar_plano_real, gerar_pdf_en_bytes)
+            pdf_bytes = gerar_pdf_en_bytes(adaptar_plano_real(
+                plano, ficha, _blocos_enxutos,
+                _blocos_grafico_treino))
+            return _finalizar_geracao_pdf(
+                ficha, cod_validado, plano, pdf_bytes, "en")
 
         # =======================
         # GERAÇÃO SEGURA DO PDF COM IDENTIDADE VISUAL COMPLETA
@@ -7617,97 +7784,8 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         # devolve bytearray; o `dest='S'` antigo está depreciado).
         pdf_bytes = bytes(pdf.output())
         
-        # Marcar código como usado
-        queimar_codigo_acesso(cod_validado, ficha.nome, _hash_ficha(ficha))
-
-        # Fase 0: memória do sistema — ficha (sem código), plano e
-        # versão do motor salvos a cada geração. Falha aqui NUNCA
-        # bloqueia a entrega do PDF.
-        _funil = _funil_id_valido(getattr(ficha, "funil_id", ""))
-        _plano_id = _fundacao_segura(
-            "plano gerado", fundacao_store.salvar_plano_gerado,
-            {
-                "nome": ficha.nome, "distancia": ficha.distancia,
-                "tempo_atual": ficha.tempo_atual, "tempo_alvo": ficha.tempo_alvo,
-                "experiencia": ficha.experiencia,
-                "volume_semanal": ficha.volume_semanal,
-                "data_prova": ficha.data_prova,
-                "dias_treino": ficha.dias_treino, "dia_longo": ficha.dia_longo,
-                "dor_atual": getattr(ficha, "dor_atual", False),
-                "idade": getattr(ficha, "idade", None),
-                "anos_corrida": getattr(ficha, "anos_corrida", None),
-                "fortalecimento": getattr(ficha, "fortalecimento", None),
-                "lesao_12m": getattr(ficha, "lesao_12m", None),
-                "maior_distancia": getattr(ficha, "maior_distancia", None),
-                "regularidade": getattr(ficha, "regularidade", None),
-                "metodologia_escolhida": getattr(ficha, "metodologia_escolhida", None),
-                "horario_treino": getattr(ficha, "horario_treino", "06:00"),
-                "perfil": perfil_info, "avisos": avisos,
-            },
-            {
-                "zonas": zonas, "semente_variacao": semente_variacao,
-                "semanas_totais": semanas_totais,
-                "semanas_exibidas": ciclo_exibicao, "semanas": dados_pdf,
-            },
-            _funil,
-            codigo_hash=hashlib.sha256(
-                cod_validado.encode("utf-8")).hexdigest(),
-            ficha_hash=_hash_ficha(ficha),
-        )
-        _fundacao_segura(
-            "evento plano", fundacao_store.registrar_evento,
-            _funil, "planilha_gerada", "gerador",
-            {"distancia": ficha.distancia, "nivel": ficha.experiencia}, {},
-        )
-
-        # A10 híbrido: PDF + .ics + link de re-download no e-mail do
-        # comprador (o da venda), em thread — o download na tela não
-        # espera SMTP. Sem venda (VIP/teste) ou sem SMTP configurado,
-        # nada sai e nada quebra. Regeneração com PDF diferente na
-        # janela de 30 min sai identificada como versão atualizada.
-        try:
-            _venda = codigos_store.buscar_venda_por_codigo(cod_validado)
-            _email_compra = ((_venda or {}).get("email") or "").strip()
-            if _email_compra and _config_email() is not None:
-                _hash_pdf = hashlib.sha256(pdf_bytes).hexdigest()
-                _hash_codigo = hashlib.sha256(
-                    cod_validado.encode("utf-8")).hexdigest()
-                _anterior = _PDF_EMAIL_ENVIADO.get(_hash_codigo)
-                if _anterior != _hash_pdf:
-                    _PDF_EMAIL_ENVIADO[_hash_codigo] = _hash_pdf
-                    try:
-                        _h, _m = ficha.horario_treino.split(":")
-                        from datetime import time as _time
-                        _ics = gerar_ics(
-                            _treinos_do_plano(ficha, plano),
-                            hora_inicio=_time(int(_h), int(_m)))
-                    except Exception:
-                        _ics = None
-                    _token = _token_redownload(_plano_id)
-                    _link = (f"https://raulromao.com.br/re-download/"
-                             f"{_token}" if _token else None)
-                    threading.Thread(
-                        target=enviar_pdf_por_email,
-                        args=(_email_compra, ficha.nome, ficha.distancia,
-                              data_prova, pdf_bytes),
-                        kwargs={"ics_bytes": _ics,
-                                "link_redownload": _link,
-                                "atualizada": _anterior is not None,
-                                "idioma": ((_venda or {}).get("idioma")
-                                           or "pt")},
-                        name="pdf-email", daemon=True).start()
-        except Exception as exc:
-            print(f"AVISO e-mail híbrido: {type(exc).__name__}")
-
-        # O nome do arquivo vai no cabeçalho HTTP e precisa ser ASCII:
-        # aqui os acentos do nome SÃO removidos (limpa_texto), só no
-        # nome do arquivo — dentro do PDF os acentos são preservados.
-        # B1 — nome sanitizado ([A-Za-z0-9_-], máx. 60) e entre aspas.
-        return Response(
-            content=pdf_bytes,
-            media_type="application/pdf",
-            headers={"Content-Disposition": f'attachment; filename="Planilha_RaulRomao_{_nome_arquivo_seguro(ficha.nome)}.pdf"'}
-        )
+        return _finalizar_geracao_pdf(
+            ficha, cod_validado, plano, pdf_bytes, idioma)
 
     except HTTPException as he:
         raise he
@@ -7722,12 +7800,178 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         raise HTTPException(
             status_code=500,
             detail=(
+                "We could not generate your plan right now. Your "
+                "code was NOT spent - try again in a few minutes. "
+                "If it persists, message WhatsApp support with "
+                f"support code {_cid}."
+                if idioma == "en" else
                 "Não conseguimos gerar sua planilha agora. Seu código "
                 "NÃO foi gasto — tente de novo em alguns minutos. Se "
                 f"persistir, chame no WhatsApp informando o código de "
                 f"suporte {_cid}."
             ),
         )
+
+
+
+@app.post("/gerar_planilha")
+def gerar_planilha_pdf(ficha: FichaAluno):
+    return _gerar_planilha_pdf(ficha)
+
+
+# ==========================================
+# EN POST-PURCHASE GENERATION (mirrors PT form, miles at the edge)
+# ==========================================
+class FichaAlunoEN(BaseModel):
+    access_code: str = Field(max_length=32)
+    name: str = Field(max_length=80)
+    goal: Literal["5k", "10k", "15k", "half", "marathon"]
+    race_date: str
+    current_time: str
+    goal_time: str
+    experience: Literal["beginner", "intermediate", "advanced"]
+    weekly_miles: float = Field(ge=3, le=125)
+    training_days: list[Literal["Mon", "Tue", "Wed", "Thu", "Fri",
+                                "Sat", "Sun"]]
+    long_day: Literal["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    current_pain: bool = False
+    age: int = Field(ge=10, le=90)
+    years_running: Literal["starting", "under_6m", "6m_2y",
+                           "2y_5y", "over_5y"] | None = None
+    strength: Literal["none", "sometimes", "once",
+                      "twice_plus"] | None = None
+    injury_12m: Literal["none", "returned",
+                        "current_pain"] | None = None
+    longest_distance: Literal["up_to_3_11mi", "6_21mi",
+                              "9_32_13_11mi",
+                              "marathon_plus"] | None = None
+    regularity: Literal["returning", "half",
+                        "almost_all"] | None = None
+    longest_session_miles: float | None = Field(
+        default=None, ge=0.6, le=37.3)
+    pain_type: Literal["none", "tendon", "focal_bone", "muscle",
+                       "other"] | None = None
+    pain_scale: int | None = Field(default=None, ge=0, le=10)
+    race_heat: Literal["mild", "hot", "very_hot"] | None = None
+    recent_break: Literal["none", "up_to_7d", "7_14d",
+                          "over_14d", "illness"] | None = None
+    workout_time: str = Field(default="06:00", max_length=5)
+
+    @field_validator("age")
+    @classmethod
+    def _age_adult(cls, v):
+        if v < 18:
+            raise ValueError(
+                "The Personalized Running Plan is for runners 18 "
+                "and over.")
+        return v
+
+    @field_validator("access_code")
+    @classmethod
+    def _code_not_empty(cls, v):
+        if not (v or "").strip():
+            raise ValueError(
+                "Enter the access code you received after purchase.")
+        return v.strip()
+
+    @field_validator("name")
+    @classmethod
+    def _name_minimum(cls, v):
+        if len((v or "").strip()) < 2:
+            raise ValueError(
+                "Enter the athlete's name (at least 2 characters).")
+        return (v or "").strip()
+
+
+_EN_EXPERIENCE = {
+    "beginner": "Iniciante (Completar a Prova)",
+    "intermediate": "Intermediário (Melhorar Tempo)",
+    "advanced": "Avançado (Alta Performance)",
+}
+_EN_INJURY = {"none": "nao", "returned": "voltou",
+              "current_pain": "com_dor"}
+_EN_LONGEST = {"up_to_3_11mi": "ate_5km", "6_21mi": "10km",
+               "9_32_13_11mi": "15_21km",
+               "marathon_plus": "maratona_mais"}
+_EN_REGULARITY = {"returning": "parado", "half": "metade",
+                  "almost_all": "quase_todas"}
+_EN_PAIN_TYPE = {"none": "nenhuma", "tendon": "tendinea",
+                 "focal_bone": "ossea_focal", "muscle": "muscular",
+                 "other": "outra"}
+_EN_HEAT = {"mild": "ameno", "hot": "quente",
+            "very_hot": "muito_quente"}
+_EN_BREAK = {"none": "nenhuma", "up_to_7d": "ate_7d",
+             "7_14d": "7_14d", "over_14d": "mais_14d",
+             "illness": "doenca"}
+
+
+def _ficha_pt_da_en(dados: FichaAlunoEN) -> FichaAluno:
+    """Miles at the edge, km inside the engine (same plan as PT)."""
+    from i18n_en import mi_to_km
+    return FichaAluno(
+        codigo_acesso=dados.access_code,
+        nome=dados.name,
+        distancia=_EN_GOAL[dados.goal],
+        tempo_atual=dados.current_time,
+        tempo_alvo=dados.goal_time,
+        experiencia=_EN_EXPERIENCE[dados.experience],
+        volume_semanal=max(5, min(200, round(
+            mi_to_km(float(dados.weekly_miles))))),
+        data_prova=dados.race_date,
+        dias_treino=[_EN_DAY[d] for d in dados.training_days],
+        dia_longo=_EN_DAY[dados.long_day],
+        dor_atual=dados.current_pain,
+        idade=dados.age,
+        anos_corrida=_EN_YEARS.get(dados.years_running or ""),
+        fortalecimento=_EN_STRENGTH.get(dados.strength or ""),
+        lesao_12m=_EN_INJURY.get(dados.injury_12m or ""),
+        maior_distancia=_EN_LONGEST.get(
+            dados.longest_distance or ""),
+        regularidade=_EN_REGULARITY.get(dados.regularity or ""),
+        maior_sessao_30d_km=(
+            round(mi_to_km(float(dados.longest_session_miles)), 1)
+            if dados.longest_session_miles else None),
+        tipo_dor=_EN_PAIN_TYPE.get(dados.pain_type or ""),
+        dor_escala=dados.pain_scale,
+        calor_prova=_EN_HEAT.get(dados.race_heat or ""),
+        pausa_recente=_EN_BREAK.get(dados.recent_break or ""),
+        horario_treino=dados.workout_time,
+    )
+
+
+class CodigoAcessoEN(BaseModel):
+    access_code: str = Field(max_length=32)
+
+
+@app.post("/en/validate-code")
+def validar_codigo_en(dados: CodigoAcessoEN):
+    """Check the code in step 1 without spending it (EN mirror)."""
+    _en_ou_404()
+    try:
+        validar_codigo_acesso(dados.access_code)
+    except HTTPException:
+        raise HTTPException(
+            status_code=401,
+            detail=("Invalid or already used access code. Check "
+                    "the code you received after purchase."))
+    return {"valid": True}
+
+
+@app.post("/en/generate")
+def gerar_planilha_en(dados: FichaAlunoEN):
+    """Post-purchase EN generation: same engine/code rules as PT."""
+    _en_ou_404()
+    try:
+        ficha = _ficha_pt_da_en(dados)
+    except Exception:
+        raise HTTPException(
+            status_code=422,
+            detail=("Please check your data: race date must allow "
+                    "the minimum build for your goal, goal time "
+                    "must be faster than current time, the long-run "
+                    "day must be one of your training days, and "
+                    "weekly miles must fit your training days."))
+    return _gerar_planilha_pdf(ficha, idioma_forcado="en")
 
 
 # ==========================================
