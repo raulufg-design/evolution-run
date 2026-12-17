@@ -74,70 +74,23 @@ details.acordeao>summary .seta{transition:transform .2s ease}
 #cta-fixo-mobile{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
 #cta-fixo-mobile a{min-height:48px;display:flex;align-items:center;justify-content:center}
 @media(max-width:640px){body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}}
-
-/* Desktop largura total (previa 16/12): so >=1024px; mobile/tablet intactos.
-   A pagina preenche a tela; quem controla leitura e a coluna, nao a pagina estreita. */
-@media(min-width:1024px){
- .rr-shell{max-width:none;width:100%;padding-left:clamp(24px,3.5vw,72px);padding-right:clamp(24px,3.5vw,72px)}
- .rr-main{max-width:none;width:100%;padding-left:clamp(24px,3.5vw,72px);padding-right:clamp(24px,3.5vw,72px);gap:2.5rem}
- .rr-hero{grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);gap:clamp(2.5rem,5vw,5.5rem)}
- .rr-hero h1{font-size:clamp(3.375rem,4.2vw,4.75rem);line-height:1.02;max-width:11ch}
- .rr-hero>div>p{max-width:62ch}
- .rr-hero figure{width:100%;max-width:920px;justify-self:end}
- .rr-foto-hero{width:100%;height:clamp(520px,62vh,660px);object-fit:cover;object-position:42% 38%}
- #inicio-quiz{max-width:720px}
- #quiz-embutido,#primeira-maratona,.rr-passos{padding:2.5rem clamp(2rem,3.5vw,3.5rem)}
- #qe-opcoes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
- #qe-opcoes>*{margin-top:0!important;min-height:56px}
- .rr-passos ol{gap:2rem}
- .rr-passos ul{grid-template-columns:repeat(4,minmax(0,1fr));gap:1.5rem}
- .rr-quem{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:clamp(2.5rem,5vw,5.5rem)}
- .rr-foto-quem{width:100%;max-width:780px;justify-self:center;height:clamp(460px,58vh,560px);object-fit:cover;object-position:50% 30%}
- .rr-quem>div p{max-width:58ch}
- .rr-recebe{padding:2.5rem clamp(2rem,3.5vw,3.5rem)}
- .rr-recebe>ul{grid-template-columns:repeat(4,minmax(0,1fr));gap:1.5rem}
- .pagina-folha{flex-basis:23.5%;min-height:150px}
- .rr-comparativo{grid-template-columns:repeat(3,minmax(0,1fr));gap:1.5rem}
- .rr-preco{padding:3.5rem clamp(2rem,6vw,6rem)}
- .rr-faq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:3rem}
- .rr-faq details p{max-width:62ch}
- /* Fontes proporcionais com teto: crescem no desktop amplo sem estourar em monitor muito largo. */
- .rr-shell>div:first-child{font-size:clamp(1rem,.95vw,1.125rem)}
- .rr-shell>span{font-size:clamp(.875rem,.85vw,1rem)}
- .rr-hero>div>p:first-child{font-size:clamp(.75rem,.8vw,.875rem)}
- .rr-hero>div>p:nth-of-type(2){font-size:clamp(1.125rem,1.25vw,1.375rem);line-height:1.55}
- .rr-selos{gap:.625rem}
- .rr-selos>span{font-size:clamp(.875rem,.85vw,1rem);padding:.55rem 1rem}
- #inicio-quiz>p:first-child{font-size:clamp(1.25rem,1.2vw,1.375rem)}
- #inicio-quiz .qe-distancia{font-size:clamp(1rem,1vw,1.1875rem);min-height:60px}
- main section>h2,main section>div>h2{font-size:clamp(2.125rem,2.4vw,2.75rem);line-height:1.12}
- .rr-main section p,.rr-main section li{font-size:clamp(1rem,.95vw,1.125rem);line-height:1.65}
- .rr-main section h3{font-size:clamp(1.125rem,1.15vw,1.3125rem)}
- .pagina-folha h4{font-size:clamp(1rem,1vw,1.125rem)}
- .pagina-folha ul,.pagina-folha .lock{font-size:clamp(.875rem,.9vw,1rem)}
- #preco h2{font-size:clamp(2.25rem,2.6vw,3rem)}
- #preco>p:nth-of-type(1){font-size:clamp(2.75rem,3.2vw,3.75rem)}
- #preco a{font-size:clamp(1rem,1vw,1.125rem)}
- .rr-faq summary{font-size:clamp(1rem,1vw,1.125rem)}
- .rr-hero figcaption{font-size:clamp(.875rem,.85vw,1rem);padding:.65rem 1rem}
-}
 </style>
 </head>
 <body class="min-h-screen">
 <div class="w-full bg-[#0b2a4a] text-white sticky top-0 z-40 shadow">
- <div class="rr-shell max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+ <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
   <div class="font-extrabold tracking-wide text-sm sm:text-base">RAUL ROMÃO <span class="text-[#7dd3fc] font-semibold">• CORRIDA</span></div>
   <span class="text-xs sm:text-sm font-semibold text-slate-200 whitespace-nowrap">Semana 1 grátis · sem cadastro · sem cartão</span>
  </div>
 </div>
 
-<main class="rr-main max-w-6xl mx-auto px-4 py-6 sm:py-12 flex flex-col gap-6 sm:gap-8">
- <header class="rr-hero grid md:grid-cols-2 gap-8 items-center">
+<main class="max-w-6xl mx-auto px-4 py-6 sm:py-12 flex flex-col gap-6 sm:gap-8">
+ <header class="grid md:grid-cols-2 gap-8 items-center">
   <div>
    <p class="text-xs font-bold tracking-widest uppercase text-[#0077b6] mb-3">5 km • 10 km • 15 km • 21 km • 42 km</p>
    <h1 id="hero-titulo" class="text-4xl sm:text-5xl font-extrabold tracking-tight text-[#0b2a4a] mb-4">Veja sua semana 1 de treino, <span class="text-[#0077b6]">grátis e com seus ritmos</span></h1>
    <p class="text-slate-600 text-base sm:text-lg mb-4">9 perguntas rápidas, cerca de 1 minuto. Para 5, 10, 15, 21 ou 42 km.</p>
-   <p class="rr-selos flex flex-wrap gap-2 mb-6" aria-label="Preço, garantia e registro profissional"><span class="bg-[#0b2a4a] text-white text-sm font-bold rounded-full px-3 py-1.5">R$ 97 no Pix ou 12x de R$ 10,03</span><span class="bg-white border border-[#0077b6] text-[#0077b6] text-sm font-bold rounded-full px-3 py-1.5">Garantia de 15 dias</span><span class="bg-white border border-slate-300 text-slate-600 text-sm font-semibold rounded-full px-3 py-1.5">CREF 12582-G/GO</span></p>
+   <p class="flex flex-wrap gap-2 mb-6" aria-label="Preço, garantia e registro profissional"><span class="bg-[#0b2a4a] text-white text-sm font-bold rounded-full px-3 py-1.5">R$ 97 no Pix ou 12x de R$ 10,03</span><span class="bg-white border border-[#0077b6] text-[#0077b6] text-sm font-bold rounded-full px-3 py-1.5">Garantia de 15 dias</span><span class="bg-white border border-slate-300 text-slate-600 text-sm font-semibold rounded-full px-3 py-1.5">CREF 12582-G/GO</span></p>
    <div id="inicio-quiz" class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 sm:p-5 scroll-mt-24">
     <p class="font-extrabold text-[#0b2a4a] text-lg mb-1">Qual é a sua prova?</p>
     <p class="text-xs text-slate-500 mb-3">Toque numa distância para começar · Pergunta 1 de 9</p>
@@ -155,7 +108,7 @@ details.acordeao>summary .seta{transition:transform .2s ease}
    <a href="https://wa.me/5562981045600?text=Oi%2C%20Raul!%20Vim%20pelo%20site%20e%20fiquei%20com%20uma%20d%C3%BAvida%20sobre%20a%20Planilha%20Personalizada." target="_blank" rel="noopener" class="inline-block mt-3 text-sm text-slate-500 underline underline-offset-4 hover:text-emerald-700">ou tirar uma dúvida no WhatsApp</a>
   </div>
   <figure class="relative">
-   <img fetchpriority="high" decoding="async" src="/admin/foto-corrida.jpg" alt="Raul Romão correndo" class="rr-foto-hero w-full h-64 sm:h-[420px] object-cover object-top rounded-3xl shadow-xl" onerror="this.style.display='none'">
+   <img fetchpriority="high" decoding="async" src="/admin/foto-corrida.jpg" alt="Raul Romão correndo" class="w-full h-64 sm:h-[420px] object-cover object-top rounded-3xl shadow-xl" onerror="this.style.display='none'">
    <figcaption class="absolute bottom-4 left-4 bg-[#0b2a4a]/90 text-white text-xs font-semibold rounded-xl px-3 py-2">Maratona em 2:56:12 · CREF 12582-G/GO</figcaption>
   </figure>
  </header>
@@ -187,7 +140,7 @@ details.acordeao>summary .seta{transition:transform .2s ease}
  </section>
 
 
- <section class="rr-passos card p-6 sm:p-8">
+ <section class="card p-6 sm:p-8">
   <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0b2a4a] mb-2">Um caminho, três passos</h2>
   <ol class="grid sm:grid-cols-3 gap-3 text-sm mb-5">
    <li class="flex gap-3"><span class="passo-num shrink-0">1</span><span><strong>Veja sua amostra</strong><br><span class="text-slate-600">Sua semana 1 real, nos seus ritmos.</span></span></li>
@@ -204,15 +157,15 @@ details.acordeao>summary .seta{transition:transform .2s ease}
  </section>
 
  <section class="card p-6 sm:p-8" id="primeira-maratona">
-  <details class="acordeao" data-rr-abrir-desktop>
+  <details class="acordeao">
    <summary aria-label="Primeira maratona: construir até 28 a 30 km, ver detalhe"><span class="text-2xl font-extrabold text-[#0b2a4a]">Primeira maratona: construir até 28–30 km</span><span class="seta" aria-hidden="true">▾</span></summary>
    <p class="text-slate-600 mt-3 mb-3">Quem vai estrear nos 42 km constrói o longo aos poucos até <strong>28–30 km</strong> — é essa bagagem que sustenta o fim da prova. A maratona pede <strong>pelo menos 13 semanas</strong> de construção.</p>
    <p class="text-sm text-slate-600">Se o seu momento pedir menos — volume ainda baixo, ciclo curto, dor, retorno de pausa ou idade — a planilha reduz a meta por segurança e avisa com todas as letras, em qualquer distância.</p>
   </details>
  </section>
 
- <section class="rr-quem grid md:grid-cols-2 gap-8 items-center">
-  <img loading="lazy" decoding="async" src="/admin/foto-quem-monta.jpg" alt="Raul Romão comemorando em prova de corrida" class="rr-foto-quem w-full h-56 sm:h-80 object-cover object-top rounded-3xl shadow-lg" onerror="this.style.display='none'">
+ <section class="grid md:grid-cols-2 gap-8 items-center">
+  <img loading="lazy" decoding="async" src="/admin/foto-quem-monta.jpg" alt="Raul Romão comemorando em prova de corrida" class="w-full h-56 sm:h-80 object-cover object-top rounded-3xl shadow-lg" onerror="this.style.display='none'">
   <div>
    <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0b2a4a] mb-3">Quem monta é quem corre</h2>
    <p class="text-slate-600 mb-4">Raul Romão, profissional de Educação Física (UFG), treinador de corrida e maratonista sub-3h, com 2:56:12 na Maratona Internacional de São Paulo. Ele transformou esse método em um sistema que monta seu ciclo a partir das suas respostas.</p>
@@ -220,7 +173,7 @@ details.acordeao>summary .seta{transition:transform .2s ease}
   </div>
  </section>
 
- <section class="rr-recebe card p-6 sm:p-8">
+ <section class="card p-6 sm:p-8">
   <h2 class="text-2xl font-extrabold text-[#0b2a4a] mb-5">O que você recebe</h2>
   <ul class="grid sm:grid-cols-2 gap-x-6 gap-y-2 text-sm sm:text-base text-slate-600 mb-4">
    <li>✓ <strong class="text-[#0b2a4a]">Ciclo completo em PDF</strong> — até 24 semanas, treino a treino.</li>
@@ -253,8 +206,8 @@ details.acordeao>summary .seta{transition:transform .2s ease}
  <section id="comparativo-enxuto" aria-label="Comparativo enxuto">
   <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0b2a4a] mb-2">Comparativo honesto, sem maquiagem</h2>
   <p class="text-slate-600 mb-3">Sem mensalidade e com semana 1 real antes de pagar — mas <strong>não readapta sozinha nem tem acompanhamento semanal</strong>. Compare com aplicativo, assessoria e plano gratuito:</p>
-  <details class="acordeao" data-rr-abrir-desktop><summary class="font-bold text-[#0077b6]"><span>Ver o comparativo</span><span class="seta" aria-hidden="true">▾</span></summary><div class="pt-4">
-  <div class="rr-comparativo grid sm:grid-cols-3 gap-4">
+  <details class="acordeao"><summary class="font-bold text-[#0077b6]"><span>Ver o comparativo</span><span class="seta" aria-hidden="true">▾</span></summary><div class="pt-4">
+  <div class="grid sm:grid-cols-3 gap-4">
    <div class="card p-6 ring-2 ring-[#00AEEF]"><h3 class="font-bold text-lg mb-2">Planilha Raul Romão</h3><p class="text-slate-600 text-sm mb-3">Ciclo único até a prova, <strong>sem mensalidade</strong>, com semana 1 real antes de pagar.</p><p class="text-sm text-slate-600"><strong>Limite honesto:</strong> não readapta sozinha nem tem acompanhamento semanal.</p></div>
    <div class="card p-6"><h3 class="font-bold text-lg mb-2">Aplicativo por assinatura</h3><p class="text-slate-600 text-sm mb-3">Ajustes contínuos a partir do relógio e sincronização automática, quando compatível.</p><p class="text-sm text-slate-600"><strong>Em troca:</strong> mensalidade recorrente enquanto você usar.</p></div>
    <div class="card p-6"><h3 class="font-bold text-lg mb-2">Assessoria online</h3><p class="text-slate-600 text-sm mb-3">Um treinador acompanhando você de perto, semana a semana.</p><p class="text-sm text-slate-600"><strong>Em troca:</strong> mensalidade maior, conforme o treinador.</p></div>
@@ -264,7 +217,7 @@ details.acordeao>summary .seta{transition:transform .2s ease}
   </div></details>
  </section>
 
- <section id="preco" class="rr-preco bg-[#0b2a4a] text-white rounded-3xl p-6 sm:p-10 text-center shadow-xl">
+ <section id="preco" class="bg-[#0b2a4a] text-white rounded-3xl p-6 sm:p-10 text-center shadow-xl">
   <h2 class="text-2xl sm:text-3xl font-extrabold mb-3">Um pagamento. Sem mensalidade.</h2>
   <p class="text-4xl font-extrabold mb-2">R$ 97 <span class="text-base font-semibold text-slate-300">no Pix</span></p>
   <p class="text-slate-300 mb-6">ou 12x de R$ 10,03 no cartão (total parcelado de R$ 120,36, com juros do parcelamento) · Garantia incondicional de 15 dias pela Hotmart</p>
@@ -275,13 +228,13 @@ details.acordeao>summary .seta{transition:transform .2s ease}
 
  <section class="card p-6 sm:p-8">
   <h2 class="text-2xl font-extrabold text-[#0b2a4a] mb-5">Perguntas rápidas</h2>
-  <div class="rr-faq divide-y divide-slate-200">
-   <details class="faq py-4" data-rr-abrir-desktop><summary class="font-bold flex justify-between gap-3">É uma planilha genérica com meu nome? <span class="seta">▾</span></summary><p class="text-slate-600 text-sm mt-2">Não, e dá para verificar antes de comprar: veja a amostra do passo 1, no topo desta página. Ritmos, volume, dias e distância mudam estrutura, progressão e ritmos do ciclo.</p></details>
-   <details class="faq py-4" data-rr-abrir-desktop><summary class="font-bold flex justify-between gap-3">Como recebo depois de comprar? <span class="seta">▾</span></summary><p class="text-slate-600 text-sm mt-2">A compra é processada pela Hotmart. Com o pagamento aprovado, você recebe um código por e-mail, confirma seus dados e gera sua planilha em PDF na hora.</p></details>
-   <details class="faq py-4" data-rr-abrir-desktop><summary class="font-bold flex justify-between gap-3">Serve para quem está começando? <span class="seta">▾</span></summary><p class="text-slate-600 text-sm mt-2">Sim. A amostra do passo 1 ajusta a carga à sua experiência: base primeiro, qualidade na dose certa.</p></details>
-   <details class="faq py-4" data-rr-abrir-desktop><summary class="font-bold flex justify-between gap-3">E se eu sentir dor? <span class="seta">▾</span></summary><p class="text-slate-600 text-sm mt-2">O plano usa progressão conservadora, mas planilha não trata dor. Dor persistente pede médico ou fisioterapeuta.</p></details>
-   <details class="faq py-4" data-rr-abrir-desktop><summary class="font-bold flex justify-between gap-3">Minha prova é daqui a mais de 24 semanas. E aí? <span class="seta">▾</span></summary><p class="text-slate-600 text-sm mt-2">Cada código cobre até 24 semanas. Prova mais longe? Gere o trecho final depois, com seus tempos de então.</p></details>
-   <details class="faq py-4" data-rr-abrir-desktop><summary class="font-bold flex justify-between gap-3">Tem mensalidade? <span class="seta">▾</span></summary><p class="text-slate-600 text-sm mt-2">Não. Pagamento único de R$ 97 no Pix ou 12x de R$ 10,03 no cartão (total parcelado de R$ 120,36, com juros do parcelamento), com garantia de 15 dias.</p></details>
+  <div class="divide-y divide-slate-200">
+   <details class="faq py-4"><summary class="font-bold flex justify-between gap-3">É uma planilha genérica com meu nome? <span class="seta">▾</span></summary><p class="text-slate-600 text-sm mt-2">Não, e dá para verificar antes de comprar: veja a amostra do passo 1, no topo desta página. Ritmos, volume, dias e distância mudam estrutura, progressão e ritmos do ciclo.</p></details>
+   <details class="faq py-4"><summary class="font-bold flex justify-between gap-3">Como recebo depois de comprar? <span class="seta">▾</span></summary><p class="text-slate-600 text-sm mt-2">A compra é processada pela Hotmart. Com o pagamento aprovado, você recebe um código por e-mail, confirma seus dados e gera sua planilha em PDF na hora.</p></details>
+   <details class="faq py-4"><summary class="font-bold flex justify-between gap-3">Serve para quem está começando? <span class="seta">▾</span></summary><p class="text-slate-600 text-sm mt-2">Sim. A amostra do passo 1 ajusta a carga à sua experiência: base primeiro, qualidade na dose certa.</p></details>
+   <details class="faq py-4"><summary class="font-bold flex justify-between gap-3">E se eu sentir dor? <span class="seta">▾</span></summary><p class="text-slate-600 text-sm mt-2">O plano usa progressão conservadora, mas planilha não trata dor. Dor persistente pede médico ou fisioterapeuta.</p></details>
+   <details class="faq py-4"><summary class="font-bold flex justify-between gap-3">Minha prova é daqui a mais de 24 semanas. E aí? <span class="seta">▾</span></summary><p class="text-slate-600 text-sm mt-2">Cada código cobre até 24 semanas. Prova mais longe? Gere o trecho final depois, com seus tempos de então.</p></details>
+   <details class="faq py-4"><summary class="font-bold flex justify-between gap-3">Tem mensalidade? <span class="seta">▾</span></summary><p class="text-slate-600 text-sm mt-2">Não. Pagamento único de R$ 97 no Pix ou 12x de R$ 10,03 no cartão (total parcelado de R$ 120,36, com juros do parcelamento), com garantia de 15 dias.</p></details>
   </div>
  </section>
 
@@ -296,7 +249,7 @@ details.acordeao>summary .seta{transition:transform .2s ease}
   <p class="text-xs text-slate-500 mt-6">© 2026 Raul Romão Assessoria Esportiva • CNPJ 38.424.267/0001-89 • CREF 12582-G/GO</p>
  <p style="text-align:center;padding:14px"><a href="/comparativo">Comparativo honesto</a> · <a href="/exemplo">PDF de exemplo</a> · <a href="/calculadora">Calculadora pace/km/h</a> · <a href="https://www.instagram.com/raulromao.personal/" target="_blank" rel="noopener">Instagram</a></p></footer>
  <section id="mini-calculadora" class="card p-6 sm:p-8" aria-label="Mini-calculadora de ritmos">
-  <details class="acordeao" data-rr-abrir-desktop>
+  <details class="acordeao">
    <summary aria-label="Calculadora grátis: seu ritmo em pace e velocidade de esteira"><span><span class="block text-xs font-bold tracking-wider uppercase text-[#0077b6] mb-1">Ferramenta grátis</span><span class="block text-2xl font-extrabold text-[#0b2a4a]">Seu ritmo, em pace e em velocidade de esteira</span></span><span class="seta" aria-hidden="true">▾</span></summary>
    <div class="pt-4">
   <p class="text-slate-600 text-sm mb-5">Digite um pace e veja os km/h da esteira — ou o contrário. Na planilha, Pace e Velocidade já vêm lado a lado.</p>
@@ -1095,17 +1048,6 @@ details.acordeao>summary .seta{transition:transform .2s ease}
 (function(){try{var d=new URLSearchParams(location.search).get('dist');
 var nomes={'5':'5 km','10':'10 km','15':'15 km','21':'meia maratona (21 km)','42':'maratona (42 km)'};
 if(nomes[d]){document.getElementById('hero-titulo').innerHTML='Veja sua semana 1 para '+nomes[d]+', <span class="text-[#0077b6]">grátis e com seus ritmos</span>';}}catch(e){}})();
-</script>
-<script>
-// Desktop pode ser mais carregado de informacao (leitura facil na tela ampla):
-// acordeoes de detalhe abrem por padrao so >=1024px. Mobile mantem o
-// enxugamento aprovado, compacto e recolhido. Preco/garantia/limites ja
-// ficam visiveis fora dos acordeoes nos dois formatos.
-(function(){try{var mq=window.matchMedia('(min-width:1024px)');
-function aplicar(){document.querySelectorAll('[data-rr-abrir-desktop]').forEach(function(d){
- if(mq.matches){if(!d.open){d.open=true;d.dataset.rrAuto='1';}}
- else if(d.dataset.rrAuto){d.open=false;delete d.dataset.rrAuto;}});}
-aplicar();if(mq.addEventListener)mq.addEventListener('change',aplicar);}catch(e){}})();
 </script>
 </body>
 </html>
