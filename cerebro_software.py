@@ -1,0 +1,136 @@
+"""Prévia 16/12 (não publicada): cérebro como software.
+
+Núcleo puro, sem I/O e sem FastAPI: recebe dicts do plano já
+montado e devolve invariantes, snapshot versionado, errata,
+trilha de decisão e log observável sem segredo. A borda
+(main.py: HTTP, PDF, banco, e-mail) chama isto; isto nunca
+chama a borda. É o primeiro corte da separação núcleo x
+borda sem reescrever o motor que já vende.
+"""
+import hashlib
+import json
+import re
+
+# Versionamento do motor: toda mudança de regra sobe a versão;
+# snapshot comprado guarda a versão que o gerou para sempre.
+VERSAO_MOTOR = "1.1.0-previa"
+VERSOES_CONHECIDAS = ("1.0.0", "1.1.0-previa")
+
+
+def _canonico(obj):
+    return json.dumps(obj, ensure_ascii=False, sort_keys=True,
+                      separators=(",", ":"))
+
+
+def snapshot_plano(plano, ficha_resumo):
+    """Snapshot imutável do plano vendido: hash canônico do
+    conteúdo de treino + versão do motor. Sem nome, sem código,
+    sem dado pessoal: só o que define o ciclo."""
+    conteudo = {
+        "versao_motor": VERSAO_MOTOR,
+        "ficha": ficha_resumo,
+        "semanas": [
+            {"semana": s["semana"], "fase": s["fase"],
+             "volume": s["volume"],
+             "treinos": [{"dia": t["Dia"], "treino": t["Treino"],
+                          "estrutura": t["Estrutura"]}
+                         for t in s["treinos"]]}
+            for s in plano["dados_pdf"]
+        ],
+    }
+    return {
+        "versao_motor": VERSAO_MOTOR,
+        "hash": hashlib.sha256(_canonico(conteudo).encode()).hexdigest(),
+        "semanas": len(conteudo["semanas"]),
+    }
+
+
+def verificar_invariantes(plano, ficha):
+    """Invariantes executáveis do plano montado. Devolve lista
+    de violações (vazia = íntegro). Roda no harness antes de
+    publicar e pode rodar na geração como trava final."""
+    violacoes = []
+    n_dias = len(getattr(ficha, "dias_treino", []) or [])
+    dist = getattr(ficha, "distancia", "")
+    polimento = [s for s in plano["dados_pdf"] if "Polimento" in s["fase"]]
+    esperado_pol = 4 if dist in ("21 km", "42 km") else 2
+    if plano["semanas_totais"] >= 8 and len(polimento) != esperado_pol:
+        violacoes.append(
+            f"polimento {len(polimento)} semanas, esperado {esperado_pol}")
+    for sem in plano["dados_pdf"]:
+        r = sem["resumo_8020"]
+        if "prova" not in sem["fase"].lower() and \
+                sem["semana"] < plano["semanas_totais"]:
+            if r.get("qualidade_pct", 0) > 25:
+                violacoes.append(
+                    f"semana {sem['semana']}: qualidade "
+                    f"{r['qualidade_pct']}% acima da faixa 80/20")
+            teto_est = 1 if n_dias <= 4 else 2
+            if r.get("estimulos_qualidade", 0) > teto_est:
+                violacoes.append(
+                    f"semana {sem['semana']}: "
+                    f"{r['estimulos_qualidade']} estímulos com {n_dias} dias")
+        for tr in sem["treinos"]:
+            est = tr["Estrutura"]
+            if "Evolution Run" in est:
+                violacoes.append(f"semana {sem['semana']}: marca antiga no treino")
+            if re.search(r"\b0\s?km Aq\b", est):
+                violacoes.append(f"semana {sem['semana']}: aquecimento zerado")
+    return violacoes
+
+
+def errata_diff(plano_antigo, plano_novo, semana_corte):
+    """Errata sem reescrever o passado: semanas antes do corte
+    são congeladas byte a byte; o diff só lista o que muda do
+    corte em diante. O comprador aceita ou fica com o snapshot
+    original — nunca troca silenciosa."""
+    mudancas = []
+    antigas = {s["semana"]: s for s in plano_antigo["dados_pdf"]}
+    for sem in plano_novo["dados_pdf"]:
+        if sem["semana"] < semana_corte:
+            continue
+        velha = antigas.get(sem["semana"])
+        if velha is None or _canonico(velha["treinos"]) != _canonico(sem["treinos"]):
+            mudancas.append({"semana": sem["semana"], "fase": sem["fase"],
+                             "volume_antigo": velha["volume"] if velha else None,
+                             "volume_novo": sem["volume"]})
+    passado_intacto = all(
+        _canonico(antigas[s["semana"]]["treinos"]) == _canonico(s["treinos"])
+        for s in plano_novo["dados_pdf"]
+        if s["semana"] < semana_corte and s["semana"] in antigas)
+    return {"semana_corte": semana_corte, "passado_intacto": passado_intacto,
+            "semanas_alteradas": mudancas}
+
+
+def trilha_decisao(plano):
+    """Trilha de explicação por semana: por que a semana é
+    assim, em linguagem de auditoria (não vai para o aluno)."""
+    trilha = []
+    for sem in plano["dados_pdf"]:
+        r = sem["resumo_8020"]
+        trilha.append({
+            "semana": sem["semana"], "fase": sem["fase"],
+            "volume_km": sem["volume"],
+            "qualidade_pct": r.get("qualidade_pct"),
+            "estimulos": r.get("estimulos_qualidade"),
+            "explicacao": r.get("explicacao_cerebro", ""),
+        })
+    return trilha
+
+
+_CAMPOS_PROIBIDOS_LOG = ("codigo", "nome", "email", "token", "senha")
+
+
+def evento_observavel(tipo, plano, plausibilidade=None):
+    """Log estruturado sem segredo: só agregados do plano.
+    Nunca código, nome, e-mail ou token."""
+    evento = {
+        "tipo": tipo,
+        "versao_motor": VERSAO_MOTOR,
+        "semanas": plano.get("semanas_totais"),
+        "plausibilidade": (plausibilidade or {}).get("nivel"),
+        "snapshot_hash_prefixo": snapshot_plano(
+            plano, {})["hash"][:12] if plano.get("dados_pdf") else None,
+    }
+    return {k: v for k, v in evento.items()
+            if not any(c in k for c in _CAMPOS_PROIBIDOS_LOG)}

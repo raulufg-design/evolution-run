@@ -12,6 +12,11 @@ from contextlib import asynccontextmanager
 from datetime import datetime, date, timedelta
 from email.message import EmailMessage
 import hashlib
+from cerebro_software import (
+    snapshot_plano as _snapshot_plano,
+    verificar_invariantes as _verificar_invariantes,
+    trilha_decisao as _trilha_decisao,
+)
 import hmac
 import html
 import io
@@ -109,6 +114,7 @@ app = FastAPI(
 _LIMITES_TAXA = {
     "/gerar_planilha": (10, 60),
     "/validar_codigo": (10, 60),
+    "/conferir_ficha": (20, 60),  # prévia 16/12: conferência sem código
     "/health": (30, 60),
     # Amostra do quiz embutido: mesmo teto do gerador — é geração real
     # do motor, só que de 1 semana e sem código (ver /amostra).
@@ -2873,6 +2879,214 @@ def maior_sessao_inicial_estimada(ficha):
     return float(declarada), "declarada"
 
 
+# ==========================================================
+# PRÉVIA 16/12 (não publicada): plausibilidade cruzada dos
+# dados declarados. O comprador gera UMA vez (janela de
+# 30 min); dado inconsistente não pode virar prescrição
+# absurda nem bloquear a compra. Três saídas: (1) achados
+# claros para a tela de conferência ANTES de gerar;
+# (2) âncora conservadora (volume/maior sessao) quando ha
+# inconsistência grave; (3) aviso impresso no plano.
+# Nenhum achado é diagnóstico nem acusa o comprador: a
+# linguagem é "confira", porque erro de digitação é a
+# causa mais comum (ex.: volume 100 em vez de 10).
+# ==========================================================
+def avaliar_plausibilidade(ficha, semanas_totais=None):
+    """Valida cruzamentos volume x dias x maior sessao x
+    tempo/VDOT x objetivo x lastro. Devolve dict serializável:
+    nível (ok|atencao|inconsistente), achados, âncora
+    conservadora e resumo de conferência. Função pura."""
+    achados = []
+
+    def add(codigo, severidade, mensagem, acao):
+        achados.append({"codigo": codigo, "severidade": severidade,
+                        "mensagem": mensagem, "acao": acao})
+
+    volume = getattr(ficha, "volume_semanal", 0) or 0
+    dias = getattr(ficha, "dias_treino", []) or []
+    n_dias = len(dias) or 4
+    experiencia = getattr(ficha, "experiencia", "") or ""
+    anos = getattr(ficha, "anos_corrida", None)
+    maior_sessao = getattr(ficha, "maior_sessao_30d_km", None)
+    maior_dist = getattr(ficha, "maior_distancia", None)
+    regularidade = getattr(ficha, "regularidade", None)
+    dist = getattr(ficha, "distancia", "")
+
+    # Volume x dias: média por dia irreal concentra a semana.
+    if volume and n_dias and volume / n_dias > 22:
+        add("volume_por_dia", "inconsistente",
+            f"Volume de {volume} km/sem em {n_dias} dia(s) dá "
+            f"{volume / n_dias:.0f} km por dia de treino, em média.",
+            "Confira o volume ou marque mais dias; sem isso o plano "
+            "parte de uma âncora conservadora.")
+    elif volume and n_dias and volume / n_dias > 16:
+        add("volume_por_dia", "atencao",
+            f"Volume alto para {n_dias} dia(s) ({volume} km/sem).",
+            "Se puder, marque mais um dia para distribuir a semana.")
+
+    # Volume x experiencia/lastro.
+    teto_volume = None
+    if "Iniciante" in experiencia and volume > 55:
+        teto_volume = 55
+        add("volume_experiencia", "inconsistente",
+            f"Iniciante com {volume} km/sem declarados foge do padrão "
+            "de quem está começando.",
+            "Confira se o volume é semanal (não mensal) e se o nível "
+            "declarado está certo.")
+    if anos == "comecando" and volume > 40:
+        teto_volume = min(teto_volume or 40, 40)
+        add("volume_lastro", "inconsistente",
+            f"Quem está começando agora raramente sustenta {volume} km/sem.",
+            "Confira o volume atual real das últimas 4 semanas.")
+    if regularidade == "parado" and volume >= 40:
+        add("regularidade_volume", "inconsistente",
+            f"Regularidade 'parado' com {volume} km/sem não combina.",
+            "Confira a regularidade ou o volume: um dos dois está errado.")
+    if regularidade == "quase_todas" and 0 < volume <= 10:
+        add("regularidade_volume", "atencao",
+            "Treina quase todas as semanas, mas o volume declarado é baixo.",
+            "Confira se o volume semanal está completo.")
+
+    # Maior sessao x volume / maior distancia ja feita.
+    if maior_sessao:
+        if volume and maior_sessao > volume:
+            add("maior_sessao_volume", "inconsistente",
+                f"A maior sessao ({maior_sessao:g} km) passa do volume "
+                f"semanal inteiro ({volume} km).",
+                "Confira os dois números; a âncora usa a faixa plausível "
+                "pelo volume.")
+        elif volume >= 40 and maior_sessao < 0.15 * volume:
+            add("maior_sessao_baixa", "atencao",
+                f"Maior sessao de {maior_sessao:g} km é pequena para "
+                f"{volume} km/sem.",
+                "Se o longo real é maior, corrija: ele ancora a progressão.")
+        teto_maior_dist = {"ate_5km": 8, "10km": 14, "15_21km": 26}.get(maior_dist)
+        if teto_maior_dist and maior_sessao > teto_maior_dist:
+            add("maior_sessao_distancia", "inconsistente",
+                f"Maior sessao de {maior_sessao:g} km não combina com "
+                "a maior distância já feita declarada.",
+                "Confira a maior distância já corrida e a maior sessão recente.")
+
+    # Tempo atual (VDOT) x experiencia declarada.
+    vdot = None
+    try:
+        vdot = round(_calcular_vdot(distancias[dist],
+                     converter_para_minutos(ficha.tempo_atual)), 1)
+    except Exception:
+        vdot = None
+    if vdot is not None:
+        if "Iniciante" in experiencia and vdot >= 45:
+            add("vdot_experiencia", "inconsistente",
+                f"O tempo atual equivale a VDOT {vdot} "
+                f"({_classificar_vdot(vdot)}), mas o nível declarado "
+                "é Iniciante.",
+                "Confira o tempo atual (distância e formato) ou o nível: "
+                "os ritmos nascem do tempo informado.")
+        elif "Avançado" in experiencia and vdot < 35:
+            add("vdot_experiencia", "atencao",
+                f"O tempo atual equivale a VDOT {vdot} "
+                f"({_classificar_vdot(vdot)}), abaixo do padrão avançado.",
+                "Se você está voltando de pausa, o plano parte do tempo "
+                "atual mesmo; confira se ele está certo.")
+        elif "Intermediário" in experiencia and (vdot >= 55 or vdot < 30):
+            add("vdot_experiencia", "atencao",
+                f"O tempo atual equivale a VDOT {vdot} "
+                f"({_classificar_vdot(vdot)}), fora da faixa intermediária.",
+                "Confira tempo atual e nível declarado.")
+
+    # Meta x prazo: melhoria percentual num único ciclo.
+    try:
+        atual = converter_para_minutos(ficha.tempo_atual)
+        alvo = converter_para_minutos(ficha.tempo_alvo)
+        melhoria = (atual - alvo) / atual if atual else 0
+    except Exception:
+        melhoria = 0
+    if melhoria > 0.12:
+        add("meta_prazo", "inconsistente",
+            f"A meta pede {melhoria * 100:.0f}% de melhoria num único ciclo.",
+            "Considere uma meta intermediária: o plano progride com "
+            "segurança e não promete esse salto.")
+    elif melhoria > 0.08:
+        add("meta_prazo", "atencao",
+            f"Meta agressiva para um ciclo ({melhoria * 100:.0f}% de melhoria).",
+            "O plano progride com segurança; meta intermediária rende mais.")
+
+    # Objetivo x bagagem declarada.
+    if dist == "42 km" and maior_dist == "ate_5km" and volume < 35:
+        add("objetivo_bagagem", "atencao",
+            "Maratona com maior distância de até 5 km e volume baixo "
+            "pede construção longa.",
+            "Confira se o prazo até a prova comporta construir o longo "
+            "de 28-30 km; senão, prova intermediária primeiro.")
+
+    # Dor declarada x campos de dor.
+    if getattr(ficha, "dor_atual", False):
+        if getattr(ficha, "lesao_12m", None) == "nao" or \
+                getattr(ficha, "tipo_dor", None) == "nenhuma" or \
+                getattr(ficha, "dor_escala", None) == 0:
+            add("dor_campos", "atencao",
+                "Dor atual marcada, mas os campos de lesão/dor dizem o contrário.",
+                "Confira os campos de dor: eles definem as travas do plano.")
+        if (getattr(ficha, "dor_escala", None) or 0) >= 7:
+            add("dor_escala_alta", "atencao",
+                "Dor em escala alta declarada.",
+                "Planilha não trata dor: dor forte, focal no osso ou que "
+                "altera a passada pede avaliação presencial.")
+
+    graves = [a for a in achados if a["severidade"] == "inconsistente"]
+    nivel = "inconsistente" if graves else ("atencao" if achados else "ok")
+
+    # Âncora conservadora: só morde com inconsistência grave.
+    # Volume âncora = menor entre declarado, teto por
+    # experiência/lastro e 16 km/dia; piso de 60% do declarado
+    # para não punir quem declarou certo e foi mal lido.
+    volume_ancora = volume
+    if graves and volume:
+        tetos = [16 * n_dias]
+        if teto_volume:
+            tetos.append(teto_volume)
+        volume_ancora = max(round(0.6 * volume), min(volume, min(tetos)))
+    fator = round(volume_ancora / volume, 3) if volume else 1.0
+    # Maior sessão âncora: faixa plausível 90-110% da estimativa
+    # pelo volume âncora (mesma lógica da âncora atual).
+    fracao = {2: 0.45, 3: 0.38}.get(n_dias, 0.34)
+    estimativa = max(3.0, round(volume_ancora * fracao, 1)) if volume_ancora else 3.0
+    maior_ancora = estimativa
+    if maior_sessao:
+        maior_ancora = round(min(max(float(maior_sessao), 0.9 * estimativa),
+                                 1.1 * estimativa), 1)
+
+    resumo = [
+        f"Prova: {dist} em {getattr(ficha, 'data_prova', '')}",
+        f"Tempo atual {getattr(ficha, 'tempo_atual', '')} -> alvo "
+        f"{getattr(ficha, 'tempo_alvo', '')}"
+        + (f" (VDOT {vdot}, {_classificar_vdot(vdot)})" if vdot else ""),
+        f"Volume declarado: {volume} km/sem em {n_dias} dia(s)"
+        + (f"; âncora conservadora: {volume_ancora} km/sem"
+           if volume_ancora != volume else ""),
+        f"Nível: {experiencia}"
+        + (f"; maior sessão recente: {maior_sessao:g} km" if maior_sessao else ""),
+    ]
+    return {
+        "nivel": nivel,
+        "achados": achados,
+        "vdot": vdot,
+        "ancora": {
+            "volume_semanal_km": volume_ancora,
+            "maior_sessao_km": maior_ancora,
+            "fator_volume_inicial": fator,
+            "aplicada": bool(graves and volume_ancora != volume),
+        },
+        "resumo_conferencia": resumo,
+        "aviso": (
+            "Confira os dados acima antes de gerar: a planilha é gerada "
+            "uma única vez (janela de correção de 30 minutos) e os ritmos "
+            "nascem do tempo e do volume que você declarou."
+            if achados else
+            "Dados coerentes entre si. Confira mesmo assim: a planilha é "
+            "gerada uma única vez (janela de correção de 30 minutos)."),
+    }
+
 def distribuicao_padrao_cerebro(ficha, perfil=None):
     """Piramidal é o padrão do amador; polarizado é variante.
 
@@ -3212,11 +3426,15 @@ def _banco_estimulos(fase, dist_nome, experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6,
             _estimulo("ativacao", 2.8, f"Ativação de Ritmo: 2km Limiar ({p_Z4}) + 4x 200m Velocidade ({z_vel}) c/ 1' rec"),
             _estimulo("ativacao", 3, f"Ativação Progressiva: 3km começando em Z2 ({p_Z2}) e terminando em Z4 ({p_Z4}) + 4x 80m strides"),
             _estimulo("ativacao", 2, f"Ativação Curta: 6x 200m em ritmo de prova ({z_vo2}) c/ 1' rec, sem forçar"),
+            _estimulo("ativacao", 2.4, f"Ativação em Blocos: 3x 800m em Z4 ({p_Z4}) c/ 400m leves entre blocos"),
+            _estimulo("ativacao", 1.5, f"Ativação Progressiva Curta: 5x 300m progressivos até Z4 ({p_Z4}) c/ retorno leve"),
         ]
         secundario = [
             _estimulo("reatividade", 1.2, f"Fartlek Leve de Reatividade: 4x 300m Z5 ({z_vo2}) c/ 300m leves Z2 ({p_Z2}) entre trechos"),
             _estimulo("reatividade", 0.9, f"Reatividade: 6x 150m progressivos até Z5 ({z_vo2}) c/ retorno leve"),
             _estimulo("reatividade", 0.5, "Rampa Leve de Ativação: 6x 80m subida controlada c/ descida leve"),
+            _estimulo("reatividade", 0.8, f"Strides de Polimento: 8x 100m progressivos até Z4 ({p_Z4}) c/ retorno leve"),
+            _estimulo("reatividade", 1.0, f"Fartlek de Toque: 5x 200m Z4 ({p_Z4}) c/ 200m leves entre trechos"),
         ]
         return primario, secundario
 
@@ -3234,6 +3452,10 @@ def _banco_estimulos(fase, dist_nome, experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6,
             _estimulo("aerobico", 4, f"Blocos Moderados: 4x 1km em Z3 ({p_Z3}) c/ 1' leve entre blocos"),
             _estimulo("aerobico", 4, f"Tempo Aeróbico Contínuo: 4km firmes e controlados em Z3 ({p_Z3}), respiração ainda conversável"),
             _estimulo("aerobico", 4, f"Fartlek de Blocos Crescentes: 1km + 1,5km + 1,5km em Z3 ({p_Z3}) c/ 2' leves entre blocos"),
+            _estimulo("aerobico", 3.75, f"Blocos Moderados de 750m: 5x 750m em Z3 ({p_Z3}) c/ 250m leves entre blocos"),
+            _estimulo("aerobico", 4.2, f"Fartlek Ondulado: 6x 700m em Z3 ({p_Z3}) c/ 300m leves entre trechos"),
+            _estimulo("aerobico", 4, f"Moderado em Terços: 4km em Z3 ({p_Z3}), cada terço um pouco mais firme, sem passar do limiar"),
+            _estimulo("aerobico", 4.5, f"Cruzeiros Aeróbicos: 3x 1500m em Z3 ({p_Z3}) c/ 500m leves entre blocos"),
         ]
         secundario = [
             _estimulo("forca", 0.8, "Rampa Curta: 8x 100m subida controlada c/ descida leve"),
@@ -3245,6 +3467,9 @@ def _banco_estimulos(fase, dist_nome, experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6,
             _estimulo("aerobico", 3, f"Progressivo Curto: 3km moderados terminando em Z3 ({p_Z3})"),
             _estimulo("aerobico", 3, f"Fartlek Aeróbico Curto: 3x 1km em Z3 ({p_Z3}) c/ 2' leves entre trechos"),
             _estimulo("aerobico", 3, f"Rodagem Moderada em Blocos: 2x 1,5km em Z3 ({p_Z3}) c/ 2' leves entre blocos"),
+            _estimulo("aerobico", 3, f"Blocos Curtos Moderados: 6x 500m em Z3 ({p_Z3}) c/ 250m leves entre blocos"),
+            _estimulo("aerobico", 3, f"Fartlek de Minutos: 6x 500m firmes em Z3 ({p_Z3}) c/ 500m leves entre trechos"),
+            _estimulo("coordenacao", 1.2, f"Strides Estendidos Leves: 6x 200m progressivos até Z4 ({p_Z4}) c/ retorno leve"),
         ]
         return primario, secundario
 
@@ -3259,12 +3484,22 @@ def _banco_estimulos(fase, dist_nome, experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6,
             _estimulo("limiar", 4, f"Cruzeiros de Limiar: 4x 1000m ({p_Z4}) c/ 1' rec"),
             _estimulo("velocidade", 2, f"Tiros 200m (Velocidade): 10x 200m ({z_vel}) c/ retorno leve completo"),
             _estimulo("ritmo", 4, f"Blocos de Ritmo: 3x (1km Z4 [{p_Z4}] + 400m {zona_vo2_txt} [{z_vo2}]) c/ 2' rec"),
+            _estimulo("vo2", 3.6, f"Tiros 600m ({rot_vo2}): 6x 600m ({z_vo2}) c/ 300m leves entre repetições"),
+            _estimulo("limiar", 4.5, f"Cruzeiros de 1500m: 3x 1500m em Ritmo de Limiar ({p_Z4}) c/ 300m leves entre repetições"),
+            _estimulo("ritmo", 4, f"Blocos de 800m em Z4: 5x 800m ({p_Z4}) c/ 200m leves entre blocos"),
+            _estimulo("vo2", 3, f"Tiros 300m ({rot_vo2_curto}): 10x 300m ({z_vo2}) c/ 200m leves entre repetições"),
+            _estimulo("limiar", 4, f"Limiar Progressivo: 4km começando em Z3 ({p_Z3}) e terminando em Ritmo de Limiar ({p_Z4})"),
+            _estimulo("ritmo", 3.6, f"Fartlek de 600m: 6x 600m Z4 ({p_Z4}) c/ 200m leves entre trechos"),
         ]
         secundario = [
             _estimulo("velocidade", 3, f"Tiros Curtos 200m: 10x 200m ({z_vel}) c/ 1'30\" rec"),
             _estimulo("limiar", 3, f"Limiar Fracionado: 3x 1000m ({p_Z4}) c/ 1'30\" rec"),
             _estimulo("velocidade", 3, f"Tiros 300m: 8x 300m ({z_vel}) c/ 1'30\" rec"),
             _estimulo("ritmo", 3, f"Fartlek de Ritmo: 6x 500m Z4 ({p_Z4}) c/ 1' leve entre trechos"),
+            _estimulo("vo2", 3.2, f"Tiros 800m Curtos ({rot_vo2_curto}): 4x 800m ({z_vo2}) c/ 300m leves entre repetições"),
+            _estimulo("limiar", 3, f"Cruzeiros Curtos: 6x 500m em Ritmo de Limiar ({p_Z4}) c/ 200m leves entre repetições"),
+            _estimulo("velocidade", 2.4, f"Tiros 150m (Velocidade): 12x 150m ({z_vel}) c/ retorno leve completo"),
+            _estimulo("ritmo", 3, f"Blocos de 1000m em Z4: 3x 1000m ({p_Z4}) c/ 200m leves entre blocos"),
         ]
     else:
         primario = [
@@ -3277,12 +3512,22 @@ def _banco_estimulos(fase, dist_nome, experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6,
             _estimulo("limiar", 6, f"Cruzeiros Estendidos: 2x 3000m ({p_Z4}) c/ 3' rec"),
             _estimulo("ritmo", 6, f"Blocos de Ritmo de Prova: 3x 2km em Z4 ({p_Z4}) c/ 2' leves entre blocos"),
             _estimulo("vo2", 2.5, f"Subidas de {rot_vo2_curto}: 10x 250m subida forte c/ descida leve (mesmo esforço dos tiros, sem impacto)"),
+            _estimulo("limiar", 6, f"Cruzeiros de 1500m: 4x 1500m em Ritmo de Limiar ({p_Z4}) c/ 300m leves entre repetições"),
+            _estimulo("ritmo", 6, f"Blocos Estendidos de Ritmo: 2x 3000m em Z4 ({p_Z4}) c/ 500m leves entre blocos"),
+            _estimulo("vo2", 4.8, f"Tiros 1200m ({rot_vo2_curto}): 4x 1200m ({z_vo2}) c/ 400m leves entre repetições"),
+            _estimulo("limiar", 6, f"Limiar Progressivo Estendido: 6km começando em Z3 ({p_Z3}) e terminando em Ritmo de Limiar ({p_Z4})"),
+            _estimulo("ritmo", 6, f"Fartlek de 1500m: 4x 1500m Z4 ({p_Z4}) c/ 500m leves entre trechos"),
+            _estimulo("vo2", 3.6, f"Tiros 600m ({rot_vo2}): 6x 600m ({z_vo2}) c/ 300m leves entre repetições"),
         ]
         secundario = [
             _estimulo("vo2", 4, f"Tiros 400m (Economia/{rot_vo2_curto}): 8x 400m ({z_vo2}) c/ 1' rec"),
             _estimulo("velocidade", 1.8, f"Tiros 200m + Rampa: 6x 200m ({z_vel}) c/ 1'30\" rec + 6x 100m subida"),
             _estimulo("limiar", 4, f"Limiar Curto Fracionado: 4x 1000m ({p_Z4}) c/ 1' rec"),
             _estimulo("ritmo", 4, f"Fartlek Controlado: 8x 500m Z4 ({p_Z4}) c/ 1' leve entre trechos"),
+            _estimulo("limiar", 4, f"Cruzeiros de 800m: 5x 800m em Ritmo de Limiar ({p_Z4}) c/ 200m leves entre repetições"),
+            _estimulo("ritmo", 4.5, f"Blocos de 1500m em Z4: 3x 1500m ({p_Z4}) c/ 300m leves entre blocos"),
+            _estimulo("vo2", 4, f"Tiros 1000m Curtos ({rot_vo2_curto}): 4x 1000m ({z_vo2}) c/ 300m leves entre repetições"),
+            _estimulo("limiar", 4, f"Tempo Progressivo: 4km começando em Z3 ({p_Z3}) e terminando em Ritmo de Limiar ({p_Z4})"),
         ]
     return primario, secundario
 
@@ -3707,12 +3952,24 @@ def escolher_estimulos_qualidade(sem, fase, dist_nome, experiencia, p_Z2, p_Z3, 
     def _titulo(est):
         return est["desc_parte"].split(":")[0].strip()
 
+    def _chave_formato(est):
+        # PRÉVIA 16/12: memória anti-monotonia por FAMÍLIA do
+        # formato (objetivo + tamanho da repetição), não só pelo
+        # título: a reescrita de dose muda o título ("Tempo
+        # Aerobico Continuo" vira "Tempo Aerobico") e o mesmo
+        # formato escapava da memória. Vale em TODAS as fases,
+        # não só na específica: base repetida também cansa.
+        m = re.search(r"(\d+)x (\d+)m", est["desc_parte"])
+        rep = int(m.group(2)) if m else 0
+        return (est["objetivo"], rep, _titulo(est).replace(" Contínuo", ""))
+
     def _sem_repetir(pool):
-        if "Específica" not in fase or not historico:
+        if not historico:
             return pool
+        recentes = historico[-3:]
         filtrado = [e for e in pool
-                    if historico.count(_titulo(e)) < 2
-                    and _titulo(e) != historico[-1]]
+                    if historico.count(_chave_formato(e)) < 3
+                    and _chave_formato(e) not in recentes]
         return filtrado or pool
 
     pool_primario = _sem_repetir(pool_primario)
@@ -3746,11 +4003,12 @@ def escolher_estimulos_qualidade(sem, fase, dist_nome, experiencia, p_Z2, p_Z3, 
         p_Z3, p_Z4, p_z5_dose, p_z6_dose, unico=unico,
         descarga=descarga, conservador=conservador,
         dist_nome=dist_nome)
-    if "Específica" in fase and registrar_historico:
-        historico.append(_titulo(primario))
-        historico_objetivos.append(primario["objetivo"])
+    if registrar_historico:
+        historico.append(_chave_formato(primario))
+        if "Específica" in fase:
+            historico_objetivos.append(primario["objetivo"])
         if max_dist_parte_secundario:
-            historico.append(_titulo(secundario))
+            historico.append(_chave_formato(secundario))
             # Secundário não entra no déficit: o otimizador decide
             # o objetivo primário da semana.
     return primario, secundario
@@ -4416,55 +4674,41 @@ def gerar_grafico_bytes(dados_pdf):
     volumes = [d['volume'] for d in dados_pdf]
     fases = [d['fase'] for d in dados_pdf]
     
-    fig, ax = plt.subplots(figsize=(8.5, 3.15), dpi=200)
+    fig, ax = plt.subplots(figsize=(8.5, 3.0), dpi=180)
     fig.patch.set_facecolor("#ffffff")
-    ax.set_facecolor("#ffffff")
-
+    ax.set_facecolor("#f8fafc")
+    
     x = list(range(len(semanas)))
-    # Faixas de fase bem sutis atras das barras (leitura macro).
-    _cores_fase = {"Base": "#eff6ff", "Específica": "#fffbeb", "Polimento": "#fff7ed"}
-    _cor_barra = {"Base": "#38bdf8", "Específica": "#0b6fa4", "Polimento": "#f59e0b"}
-    def _rot(fase):
-        return ("Base" if "Base" in fase else
-                "Específica" if "Específica" in fase else "Polimento")
+    # Faixa de fases atrás da curva: leitura macro do ciclo.
+    _cores_fase = {"Base": "#dbeafe", "Específica": "#fef3c7", "Polimento": "#ffedd5"}
     _inicio = 0
     for _i in range(1, len(fases) + 1):
         if _i == len(fases) or fases[_i] != fases[_inicio]:
-            _rotulo = _rot(fases[_inicio])
-            ax.axvspan(_inicio - .5, _i - .5, color=_cores_fase[_rotulo], zorder=0)
-            ax.text((_inicio + _i - 1) / 2, max(volumes) * 1.16 if volumes else 1,
-                    _rotulo.upper(), ha="center", fontsize=7.5,
-                    fontweight="bold", color="#64748b")
+            _rotulo = ("Base" if "Base" in fases[_inicio] else
+                       "Específica" if "Específica" in fases[_inicio] else "Polimento")
+            ax.axvspan(_inicio - .5, _i - .5, color=_cores_fase[_rotulo], alpha=.55, zorder=0)
+            ax.text((_inicio + _i - 1) / 2, max(volumes) * 1.13 if volumes else 1,
+                    _rotulo, ha="center", fontsize=7.5, fontweight="bold", color="#475569")
             _inicio = _i
-    # Barras de volume coloridas pela fase + linha de tendencia navy.
-    ax.bar(x, volumes, width=0.62, zorder=2,
-           color=[_cor_barra[_rot(f)] for f in fases], edgecolor="none")
-    ax.plot(x, volumes, color="#0b2a4a", linewidth=2.2, marker="o",
-            markersize=4.5, markerfacecolor="#ffffff",
-            markeredgewidth=1.6, zorder=4)
-    _pico = max(range(len(volumes)), key=lambda i: volumes[i]) if volumes else 0
+    ax.plot(x, volumes, color="#0077b6", linewidth=3.2, marker="o", markersize=6.5, zorder=3)
+    ax.fill_between(x, volumes, color="#00AEEF", alpha=0.38, zorder=2)
+    
+    for idx, fase in enumerate(fases):
+        if "Polimento" in fase: ax.scatter([x[idx]], [volumes[idx]], color="#e07a00", s=45, zorder=4)
+        
     for idx, vol in enumerate(volumes):
-        ax.annotate(f"{vol}k", (x[idx], volumes[idx]), xytext=(0, 5),
-                    textcoords="offset points", ha="center", fontsize=7.5,
-                    fontweight="bold",
-                    color="#0b2a4a" if idx == _pico else "#475569")
-    if volumes:
-        ax.annotate("pico do ciclo", (x[_pico], volumes[_pico]),
-                    xytext=(0, 16), textcoords="offset points", ha="center",
-                    fontsize=7.5, style="italic", color="#0b6fa4")
-    ax.set_title("EVOLUÇÃO SEMANAL DE VOLUME (KM / SEMANA)", fontsize=10.5,
-                 fontweight="bold", color="#0b2a4a", loc="left", pad=12)
+        ax.annotate(f"{vol}k", (x[idx], volumes[idx]), xytext=(0, 6), textcoords="offset points", ha="center", fontsize=7.5, fontweight="bold", color="#1e293b")
+        
+    ax.set_title("EVOLUÇÃO SEMANAL DE VOLUME (KM / SEMANA)", fontsize=9.5, fontweight="bold", color="#0f172a", loc="left", pad=10)
     ax.set_xticks(x)
-    ax.set_xticklabels(semanas, fontsize=8, color="#334155")
-    ax.set_ylabel("Volume (km)", fontsize=8.5, color="#475569")
-    ax.tick_params(axis="y", labelsize=8, colors="#64748b", length=0)
-    ax.tick_params(axis="x", length=0)
-    ax.set_ylim(0, max(volumes) * 1.28 if volumes else 10)
-    ax.grid(axis="y", linestyle="--", linewidth=0.6, alpha=0.45,
-            color="#cbd5e1", zorder=1)
-    ax.set_axisbelow(True)
-    for _lado in ("top", "right", "left"):
-        ax.spines[_lado].set_visible(False)
+    ax.set_xticklabels(semanas, fontsize=7.5, color="#334155")
+    ax.set_ylabel("Volume (km)", fontsize=8, color="#334155")
+    ax.tick_params(axis="y", labelsize=7.5, colors="#475569")
+    ax.set_ylim(0, max(volumes) * 1.22 if volumes else 10)
+    ax.grid(axis="y", linestyle="--", linewidth=0.6, alpha=0.5, color="#cbd5e1", zorder=1)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.spines["left"].set_color("#cbd5e1")
     ax.spines["bottom"].set_color("#cbd5e1")
     plt.tight_layout()
     buf = io.BytesIO()
@@ -6035,6 +6279,17 @@ class CodigoAcesso(BaseModel):
     codigo_acesso: str
 
 
+@app.post("/conferir_ficha")
+def conferir_ficha_endpoint(ficha: FichaAluno):
+    """Tela de conferência ANTES de gerar (previa 16/12).
+
+    Recebe a ficha, devolve resumo + achados de plausibilidade
+    cruzada. NÃO valida, não queima e não guarda o código: o
+    campo codigo_acesso é ignorado aqui de propósito.
+    """
+    return avaliar_plausibilidade(ficha)
+
+
 @app.post("/validar_codigo")
 def validar_codigo_endpoint(dados: CodigoAcesso):
     """Confere o código na etapa 1 da geração, sem queimá-lo.
@@ -6124,7 +6379,19 @@ def _montar_dados_plano(ficha, cod_validado):
     semanas_totais = max(1, math.ceil(dias_restantes / 7))
     perfil_info = calcular_perfil_corredor(ficha)
     avisos = avisos_do_plano(ficha, semanas_totais)
+    # PRÉVIA 16/12: plausibilidade cruzada. Com inconsistência
+    # grave, o volume inicial parte da âncora conservadora e o
+    # aviso vai impresso; dado coerente não muda em nada.
+    plausibilidade = avaliar_plausibilidade(ficha, semanas_totais)
+    if plausibilidade["nivel"] == "inconsistente":
+        avisos.append(
+            "Dados declarados com inconsistência entre si: o ciclo "
+            "partiu de uma âncora conservadora de volume "
+            f"({plausibilidade['ancora']['volume_semanal_km']} km/sem). "
+            "Se algum dado estava errado, use a janela de correção "
+            "de 30 minutos ou fale com o suporte.")
     _fator_retorno = retorno_e_aderencia_cerebro(ficha)["fator_volume_inicial"]
+    _fator_retorno *= plausibilidade["ancora"]["fator_volume_inicial"]
     _construcao_plano = construcao_primeira_maratona(ficha, semanas_totais)
     semanas_planejadas = planejar_semanas(
         max(5, round(ficha.volume_semanal * _fator_retorno)),
@@ -6184,6 +6451,19 @@ def _montar_dados_plano(ficha, cod_validado):
         "ciclo_exibicao": ciclo_exibicao,
         "aviso_ciclo_longo": semanas_totais > MAX_SEMANAS_EXIBIDAS,
         "semente_variacao": semente_variacao, "dados_pdf": dados_pdf,
+        "plausibilidade": plausibilidade,
+        # PRÉVIA 16/12: cérebro como software (núcleo puro em
+        # cerebro_software.py): snapshot versionado, invariantes
+        # executáveis e trilha de decisão por semana.
+        "snapshot": _snapshot_plano(
+            {"dados_pdf": dados_pdf},
+            {"distancia": ficha.distancia,
+             "volume_semanal": ficha.volume_semanal,
+             "dias": len(ficha.dias_treino)}),
+        "invariantes_violacoes": _verificar_invariantes(
+            {"dados_pdf": dados_pdf, "semanas_totais": semanas_totais},
+            ficha),
+        "trilha_decisao": _trilha_decisao({"dados_pdf": dados_pdf}),
     }
 
 
@@ -6526,21 +6806,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         # como .b64 (o .ttf é binário e é gerado na primeira execução).
         # No fpdf2 2.8.x, add_font NÃO tem parâmetro `uni`.
         _fonts_dir = _garantir_fontes()
-
-        class _PdfPlanilha(FPDF):
-            def footer(self):
-                if self.page_no() == 1:
-                    return
-                self.set_y(-11)
-                self.set_font("DejaVu", '', 7.5)
-                self.set_text_color(148, 163, 184)
-                self.cell(0, 5, "Raul Romão Assessoria Esportiva",
-                          align='L')
-                self.set_y(-11)
-                self.cell(0, 5, f"página {self.page_no()}",
-                          align='R')
-
-        pdf = _PdfPlanilha()
+        pdf = FPDF()
         pdf.add_font("DejaVu", "", os.path.join(_fonts_dir, "DejaVuSans.ttf"))
         pdf.add_font("DejaVu", "B", os.path.join(_fonts_dir, "DejaVuSans-Bold.ttf"))
         pdf.set_auto_page_break(auto=True, margin=12)
@@ -6600,8 +6866,8 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.cell(0, 5.8, "DADOS DO ATLETA:", ln=True, align='L')
 
         pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", '', 9.8)
-        pdf.set_text_color(30, 41, 59)
+        pdf.set_font("DejaVu", '', 9.5)
+        pdf.set_text_color(40, 40, 40)
         _forca_rotulo = {"nao": "não faz", "vezes": "às vezes", "1x": "1x/semana",
                          "2x_mais": "2x/semana ou mais"}.get(
                              getattr(ficha, "fortalecimento", None), "não informado")
@@ -6619,10 +6885,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             f"{semanas_totais} semanas (polimento de {polimento_semanas}, contando a semana da prova) · "
             f"força atual: {_forca_rotulo}"
         )
-        pdf.set_fill_color(248, 250, 252)
-        pdf.set_draw_color(203, 213, 225)
-        pdf.multi_cell(0, 5.3, info_atleta, border=1, fill=True, align='L')
-        pdf.set_draw_color(0, 0, 0)
+        pdf.multi_cell(0, 4.9, info_atleta, border=1, align='L')
         pdf.ln(1.8)
         # AVISO IMPORTANTE em cor destacada (pedido do Raul 13/12):
         # caixa âmbar com borda, logo no topo, impossível de passar batido.
@@ -6678,13 +6941,13 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             ("Z6 Tiro curto", p_Z6, (239, 68, 68), (255, 255, 255)),
             ("Ritmo de prova", p_Alvo, (56, 189, 248), (12, 74, 110)),
         ]
-        pdf.set_font("DejaVu", 'B', 9.4)
+        pdf.set_font("DejaVu", 'B', 9)
         for nome_z, pace_z, cor_fundo, cor_texto in zonas_linhas:
             pdf.set_x(pdf.l_margin)
             pdf.set_fill_color(*cor_fundo)
             pdf.set_text_color(*cor_texto)
-            pdf.cell(48, 5.9, f" {nome_z}", border=1, fill=True, align='L')
-            pdf.cell(142, 5.9, f" {_pace_velocidade_texto(pace_z)}", border=1, fill=True, ln=True, align='L')
+            pdf.cell(48, 5.2, f" {nome_z}", border=1, fill=True, align='L')
+            pdf.cell(142, 5.2, f" {_pace_velocidade_texto(pace_z)}", border=1, fill=True, ln=True, align='L')
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", '', 8.5)
         pdf.set_text_color(50, 50, 50)
@@ -6699,8 +6962,8 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             if pdf.get_y() > 200:
                 pdf.add_page()
             pdf.set_x(pdf.l_margin)
-            pdf.image(grafico_buf, x=pdf.l_margin+8, y=pdf.get_y(), w=174)
-            pdf.ln(65)
+            pdf.image(grafico_buf, x=pdf.l_margin+11, y=pdf.get_y(), w=168)
+            pdf.ln(61)
         except Exception as e:
             print(f"ERRO ao gerar o gráfico de evolução: {e!r}")
             pdf.set_x(pdf.l_margin)
@@ -6732,11 +6995,9 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         else:
             _txt_forca = _modulo_forca["texto"] + " Dor articular não é meta."
         pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", '', 9.4)
+        pdf.set_font("DejaVu", '', 9)
         pdf.set_text_color(50, 50, 50)
-        pdf.set_draw_color(203, 213, 225)
-        pdf.multi_cell(0, 5.3, _txt_forca, border=1, align='L')
-        pdf.set_draw_color(0, 0, 0)
+        pdf.multi_cell(0, 4.9, _txt_forca, border=1, align='L')
         pdf.ln(3)
         pdf.set_draw_color(0, 0, 0)
         pdf.set_text_color(0, 0, 0)
@@ -6748,8 +7009,8 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         _comb_alvo_anterior = 0
         for sem_info in dados_pdf:
             pdf.set_x(pdf.l_margin)
-            pdf.set_font("DejaVu", 'B', 12)
-            pdf.set_fill_color(11, 42, 74)
+            pdf.set_font("DejaVu", 'B', 10.5)
+            pdf.set_fill_color(45, 45, 45)
             pdf.set_text_color(255, 255, 255)
             _ini = sem_info.get("inicio_semana")
             _datas = f" | {_ini.strftime('%d/%m/%Y')} a {(_ini + timedelta(days=6)).strftime('%d/%m/%Y')}" if _ini else ""
@@ -6759,27 +7020,20 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             # distribuicao + primeiro cartao (~55 mm).
             if pdf.get_y() > 235:
                 pdf.add_page()
-            _y_sem = pdf.get_y()
-            pdf.cell(0, 8.6, cab_sem, ln=True, fill=True, align='L')
-            _cor_fase_sem = ((245, 158, 11) if "Polimento" in sem_info['fase']
-                             else (0, 174, 239) if "Base" in sem_info['fase']
-                             else (14, 116, 144))
-            pdf.set_fill_color(*_cor_fase_sem)
-            pdf.rect(pdf.l_margin, _y_sem + 8.6, 190, 1.1, 'F')
-            pdf.ln(1.1)
+            pdf.cell(0, 6.6, cab_sem, ln=True, fill=True, align='L')
             if sem_info.get("intencao"):
                 pdf.set_x(pdf.l_margin)
-                pdf.set_font("DejaVu", '', 9)
+                pdf.set_font("DejaVu", '', 8.5)
                 pdf.set_fill_color(254, 249, 195)
                 pdf.set_text_color(113, 63, 18)
-                pdf.cell(0, 5.6, f" {sem_info['intencao']}", ln=True, fill=True, align='L')
+                pdf.cell(0, 5.0, f" {sem_info['intencao']}", ln=True, fill=True, align='L')
             _dist_txt = (sem_info.get("resumo_8020") or {}).get("distribuicao_texto")
             if _dist_txt:
                 pdf.set_x(pdf.l_margin)
-                pdf.set_font("DejaVu", '', 8.6)
+                pdf.set_font("DejaVu", '', 8)
                 pdf.set_fill_color(241, 245, 249)
                 pdf.set_text_color(71, 85, 105)
-                pdf.cell(0, 5.2, f" Distribuição da semana: {_dist_txt}",
+                pdf.cell(0, 4.6, f" Distribuição da semana: {_dist_txt}",
                          ln=True, fill=True, align='L')
 
             _resumo_sem = sem_info.get("resumo_8020") or {}
@@ -6798,23 +7052,8 @@ def gerar_planilha_pdf(ficha: FichaAluno):
                 if pdf.get_y() > 268:
                     pdf.add_page()
                 pdf.set_x(pdf.l_margin)
-                pdf.set_font("DejaVu", 'B', 10.2)
-                _tipo_dia = _tipo_curto_dia(tr['Estrutura'])
-                _cores_dia = {
-                    "longo": ((220, 252, 231), (22, 101, 52), "LONGO"),
-                    "qualidade": ((254, 243, 199), (146, 64, 14), "QUALIDADE"),
-                    "limiar": ((254, 243, 199), (146, 64, 14), "LIMIAR"),
-                    "moderado": ((254, 249, 195), (133, 77, 14), "MODERADO"),
-                    "PROVA": ((186, 230, 253), (12, 74, 110), "PROVA"),
-                    "descanso": ((241, 245, 249), (100, 116, 139), "DESCANSO"),
-                }
-                _fundo_dia, _cor_tag, _tag_dia = _cores_dia.get(
-                    _tipo_dia, ((224, 242, 254), (3, 105, 161), "LEVE"))
-                if tr['Treino'].strip().startswith("0"):
-                    _fundo_dia, _cor_tag, _tag_dia = _cores_dia["descanso"]
-                pdf.set_fill_color(*_fundo_dia)
-                pdf.set_text_color(15, 23, 42)
-                pdf.set_draw_color(203, 213, 225)
+                pdf.set_font("DejaVu", 'B', 9.5)
+                pdf.set_fill_color(224, 242, 254)
                 # P0: cartão de 0 km vira Descanso no cabeçalho.
                 vol_txt = ("Descanso" if tr['Treino'].strip().startswith("0")
                            else tr['Treino'].replace("km", " km"))
@@ -6823,32 +7062,17 @@ def gerar_planilha_pdf(ficha: FichaAluno):
                 _data_tr = ""
                 if sem_info.get("inicio_semana") and _dia_base in dias_semana_ordem:
                     _data_tr = " " + (sem_info["inicio_semana"] + timedelta(days=dias_semana_ordem[_dia_base])).strftime("%d/%m")
-                pdf.cell(104, 9.4, f" {tr['Dia']}{_data_tr} — {vol_txt}", fill=True, align='L', border='LT')
+                pdf.cell(104, 8.6, f" {tr['Dia']}{_data_tr} — {vol_txt}", fill=True, align='L', border='LT')
                 pdf.set_fill_color(255, 255, 255)
-                pdf.cell(86, 9.4, "", ln=True, fill=True, border='TR')
-                pdf.set_xy(pdf.l_margin + 105, _y_cab + 2.6)
-                pdf.set_font("DejaVu", 'B', 7.2)
-                pdf.set_text_color(*_cor_tag)
-                pdf.cell(18, 4, _tag_dia, align='L')
-                pdf.set_text_color(15, 23, 42)
-                pdf.set_xy(pdf.l_margin, _y_cab + 9.4)
-                _desenhar_grafico_treino_mini(pdf, tr['Estrutura'], pdf.l_margin+124, _y_cab+1.4)
+                pdf.cell(86, 8.6, "", ln=True, fill=True, border='TR')
+                _desenhar_grafico_treino_mini(pdf, tr['Estrutura'], pdf.l_margin+124, _y_cab+1.2)
                 for linha in _linhas_tr:
                     pdf.set_x(pdf.l_margin)
-                    if linha.endswith(':'):
-                        pdf.set_font("DejaVu", 'B', 9.4)
-                        pdf.set_text_color(11, 42, 74)
-                    elif "Pace " in linha:
-                        pdf.set_font("DejaVu", '', 9)
-                        pdf.set_text_color(71, 85, 105)
-                    else:
-                        pdf.set_font("DejaVu", '', 9.4)
-                        pdf.set_text_color(15, 23, 42)
-                    pdf.multi_cell(0, 5.3, f"  {linha}", align='L', border='LR')
+                    pdf.set_font("DejaVu", 'B' if linha.endswith(':') else '', 9)
+                    pdf.multi_cell(0, 4.9, f"  {linha}", align='L', border='LR')
                 pdf.set_x(pdf.l_margin)
-                pdf.cell(0, 1.4, "", ln=True, border='LBR')
-                pdf.ln(2.0)
-            pdf.ln(3.2)
+                pdf.cell(0, 1.1, "", ln=True, border='LBR')
+            pdf.ln(2.2)
 
         # Resumo do ciclo em grade (paisagem): dias lado a lado.
         pdf.add_page(orientation='L')
@@ -6874,16 +7098,16 @@ def gerar_planilha_pdf(ficha: FichaAluno):
                 pdf.add_page(orientation='L')
             por_dia = {tr['Dia'].split(' —')[0]: tr for tr in sem_info['treinos']}
             pdf.set_x(pdf.l_margin)
-            pdf.set_font("DejaVu", 'B', 8.2)
+            pdf.set_font("DejaVu", 'B', 7.5)
             pdf.set_fill_color(224, 242, 254)
             pdf.set_text_color(0, 0, 0)
-            pdf.cell(22, 8.4, f"S{sem_info['semana']} · {fmt_km(sem_info['volume'])}km", border=1, fill=True, align='C')
-            pdf.set_font("DejaVu", '', 8.2)
+            pdf.cell(22, 7.6, f"S{sem_info['semana']} · {fmt_km(sem_info['volume'])}km", border=1, fill=True, align='C')
+            pdf.set_font("DejaVu", '', 7.5)
             for d in dias_grade:
                 tr = por_dia.get(d)
                 if not tr or tr['Treino'].startswith("0"):
                     pdf.set_fill_color(241, 245, 249)
-                    pdf.cell(larg, 8.4, "Descanso", border=1, fill=True, align='C')
+                    pdf.cell(larg, 7.6, "Descanso", border=1, fill=True, align='C')
                 else:
                     tipo = _tipo_curto_dia(tr['Estrutura'])
                     pdf.set_fill_color(*((254, 249, 195) if tipo in ("qualidade", "limiar", "moderado")
@@ -6892,7 +7116,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
                     rotulo_grade = (tr['Treino'].replace('km', ' km')
                                     if tipo == "PROVA" else
                                     f"{tr['Treino'].replace('km', ' km')} {tipo}")
-                    pdf.cell(larg, 8.4, rotulo_grade, border=1, fill=True, align='C')
+                    pdf.cell(larg, 7.6, rotulo_grade, border=1, fill=True, align='C')
             pdf.ln()
 
         # Avisos finais TODOS numa pagina so, na ULTIMA pagina
@@ -6912,8 +7136,8 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.set_text_color(11, 42, 74)
         pdf.cell(0, 6.5, "LEVE ESTE CICLO PARA O CALENDÁRIO E O RELÓGIO:", ln=True, align='L')
         pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", '', 9.2)
-        pdf.set_text_color(51, 65, 85)
+        pdf.set_font("DejaVu", '', 8.5)
+        pdf.set_text_color(50, 50, 50)
         texto_entrega_pdf = (
             "Na mesma página em que você gerou esta planilha, com o mesmo código e nome, você baixa sem gastar outro código "
             "o mesmo ciclo deste PDF em outros formatos: "
@@ -6924,7 +7148,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             "(a COROS não importa arquivo de treino planejado — por isso é folha de montagem, não arquivo). "
             "É o ciclo específico que você comprou, só em outro formato."
         )
-        pdf.multi_cell(0, 5.1, texto_entrega_pdf, border=1, align='L')
+        pdf.multi_cell(0, 4.6, texto_entrega_pdf, border=1, align='L')
 
         # Estratégia de prova e contingência (mental/comportamental enxuto)
         pdf.ln(3)
@@ -6943,7 +7167,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             "- Âncoras: " + ancoras_campo_cerebro()["texto"] + "\n"
             "- Contingência: " + retorno_e_aderencia_cerebro(ficha)["texto"]
         )
-        pdf.multi_cell(0, 5.1, texto_estrategia_pdf, border=1, align='L')
+        pdf.multi_cell(0, 4.6, texto_estrategia_pdf, border=1, align='L')
 
         # Orientações Finais e Alertas (Rodapé de Segurança)
         pdf.ln(3)
@@ -6963,7 +7187,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
             "- Nestes casos de alerta: interrompa ou adapte o treino e procure avaliação de um médico, fisioterapeuta e "
             "do seu profissional de educação física. O lastro fisiológico leva tempo para se adaptar. Respeite as cargas."
         )
-        pdf.multi_cell(0, 5.1, texto_final_pdf, border=1, align='L')
+        pdf.multi_cell(0, 4.6, texto_final_pdf, border=1, align='L')
 
 
         # Material extra de valor: checklist de prontidão (sem assessoria).
@@ -6972,7 +7196,7 @@ def gerar_planilha_pdf(ficha: FichaAluno):
         pdf.set_font("DejaVu", 'B', 10); pdf.set_text_color(11, 42, 74)
         pdf.cell(0, 6.5, "CHECKLIST SEMANAL DE PRONTIDÃO:", ln=True)
         pdf.set_font("DejaVu", '', 8.5); pdf.set_text_color(50, 50, 50)
-        pdf.multi_cell(0, 5.1, "Antes do treino de qualidade e do longo, marque mentalmente: sono suficiente; dor que não altera a passada; PSE dos leves realmente leve; combustível testado no longo anterior; tênis/roupa e rota definidos. Se dois sinais estiverem ruins, reduza o treino do dia e não compense depois. Este checklist ajuda você a executar o ciclo; ele não substitui avaliação profissional nem promete adaptação individual.\n\nNa véspera da prova: número de peito, tênis, combustível já treinado, horário de acordar, café da manhã conhecido e ritmo dos primeiros quilômetros controlado.", border=1)
+        pdf.multi_cell(0, 4.6, "Antes do treino de qualidade e do longo, marque mentalmente: sono suficiente; dor que não altera a passada; PSE dos leves realmente leve; combustível testado no longo anterior; tênis/roupa e rota definidos. Se dois sinais estiverem ruins, reduza o treino do dia e não compense depois. Este checklist ajuda você a executar o ciclo; ele não substitui avaliação profissional nem promete adaptação individual.\n\nNa véspera da prova: número de peito, tênis, combustível já treinado, horário de acordar, café da manhã conhecido e ritmo dos primeiros quilômetros controlado.", border=1)
         # Converte o PDF para envio (fpdf2: output() sem argumentos
         # devolve bytearray; o `dest='S'` antigo está depreciado).
         pdf_bytes = bytes(pdf.output())

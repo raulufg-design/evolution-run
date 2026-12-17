@@ -231,6 +231,8 @@
      <p class="font-bold text-[#0b2a4a] text-sm mb-2">Antes de gerar, confira</p>
      <ul id="resumo-confira" class="text-sm text-slate-600 space-y-1"></ul>
      <p class="text-xs text-slate-500 mt-3">Código de venda vale 1 geração; se a geração falhar ou você fechar a página, o mesmo código vale por 30 minutos para gerar de novo (mesmo atleta).</p>
+     <div id="plausibilidade" class="hidden mt-3 p-3 rounded-xl text-sm bg-amber-50 border border-amber-200 text-amber-900"></div>
+     <label id="confirma-dados-wrap" class="hidden mt-3 flex gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" id="confirma-dados" class="mt-1"> Conferi os dados acima e quero gerar assim mesmo, ciente da âncora conservadora.</label>
     </div>
    </div>
 
@@ -342,6 +344,28 @@ function resumoHTML(){
  return itens.map(([k,v])=>`<li><strong class="text-[#0b2a4a]">${k}:</strong> ${esc(v)}</li>`).join('');
 }
 function atualizarTudo(){ atualizarAvisos(); $('resumo-lateral').innerHTML=resumoHTML(); $('resumo-confira').innerHTML=resumoHTML(); salvar(); }
+// PREVIA 16/12: conferencia de plausibilidade cruzada antes de gerar.
+// Nao valida nem queima o codigo; so cruza os dados declarados.
+let plausibilidadeNivel='ok';
+async function conferirPlausibilidade(){
+ try{
+  const payload=montarPayload();
+  if(payload.dias_treino.length && !payload.dias_treino.includes(payload.dia_longo)) payload.dia_longo=payload.dias_treino[payload.dias_treino.length-1];
+  const r=await fetch('/conferir_ficha',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  if(!r.ok) return;
+  const d=await r.json(); plausibilidadeNivel=d.nivel;
+  const box=$('plausibilidade');
+  if(d.achados && d.achados.length){
+   const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+   box.innerHTML='<strong>Confira antes de gerar:</strong><ul class="list-disc ml-5 mt-1 space-y-1">'
+     +d.achados.map(a=>'<li>'+esc(a.mensagem)+' '+esc(a.acao)+'</li>').join('')+'</ul>'
+     +'<p class="mt-2 text-xs">'+esc(d.aviso)+'</p>';
+   box.classList.remove('hidden');
+  } else box.classList.add('hidden');
+  $('confirma-dados-wrap').classList.toggle('hidden', d.nivel!=='inconsistente');
+  $('confirma-dados-wrap').classList.toggle('flex', d.nivel==='inconsistente');
+ }catch(e){ /* conferencia e ajuda, nao trava a compra se a rede falhar */ }
+}
 
 // ---------- erros por campo ----------
 function erro(id,msg){ const e=$('erro-'+id); if(e){ e.textContent=msg||''; e.style.display=msg?'block':'none'; }
@@ -357,7 +381,7 @@ function mostrarEtapa(n){ etapa=n;
  $('btn-continuar').classList.toggle('hidden', n===4);
  $('btn-gerar').classList.toggle('hidden', n!==4);
  $('btn-continuar').textContent = n===1 ? 'Conferir código e continuar →' : 'Continuar →';
- atualizarTudo(); window.scrollTo({top:0,behavior:'smooth'});
+ atualizarTudo(); if(n===4) conferirPlausibilidade(); window.scrollTo({top:0,behavior:'smooth'});
 }
 async function validarEtapa(){
  if(etapa===1){
@@ -418,6 +442,11 @@ function extrairMensagemErro(errData){ const d=errData&&errData.detail;
 
 $('form-planilha').addEventListener('submit', async function(e){
  e.preventDefault();
+ if(plausibilidadeNivel==='inconsistente' && !$('confirma-dados').checked){
+  $('plausibilidade').scrollIntoView({behavior:'smooth'});
+  alert('Confira os dados destacados e marque a confirmação para gerar.');
+  return;
+ }
  const btn=$('btn-gerar'), alerta=$('msg-alerta'), msgLongao=$('msg-longao');
  alerta.classList.add('hidden'); msgLongao.classList.add('hidden');
  const dias_treino=diasEscolhidos(), dia_longo=$('dia_longo').value;

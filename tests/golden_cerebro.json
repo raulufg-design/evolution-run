@@ -1,0 +1,109 @@
+{
+ "banco": {
+  "Base Aeróbica|21 km": {
+   "primario": 14,
+   "secundario": 12,
+   "titulos_primario": [
+    "Blocos Moderados",
+    "Blocos Moderados de 750m",
+    "Cruzeiros Aeróbicos",
+    "Fartlek Aeróbico",
+    "Fartlek Curto Leve",
+    "Fartlek Ondulado",
+    "Fartlek Progressivo",
+    "Fartlek de Blocos Crescentes",
+    "Moderado em Terços",
+    "Rampa de Força",
+    "Rodagem Moderada Progressiva",
+    "Strides de Coordenação",
+    "Subidas Longas",
+    "Tempo Aeróbico Contínuo"
+   ]
+  },
+  "Base Aeróbica|5 km": {
+   "primario": 14,
+   "secundario": 12,
+   "titulos_primario": [
+    "Blocos Moderados",
+    "Blocos Moderados de 750m",
+    "Cruzeiros Aeróbicos",
+    "Fartlek Aeróbico",
+    "Fartlek Curto Leve",
+    "Fartlek Ondulado",
+    "Fartlek Progressivo",
+    "Fartlek de Blocos Crescentes",
+    "Moderado em Terços",
+    "Rampa de Força",
+    "Rodagem Moderada Progressiva",
+    "Strides de Coordenação",
+    "Subidas Longas",
+    "Tempo Aeróbico Contínuo"
+   ]
+  },
+  "Específica|21 km": {
+   "primario": 15,
+   "secundario": 8,
+   "titulos_primario": [
+    "Blocos Estendidos de Ritmo",
+    "Blocos de Ritmo de Prova",
+    "Cruzeiros Estendidos",
+    "Cruzeiros de 1500m",
+    "Fartlek de 1500m",
+    "Fartlek de Prova",
+    "Limiar Fracionado",
+    "Limiar Progressivo Estendido",
+    "Subidas de VO2",
+    "Tempo Run (Limiar Contínuo)",
+    "Tiros 1000m (VO2/Limiar)",
+    "Tiros 1200m (VO2)",
+    "Tiros 400m + Rampa",
+    "Tiros 600m (VO2/Ritmo)",
+    "Tiros 800m (VO2)"
+   ]
+  },
+  "Específica|5 km": {
+   "primario": 15,
+   "secundario": 8,
+   "titulos_primario": [
+    "Blocos de 800m em Z4",
+    "Blocos de Ritmo",
+    "Cruzeiros de 1500m",
+    "Cruzeiros de Limiar",
+    "Fartlek Específico",
+    "Fartlek de 600m",
+    "Limiar Progressivo",
+    "Limiar de Lactato",
+    "Tiros 1000m (Sustentação)",
+    "Tiros 200m (Velocidade)",
+    "Tiros 200m + Rampa",
+    "Tiros 300m (VO2)",
+    "Tiros 400m (VO2/Ritmo)",
+    "Tiros 600m (VO2/Ritmo)",
+    "Tiros 800m (VO2)"
+   ]
+  },
+  "Polimento (Tapering)|21 km": {
+   "primario": 5,
+   "secundario": 5,
+   "titulos_primario": [
+    "Ativação Curta",
+    "Ativação Progressiva",
+    "Ativação Progressiva Curta",
+    "Ativação de Ritmo",
+    "Ativação em Blocos"
+   ]
+  },
+  "Polimento (Tapering)|5 km": {
+   "primario": 5,
+   "secundario": 5,
+   "titulos_primario": [
+    "Ativação Curta",
+    "Ativação Progressiva",
+    "Ativação Progressiva Curta",
+    "Ativação de Ritmo",
+    "Ativação em Blocos"
+   ]
+  }
+ },
+ "versao_motor": "1.1.0-previa"
+}
