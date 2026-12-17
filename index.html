@@ -24,6 +24,17 @@
  .dist-card{border:1.5px solid #cbd5e1;border-radius:.85rem;padding:.8rem .4rem;text-align:center;font-weight:700;cursor:pointer;background:#fff;width:100%}
  .dist-card.ativo{background:#0b2a4a;color:#fff;border-color:#0b2a4a}
  .barra{transition:width .35s ease}
+
+/* Desktop v3 grandao proporcional (previa 16/12): mesma composicao da versao
+   antiga centralizada, ampliada proporcionalmente para ocupar a tela.
+   So >=1024px; mobile exatamente como esta. Especificidade body+classe
+   vence o max-w-6xl do Tailwind CDN (diagnostico 16/12 23:11). */
+@media(min-width:1024px){
+ html{font-size:clamp(16px,1.18vw,26px)}
+ body .max-w-6xl{max-width:none;width:100%;padding-left:clamp(16px,3vw,56px);padding-right:clamp(16px,3vw,56px)}
+ body header figure img{height:clamp(420px,30vw,660px)}
+ body main section>img{height:clamp(320px,23vw,520px)}
+}
 </style>
 </head>
 <body class="min-h-screen">

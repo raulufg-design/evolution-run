@@ -74,6 +74,17 @@ details.acordeao>summary .seta{transition:transform .2s ease}
 #cta-fixo-mobile{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
 #cta-fixo-mobile a{min-height:48px;display:flex;align-items:center;justify-content:center}
 @media(max-width:640px){body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}}
+
+/* Desktop v3 grandao proporcional (previa 16/12): mesma composicao da versao
+   antiga centralizada, ampliada proporcionalmente para ocupar a tela.
+   So >=1024px; mobile exatamente como esta. Especificidade body+classe
+   vence o max-w-6xl do Tailwind CDN (diagnostico 16/12 23:11). */
+@media(min-width:1024px){
+ html{font-size:clamp(16px,1.18vw,26px)}
+ body .max-w-6xl{max-width:none;width:100%;padding-left:clamp(16px,3vw,56px);padding-right:clamp(16px,3vw,56px)}
+ body header figure img{height:clamp(420px,30vw,660px)}
+ body main section>img{height:clamp(320px,23vw,520px)}
+}
 </style>
 </head>
 <body class="min-h-screen">
