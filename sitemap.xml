@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <!-- Pagina de geracao (raiz PT) x /en -->
+  <url>
+    <loc>https://raulromao.com.br/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://raulromao.com.br/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://raulromao.com.br/en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://raulromao.com.br/"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://raulromao.com.br/en</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://raulromao.com.br/venda"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://raulromao.com.br/en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://raulromao.com.br/venda"/>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <!-- Venda PT x /en -->
+  <url>
+    <loc>https://raulromao.com.br/venda</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://raulromao.com.br/venda"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://raulromao.com.br/en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://raulromao.com.br/venda"/>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <!-- Quiz PT x EN -->
+  <url>
+    <loc>https://raulromao.com.br/quiz</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://raulromao.com.br/quiz"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://raulromao.com.br/en/quiz"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://raulromao.com.br/quiz"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://raulromao.com.br/en/quiz</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://raulromao.com.br/quiz"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://raulromao.com.br/en/quiz"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://raulromao.com.br/quiz"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <!-- Calculadora PT x EN -->
+  <url>
+    <loc>https://raulromao.com.br/calculadora</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://raulromao.com.br/calculadora"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://raulromao.com.br/en/calculator"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://raulromao.com.br/calculadora"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://raulromao.com.br/en/calculator</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://raulromao.com.br/calculadora"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://raulromao.com.br/en/calculator"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://raulromao.com.br/calculadora"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <!-- Comparativo (so PT) -->
+  <url>
+    <loc>https://raulromao.com.br/comparativo</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://raulromao.com.br/comparativo"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://raulromao.com.br/comparativo"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <!-- Exemplo de planilha (so PT) -->
+  <url>
+    <loc>https://raulromao.com.br/exemplo</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://raulromao.com.br/exemplo"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://raulromao.com.br/exemplo"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+</urlset>

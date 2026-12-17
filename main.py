@@ -1833,6 +1833,20 @@ _SEM_CACHE_HTML = {"Cache-Control": "no-cache, must-revalidate"}
 def carregar_site():
     return FileResponse("index.html", headers=_SEM_CACHE_HTML)
 
+
+@app.get("/sitemap.xml")
+def sitemap_xml():
+    """Sitemap bilingue com alternates hreflang (SEO, 17/12/2026)."""
+    return FileResponse("sitemap.xml", media_type="application/xml",
+                        headers=_SEM_CACHE_HTML)
+
+
+@app.get("/robots.txt")
+def robots_txt():
+    """Robots: libera o site, bloqueia admin/bonus, declara o sitemap."""
+    return FileResponse("robots.txt", media_type="text/plain",
+                        headers=_SEM_CACHE_HTML)
+
 @app.get("/admin/foto-corrida.jpg")
 def admin_foto_corrida():
     """Foto do Raul correndo, usada na tela de login do painel.
