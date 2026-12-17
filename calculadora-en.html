@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pace and treadmill speed calculator | Raul Romão</title><meta name="description" content="Convert pace min/mi to mph for the treadmill and estimate 3.11, 6.21, 13.11 and 26.22 mi times. Free.">
+<meta property="og:title" content="Pace and treadmill speed calculator | Raul Romão"><meta property="og:description" content="Convert pace min/mi to mph for the treadmill and estimate 3.11, 6.21, 13.11 and 26.22 mi times. Free.">
+<meta property="og:type" content="website"><meta property="og:url" content="https://raulromao.com.br/en">
+<meta name="twitter:card" content="summary">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:#f6f9fc;color:#12263a;line-height:1.55}
+header{background:#0b2a4a;color:#fff;padding:16px 5vw;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+header b{letter-spacing:.04em}header span{color:#9fd8f5;font-size:14px}
+main{width:100%;padding:0 5vw 56px}.hero{padding:44px 0 8px;max-width:1100px}
+h1{font-size:clamp(32px,5vw,54px);line-height:1.08;margin:10px 0}h2{font-size:clamp(26px,3.4vw,38px);margin:0 0 14px}h3{margin:0 0 8px}
+.sub{font-size:19px;color:#3d5a73;max-width:820px}.badges{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}
+.badge{background:#e3f2fb;border:1px solid #b9dcf2;border-radius:999px;padding:7px 14px;font-weight:700;font-size:14px}
+section{padding:34px 0;border-top:1px solid #dbe7f1}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.card{background:#fff;border:1px solid #d8e4ee;border-radius:16px;padding:22px}.card .num{font-size:34px;font-weight:900;color:#00a3e0}
+ul.check{list-style:none;padding:0;margin:0}ul.check li{padding:7px 0 7px 28px;position:relative}
+ul.check li:before{content:'✓';position:absolute;left:0;color:#00a3e0;font-weight:900}
+details{background:#fff;border:1px solid #d8e4ee;border-radius:14px;padding:16px 20px;margin:10px 0}
+summary{font-weight:800;cursor:pointer}.cta{display:inline-block;background:#00a3e0;color:#fff;font-weight:800;padding:16px 26px;border-radius:12px;text-decoration:none;border:0;font-size:17px;cursor:pointer}
+.cta:disabled{opacity:.5;cursor:default}.ghost{background:#fff;color:#0b2a4a;border:2px solid #0b2a4a}
+.price{font-size:clamp(36px,5vw,54px);font-weight:900;color:#0b2a4a}
+.quiz{background:#fff;border:1px solid #d8e4ee;border-radius:18px;padding:26px;max-width:860px;box-shadow:0 10px 30px rgba(11,42,74,.08)}
+.bar{height:10px;background:#e3edf5;border-radius:999px;overflow:hidden;margin:12px 0 20px}
+.bar i{display:block;height:100%;background:#00b0f8;transition:width .25s}
+.opts{display:grid;gap:10px}.opt{text-align:left;background:#f4f9fd;border:2px solid #cfe2ef;border-radius:12px;padding:15px 18px;font-size:17px;font-weight:650;cursor:pointer;color:#12263a}
+.opt:hover,.opt.sel{border-color:#00a3e0;background:#e6f5fd}.days{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin:14px 0}
+.day{padding:14px 2px;border-radius:12px;border:2px solid #cfe2ef;background:#f4f9fd;font-weight:800;cursor:pointer}
+.day.sel{background:#0b2a4a;color:#fff;border-color:#0b2a4a}
+.back{background:none;border:0;color:#0077b6;font-weight:800;cursor:pointer;padding:8px 0;font-size:15px}
+.err{background:#fdecec;border:1px solid #f3b8b8;color:#8c1d1d;border-radius:12px;padding:14px 16px}
+.workout{background:#f4f9fd;border:1px solid #d8e4ee;border-radius:14px;padding:18px;margin:12px 0;white-space:pre-wrap}
+.locked{opacity:.75}.small{font-size:14px;color:#5b748c}footer{padding:30px 5vw;background:#0b2a4a;color:#cfe6f5;font-size:14px}
+footer a{color:#9fd8f5}input[type=text]{width:100%;font-size:20px;padding:14px;border:2px solid #b9cddd;border-radius:12px}
+label{font-weight:700;display:block;margin:14px 0 6px}.out{font-size:clamp(30px,6vw,48px);font-weight:900;color:#0b2a4a;margin:16px 0 4px}
+table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #e6eef5;text-align:left}
+@media(max-width:640px){.days{grid-template-columns:repeat(4,1fr)}main{padding:0 18px 44px}}
+</style></head><body>
+<header><b>RAUL ROMÃO · RUNNING</b><span>Free calculator</span></header>
+<main>
+<div class="hero">
+<p><b>FREE CALCULATOR</b></p>
+<h1>Pace ⇄ treadmill speed</h1>
+<p class="sub">Type the workout pace and see how many mph to set on the treadmill.
+Or type the speed and find the pace. Miles first, Pace min/mi and Speed mph labeled.</p>
+<div class="grid">
+<section class="card" style="border-top:0"><label for="pace">Pace (min:sec per mile)</label>
+<input id="pace" inputmode="numeric" value="9:00" aria-label="Pace in minutes and seconds per mile">
+<div class="out" id="mph">6.7 mph</div><p>Speed to set on the treadmill.</p></section>
+<section class="card" style="border-top:0"><label for="vel">Speed (mph)</label>
+<input id="vel" inputmode="decimal" value="6.7" aria-label="Speed in miles per hour">
+<div class="out" id="paceOut">9:00/mi</div><p>Equivalent pace on the road.</p></section>
+<section class="card" style="border-top:0"><h2 style="margin-top:0">At this pace, you run</h2>
+<table><tbody id="times"></tbody></table></section>
+</div>
+<p><a class="cta" href="/en#quiz">See my free Week 1</a></p>
+<p class="small">Math conversion: mph = 60 ÷ pace in minutes. In the plan, every zone already
+comes with Pace min/mi and Speed mph side by side.</p>
+</div>
+</main>
+<footer><p>© 2026 Raul Romão Running Coaching · CREF 12582-G/GO ·
+<a href="/en">Personalized Running Plan</a></p></footer>
+
+<script>
+const $=id=>document.getElementById(id);
+function fmtPace(seg){seg=Math.round(seg);return Math.floor(seg/60)+":"+String(seg%60).padStart(2,"0")}
+function fmtTime(seg){seg=Math.round(seg);const h=Math.floor(seg/3600),m=Math.floor(seg%3600/60),s=seg%60;
+ return h?h+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0"):m+":"+String(s).padStart(2,"0")}
+function render(segMi){if(!isFinite(segMi)||segMi<180||segMi>1800)return;
+ const mph=3600/segMi;$("mph").textContent=mph.toFixed(1)+" mph";
+ $("paceOut").textContent=fmtPace(segMi)+"/mi";
+ $("times").innerHTML=[[3.10686,"3.11 mi (5K)"],[6.21371,"6.21 mi (10K)"],
+  [13.1094,"Half marathon (13.11 mi)"],[26.2188,"Marathon (26.22 mi)"]]
+  .map(([d,t])=>"<tr><td>"+t+"</td><td><b>"+fmtTime(segMi*d)+"</b></td></tr>").join("");}
+$("pace").addEventListener("input",e=>{const p=e.target.value.trim().split(":");
+ if(p.length===2)render(+p[0]*60+ +p[1])});
+$("vel").addEventListener("input",e=>{const v=parseFloat(e.target.value.replace(",","."));
+ if(v>0)render(3600/v)});
+render(540);
+</script></body></html>

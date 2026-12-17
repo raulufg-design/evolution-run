@@ -119,6 +119,7 @@ _LIMITES_TAXA = {
     # Amostra do quiz embutido: mesmo teto do gerador — é geração real
     # do motor, só que de 1 semana e sem código (ver /amostra).
     "/amostra": (10, 60),
+    "/en/sample": (10, 60),  # EN sample: same cap as /amostra
     "/eventos": (60, 60),
     "/leads": (10, 60),
     "/admin/entrar": (10, 60),
@@ -1899,6 +1900,132 @@ def pagina_comparativo():
 def pagina_calculadora():
     """Calculadora pública pace <-> km/h (isca gratuita, sem cadastro)."""
     return FileResponse("calculadora.html", headers=_SEM_CACHE_HTML)
+
+
+# ==========================================
+# ENGLISH EDITION (dormant: EN_ENABLED off by default)
+# ==========================================
+# Rebuilt directly in the official repo from the approved previews
+# (17/12/2026), parity rule: same product/quality, only language and
+# units change. With the flag off every /en route answers 404 and the
+# PT site is untouched; turning EN on is a separate, approved step.
+def _en_ativo():
+    return os.environ.get("EN_ENABLED", "").strip() == "1"
+
+
+def _en_ou_404():
+    if not _en_ativo():
+        raise HTTPException(status_code=404, detail="Not found")
+
+
+@app.get("/en")
+def pagina_en():
+    _en_ou_404()
+    return FileResponse("en.html", headers=_SEM_CACHE_HTML)
+
+
+@app.get("/en/quiz")
+def pagina_quiz_en():
+    _en_ou_404()
+    return FileResponse("quiz-en.html", headers=_SEM_CACHE_HTML)
+
+
+@app.get("/en/calculator")
+def pagina_calculadora_en():
+    _en_ou_404()
+    return FileResponse("calculadora-en.html", headers=_SEM_CACHE_HTML)
+
+
+_EN_GOAL = {"5k": "5 km", "10k": "10 km", "15k": "15 km",
+            "half": "21 km", "marathon": "42 km"}
+_EN_LEVEL = {"beginner": "iniciante", "intermediate": "intermediario",
+             "advanced": "avancado"}
+_EN_ROUTINE = {"returning": "parado", "light": "leve",
+               "moderate": "moderada", "strong": "forte",
+               "intense": "intensa", "six": "alta6", "seven": "alta7"}
+_EN_DAY = {"Mon": "Segunda", "Tue": "Terça", "Wed": "Quarta",
+           "Thu": "Quinta", "Fri": "Sexta", "Sat": "Sábado",
+           "Sun": "Domingo"}
+_EN_PAIN = {"none": "nenhuma", "past": "passada", "current": "atual"}
+_EN_YEARS = {"starting": "comecando", "under_6m": "menos_6m",
+             "6m_2y": "6m_2a", "2y_5y": "2a_5a", "over_5y": "mais_5a"}
+_EN_STRENGTH = {"none": "nao", "sometimes": "vezes", "once": "1x",
+                "twice_plus": "2x_mais"}
+
+
+@app.post("/en/sample")
+async def amostra_en(request: Request):
+    """Free Week 1 sample in English, same engine as POST /amostra."""
+    _en_ou_404()
+    try:
+        dados = await request.json()
+    except Exception:
+        raise HTTPException(status_code=422,
+                            detail="Invalid request body.")
+    if not isinstance(dados, dict):
+        raise HTTPException(status_code=422,
+                            detail="Invalid request body.")
+    idade = dados.get("age")
+    if idade == "under_18":
+        raise HTTPException(
+            status_code=422,
+            detail="The Personalized Running Plan is for runners "
+                   "18 and over.")
+    if idade not in ("18_29", "30_39", "40_49", "50_59", "60_plus"):
+        raise HTTPException(
+            status_code=422,
+            detail="Please tell us your age range: the plan is for "
+                   "runners 18 and over.")
+    try:
+        respostas = RespostasQuizCurto(
+            objetivo=_EN_GOAL[dados["goal"]],
+            nivel=_EN_LEVEL[dados["level"]],
+            rotina=_EN_ROUTINE[dados["routine"]],
+            dias_treino=[_EN_DAY[d] for d in dados.get("days") or []],
+            dor=_EN_PAIN[dados["pain"]],
+            idade_faixa="60_mais" if idade == "60_plus" else idade,
+            anos_corrida=_EN_YEARS.get(dados.get("years") or ""),
+            fortalecimento=_EN_STRENGTH.get(dados.get("strength") or ""),
+            tempo_distancia=_EN_GOAL.get(dados.get("time_distance") or ""),
+            tempo_recente=dados.get("time_recent"),
+        )
+    except (KeyError, TypeError, ValueError):
+        raise HTTPException(
+            status_code=422,
+            detail="Please check your answers: training days must "
+                   "match your routine, and a recent time needs its "
+                   "distance (or leave both blank).")
+    from i18n_en import km_to_mi, localize
+    amostra = gerar_amostra(respostas)
+    resultado = localize(amostra)
+
+    def _km_para_mi(obj):
+        if isinstance(obj, dict):
+            novo = {}
+            for chave, valor in obj.items():
+                if chave.endswith("_km") and isinstance(
+                        valor, (int, float)):
+                    novo[chave[:-3] + "_mi"] = round(
+                        km_to_mi(float(valor)), 2)
+                else:
+                    novo[chave] = _km_para_mi(valor)
+            return novo
+        if isinstance(obj, list):
+            return [_km_para_mi(v) for v in obj]
+        return obj
+
+    resultado = _km_para_mi(resultado)
+    semana = resultado.get("semana") or {}
+    if "volume_visivel_mi" in semana:
+        semana["volume_visible_mi"] = semana.pop("volume_visivel_mi")
+    elif "volume_visivel_km" in semana:
+        semana["volume_visible_mi"] = round(
+            km_to_mi(float(semana.pop("volume_visivel_km"))), 2)
+    # Honest checkout: EN never falls into the Brazilian checkout.
+    resultado["checkout_url"] = None
+    resultado["checkout_status"] = "not_activated_preview"
+    resultado.pop("whatsapp_url", None)
+    return resultado
 
 
 @app.get("/exemplo")
@@ -4974,7 +5101,7 @@ def redownload_planilha(token: str):
 
 def enviar_pdf_por_email(email, nome, distancia, data_prova, pdf_bytes,
                          ics_bytes=None, link_redownload=None,
-                         atualizada=False):
+                         atualizada=False, idioma="pt"):
     """E-mail híbrido pós-geração (A10): PDF anexo + .ics + link.
 
     Mesmo SMTP atual (Gmail), sem provedor pago novo. Nunca lança;
@@ -4988,6 +5115,45 @@ def enviar_pdf_por_email(email, nome, distancia, data_prova, pdf_bytes,
     if config is None:
         return False
     remetente, senha = config
+    if idioma == "en":
+        from i18n_en import build_pdf_email_en
+        try:
+            distancia_km = float(
+                str(distancia).replace(",", ".").split()[0])
+        except (ValueError, IndexError):
+            distancia_km = 0.0
+        data_en = (data_prova.strftime("%m/%d/%Y")
+                   if hasattr(data_prova, "strftime")
+                   else str(data_prova))
+        email_en = build_pdf_email_en(
+            nome, distancia_km, data_en, updated=atualizada,
+            redownload_url=link_redownload,
+            has_ics=bool(ics_bytes))
+        mensagem = EmailMessage()
+        mensagem["Subject"] = email_en["subject"]
+        mensagem["From"] = f"{email_en['from_name']} <{remetente}>"
+        mensagem["To"] = email
+        mensagem.set_content(email_en["text"])
+        mensagem.add_attachment(
+            pdf_bytes, maintype="application", subtype="pdf",
+            filename=(f"Personalized_Running_Plan_"
+                      f"{_nome_arquivo_seguro(nome)}.pdf"))
+        if ics_bytes:
+            mensagem.add_attachment(
+                ics_bytes, maintype="text", subtype="calendar",
+                filename=(f"Personalized_Running_Plan_"
+                          f"{_nome_arquivo_seguro(nome)}.ics"))
+        try:
+            with smtplib.SMTP("smtp.gmail.com", 587,
+                              timeout=30) as smtp:
+                smtp.starttls()
+                smtp.login(remetente, senha)
+                smtp.send_message(mensagem)
+        except Exception as exc:
+            print(f"ERRO ao enviar PDF por e-mail: "
+                  f"{type(exc).__name__}")
+            return False
+        return True
     primeiro = ((nome or "").strip().split() or ["corredor(a)"])[0]
     linhas = [
         f"Olá, {primeiro},",
@@ -5137,7 +5303,7 @@ o mesmo código e o mesmo nome, sem gastar outro código.</p>
 </div></div></body></html>"""
 
 
-def _link_ebook_assinado():
+def _link_ebook_assinado(idioma="pt"):
     """Link assinado (30 dias) do bônus, ou "" com alerta.
 
     Diagnóstico 16/12: o modelo renderizado sem EBOOK_URL no
@@ -5149,7 +5315,11 @@ def _link_ebook_assinado():
     apenas em falha real verificada.
     """
     from entrega_email import token_ebook, verificar_ebook_url
-    ok, motivo = verificar_ebook_url()
+    if idioma == "en":
+        ok, motivo = verificar_ebook_url(
+            os.environ.get("EBOOK_URL_EN", ""))
+    else:
+        ok, motivo = verificar_ebook_url()
     if not ok:
         print(f"ALERTA BONUS_EBOOK indisponivel ({motivo}); "
               "e-mail sai com fallback visivel, nunca em silencio.")
@@ -5159,28 +5329,34 @@ def _link_ebook_assinado():
         print("ALERTA BONUS_EBOOK sem segredo para assinar o link; "
               "e-mail sai com fallback visivel.")
         return ""
-    return f"https://raulromao.com.br/bonus/ebook?t={token}"
+    link = f"https://raulromao.com.br/bonus/ebook?t={token}"
+    return link + "&lang=en" if idioma == "en" else link
 
 
 @app.get("/bonus/ebook")
-def bonus_ebook(t: str = ""):
+def bonus_ebook(t: str = "", lang: str = "pt"):
     """Redireciona o link assinado do bônus para o arquivo real.
 
     A URL real (EBOOK_URL) nunca vai no e-mail nem em log; token
     vencido/adulterado recebe 410 com orientação de suporte.
     """
     from entrega_email import token_ebook_valido
-    destino = os.environ.get("EBOOK_URL", "").strip()
+    destino = os.environ.get(
+        "EBOOK_URL_EN" if lang == "en" else "EBOOK_URL", "").strip()
     if not destino.startswith("https://") or not token_ebook_valido(t):
         raise HTTPException(
             status_code=410,
-            detail="Este link do bônus expirou ou não é válido. "
-                   "Chame no WhatsApp de suporte que reenviamos o "
-                   "Guia do Corredor para você.")
+            detail=("This bonus link has expired or is not valid. "
+                    "Message us on WhatsApp support and we will "
+                    "resend The Runner's Guide to you."
+                    if lang == "en" else
+                    "Este link do bônus expirou ou não é válido. "
+                    "Chame no WhatsApp de suporte que reenviamos o "
+                    "Guia do Corredor para você."))
     return _RedirectResponse(destino, status_code=302)
 
 
-def enviar_codigo_por_email(email, nome, codigo):
+def enviar_codigo_por_email(email, nome, codigo, idioma="pt"):
     """Envia o código de acesso ao comprador por Gmail SMTP.
 
     Devolve True se o e-mail foi aceito pelo servidor, False em qualquer
@@ -5196,13 +5372,24 @@ def enviar_codigo_por_email(email, nome, codigo):
     if config is None:
         return False
     remetente, senha = config
-    ebook_url = _link_ebook_assinado()
+    ebook_url = _link_ebook_assinado(idioma)
     mensagem = EmailMessage()
-    mensagem["Subject"] = _assunto_codigo(nome)
-    mensagem["From"] = _from_email(remetente)
-    mensagem["To"] = email
-    mensagem.set_content(_corpo_email_texto(nome, codigo, ebook_url))
-    mensagem.add_alternative(_corpo_email_html(nome, codigo, ebook_url), subtype="html")
+    if idioma == "en":
+        from i18n_en import build_code_email_en
+        email_en = build_code_email_en(
+            nome, codigo, bonus_url=ebook_url or None)
+        mensagem["Subject"] = email_en["subject"]
+        mensagem["From"] = f"{email_en['from_name']} <{remetente}>"
+        mensagem["To"] = email
+        mensagem.set_content(email_en["text"])
+        mensagem.add_alternative(email_en["html"], subtype="html")
+    else:
+        mensagem["Subject"] = _assunto_codigo(nome)
+        mensagem["From"] = _from_email(remetente)
+        mensagem["To"] = email
+        mensagem.set_content(_corpo_email_texto(nome, codigo, ebook_url))
+        mensagem.add_alternative(
+            _corpo_email_html(nome, codigo, ebook_url), subtype="html")
     try:
         with smtplib.SMTP("smtp.gmail.com", 587, timeout=30) as smtp:
             smtp.starttls()
@@ -5277,7 +5464,9 @@ def _entregar_codigo(email, nome, codigo, transacao, forcar=False):
     enviado = False
     if email and "@" in email and codigo:
         try:
-            enviado = enviar_codigo_por_email(email, nome, codigo)
+            enviado = enviar_codigo_por_email(
+                email, nome, codigo,
+                idioma=(venda.get("idioma") or "pt"))
         except Exception:
             enviado = False
     try:
@@ -5349,7 +5538,11 @@ def _produto_confere(produto):
     if esperado:
         aceitos = {x.strip().lower() for x in esperado.split(",") if x.strip()}
         return nome in aceitos
-    return "planilha" in nome and ("corrida" in nome or "evolution" in nome)
+    if "planilha" in nome and ("corrida" in nome or "evolution" in nome):
+        return True
+    # Produto EN só entra com a edição ligada: sem EN_ENABLED, compra
+    # EN não drena código nem recebe e-mail apontando para rota 404.
+    return _en_ativo() and "personalized running plan" in nome
 
 
 _EVENTOS_REVOGACAO_HOTMART = {
@@ -5408,6 +5601,20 @@ def _registrar_desfecho_seguro(provedor, transacao, evento, status="",
     )
 
 
+def _idioma_da_compra(payload, produto):
+    """Idioma da compra (fail-safe PT): sinal explícito ou produto EN."""
+    from i18n_en import detect_language
+    data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
+    purchase = data.get("purchase") if isinstance(data.get("purchase"), dict) else {}
+    buyer = data.get("buyer") if isinstance(data.get("buyer"), dict) else {}
+    for fonte in (payload, data, purchase, buyer):
+        for chave in ("idioma", "language", "lang", "locale"):
+            if fonte.get(chave):
+                return detect_language(
+                    {"language": fonte.get(chave), "product": produto})
+    return detect_language({"product": produto})
+
+
 def _processar_webhook_hotmart(payload):
     """Parte síncrona (banco) do webhook — roda em threadpool (A1).
 
@@ -5440,7 +5647,9 @@ def _processar_webhook_hotmart(payload):
     if not _produto_confere(produto):
         print(f"ALERTA webhook Hotmart: produto inesperado {produto!r} — ignorado.")
         return {"status": "ignored"}, None
-    codigo = reservar_codigo(email, nome, produto, str(transacao))
+    codigo = reservar_codigo(
+        email, nome, produto, str(transacao),
+        idioma=_idioma_da_compra(payload, produto))
     if codigo is None:
         venda = buscar_venda_por_transacao(str(transacao))
         if venda and venda.get("revogado"):
@@ -7441,7 +7650,9 @@ def gerar_planilha_pdf(ficha: FichaAluno):
                               data_prova, pdf_bytes),
                         kwargs={"ics_bytes": _ics,
                                 "link_redownload": _link,
-                                "atualizada": _anterior is not None},
+                                "atualizada": _anterior is not None,
+                                "idioma": ((_venda or {}).get("idioma")
+                                           or "pt")},
                         name="pdf-email", daemon=True).start()
         except Exception as exc:
             print(f"AVISO e-mail híbrido: {type(exc).__name__}")

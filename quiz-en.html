@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Free Week 1 Sample — Personalized Running Plan</title><meta name="description" content="Answer 9 questions and see Week 1 of your personalized running cycle, in miles. Free, 18+ only.">
+<meta property="og:title" content="Free Week 1 Sample — Personalized Running Plan"><meta property="og:description" content="Answer 9 questions and see Week 1 of your personalized running cycle, in miles. Free, 18+ only.">
+<meta property="og:type" content="website"><meta property="og:url" content="https://raulromao.com.br/en">
+<meta name="twitter:card" content="summary">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:#f6f9fc;color:#12263a;line-height:1.55}
+header{background:#0b2a4a;color:#fff;padding:16px 5vw;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+header b{letter-spacing:.04em}header span{color:#9fd8f5;font-size:14px}
+main{width:100%;padding:0 5vw 56px}.hero{padding:44px 0 8px;max-width:1100px}
+h1{font-size:clamp(32px,5vw,54px);line-height:1.08;margin:10px 0}h2{font-size:clamp(26px,3.4vw,38px);margin:0 0 14px}h3{margin:0 0 8px}
+.sub{font-size:19px;color:#3d5a73;max-width:820px}.badges{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}
+.badge{background:#e3f2fb;border:1px solid #b9dcf2;border-radius:999px;padding:7px 14px;font-weight:700;font-size:14px}
+section{padding:34px 0;border-top:1px solid #dbe7f1}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.card{background:#fff;border:1px solid #d8e4ee;border-radius:16px;padding:22px}.card .num{font-size:34px;font-weight:900;color:#00a3e0}
+ul.check{list-style:none;padding:0;margin:0}ul.check li{padding:7px 0 7px 28px;position:relative}
+ul.check li:before{content:'✓';position:absolute;left:0;color:#00a3e0;font-weight:900}
+details{background:#fff;border:1px solid #d8e4ee;border-radius:14px;padding:16px 20px;margin:10px 0}
+summary{font-weight:800;cursor:pointer}.cta{display:inline-block;background:#00a3e0;color:#fff;font-weight:800;padding:16px 26px;border-radius:12px;text-decoration:none;border:0;font-size:17px;cursor:pointer}
+.cta:disabled{opacity:.5;cursor:default}.ghost{background:#fff;color:#0b2a4a;border:2px solid #0b2a4a}
+.price{font-size:clamp(36px,5vw,54px);font-weight:900;color:#0b2a4a}
+.quiz{background:#fff;border:1px solid #d8e4ee;border-radius:18px;padding:26px;max-width:860px;box-shadow:0 10px 30px rgba(11,42,74,.08)}
+.bar{height:10px;background:#e3edf5;border-radius:999px;overflow:hidden;margin:12px 0 20px}
+.bar i{display:block;height:100%;background:#00b0f8;transition:width .25s}
+.opts{display:grid;gap:10px}.opt{text-align:left;background:#f4f9fd;border:2px solid #cfe2ef;border-radius:12px;padding:15px 18px;font-size:17px;font-weight:650;cursor:pointer;color:#12263a}
+.opt:hover,.opt.sel{border-color:#00a3e0;background:#e6f5fd}.days{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin:14px 0}
+.day{padding:14px 2px;border-radius:12px;border:2px solid #cfe2ef;background:#f4f9fd;font-weight:800;cursor:pointer}
+.day.sel{background:#0b2a4a;color:#fff;border-color:#0b2a4a}
+.back{background:none;border:0;color:#0077b6;font-weight:800;cursor:pointer;padding:8px 0;font-size:15px}
+.err{background:#fdecec;border:1px solid #f3b8b8;color:#8c1d1d;border-radius:12px;padding:14px 16px}
+.workout{background:#f4f9fd;border:1px solid #d8e4ee;border-radius:14px;padding:18px;margin:12px 0;white-space:pre-wrap}
+.locked{opacity:.75}.small{font-size:14px;color:#5b748c}footer{padding:30px 5vw;background:#0b2a4a;color:#cfe6f5;font-size:14px}
+footer a{color:#9fd8f5}input[type=text]{width:100%;font-size:20px;padding:14px;border:2px solid #b9cddd;border-radius:12px}
+label{font-weight:700;display:block;margin:14px 0 6px}.out{font-size:clamp(30px,6vw,48px);font-weight:900;color:#0b2a4a;margin:16px 0 4px}
+table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #e6eef5;text-align:left}
+@media(max-width:640px){.days{grid-template-columns:repeat(4,1fr)}main{padding:0 18px 44px}}
+</style></head><body>
+<header><b>RAUL ROMÃO · RUNNING</b><span>Free Week 1 · no sign-up · no card</span></header>
+<main>
+<div class="hero">
+<p><b>FREE SAMPLE</b></p>
+<h1>See your free Week 1 sample</h1>
+<p class="sub">9 questions, about 1 minute, miles first, Pace min/mi and Speed mph labeled. 18+ only.
+US$39 one-time if you decide to continue — no subscription, 15-day money-back guarantee.</p>
+
+<div class="quiz" id="quiz">
+ <p class="small" id="q-progress">Question 1 of 9 · under 1 min</p>
+ <div class="bar"><i id="q-bar" style="width:11%"></i></div>
+ <button type="button" class="back" id="q-back">← Back</button>
+ <h2 id="q-title">What is your race?</h2>
+ <div id="q-opts"></div>
+ <p class="err" id="q-error" hidden></p>
+ <div id="q-result" aria-live="polite"></div>
+</div>
+
+<p class="small">A real sample generated from your data — not an illustration. You decide after you see it.
+<a href="/en">Back to the plan page</a> · <a href="/en/calculator">Free pace calculator</a></p>
+</div>
+</main>
+<footer><p>© 2026 Raul Romão Running Coaching · CNPJ 38.424.267/0001-89 · CREF 12582-G/GO ·
+WhatsApp +55 62 98104-5600</p></footer>
+
+<script>
+const QUESTIONS=[
+ {id:'goal',title:'What is your race?',opts:[['5k','3.11 mi (5K)'],['10k','6.21 mi (10K)'],['15k','9.32 mi (15K)'],['half','13.11 mi (half marathon)'],['marathon','26.22 mi (marathon)'],['10k','No race yet']]},
+ {id:'level',title:'How would you describe yourself today?',opts:[['beginner',"I'm starting (or returning from zero)"],['intermediate','I already run regularly'],['advanced','I have run for years and want performance']]},
+ {id:'routine',title:'What is your training routine today?',opts:[['returning',"I'm not running at the moment"],['light','3 days a week · up to ~9 mi/week'],['moderate','4 days a week · 9 to 19 mi/week'],['strong','5 days a week · 19 to 31 mi/week'],['intense','5 days a week · over 31 mi/week'],['six','6 days a week · 31 to 50 mi/week'],['seven','7 days a week · over 37 mi/week']]},
+ {id:'days',type:'days',title:'Which days do you train (or want to train)?'},
+ {id:'pain',title:'Do you have any pain that gets in the way of your running?',opts:[['none','Never had a problem'],['past','I had it, but it went away'],['current','I feel pain today']]},
+ {id:'age',title:'What is your age range? (adjusts progression and recovery)',opts:[['under_18','Under 18'],['18_29','18 to 29'],['30_39','30 to 39'],['40_49','40 to 49'],['50_59','50 to 59'],['60_plus','60 or over']]},
+ {id:'years',title:'How long have you been running regularly?',opts:[['starting',"I'm just starting now"],['under_6m','Under 6 months'],['6m_2y','6 months to 2 years'],['2y_5y','2 to 5 years'],['over_5y','Over 5 years']]},
+ {id:'strength',title:'Do you do strength training?',opts:[['none',"I don't"],['sometimes','Now and then'],['once','Once a week'],['twice_plus','2 or more times a week']]},
+ {id:'time',type:'time',title:'What is your most recent time over a distance you have already run?'}
+];
+const answers={};let idx=0;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function show(i){
+ idx=i;const q=QUESTIONS[i];
+ $('q-progress').textContent='Question '+(i+1)+' of '+QUESTIONS.length+' · under 1 min';
+ $('q-bar').style.width=((i+1)/QUESTIONS.length*100)+'%';
+ $('q-title').textContent=q.title;$('q-back').style.visibility=i?'visible':'hidden';
+ $('q-error').hidden=true;$('q-result').innerHTML='';
+ const box=$('q-opts');box.innerHTML='';
+ if(q.type==='days')return showDays(q,box);
+ if(q.type==='time')return showTime(q,box);
+ box.className='opts';
+ q.opts.forEach(([v,t])=>{
+  const b=document.createElement('button');b.type='button';b.className='opt'+(answers[q.id]===v?' sel':'');b.textContent=t;
+  b.onclick=()=>{answers[q.id]=v;next();};box.appendChild(b);
+ });
+}
+function next(){if(idx<QUESTIONS.length-1)show(idx+1);else submit();}
+function showDays(q,box){
+ const expected={returning:3,light:3,moderate:4,strong:5,intense:5,six:6,seven:7}[answers.routine]||3;
+ let sel=(answers.days||[]).slice();
+ if(expected===7&&!sel.length)sel=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+ box.className='';
+ const hint=document.createElement('p');box.appendChild(hint);
+ const grid=document.createElement('div');grid.className='days';box.appendChild(grid);
+ const btn=document.createElement('button');btn.type='button';btn.className='cta';btn.textContent='Continue →';
+ btn.onclick=()=>{answers.days=sel.slice();next();};box.appendChild(btn);
+ const chips={};
+ ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].forEach(d=>{
+  const c=document.createElement('button');c.type='button';c.className='day';c.textContent=d;
+  c.setAttribute('aria-pressed','false');
+  c.onclick=()=>{const i=sel.indexOf(d);if(i>=0)sel.splice(i,1);else if(sel.length<expected)sel.push(d);paint();};
+  chips[d]=c;grid.appendChild(c);
+ });
+ function paint(){
+  hint.textContent='Choose '+expected+' days — your Week 1 lands on those days. ('+sel.length+' of '+expected+')';
+  Object.keys(chips).forEach(d=>{const on=sel.includes(d);chips[d].className='day'+(on?' sel':'');chips[d].setAttribute('aria-pressed',on);});
+  btn.disabled=sel.length!==expected;
+ }
+ paint();
+}
+function showTime(q,box){
+ box.className='';
+ let dist=answers.time_distance||null;
+ const label=document.createElement('p');label.textContent='Distance you ran:';box.appendChild(label);
+ const grid=document.createElement('div');grid.className='days';box.appendChild(grid);
+ const chips={};
+ [['5k','3.11 mi'],['10k','6.21 mi'],['15k','9.32 mi'],['half','13.11 mi'],['marathon','26.22 mi']].forEach(([v,t])=>{
+  const c=document.createElement('button');c.type='button';c.className='day';c.textContent=t;
+  c.onclick=()=>{dist=v;answers.time_distance=v;paint();};chips[v]=c;grid.appendChild(c);
+ });
+ const input=document.createElement('input');input.type='text';input.inputMode='numeric';input.autocomplete='off';
+ input.placeholder='E.g. 25:00';input.setAttribute('aria-label','Your recent time');input.value=answers.time_recent||'';
+ input.oninput=()=>{let d=input.value.replace(/\D/g,'').slice(0,6),o=d;
+  if(d.length>4)o=d.slice(0,d.length-4)+':'+d.slice(-4,-2)+':'+d.slice(-2);
+  else if(d.length>2)o=d.slice(0,-2)+':'+d.slice(-2);input.value=o;};
+ box.appendChild(input);
+ const hint=document.createElement('p');hint.className='small';
+ hint.textContent='Format minutes:seconds (or hours:minutes:seconds for the marathon). E.g. 25:00 for 3.11 mi, 1:45:00 for the half.';
+ box.appendChild(hint);
+ const btn=document.createElement('button');btn.type='button';btn.className='cta';btn.textContent='See my Week 1 →';
+ btn.onclick=()=>{answers.time_distance=dist;answers.time_recent=input.value.trim()||null;submit();};
+ box.appendChild(btn);
+ const skip=document.createElement('button');skip.type='button';skip.className='back';
+ skip.textContent="I don't know my time — use an estimated pace";
+ skip.onclick=()=>{answers.time_distance=null;answers.time_recent=null;submit();};
+ box.appendChild(document.createElement('br'));box.appendChild(skip);
+ function paint(){Object.keys(chips).forEach(v=>chips[v].className='day'+(dist===v?' sel':''));}
+ paint();
+}
+async function submit(){
+ $('q-title').textContent='Building your week…';
+ $('q-opts').innerHTML='<p>Crossing distance, level, routine and progression.</p>';
+ $('q-error').hidden=true;
+ const payload={goal:answers.goal,level:answers.level,routine:answers.routine,days:answers.days||[],
+  pain:answers.pain,age:answers.age,years:answers.years||null,strength:answers.strength||null,
+  time_distance:answers.time_distance||null,time_recent:answers.time_recent||null};
+ try{
+  const r=await fetch('/en/sample',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(data.detail||'Please check your answers and try again.');
+  renderResult(data);
+ }catch(e){
+  $('q-title').textContent='We could not build your sample right now.';
+  $('q-opts').innerHTML='';
+  const err=$('q-error');err.hidden=false;
+  err.innerHTML=esc(e.message)+' Your answers are still here — you do not need to start over. ';
+  const b=document.createElement('button');b.type='button';b.className='cta';b.textContent='Try again';b.onclick=submit;err.appendChild(b);
+ }
+}
+function renderResult(d){
+ $('q-progress').textContent='Your free Week 1 sample';
+ $('q-bar').style.width='100%';
+ $('q-title').textContent=(d.perfil_titulo||'Your profile')+' — Week 1';
+ $('q-opts').innerHTML='';
+ const week=d.semana||{},panel=d.painel||{},xray=week.raio_x_ciclo||{};
+ let h='';
+ if(d.perfil_descricao)h+='<p>'+esc(d.perfil_descricao)+'</p>';
+ h+='<div class="badges"><span class="badge">VDOT '+esc(panel.vdot)+'</span>'
+   +'<span class="badge">Visible volume '+esc(week.volume_visible_mi)+' mi</span>'
+   +'<span class="badge">80/20: '+esc((week.resumo_8020||{}).leve_pct)+'% easy · '+esc((week.resumo_8020||{}).qualidade_pct)+'% quality</span></div>';
+ (week.treinos||[]).forEach(t=>{
+  if(t.visivel)h+='<div class="workout"><strong>'+esc(t.dia)+' · '+esc(t.treino)+'</strong>\n'+esc(t.estrutura||'')+'</div>';
+  else h+='<div class="workout locked"><strong>'+esc(t.dia)+'</strong> 🔒 Unlocked in the complete cycle</div>';
+ });
+ if(xray.semanas_totais)h+='<p><strong>Cycle X-ray:</strong> '+esc(xray.semanas_totais)+' weeks · peak '+esc(xray.volume_pico_mi)+' mi/week · long-run target '+esc(xray.longo_alvo_mi)+' mi.</p>';
+ (d.avisos||[]).forEach(a=>{h+='<p class="err">'+esc(a)+'</p>';});
+ h+='<p class="price">US$39 <span style="font-size:18px">one-time · no subscription</span></p>'
+   +'<p>15-day money-back guarantee · 18+ only · complete cycle in PDF, calendar and watch files, plus The Runner\'s Guide bonus.</p>';
+ if(d.checkout_url)h+='<p><a class="cta" href="'+esc(d.checkout_url)+'">Get my complete cycle</a></p>';
+ else h+='<p><button class="cta" disabled>Checkout opening soon</button></p><p class="small">Preview: the English checkout is not activated yet and nothing was charged. Your sample above is real, generated from your answers.</p>';
+ h+='<p><button type="button" class="back" onclick="show(0)">← Start over</button></p>';
+ $('q-result').innerHTML=h;
+}
+$('q-back').onclick=()=>{if(idx>0)show(idx-1);};
+show(0);
+</script></body></html>

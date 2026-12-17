@@ -89,7 +89,8 @@ CREATE TABLE IF NOT EXISTS vendas (
     revogado INTEGER NOT NULL DEFAULT 0,
     email_tentativas INTEGER NOT NULL DEFAULT 0,
     email_ultima_tentativa TEXT,
-    email_proxima_tentativa TEXT
+    email_proxima_tentativa TEXT,
+    idioma TEXT NOT NULL DEFAULT 'pt'
 );
 """
 
@@ -107,7 +108,8 @@ CREATE TABLE IF NOT EXISTS vendas (
     revogado INTEGER NOT NULL DEFAULT 0,
     email_tentativas INTEGER NOT NULL DEFAULT 0,
     email_ultima_tentativa TIMESTAMPTZ,
-    email_proxima_tentativa TIMESTAMPTZ
+    email_proxima_tentativa TIMESTAMPTZ,
+    idioma TEXT NOT NULL DEFAULT 'pt'
 );
 """
 
@@ -183,6 +185,7 @@ def _migrar_colunas_envio(conn):
             "email_tentativas": "INTEGER NOT NULL DEFAULT 0",
             "email_ultima_tentativa": ts,
             "email_proxima_tentativa": ts,
+            "idioma": "TEXT NOT NULL DEFAULT 'pt'",
         },
         "codigos": {
             "revogado": "INTEGER NOT NULL DEFAULT 0",
@@ -568,7 +571,7 @@ def queimar(codigo, atleta, plano_hash=None):
             return True
 
 
-def reservar_codigo(email, nome, produto, transacao):
+def reservar_codigo(email, nome, produto, transacao, idioma='pt'):
     """Reserva um código para uma venda, idempotente no banco (A2).
 
     A linha em `vendas` nasce primeiro com ON CONFLICT DO NOTHING
@@ -586,6 +589,9 @@ def reservar_codigo(email, nome, produto, transacao):
     nome = (nome or "").strip()
     produto = (produto or "").strip()
     transacao = (transacao or "").strip()
+    # Idioma da compra: só 'en' explícito; qualquer outra coisa = 'pt'
+    # (fail-safe: comprador PT nunca recebe e-mail em inglês).
+    idioma = 'en' if str(idioma or '').strip().lower() in ('en','en-us','en_us','english') else 'pt'
     if not transacao:
         return None
     with _banco() as conn:
@@ -593,8 +599,8 @@ def reservar_codigo(email, nome, produto, transacao):
             if _usar_postgres():
                 sql = (
                     f"INSERT INTO vendas (email, nome, codigo, produto,"
-                    f" transacao, criado_em) VALUES ({_ph()}, {_ph()}, '',"
-                    f" {_ph()}, {_ph()}, {_agora_sql()})"
+                    f" transacao, criado_em, idioma) VALUES ({_ph()}, {_ph()}, '',"
+                    f" {_ph()}, {_ph()}, {_agora_sql()}, {_ph()})"
                     # Sem alvo: funciona com o UNIQUE parcial e,
                     # se um banco antigo ainda não tiver o índice,
                     # não quebra a venda (só perde a trava).
@@ -602,9 +608,9 @@ def reservar_codigo(email, nome, produto, transacao):
             else:
                 sql = (
                     f"INSERT OR IGNORE INTO vendas (email, nome, codigo,"
-                    f" produto, transacao, criado_em) VALUES ({_ph()},"
-                    f" {_ph()}, '', {_ph()}, {_ph()}, {_agora_sql()})")
-            cur.execute(sql, (email, nome, produto, transacao))
+                    f" produto, transacao, criado_em, idioma) VALUES ({_ph()},"
+                    f" {_ph()}, '', {_ph()}, {_ph()}, {_agora_sql()}, {_ph()})")
+            cur.execute(sql, (email, nome, produto, transacao, idioma))
             if cur.rowcount == 0:
                 # Reentrega: devolve o já reservado (ou None se revogada
                 # ou ainda provisória de uma transação que falhou).
@@ -673,7 +679,7 @@ def saude_banco():
 _COLUNAS_VENDA = (
     "id, email, nome, codigo, produto, transacao, criado_em,"
     " email_enviado, email_enviado_em, revogado, email_tentativas,"
-    " email_ultima_tentativa, email_proxima_tentativa"
+    " email_ultima_tentativa, email_proxima_tentativa, idioma"
 )
 
 
@@ -694,6 +700,7 @@ def _venda_para_dict(row):
         "email_tentativas",
         "email_ultima_tentativa",
         "email_proxima_tentativa",
+        "idioma",
     )
     return dict(zip(chaves, row))
 
