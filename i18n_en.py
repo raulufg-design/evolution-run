@@ -520,20 +520,20 @@ def detect_language(payload: dict, product_en_expected: str = "") -> str:
 
 
 # ---------------------------------------------------------------------
-# Delivery e-mails in English (mirror of the PT ones; nothing is sent
+# Delivery emails in English (mirror of the PT ones; nothing is sent
 # from here — builders only, sending stays with the existing flow).
 # ---------------------------------------------------------------------
 _SENDER_EN = "Raul Romão — Running"
 _FOOTER_EN = (
     "Raul Romão Running Coaching · CREF 12582-G/GO\n"
     "MEI Raul Romão Costa · CNPJ 38.424.267/0001-89 · Goiânia/GO, Brazil\n"
-    "You received this e-mail because you bought the Personalized "
+    "You received this email because you bought the Personalized "
     "Running Plan; your data is used only to deliver your product "
     "(LGPD/GDPR)."
 )
 FALLBACK_EBOOK_EN = (
     "Bonus: The Runner's Guide download link is temporarily "
-    "unavailable in this e-mail. Message us on WhatsApp support and "
+    "unavailable in this email. Message us on WhatsApp support and "
     "we will send you the file — your bonus is guaranteed.")
 _WHATSAPP = "https://wa.me/5562981045600"
 _GENERATOR_EN = "https://raulromao.com.br/en"
@@ -541,11 +541,11 @@ _GENERATOR_EN = "https://raulromao.com.br/en"
 
 def build_code_email_en(name: str, code: str,
                         bonus_url: str | None = None) -> dict:
-    """Mirror of the PT code e-mail: same steps, window, guarantee."""
+    """Mirror of the PT code email: same steps, window, guarantee."""
     first = ((name or "").strip().split() or ["runner"])[0]
     subject = f"Your code is here — generate your plan, {first}"
     bonus_text = (
-        f"Bonus: download The Runner's Guide e-book here:\n{bonus_url}"
+        f"Bonus: download The Runner's Guide ebook here:\n{bonus_url}"
         if bonus_url else FALLBACK_EBOOK_EN)
     text = (
         f"Hi, {name or 'runner'},\n\n"
@@ -559,7 +559,7 @@ def build_code_email_en(name: str, code: str,
         "race, current moment and your week).\n"
         "3. Check the summary, click generate and download your plan "
         "PDF. After generating, you also receive the PDF and the "
-        "cycle calendar in this e-mail, as a backup copy.\n"
+        "cycle calendar in this email, as a backup copy.\n"
         "4. On the same screen, also download the cycle calendar "
         "(.ics), the Garmin files (.FIT) and the guided COROS sheet, "
         "if you want. If it lands in spam/promotions, mark it as "
@@ -573,14 +573,16 @@ def build_code_email_en(name: str, code: str,
         "guarantee. For runners 18+ only. Single training cycle: "
         "no check-in and no mid-cycle readjustment.\n\n"
         f"{bonus_text}\n\n"
-        f"Questions? Message us on WhatsApp:\n{_WHATSAPP}\n\n"
+        f"Questions? Email support in English: raul.ufg@gmail.com "
+        f"(replies within 1 business day, Mon-Fri, Brasilia time UTC-3).\n"
+        f"WhatsApp is also available:\n{_WHATSAPP}\n\n"
         "Happy training!\n"
         "Raul Romão, marathoner 2:56:12\n\n"
         f"{_FOOTER_EN}\n"
     )
     bonus_html = (
         f'<p><strong>Bonus:</strong> download The Runner\'s Guide '
-        f'e-book here: <a href="{bonus_url}">{bonus_url}</a></p>'
+        f'ebook here: <a href="{bonus_url}">{bonus_url}</a></p>'
         if bonus_url else
         f"<p><strong>Bonus:</strong> {FALLBACK_EBOOK_EN}</p>")
     html = (
@@ -611,7 +613,7 @@ def build_code_email_en(name: str, code: str,
         "race, current moment and your week).</li>"
         "<li>Check the summary, click generate and download your "
         "plan PDF. After generating, you also receive the PDF and "
-        "the cycle calendar in this e-mail, as a backup copy.</li>"
+        "the cycle calendar in this email, as a backup copy.</li>"
         "<li>On the same screen, also download the cycle calendar "
         "(.ics), the Garmin files (.FIT) and the guided COROS sheet, "
         "if you want.</li></ol>"
@@ -640,7 +642,7 @@ def build_pdf_email_en(name: str, distance_km: float,
                        updated: bool = False,
                        redownload_url: str | None = None,
                        has_ics: bool = True) -> dict:
-    """Mirror of the PT post-generation PDF e-mail (A10 hybrid)."""
+    """Mirror of the PT post-generation PDF email (A10 hybrid)."""
     first = ((name or "").strip().split() or ["runner"])[0]
     subject = (f"Your plan is ready (PDF attached) — "
                f"{fmt_mi(distance_km)} by {race_date_mmddyyyy}")
@@ -651,7 +653,7 @@ def build_pdf_email_en(name: str, distance_km: float,
         "",
         ("Your plan was updated and the corrected version is "
          "attached." if updated else
-         "Your plan is ready and attached to this e-mail."),
+         "Your plan is ready and attached to this email."),
         f"{fmt_mi(distance_km)} cycle, race on {race_date_mmddyyyy}.",
         "",
         "Attached:",
@@ -675,15 +677,15 @@ def build_pdf_email_en(name: str, distance_km: float,
                   redownload_url]
     lines += [
         "",
-        "If this e-mail lands in spam or promotions, mark it as "
+        "If this email lands in spam or promotions, mark it as "
         "not spam to receive the next copies.",
-        "Keep this e-mail: it is the copy of the cycle you "
+        "Keep this email: it is the copy of the cycle you "
         "generated. The code stays one-time use — this link does "
         "not generate a new cycle.",
         "If you feel pain, stop and seek medical advice. Single "
         "training cycle: no check-in and no mid-cycle readjustment.",
         "",
-        "Questions? Message us on WhatsApp:",
+        "Questions? Email support in English: raul.ufg@gmail.com (replies within 1 business day, Mon-Fri, Brasilia time UTC-3). WhatsApp:",
         _WHATSAPP,
         "",
         "Happy training!",

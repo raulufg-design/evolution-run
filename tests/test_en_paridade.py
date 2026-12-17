@@ -28,7 +28,7 @@ def test_venda_en_profundidade_paridade():
     for marker in ("One path, three steps", "Why it is not generic",
                    "17.4–18.6 mi", "Built by someone who runs",
                    "What you receive", "30-minute correction window",
-                   "Honest comparison, no makeup", "US$39",
+                   "Honest comparison, no hype", "US$39",
                    "15-day money-back guarantee", "Quick questions",
                    "Privacy, cookies and your data", "Summarized terms",
                    "Question 1 of 9", "Pace min/mi", "Speed mph",

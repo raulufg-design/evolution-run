@@ -105,7 +105,7 @@ def test_formulario_geracao_en_em_en():
     for marker in (
             "Already bought? Generate your complete plan",
             "Step 1 · Your access", "Step 2 · Your race",
-            "Step 3 · Your moment", "Step 4 · Your week",
+            "Step 3 · Where you are now", "Step 4 · Your week",
             "Access code (after purchase)",
             "Current weekly volume (miles)",
             "For runners 18+ only",

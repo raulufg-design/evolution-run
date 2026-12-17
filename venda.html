@@ -4,17 +4,21 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Planilha Personalizada de Corrida de Rua — R$ 97 ou 12x de R$ 10,03 | Raul Romão</title>
-    <link rel="canonical" href="https://raulromao.com.br/venda">
     <meta property="og:type" content="website">
     <meta property="og:title" content="Planilha Personalizada de Corrida de Rua — Raul Romão">
     <meta property="og:description" content="Ciclo de corrida personalizado de até 24 semanas, gerado dos seus dados. R$ 97 no Pix ou 12x de R$ 10,03, garantia de 15 dias.">
-    <meta property="og:url" content="https://raulromao.com.br/venda">
-    <meta property="og:image" content="https://raulromao.com.br/og-venda.jpg">
-    <meta property="og:image:width" content="1200">
-    <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="Planilha Personalizada de Corrida de Rua — Raul Romão, semana 1 grátis">
-    <meta name="twitter:card" content="summary_large_image">
     <meta name="description" content="Ciclo de corrida personalizado de até 24 semanas, gerado dos seus dados: ritmos, volume, dias disponíveis e distância-alvo de 5 a 42 km. R$ 97 no Pix ou 12x de R$ 10,03, pagamento único, garantia de 15 dias.">
+<link rel="canonical" href="https://raulromao.com.br/venda">
+<link rel="alternate" hreflang="pt-BR" href="https://raulromao.com.br/venda">
+<link rel="alternate" hreflang="en" href="https://raulromao.com.br/en">
+<link rel="alternate" hreflang="x-default" href="https://raulromao.com.br/venda">
+<meta property="og:url" content="https://raulromao.com.br/venda">
+<meta property="og:image" content="https://raulromao.com.br/og-venda.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Planilha Personalizada de Corrida de Rua — Raul Romão, semana 1 grátis">
+<meta name="twitter:card" content="summary_large_image">
+
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
     <!-- Meta Pixel Code -->
@@ -86,15 +90,37 @@ details.acordeao>summary .seta{transition:transform .2s ease}
  body main section>img{height:clamp(320px,23vw,520px)}
 }
 </style>
+<style id="entrada-en-css">
+.lang-switch{display:inline-flex;gap:.35rem;align-items:center;font-weight:800;font-size:.85rem;white-space:nowrap}
+.lang-switch a{color:#bae6fd;text-decoration:none;padding:.35rem .55rem;border:1px solid rgba(186,230,253,.55);border-radius:999px}
+.lang-switch a[aria-current="true"]{background:#fff;color:#0b2a4a;border-color:#fff}
+.lang-switch a:focus-visible,.en-banner a:focus-visible,.en-banner button:focus-visible{outline:3px solid #00b0f8;outline-offset:2px}
+.en-banner{display:none;background:#e0f2fe;color:#0b2a4a;padding:.8rem 5vw;align-items:center;justify-content:space-between;gap:1rem;font-weight:700}
+.en-banner.show{display:flex}.en-banner a{color:#075985}.en-banner button{background:transparent;border:0;font-size:1.25rem;cursor:pointer;color:#0b2a4a}
+</style>
 </head>
 <body class="min-h-screen">
 <div class="w-full bg-[#0b2a4a] text-white sticky top-0 z-40 shadow">
  <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
   <div class="font-extrabold tracking-wide text-sm sm:text-base">RAUL ROMÃO <span class="text-[#7dd3fc] font-semibold">• CORRIDA</span></div>
-  <span class="text-xs sm:text-sm font-semibold text-slate-200 whitespace-nowrap">Semana 1 grátis · sem cadastro · sem cartão</span>
+  <span class="text-xs sm:text-sm font-semibold text-slate-200 whitespace-nowrap">Semana 1 grátis · sem cadastro · sem cartão</span><nav class="lang-switch" aria-label="Idioma"><a href="/venda" hreflang="pt-BR" lang="pt-BR" aria-current="true">PT</a><span aria-hidden="true">|</span><a href="/en" hreflang="en" lang="en">EN</a></nav>
  </div>
 </div>
 
+<div class="en-banner" id="en-banner" lang="en" role="region" aria-label="English version">
+<span>English version available — <a href="/en">See your free Week 1</a></span>
+<button type="button" id="en-banner-close" aria-label="Dismiss English version banner">×</button></div>
+<script>
+(function(){try{
+ var langs=(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""]);
+ var first=String(langs[0]||"").toLowerCase();
+ if(first.indexOf("en")===0 && sessionStorage.getItem("en-banner-dismissed")!=="1"){
+  document.getElementById("en-banner").classList.add("show");}
+ document.getElementById("en-banner-close").addEventListener("click",function(){
+  document.getElementById("en-banner").classList.remove("show");
+  sessionStorage.setItem("en-banner-dismissed","1");});
+}catch(e){}})();
+</script>
 <main class="max-w-6xl mx-auto px-4 py-6 sm:py-12 flex flex-col gap-6 sm:gap-8">
  <header class="grid md:grid-cols-2 gap-8 items-center">
   <div>

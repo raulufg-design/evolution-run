@@ -1841,6 +1841,19 @@ def og_venda():
             f.write(dados)
     return FileResponse(caminho, media_type="image/jpeg")
 
+@app.get("/og-en.jpg")
+def og_en():
+    """English sharing image 1200x630 (b64 in repo, like og-venda)."""
+    import base64
+    pasta = os.path.dirname(os.path.abspath(__file__))
+    caminho = os.path.join(pasta, "og-en.jpg")
+    if not os.path.exists(caminho):
+        with open(caminho + ".b64", "r", encoding="ascii") as f:
+            dados = base64.b64decode(f.read())
+        with open(caminho, "wb") as f:
+            f.write(dados)
+    return FileResponse(caminho, media_type="image/jpeg")
+
 @app.get("/miniatura-pdf.jpg")
 @app.get("/miniatura-ebook.jpg")
 def miniatura_produto(request: Request):

@@ -398,7 +398,7 @@ def _render_pdf_en(plano: dict) -> bytes:
     pdf.set_x(25)
     pdf.set_font("helvetica", "", 11)
     carta = (
-        "Hello! This is your specific cycle, built from your moment: "
+        "Hello! This is your specific cycle, built from where you are now: "
         "your real days, your current time, your volume and your "
         "safety locks. Zones come from your fitness today. Keep easy "
         "days truly easy, protect the day before the long run and, "
@@ -411,7 +411,7 @@ def _render_pdf_en(plano: dict) -> bytes:
         "standing or walking, or jogging easy at the indicated easy "
         "pace.\n\n"
         "Raul Romao - running coach\n"
-        "CREF 12582-G/GO - marathon in 2:56:12 (Sao Paulo)")
+        "CREF 12582-G/GO (Brazilian professional license) - marathon in 2:56:12 (Sao Paulo)")
     pdf.multi_cell(160, 6.5, carta, align="L")
 
     # Athlete data + important notice + zones + chart + strength
