@@ -35,10 +35,15 @@
     <noscript><img height="1" width="1" style="display:none"
         src="https://www.facebook.com/tr?id=1915602596523769&ev=PageView&noscript=1"/></noscript>
     <!-- End Meta Pixel Code -->
+    <!-- Chaves liga/desliga das frentes de 16/12 (reversiveis sem apagar dado):
+         cartaoCompartilhavel = botao apos resultado do quiz;
+         previaFolheavel = folheavel no lugar do bloco de exemplo (false volta o bloco antigo);
+         provaSocial = secao de avaliacoes (so true com avaliacao real + consentimento + aprovacao do Raul). -->
+    <script>window.RR_FLAGS={cartaoCompartilhavel:true,previaFolheavel:true,provaSocial:false};</script>
     <style>
  body{font-family:'Inter',sans-serif;background:#f6f9fc;color:#0f172a}
- .btn-cyan{background:linear-gradient(135deg,#00AEEF,#0077b6);transition:all .2s ease}
- .btn-cyan:hover{transform:translateY(-2px);box-shadow:0 10px 25px -5px rgba(0,119,182,.45)}
+ .btn-cyan{background:#0077b6;color:#fff;transition:all .2s ease} /* CTA azul: contraste branco 4,87:1 (auditoria 16/12) */
+ .btn-cyan:hover{background:#005f8f;transform:translateY(-2px);box-shadow:0 10px 25px -5px rgba(0,119,182,.45)}
  .card{background:#fff;border:1px solid #e2e8f0;border-radius:1.25rem;box-shadow:0 8px 30px rgba(2,32,71,.06)}
  .opcao{transition:all .15s ease;background:#fff}
  .opcao:hover{border-color:#0077b6;background:rgba(0,174,239,.07)}
@@ -50,7 +55,7 @@
  details.faq summary .seta{transition:transform .2s ease;display:inline-block}
  .passo-num{width:2.25rem;height:2.25rem;border-radius:9999px;background:#0b2a4a;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}
  @media(max-width:640px){body{padding-bottom:76px}}
-</style>
+.folheavel{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;padding:8px 2px}.pagina-folha{flex:0 0 78%;scroll-snap-align:center;background:#fff;border:1px solid #d7dee8;border-radius:14px;padding:14px;color:#1f2d3d;min-height:118px}.pagina-folha h4{margin:0 0 8px;font-size:15px}.pagina-folha ul{margin:0;padding-left:16px;font-size:14px}.lock{color:#5b6b7d;font-size:14px}@media(min-width:768px){.pagina-folha{flex-basis:42%}}</style>
 </head>
 <body class="min-h-screen">
 <div class="w-full bg-[#0b2a4a] text-white sticky top-0 z-40 shadow">
@@ -197,11 +202,27 @@
    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong>Ritmos por zona</strong><p class="text-slate-600 mt-1">Paces calculados do seu tempo, com painel do seu perfil.</p></div>
    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong>E-book Guia do Corredor</strong><p class="text-slate-600 mt-1">Bônus com os fundamentos para treinar com autonomia.</p></div>
    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong>Relógio e calendário</strong><p class="text-slate-600 mt-1">Arquivos Garmin (.FIT) para copiar ao relógio via computador/USB, calendário (.ics) para importar no celular e folha guiada COROS para montar no app — passo a passo no e-book, sem promessa de sincronização mágica.</p></div>
-   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong>Veja antes de pagar</strong><div class="flex gap-3 mt-2"><img src="/miniatura-pdf.jpg" alt="Primeira página real do PDF da planilha" class="w-24 rounded border border-slate-200"><img src="/miniatura-ebook.jpg" alt="Capa real do e-book Guia do Corredor" class="w-24 rounded border border-slate-200"></div><p class="text-slate-600 mt-2">Página real do PDF e capa do Guia do Corredor. <a href="/exemplo" class="underline font-semibold text-[#0077b6]">Baixar o PDF de exemplo completo</a></p></div>
+   <div id="bloco-folheavel" class="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:col-span-2"><strong>Folheie a planilha antes de pagar</strong>
+    <div class="folheavel" role="region" aria-label="Prévia folheável da planilha" tabindex="0">
+     <section class="pagina-folha" aria-label="Semana 1, amostra"><h4>Semana 1 · amostra</h4><ul><li><strong>Ter</strong> 9 km · 8×500 m</li><li><strong>Qua</strong> 7 km leve + strides</li><li class="lock">+ 3 treinos na amostra do quiz</li></ul></section>
+     <section class="pagina-folha" aria-label="Semana 2, bloqueada"><h4>Semana 2</h4><p class="lock">🔒 Progressão liberada no ciclo completo</p></section>
+     <section class="pagina-folha" aria-label="Semanas seguintes, bloqueadas"><h4>Semanas 3–16</h4><p class="lock">🔒 Construção, pico e polimento de 4 semanas</p></section>
+     <section class="pagina-folha" aria-label="E-book bônus"><h4>Guia do Corredor</h4><p class="lock">E-book bônus incluído na compra</p></section>
+    </div>
+    <p class="text-slate-600 mt-2 text-sm">Arraste para folhear. <a href="/exemplo" class="underline font-semibold text-[#0077b6]">Baixar o PDF de exemplo completo</a></p></div>
+<script>
+    if(!(window.RR_FLAGS&&window.RR_FLAGS.previaFolheavel)){
+      var bf=document.getElementById('bloco-folheavel');
+      if(bf){bf.className='bg-slate-50 border border-slate-200 rounded-xl p-4';
+        bf.innerHTML='<strong>Veja antes de pagar</strong><div class="flex gap-3 mt-2"><img src="/miniatura-pdf.jpg" alt="Primeira página real do PDF da planilha" class="w-24 rounded border border-slate-200"><img src="/miniatura-ebook.jpg" alt="Capa real do e-book Guia do Corredor" class="w-24 rounded border border-slate-200"></div><p class="text-slate-600 mt-2">Página real do PDF e capa do Guia do Corredor. <a href="/exemplo" class="underline font-semibold text-[#0077b6]">Baixar o PDF de exemplo completo</a></p>';}
+    }
+   </script>
    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong>Janela de correção de 30 minutos</strong><p class="text-slate-600 mt-1">Errou um dado, fechou a página ou a geração falhou? O mesmo código gera de novo por 30 minutos após a primeira geração, para o mesmo atleta — sem custo. Depois disso, o código é consumido.</p></div>
   </div>
  </section>
 
+ <!-- Prova social: nasce invisível; só renderiza com avaliação real + consentimento + aprovação do Raul -->
+ <section id="prova-social" class="card p-6 sm:p-8" hidden aria-label="Avaliações de alunos"></section>
  <section id="comparativo-enxuto" aria-label="Comparativo enxuto">
   <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0b2a4a] mb-2">Comparativo honesto, sem maquiagem</h2>
   <p class="text-slate-600 mb-6">Não existe formato perfeito para todo corredor. Escolha pelo que você realmente precisa:</p>
@@ -477,7 +498,7 @@
                 elOpcoes.appendChild(grade);
                 var btn = document.createElement('button');
                 btn.type = 'button';
-                btn.className = 'btn-cyan w-full text-zinc-950 font-extrabold text-base px-6 py-4 rounded-xl shadow-lg cursor-pointer disabled:opacity-50';
+                btn.className = 'btn-cyan w-full text-white font-extrabold text-base px-6 py-4 rounded-xl shadow-lg cursor-pointer disabled:opacity-50';
                 btn.textContent = 'Continuar →';
                 btn.addEventListener('click', function () {
                     respostasQE.dias_treino = sel.slice();
@@ -565,7 +586,7 @@
 
                 var btnContinuar = document.createElement('button');
                 btnContinuar.type = 'button';
-                btnContinuar.className = 'btn-cyan w-full mt-4 text-zinc-950 font-extrabold text-base px-6 py-4 rounded-xl shadow-lg cursor-pointer';
+                btnContinuar.className = 'btn-cyan w-full mt-4 text-white font-extrabold text-base px-6 py-4 rounded-xl shadow-lg cursor-pointer';
                 btnContinuar.textContent = 'Ver minha semana e meu painel →';
                 btnContinuar.addEventListener('click', function () {
                     var msg = validarTempoQE(input.value, distSel);
@@ -889,7 +910,7 @@
                 var aCheckout = document.createElement('a');
                 aCheckout.href = d.checkout_url;
                 if (aCheckout.href.indexOf('utm_source=') === -1) { aCheckout.href += (aCheckout.href.indexOf('?') === -1 ? '?' : '&') + 'utm_source=site&utm_medium=venda&utm_campaign=quiz_embutido'; }
-                aCheckout.className = 'block w-full text-center btn-cyan text-zinc-950 font-extrabold text-base py-4 rounded-xl shadow-lg';
+                aCheckout.className = 'block w-full text-center btn-cyan text-white font-extrabold text-base py-4 rounded-xl shadow-lg';
                 aCheckout.textContent = 'Gerar meu ciclo completo — R$ 97 no Pix ou 12x de R$ 10,03 →';
                 aCheckout.addEventListener('click', function () {
                     pixelQE('InitiateCheckout', { value: 97.00, currency: 'BRL', content_name: 'Planilha Personalizada Raul Romão', content_category: d.arquetipo });
@@ -916,6 +937,13 @@
                 notaGarantia.textContent = '🛡️ Garantia incondicional de 15 dias pela Hotmart: se não for para você, peça o reembolso dentro do prazo. Pagamento único, sem mensalidade.';
                 ctas.appendChild(aCheckout);
                 ctas.appendChild(notaGarantia);
+                if(window.RR_FLAGS&&window.RR_FLAGS.cartaoCompartilhavel){ var aCompartilhar = document.createElement('a');
+                aCompartilhar.href = 'https://wa.me/?text=' + encodeURIComponent('Acabei de ver minha semana 1 de treino grátis, com meus ritmos: https://raulromao.com.br/venda');
+                aCompartilhar.target = '_blank'; aCompartilhar.rel = 'noopener';
+                aCompartilhar.className = 'block w-full text-center py-3.5 min-h-[48px] rounded-xl border-2 border-[#0077b6] text-[#0077b6] font-bold hover:bg-sky-50 transition';
+                aCompartilhar.textContent = 'Compartilhar minha semana 1 no WhatsApp';
+                aCompartilhar.addEventListener('click', function () { eventoQE('compartilhar_semana1', { arquetipo: d.arquetipo }); });
+                ctas.appendChild(aCompartilhar); }
                 ctas.appendChild(aWhats);
                 ctas.appendChild(btnRefazer);
                 elResultado.appendChild(ctas);
