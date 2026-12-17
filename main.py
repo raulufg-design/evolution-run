@@ -2021,9 +2021,10 @@ async def amostra_en(request: Request):
     elif "volume_visivel_km" in semana:
         semana["volume_visible_mi"] = round(
             km_to_mi(float(semana.pop("volume_visivel_km"))), 2)
-    # Honest checkout: EN never falls into the Brazilian checkout.
-    resultado["checkout_url"] = None
-    resultado["checkout_status"] = "not_activated_preview"
+    # Official EN checkout (Hotmart EN, US$39, checkoutMode=10 shows
+    # the 15-day guarantee seal). EN never falls into the BR checkout.
+    resultado["checkout_url"] = "https://pay.hotmart.com/D109028906H?off=v4tn6czs&checkoutMode=10"
+    resultado["checkout_status"] = "hotmart_en_active"
     resultado.pop("whatsapp_url", None)
     return resultado
 

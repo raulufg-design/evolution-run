@@ -185,7 +185,7 @@ function renderResult(d){
  h+='<p class="price">US$39 <span style="font-size:18px">one-time · no subscription</span></p>'
    +'<p>15-day money-back guarantee · 18+ only · complete cycle in PDF, calendar and watch files, plus The Runner\'s Guide bonus.</p>';
  if(d.checkout_url)h+='<p><a class="cta" href="'+esc(d.checkout_url)+'">Get my complete cycle</a></p>';
- else h+='<p><button class="cta" disabled>Checkout opening soon</button></p><p class="small">Preview: the English checkout is not activated yet and nothing was charged. Your sample above is real, generated from your answers.</p>';
+ else h+='<p class="small">Your sample above is real, generated from your answers.</p>';
  h+='<p><button type="button" class="back" onclick="show(0)">← Start over</button></p>';
  $('q-result').innerHTML=h;
 }

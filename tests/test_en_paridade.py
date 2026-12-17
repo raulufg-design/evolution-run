@@ -42,7 +42,7 @@ def test_quiz_en_passo_a_passo():
     for marker in ("Question ", "of 9", "q-bar", "q-back",
                    "Which days do you train", "Choose ",
                    "I don't know my time", "Building your week",
-                   "Try again", "Cycle X-ray", "Checkout opening soon"):
+                   "Try again", "Cycle X-ray", "Get my complete cycle"):
         assert marker in quiz, marker
     assert "<select" not in quiz  # não é mais formulário único
 
@@ -138,3 +138,16 @@ def test_flag_desligada_rotas_en_404(monkeypatch):
     for rota in ("/en", "/en/quiz", "/en/calculator"):
         assert client.get(rota).status_code == 404
     assert client.get("/venda").status_code == 200
+
+
+def test_checkout_en_oficial_ligado_sem_checkout_br():
+    # Checkout oficial Hotmart EN (17/12): selo garantia via
+    # checkoutMode=10; EN nunca cai no checkout brasileiro.
+    url = ("https://pay.hotmart.com/D109028906H"
+           "?off=v4tn6czs&checkoutMode=10")
+    en = _read("en.html")
+    assert en.count(url) >= 2  # compra direta + secao de preco
+    for name in ("en.html", "quiz-en.html", "calculadora-en.html"):
+        html = _read(name)
+        assert "K108837364X" not in html, name
+        assert "opening soon" not in html and "opens soon" not in html

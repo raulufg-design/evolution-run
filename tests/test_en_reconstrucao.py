@@ -79,8 +79,8 @@ def test_amostra_en_mesmo_motor(monkeypatch):
     r = client.post("/en/sample", json=_PAYLOAD_EN)
     assert r.status_code == 200, r.text
     dados = r.json()
-    assert dados["checkout_url"] is None
-    assert dados["checkout_status"] == "not_activated_preview"
+    assert dados["checkout_url"] == "https://pay.hotmart.com/D109028906H?off=v4tn6czs&checkoutMode=10"
+    assert dados["checkout_status"] == "hotmart_en_active"
     texto = json.dumps(dados, ensure_ascii=False)
     assert "min/km" not in texto
     bloqueadas = [t for t in dados["semana"]["treinos"]
