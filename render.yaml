@@ -31,10 +31,11 @@ services:
         sync: false
       - key: EBOOK_URL
         sync: false
-      # Edicao EN dormente (17/12): EN_ENABLED=0 mantem as rotas
-      # /en em 404. Manual EN servido do proprio dominio atras de
-      # token assinado: sem hospedagem externa nem EBOOK_URL_EN.
+      # Edicao EN ao vivo (17/12, autorizado por Raul): EN_ENABLED=1
+      # liga /en, /en/quiz, /en/calculator. Manual EN servido do
+      # proprio dominio atras de token assinado: sem hospedagem
+      # externa nem EBOOK_URL_EN. Reversao: voltar para "0".
       - key: EN_ENABLED
-        value: "0"
+        value: "1"
       - key: ALERTA_EMAIL_DESTINO
         sync: false
