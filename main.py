@@ -1806,6 +1806,19 @@ def carregar_logo():
     return FileResponse("RAUL ROMÃO PNG 2.png")
 
 
+@app.get("/og-venda.jpg")
+def og_venda():
+    """Imagem de compartilhamento da /venda (b64 no repo, como as miniaturas)."""
+    import base64
+    pasta = os.path.dirname(os.path.abspath(__file__))
+    caminho = os.path.join(pasta, "og-venda.jpg")
+    if not os.path.exists(caminho):
+        with open(caminho + ".b64", "r", encoding="ascii") as f:
+            dados = base64.b64decode(f.read())
+        with open(caminho, "wb") as f:
+            f.write(dados)
+    return FileResponse(caminho, media_type="image/jpeg")
+
 @app.get("/miniatura-pdf.jpg")
 @app.get("/miniatura-ebook.jpg")
 def miniatura_produto(request: Request):

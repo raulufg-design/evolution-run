@@ -9,6 +9,11 @@
     <meta property="og:title" content="Planilha Personalizada de Corrida de Rua — Raul Romão">
     <meta property="og:description" content="Ciclo de corrida personalizado de até 24 semanas, gerado dos seus dados. R$ 97 no Pix ou 12x de R$ 10,03, garantia de 15 dias.">
     <meta property="og:url" content="https://raulromao.com.br/venda">
+    <meta property="og:image" content="https://raulromao.com.br/og-venda.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Planilha Personalizada de Corrida de Rua — Raul Romão, semana 1 grátis">
+    <meta name="twitter:card" content="summary_large_image">
     <meta name="description" content="Ciclo de corrida personalizado de até 24 semanas, gerado dos seus dados: ritmos, volume, dias disponíveis e distância-alvo de 5 a 42 km. R$ 97 no Pix ou 12x de R$ 10,03, pagamento único, garantia de 15 dias.">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -55,7 +60,12 @@
  details.faq summary .seta{transition:transform .2s ease;display:inline-block}
  .passo-num{width:2.25rem;height:2.25rem;border-radius:9999px;background:#0b2a4a;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}
  @media(max-width:640px){body{padding-bottom:76px}}
-.folheavel{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;padding:8px 2px}.pagina-folha{flex:0 0 78%;scroll-snap-align:center;background:#fff;border:1px solid #d7dee8;border-radius:14px;padding:14px;color:#1f2d3d;min-height:118px}.pagina-folha h4{margin:0 0 8px;font-size:15px}.pagina-folha ul{margin:0;padding-left:16px;font-size:14px}.lock{color:#5b6b7d;font-size:14px}@media(min-width:768px){.pagina-folha{flex-basis:42%}}</style>
+.folheavel{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;padding:8px 2px}.pagina-folha{flex:0 0 78%;scroll-snap-align:center;background:#fff;border:1px solid #d7dee8;border-radius:14px;padding:14px;color:#1f2d3d;min-height:118px}.pagina-folha h4{margin:0 0 8px;font-size:15px}.pagina-folha ul{margin:0;padding-left:16px;font-size:14px}.lock{color:#5b6b7d;font-size:14px}@media(min-width:768px){.pagina-folha{flex-basis:42%}}
+/* Rodada grafica 16/12: hierarquia tipografica */
+main section>h2,main section>div>h2{font-size:clamp(1.7rem,4.5vw,2.15rem);line-height:1.12;letter-spacing:-.02em}
+#comparativo-enxuto p,#primeira-maratona p{font-size:1rem;line-height:1.65}
+.faq p{font-size:.95rem;line-height:1.6}
+</style>
 </head>
 <body class="min-h-screen">
 <div class="w-full bg-[#0b2a4a] text-white sticky top-0 z-40 shadow">
@@ -70,7 +80,8 @@
   <div>
    <p class="text-xs font-bold tracking-widest uppercase text-[#0077b6] mb-3">5 km • 10 km • 15 km • 21 km • 42 km</p>
    <h1 id="hero-titulo" class="text-4xl sm:text-5xl font-extrabold tracking-tight text-[#0b2a4a] mb-4">Veja sua semana 1 de treino, <span class="text-[#0077b6]">grátis e com seus ritmos</span></h1>
-   <p class="text-slate-600 text-base sm:text-lg mb-6">9 perguntas rápidas, cerca de 1 minuto. Para 5, 10, 15, 21 ou 42 km.</p>
+   <p class="text-slate-600 text-base sm:text-lg mb-4">9 perguntas rápidas, cerca de 1 minuto. Para 5, 10, 15, 21 ou 42 km.</p>
+   <p class="flex flex-wrap gap-2 mb-6" aria-label="Preço, garantia e registro profissional"><span class="bg-[#0b2a4a] text-white text-sm font-bold rounded-full px-3 py-1.5">R$ 97 no Pix ou 12x de R$ 10,03</span><span class="bg-white border border-[#0077b6] text-[#0077b6] text-sm font-bold rounded-full px-3 py-1.5">Garantia de 15 dias</span><span class="bg-white border border-slate-300 text-slate-600 text-sm font-semibold rounded-full px-3 py-1.5">CREF 12582-G/GO</span></p>
    <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 sm:p-5">
     <p class="font-extrabold text-[#0b2a4a] text-lg mb-1">Qual é a sua prova?</p>
     <p class="text-xs text-slate-500 mb-3">Toque numa distância para começar · Pergunta 1 de 9</p>
@@ -88,7 +99,7 @@
    <a href="https://wa.me/5562981045600?text=Oi%2C%20Raul!%20Vim%20pelo%20site%20e%20fiquei%20com%20uma%20d%C3%BAvida%20sobre%20a%20Planilha%20Personalizada." target="_blank" rel="noopener" class="inline-block mt-3 text-sm text-slate-500 underline underline-offset-4 hover:text-emerald-700">ou tirar uma dúvida no WhatsApp</a>
   </div>
   <figure class="relative">
-   <img src="/admin/foto-corrida.jpg" alt="Raul Romão correndo" class="w-full h-[420px] object-cover object-top rounded-3xl shadow-xl" onerror="this.style.display='none'">
+   <img fetchpriority="high" decoding="async" src="/admin/foto-corrida.jpg" alt="Raul Romão correndo" class="w-full h-[420px] object-cover object-top rounded-3xl shadow-xl" onerror="this.style.display='none'">
    <figcaption class="absolute bottom-4 left-4 bg-[#0b2a4a]/90 text-white text-xs font-semibold rounded-xl px-3 py-2">Maratona em 2:56:12 · CREF 12582-G/GO</figcaption>
   </figure>
  </header>
@@ -130,30 +141,6 @@
   <div id="qe-resultado" class="hidden"></div>
  </section>
 
- <section id="mini-calculadora" class="card p-6 sm:p-8" aria-label="Mini-calculadora de ritmos">
-  <p class="text-xs font-bold tracking-wider uppercase text-[#0077b6] mb-2">Ferramenta grátis</p>
-  <h2 class="text-2xl font-extrabold text-[#0b2a4a] mb-2">Seu ritmo, em pace e em velocidade de esteira</h2>
-  <p class="text-slate-600 text-sm mb-5">Digite um pace e veja quantos km/h colocar na esteira — ou digite a velocidade e descubra o pace. Se você informou um tempo no quiz, ela já nasce preenchida com o seu ritmo. Na planilha, cada bloco já vem com Pace e Velocidade lado a lado.</p>
-  <div class="grid sm:grid-cols-3 gap-4">
-   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
-    <label for="mc-pace" class="text-sm font-bold text-[#0b2a4a] block mb-2">Pace (min:seg por km)</label>
-    <input id="mc-pace" inputmode="numeric" value="5:30" class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold text-lg focus:border-[#00AEEF] focus:outline-none">
-    <p class="text-2xl font-extrabold text-[#0b2a4a] mt-3"><span id="mc-kmh">10,9 km/h</span></p>
-    <p class="text-xs text-slate-500">Velocidade para colocar na esteira.</p>
-   </div>
-   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
-    <label for="mc-vel" class="text-sm font-bold text-[#0b2a4a] block mb-2">Velocidade (km/h)</label>
-    <input id="mc-vel" inputmode="decimal" value="10,9" class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold text-lg focus:border-[#00AEEF] focus:outline-none">
-    <p class="text-2xl font-extrabold text-[#0b2a4a] mt-3"><span id="mc-pace-out">5:30/km</span></p>
-    <p class="text-xs text-slate-500">Pace equivalente na rua.</p>
-   </div>
-   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
-    <p class="text-sm font-bold text-[#0b2a4a] mb-2">Nesse pace, você faz</p>
-    <table class="w-full text-sm"><tbody id="mc-tempos"></tbody></table>
-   </div>
-  </div>
-  <p class="text-xs text-slate-500 mt-4">Conversão matemática: km/h = 60 ÷ pace em minutos. <a href="/calculadora" class="underline underline-offset-4 font-semibold text-[#0077b6]">Abrir a calculadora completa</a></p>
- </section>
 
  <section>
   <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0b2a4a] mb-2">Um caminho, três passos</h2>
@@ -187,7 +174,7 @@
  </section>
 
  <section class="grid md:grid-cols-2 gap-8 items-center">
-  <img src="/admin/foto-quem-monta.jpg" alt="Raul Romão comemorando em prova de corrida" class="w-full h-80 object-cover object-top rounded-3xl shadow-lg" onerror="this.style.display='none'">
+  <img loading="lazy" decoding="async" src="/admin/foto-quem-monta.jpg" alt="Raul Romão comemorando em prova de corrida" class="w-full h-80 object-cover object-top rounded-3xl shadow-lg" onerror="this.style.display='none'">
   <div>
    <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0b2a4a] mb-3">Quem monta é quem corre</h2>
    <p class="text-slate-600 mb-4">Raul Romão, profissional de Educação Física (UFG), treinador de corrida e maratonista sub-3h, com 2:56:12 na Maratona Internacional de São Paulo. Ele transformou esse método em um sistema que monta seu ciclo a partir das suas respostas.</p>
@@ -214,7 +201,7 @@
     if(!(window.RR_FLAGS&&window.RR_FLAGS.previaFolheavel)){
       var bf=document.getElementById('bloco-folheavel');
       if(bf){bf.className='bg-slate-50 border border-slate-200 rounded-xl p-4';
-        bf.innerHTML='<strong>Veja antes de pagar</strong><div class="flex gap-3 mt-2"><img src="/miniatura-pdf.jpg" alt="Primeira página real do PDF da planilha" class="w-24 rounded border border-slate-200"><img src="/miniatura-ebook.jpg" alt="Capa real do e-book Guia do Corredor" class="w-24 rounded border border-slate-200"></div><p class="text-slate-600 mt-2">Página real do PDF e capa do Guia do Corredor. <a href="/exemplo" class="underline font-semibold text-[#0077b6]">Baixar o PDF de exemplo completo</a></p>';}
+        bf.innerHTML='<strong>Veja antes de pagar</strong><div class="flex gap-3 mt-2"><img loading="lazy" decoding="async" src="/miniatura-pdf.jpg" alt="Primeira página real do PDF da planilha" class="w-24 rounded border border-slate-200"><img loading="lazy" decoding="async" src="/miniatura-ebook.jpg" alt="Capa real do e-book Guia do Corredor" class="w-24 rounded border border-slate-200"></div><p class="text-slate-600 mt-2">Página real do PDF e capa do Guia do Corredor. <a href="/exemplo" class="underline font-semibold text-[#0077b6]">Baixar o PDF de exemplo completo</a></p>';}
     }
    </script>
    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong>Janela de correção de 30 minutos</strong><p class="text-slate-600 mt-1">Errou um dado, fechou a página ou a geração falhou? O mesmo código gera de novo por 30 minutos após a primeira geração, para o mesmo atleta — sem custo. Depois disso, o código é consumido.</p></div>
@@ -266,6 +253,30 @@
   </div>
   <p class="text-xs text-slate-500 mt-6">© 2026 Raul Romão Assessoria Esportiva • CNPJ 38.424.267/0001-89 • CREF 12582-G/GO</p>
  <p style="text-align:center;padding:14px"><a href="/comparativo">Comparativo honesto</a> · <a href="/exemplo">PDF de exemplo</a> · <a href="/calculadora">Calculadora pace/km/h</a> · <a href="https://www.instagram.com/raulromao.personal/" target="_blank" rel="noopener">Instagram</a></p></footer>
+ <section id="mini-calculadora" class="card p-6 sm:p-8" aria-label="Mini-calculadora de ritmos">
+  <p class="text-xs font-bold tracking-wider uppercase text-[#0077b6] mb-2">Ferramenta grátis</p>
+  <h2 class="text-2xl font-extrabold text-[#0b2a4a] mb-2">Seu ritmo, em pace e em velocidade de esteira</h2>
+  <p class="text-slate-600 text-sm mb-5">Digite um pace e veja os km/h da esteira — ou o contrário. Na planilha, Pace e Velocidade já vêm lado a lado.</p>
+  <div class="grid sm:grid-cols-3 gap-4">
+   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+    <label for="mc-pace" class="text-sm font-bold text-[#0b2a4a] block mb-2">Pace (min:seg por km)</label>
+    <input id="mc-pace" inputmode="numeric" value="5:30" class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold text-lg focus:border-[#00AEEF] focus:outline-none">
+    <p class="text-2xl font-extrabold text-[#0b2a4a] mt-3"><span id="mc-kmh">10,9 km/h</span></p>
+    <p class="text-xs text-slate-500">Velocidade para colocar na esteira.</p>
+   </div>
+   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+    <label for="mc-vel" class="text-sm font-bold text-[#0b2a4a] block mb-2">Velocidade (km/h)</label>
+    <input id="mc-vel" inputmode="decimal" value="10,9" class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold text-lg focus:border-[#00AEEF] focus:outline-none">
+    <p class="text-2xl font-extrabold text-[#0b2a4a] mt-3"><span id="mc-pace-out">5:30/km</span></p>
+    <p class="text-xs text-slate-500">Pace equivalente na rua.</p>
+   </div>
+   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+    <p class="text-sm font-bold text-[#0b2a4a] mb-2">Nesse pace, você faz</p>
+    <table class="w-full text-sm"><tbody id="mc-tempos"></tbody></table>
+   </div>
+  </div>
+  <p class="text-xs text-slate-500 mt-4">Conversão matemática: km/h = 60 ÷ pace em minutos. <a href="/calculadora" class="underline underline-offset-4 font-semibold text-[#0077b6]">Abrir a calculadora completa</a></p>
+ </section>
 </main>
 
 <div id="cta-fixo-mobile" class="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 p-3 sm:hidden transition-transform duration-300">

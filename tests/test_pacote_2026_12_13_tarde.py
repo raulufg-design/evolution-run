@@ -52,11 +52,12 @@ def test_venda_tem_mini_calculadora_e_comparativo_enxuto():
     assert "preencherMiniCalculadora" in venda
     assert 'id="comparativo-enxuto"' in venda
     assert "não readapta sozinha" in venda
-    # Ordem: amostra (quiz) -> mini-calculadora -> comparativo -> preço.
+    # Ordem (rodada gráfica 16/12): amostra (quiz) -> comparativo -> preço
+    # -> mini-calculadora no fim, sem desvio antes da decisão.
     assert venda.index('id="quiz-embutido"') \
-        < venda.index('id="mini-calculadora"') \
         < venda.index('id="comparativo-enxuto"') \
-        < venda.index("Um pagamento. Sem mensalidade.")
+        < venda.index("Um pagamento. Sem mensalidade.") \
+        < venda.index('id="mini-calculadora"')
     # Páginas próprias continuam linkadas.
     assert 'href="/calculadora"' in venda
     assert 'href="/comparativo"' in venda
