@@ -1903,15 +1903,15 @@ def pagina_calculadora():
 
 
 # ==========================================
-# ENGLISH EDITION (live since 17/12/2026, authorized by Raul)
+# ENGLISH EDITION (HELD 17/12/2026: post-purchase generation audit)
 # ==========================================
 # Rebuilt directly in the official repo from the approved previews
 # (17/12/2026), parity rule: same product/quality, only language and
-# units change. EN is on by default (render.yaml EN_ENABLED=1);
-# setting EN_ENABLED=0 turns every /en route back to 404 (reversal)
-# without touching the PT site.
+# units change. HELD OFF after audit found /en has no access-code
+# generation form and the EN PDF is not wired to the real plan:
+# EN_ENABLED must be explicitly "1" (only after generation fix).
 def _en_ativo():
-    return os.environ.get("EN_ENABLED", "1").strip() != "0"
+    return os.environ.get("EN_ENABLED", "").strip() == "1"
 
 
 def _en_ou_404():
