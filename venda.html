@@ -65,6 +65,15 @@
 main section>h2,main section>div>h2{font-size:clamp(1.7rem,4.5vw,2.15rem);line-height:1.12;letter-spacing:-.02em}
 #comparativo-enxuto p,#primeira-maratona p{font-size:1rem;line-height:1.65}
 .faq p{font-size:.95rem;line-height:1.6}
+/* Enxugamento mobile 16/12 (previa reversivel, frente a frente) */
+details.acordeao>summary{cursor:pointer;list-style:none;min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+details.acordeao>summary::-webkit-details-marker{display:none}
+details.acordeao>summary:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid #0077b6;outline-offset:2px}
+details.acordeao[open]>summary .seta{transform:rotate(180deg)}
+details.acordeao>summary .seta{transition:transform .2s ease}
+#cta-fixo-mobile{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+#cta-fixo-mobile a{min-height:48px;display:flex;align-items:center;justify-content:center}
+@media(max-width:640px){body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}}
 </style>
 </head>
 <body class="min-h-screen">
@@ -75,14 +84,14 @@ main section>h2,main section>div>h2{font-size:clamp(1.7rem,4.5vw,2.15rem);line-h
  </div>
 </div>
 
-<main class="max-w-6xl mx-auto px-4 py-8 sm:py-12 flex flex-col gap-8">
+<main class="max-w-6xl mx-auto px-4 py-6 sm:py-12 flex flex-col gap-6 sm:gap-8">
  <header class="grid md:grid-cols-2 gap-8 items-center">
   <div>
    <p class="text-xs font-bold tracking-widest uppercase text-[#0077b6] mb-3">5 km • 10 km • 15 km • 21 km • 42 km</p>
    <h1 id="hero-titulo" class="text-4xl sm:text-5xl font-extrabold tracking-tight text-[#0b2a4a] mb-4">Veja sua semana 1 de treino, <span class="text-[#0077b6]">grátis e com seus ritmos</span></h1>
    <p class="text-slate-600 text-base sm:text-lg mb-4">9 perguntas rápidas, cerca de 1 minuto. Para 5, 10, 15, 21 ou 42 km.</p>
    <p class="flex flex-wrap gap-2 mb-6" aria-label="Preço, garantia e registro profissional"><span class="bg-[#0b2a4a] text-white text-sm font-bold rounded-full px-3 py-1.5">R$ 97 no Pix ou 12x de R$ 10,03</span><span class="bg-white border border-[#0077b6] text-[#0077b6] text-sm font-bold rounded-full px-3 py-1.5">Garantia de 15 dias</span><span class="bg-white border border-slate-300 text-slate-600 text-sm font-semibold rounded-full px-3 py-1.5">CREF 12582-G/GO</span></p>
-   <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 sm:p-5">
+   <div id="inicio-quiz" class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 sm:p-5 scroll-mt-24">
     <p class="font-extrabold text-[#0b2a4a] text-lg mb-1">Qual é a sua prova?</p>
     <p class="text-xs text-slate-500 mb-3">Toque numa distância para começar · Pergunta 1 de 9</p>
     <div class="grid grid-cols-3 gap-2" role="group" aria-label="Qual é a sua prova?">
@@ -99,27 +108,16 @@ main section>h2,main section>div>h2{font-size:clamp(1.7rem,4.5vw,2.15rem);line-h
    <a href="https://wa.me/5562981045600?text=Oi%2C%20Raul!%20Vim%20pelo%20site%20e%20fiquei%20com%20uma%20d%C3%BAvida%20sobre%20a%20Planilha%20Personalizada." target="_blank" rel="noopener" class="inline-block mt-3 text-sm text-slate-500 underline underline-offset-4 hover:text-emerald-700">ou tirar uma dúvida no WhatsApp</a>
   </div>
   <figure class="relative">
-   <img fetchpriority="high" decoding="async" src="/admin/foto-corrida.jpg" alt="Raul Romão correndo" class="w-full h-[420px] object-cover object-top rounded-3xl shadow-xl" onerror="this.style.display='none'">
+   <img fetchpriority="high" decoding="async" src="/admin/foto-corrida.jpg" alt="Raul Romão correndo" class="w-full h-64 sm:h-[420px] object-cover object-top rounded-3xl shadow-xl" onerror="this.style.display='none'">
    <figcaption class="absolute bottom-4 left-4 bg-[#0b2a4a]/90 text-white text-xs font-semibold rounded-xl px-3 py-2">Maratona em 2:56:12 · CREF 12582-G/GO</figcaption>
   </figure>
  </header>
 
  <section id="quiz-embutido" class="card p-6 sm:p-8 scroll-mt-24">
-  <p class="text-xs font-bold tracking-wider uppercase text-[#0077b6] mb-2">Passo 1 de 3 · o mesmo quiz do topo, continua aqui</p>
+  <p class="text-xs font-bold tracking-wider uppercase text-[#0077b6] mb-2">Passo 1 de 3</p>
   <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0b2a4a] mb-3">Sua semana 1 grátis, com seus ritmos</h2>
   <div id="qe-inicial">
-   <p class="text-slate-600 text-sm sm:text-base mb-5">9 perguntas rápidas, cerca de 1 minuto. Para 5, 10, 15, 21 ou 42 km. Sem cadastro e sem cartão.</p>
-   <p class="font-extrabold text-[#0b2a4a] text-lg mb-1">Qual é a sua prova?</p>
-   <p class="text-xs text-slate-500 mb-3">Toque numa distância para começar · Pergunta 1 de 9</p>
-   <div class="grid grid-cols-3 gap-2 max-w-xl" role="group" aria-label="Qual é a sua prova?">
-    <button type="button" class="qe-distancia opcao px-2 py-4 rounded-xl border border-slate-300 text-[#0b2a4a] font-extrabold cursor-pointer" data-objetivo="5 km">5 km</button>
-    <button type="button" class="qe-distancia opcao px-2 py-4 rounded-xl border border-slate-300 text-[#0b2a4a] font-extrabold cursor-pointer" data-objetivo="10 km">10 km</button>
-    <button type="button" class="qe-distancia opcao px-2 py-4 rounded-xl border border-slate-300 text-[#0b2a4a] font-extrabold cursor-pointer" data-objetivo="15 km">15 km</button>
-    <button type="button" class="qe-distancia opcao px-2 py-4 rounded-xl border border-slate-300 text-[#0b2a4a] font-extrabold cursor-pointer" data-objetivo="21 km">21 km</button>
-    <button type="button" class="qe-distancia opcao px-2 py-4 rounded-xl border border-slate-300 text-[#0b2a4a] font-extrabold cursor-pointer" data-objetivo="42 km">42 km</button>
-    <button type="button" class="qe-distancia opcao px-2 py-4 rounded-xl border border-slate-300 text-[#0b2a4a] font-bold text-sm cursor-pointer" data-objetivo="10 km" data-sem-prova="1">Ainda sem prova</button>
-   </div>
-   <p class="text-xs text-slate-500 mt-3">Amostra real gerada com seus dados — não é ilustração. Você decide depois de ver.</p>
+   <p class="text-slate-600 text-sm sm:text-base">Toque na sua distância no topo da página — o mesmo quiz do topo continua aqui — e responda, sem cadastro e sem cartão. <a href="#inicio-quiz" class="font-bold text-[#0077b6] underline underline-offset-4">Começar pela distância ↑</a></p>
   </div>
   <div id="qe-pergunta" class="hidden">
    <div class="mb-5">
@@ -142,34 +140,32 @@ main section>h2,main section>div>h2{font-size:clamp(1.7rem,4.5vw,2.15rem);line-h
  </section>
 
 
- <section>
-  <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0b2a4a] mb-2">Um caminho, três passos</h2>
-
-  <div class="grid sm:grid-cols-3 gap-4">
-   <div class="card p-6"><div class="passo-num mb-4">1</div><h3 class="font-bold text-lg mb-2">Veja sua amostra</h3><p class="text-slate-600 text-sm">Suas respostas viram sua semana 1 real, nos seus ritmos.</p></div>
-   <div class="card p-6 ring-2 ring-[#00AEEF]"><div class="passo-num mb-4">2</div><h3 class="font-bold text-lg mb-2">Decida e receba seu ciclo</h3><p class="text-slate-600 text-sm">Compra única, código por e-mail e planilha completa em PDF, semana a semana, nos seus dias e ritmos.</p></div>
-   <div class="card p-6"><div class="passo-num mb-4">3</div><h3 class="font-bold text-lg mb-2">Evolua até a prova</h3><p class="text-slate-600 text-sm">Carga que sobe sem salto e chega inteira no dia da prova.</p></div>
-  </div>
- </section>
-
  <section class="card p-6 sm:p-8">
-  <h2 class="text-2xl font-extrabold text-[#0b2a4a] mb-5">Por que não é genérica</h2>
-  <div class="grid sm:grid-cols-2 gap-4 text-sm sm:text-base">
-   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong class="text-[#0b2a4a]">Seu ritmo.</strong> <span class="text-slate-600">Zonas calculadas do seu tempo real, não de uma tabela única.</span></div>
-   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong class="text-[#0b2a4a]">Equilíbrio 80/20.</strong> <span class="text-slate-600">A maior parte leve, qualidade na dose certa — sem transformar todo treino em prova.</span></div>
-   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong class="text-[#0b2a4a]">Seu nível.</strong> <span class="text-slate-600">Carga ajustada à sua experiência e ao seu momento.</span></div>
-   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong class="text-[#0b2a4a]">Sem cópia.</strong> <span class="text-slate-600">Dois alunos, duas planilhas.</span></div>
-  </div>
+  <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0b2a4a] mb-2">Um caminho, três passos</h2>
+  <ol class="grid sm:grid-cols-3 gap-3 text-sm mb-5">
+   <li class="flex gap-3"><span class="passo-num shrink-0">1</span><span><strong>Veja sua amostra</strong><br><span class="text-slate-600">Sua semana 1 real, nos seus ritmos.</span></span></li>
+   <li class="flex gap-3"><span class="passo-num shrink-0">2</span><span><strong>Decida e receba seu ciclo</strong><br><span class="text-slate-600">Compra única, código por e-mail e PDF completo.</span></span></li>
+   <li class="flex gap-3"><span class="passo-num shrink-0">3</span><span><strong>Evolua até a prova</strong><br><span class="text-slate-600">Carga que sobe sem salto.</span></span></li>
+  </ol>
+  <h3 class="font-extrabold text-[#0b2a4a] mb-2">Por que não é genérica</h3>
+  <ul class="grid sm:grid-cols-2 gap-x-6 gap-y-1.5 text-sm sm:text-base text-slate-600">
+   <li>✓ <strong class="text-[#0b2a4a]">Seu ritmo:</strong> zonas do seu tempo real.</li>
+   <li>✓ <strong class="text-[#0b2a4a]">Equilíbrio 80/20:</strong> leve na maior parte, qualidade na dose certa.</li>
+   <li>✓ <strong class="text-[#0b2a4a]">Seu nível:</strong> carga ajustada ao seu momento.</li>
+   <li>✓ <strong class="text-[#0b2a4a]">Sem cópia:</strong> dois alunos, duas planilhas.</li>
+  </ul>
  </section>
 
  <section class="card p-6 sm:p-8" id="primeira-maratona">
-  <h2 class="text-2xl font-extrabold text-[#0b2a4a] mb-3">Primeira maratona: construir até 28–30 km</h2>
-  <p class="text-slate-600 mb-3">Quem vai estrear nos 42 km constrói o longo aos poucos até <strong>28–30 km</strong> — é essa bagagem que sustenta o fim da prova. A maratona pede <strong>pelo menos 13 semanas</strong> de construção.</p>
-  <p class="text-sm text-slate-600">Se o seu momento pedir menos — volume ainda baixo, ciclo curto, dor, retorno de pausa ou idade — a planilha reduz a meta por segurança e avisa com todas as letras, em qualquer distância.</p>
+  <details class="acordeao">
+   <summary aria-label="Primeira maratona: construir até 28 a 30 km, ver detalhe"><span class="text-2xl font-extrabold text-[#0b2a4a]">Primeira maratona: construir até 28–30 km</span><span class="seta" aria-hidden="true">▾</span></summary>
+   <p class="text-slate-600 mt-3 mb-3">Quem vai estrear nos 42 km constrói o longo aos poucos até <strong>28–30 km</strong> — é essa bagagem que sustenta o fim da prova. A maratona pede <strong>pelo menos 13 semanas</strong> de construção.</p>
+   <p class="text-sm text-slate-600">Se o seu momento pedir menos — volume ainda baixo, ciclo curto, dor, retorno de pausa ou idade — a planilha reduz a meta por segurança e avisa com todas as letras, em qualquer distância.</p>
+  </details>
  </section>
 
  <section class="grid md:grid-cols-2 gap-8 items-center">
-  <img loading="lazy" decoding="async" src="/admin/foto-quem-monta.jpg" alt="Raul Romão comemorando em prova de corrida" class="w-full h-80 object-cover object-top rounded-3xl shadow-lg" onerror="this.style.display='none'">
+  <img loading="lazy" decoding="async" src="/admin/foto-quem-monta.jpg" alt="Raul Romão comemorando em prova de corrida" class="w-full h-56 sm:h-80 object-cover object-top rounded-3xl shadow-lg" onerror="this.style.display='none'">
   <div>
    <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0b2a4a] mb-3">Quem monta é quem corre</h2>
    <p class="text-slate-600 mb-4">Raul Romão, profissional de Educação Física (UFG), treinador de corrida e maratonista sub-3h, com 2:56:12 na Maratona Internacional de São Paulo. Ele transformou esse método em um sistema que monta seu ciclo a partir das suas respostas.</p>
@@ -179,11 +175,13 @@ main section>h2,main section>div>h2{font-size:clamp(1.7rem,4.5vw,2.15rem);line-h
 
  <section class="card p-6 sm:p-8">
   <h2 class="text-2xl font-extrabold text-[#0b2a4a] mb-5">O que você recebe</h2>
-  <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
-   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong>Ciclo completo em PDF</strong><p class="text-slate-600 mt-1">Até 24 semanas, semana a semana, treino a treino.</p></div>
-   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong>Ritmos por zona</strong><p class="text-slate-600 mt-1">Paces calculados do seu tempo, com painel do seu perfil.</p></div>
-   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong>E-book Guia do Corredor</strong><p class="text-slate-600 mt-1">Bônus com os fundamentos para treinar com autonomia.</p></div>
-   <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong>Relógio e calendário</strong><p class="text-slate-600 mt-1">Arquivos para Garmin, calendário do celular e folha guiada COROS, com passo a passo no e-book.</p></div>
+  <ul class="grid sm:grid-cols-2 gap-x-6 gap-y-2 text-sm sm:text-base text-slate-600 mb-4">
+   <li>✓ <strong class="text-[#0b2a4a]">Ciclo completo em PDF</strong> — até 24 semanas, treino a treino.</li>
+   <li>✓ <strong class="text-[#0b2a4a]">Ritmos por zona</strong> — paces do seu tempo, com painel do seu perfil.</li>
+   <li>✓ <strong class="text-[#0b2a4a]">E-book Guia do Corredor</strong> — bônus para treinar com autonomia.</li>
+   <li>✓ <strong class="text-[#0b2a4a]">Relógio e calendário</strong> — Arquivos para Garmin, calendário do celular e folha guiada COROS, com passo a passo no e-book.</li>
+  </ul>
+  <div class="grid sm:grid-cols-2 gap-4 text-sm">
    <div id="bloco-folheavel" class="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:col-span-2"><strong>Folheie a planilha antes de pagar</strong>
     <div class="folheavel" role="region" aria-label="Prévia folheável da planilha" tabindex="0">
      <section class="pagina-folha" aria-label="Semana 1, amostra"><h4>Semana 1 · amostra</h4><ul><li><strong>Ter</strong> 9 km · 8×500 m</li><li><strong>Qua</strong> 7 km leve + strides</li><li class="lock">+ 3 treinos na amostra do quiz</li></ul></section>
@@ -207,7 +205,8 @@ main section>h2,main section>div>h2{font-size:clamp(1.7rem,4.5vw,2.15rem);line-h
  <section id="prova-social" class="card p-6 sm:p-8" hidden aria-label="Avaliações de alunos"></section>
  <section id="comparativo-enxuto" aria-label="Comparativo enxuto">
   <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0b2a4a] mb-2">Comparativo honesto, sem maquiagem</h2>
-  <p class="text-slate-600 mb-6">Não existe formato perfeito para todo corredor. Escolha pelo que você realmente precisa:</p>
+  <p class="text-slate-600 mb-3">Sem mensalidade e com semana 1 real antes de pagar — mas <strong>não readapta sozinha nem tem acompanhamento semanal</strong>. Compare com aplicativo, assessoria e plano gratuito:</p>
+  <details class="acordeao"><summary class="font-bold text-[#0077b6]"><span>Ver o comparativo</span><span class="seta" aria-hidden="true">▾</span></summary><div class="pt-4">
   <div class="grid sm:grid-cols-3 gap-4">
    <div class="card p-6 ring-2 ring-[#00AEEF]"><h3 class="font-bold text-lg mb-2">Planilha Raul Romão</h3><p class="text-slate-600 text-sm mb-3">Ciclo único até a prova, <strong>sem mensalidade</strong>, com semana 1 real antes de pagar.</p><p class="text-sm text-slate-600"><strong>Limite honesto:</strong> não readapta sozinha nem tem acompanhamento semanal.</p></div>
    <div class="card p-6"><h3 class="font-bold text-lg mb-2">Aplicativo por assinatura</h3><p class="text-slate-600 text-sm mb-3">Ajustes contínuos a partir do relógio e sincronização automática, quando compatível.</p><p class="text-sm text-slate-600"><strong>Em troca:</strong> mensalidade recorrente enquanto você usar.</p></div>
@@ -215,13 +214,14 @@ main section>h2,main section>div>h2{font-size:clamp(1.7rem,4.5vw,2.15rem);line-h
   </div>
   <div class="card p-6 mt-4"><h3 class="font-bold text-lg mb-2">Plano gratuito de aplicativo/relógio</h3><p class="text-slate-600 text-sm mb-3">Ótimo para começar sem gastar e sair do sofá.</p><p class="text-sm text-slate-600"><strong>Limite honesto:</strong> costuma ser genérico para sua prova e seus dias reais.</p></div>
     <p class="text-sm text-slate-600 mt-4">Quer os critérios lado a lado? <a href="/comparativo" class="underline underline-offset-4 font-semibold text-[#0077b6]">Ver o comparativo completo</a></p>
+  </div></details>
  </section>
 
- <section class="bg-[#0b2a4a] text-white rounded-3xl p-6 sm:p-10 text-center shadow-xl">
+ <section id="preco" class="bg-[#0b2a4a] text-white rounded-3xl p-6 sm:p-10 text-center shadow-xl">
   <h2 class="text-2xl sm:text-3xl font-extrabold mb-3">Um pagamento. Sem mensalidade.</h2>
   <p class="text-4xl font-extrabold mb-2">R$ 97 <span class="text-base font-semibold text-slate-300">no Pix</span></p>
   <p class="text-slate-300 mb-6">ou 12x de R$ 10,03 no cartão (total parcelado de R$ 120,36, com juros do parcelamento) · Garantia incondicional de 15 dias pela Hotmart</p>
-  <a href="#quiz-embutido" class="inline-block w-full sm:w-auto btn-cyan text-white font-extrabold text-base px-8 py-4 rounded-xl shadow-lg">Ainda não viu sua amostra? Voltar ao passo 1 ↑</a>
+  <a href="#inicio-quiz" class="inline-block w-full sm:w-auto btn-cyan text-white font-extrabold text-base px-8 py-4 rounded-xl shadow-lg">Ainda não viu sua amostra? Voltar ao passo 1 ↑</a>
   <p class="mt-4"><a href="https://pay.hotmart.com/K108837364X?checkoutMode=10&utm_source=site&utm_medium=venda&utm_campaign=compra_direta" class="text-sm font-semibold text-[#7dd3fc] underline underline-offset-4">Já decidiu? Comprar direto sem refazer o quiz</a></p>
   <p class="text-xs text-slate-600 mt-4">Quem já viu a semana 1 decide ali mesmo, no resultado. Se não for para você, peça o reembolso dentro do prazo.</p>
  </section>
@@ -249,8 +249,9 @@ main section>h2,main section>div>h2{font-size:clamp(1.7rem,4.5vw,2.15rem);line-h
   <p class="text-xs text-slate-500 mt-6">© 2026 Raul Romão Assessoria Esportiva • CNPJ 38.424.267/0001-89 • CREF 12582-G/GO</p>
  <p style="text-align:center;padding:14px"><a href="/comparativo">Comparativo honesto</a> · <a href="/exemplo">PDF de exemplo</a> · <a href="/calculadora">Calculadora pace/km/h</a> · <a href="https://www.instagram.com/raulromao.personal/" target="_blank" rel="noopener">Instagram</a></p></footer>
  <section id="mini-calculadora" class="card p-6 sm:p-8" aria-label="Mini-calculadora de ritmos">
-  <p class="text-xs font-bold tracking-wider uppercase text-[#0077b6] mb-2">Ferramenta grátis</p>
-  <h2 class="text-2xl font-extrabold text-[#0b2a4a] mb-2">Seu ritmo, em pace e em velocidade de esteira</h2>
+  <details class="acordeao">
+   <summary aria-label="Calculadora grátis: seu ritmo em pace e velocidade de esteira"><span><span class="block text-xs font-bold tracking-wider uppercase text-[#0077b6] mb-1">Ferramenta grátis</span><span class="block text-2xl font-extrabold text-[#0b2a4a]">Seu ritmo, em pace e em velocidade de esteira</span></span><span class="seta" aria-hidden="true">▾</span></summary>
+   <div class="pt-4">
   <p class="text-slate-600 text-sm mb-5">Digite um pace e veja os km/h da esteira — ou o contrário. Na planilha, Pace e Velocidade já vêm lado a lado.</p>
   <div class="grid sm:grid-cols-3 gap-4">
    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
@@ -271,11 +272,12 @@ main section>h2,main section>div>h2{font-size:clamp(1.7rem,4.5vw,2.15rem);line-h
    </div>
   </div>
   <p class="text-xs text-slate-500 mt-4">Conversão matemática: km/h = 60 ÷ pace em minutos. <a href="/calculadora" class="underline underline-offset-4 font-semibold text-[#0077b6]">Abrir a calculadora completa</a></p>
+   </div></details>
  </section>
 </main>
 
 <div id="cta-fixo-mobile" class="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 p-3 sm:hidden transition-transform duration-300">
- <a href="#quiz-embutido" class="block text-center btn-cyan text-white font-extrabold py-3.5 rounded-xl shadow">Passo 1: ver minha semana 1 grátis →</a>
+ <a href="#inicio-quiz" class="block text-center btn-cyan text-white font-extrabold py-3.5 rounded-xl shadow">Passo 1: ver minha semana 1 grátis →</a>
 </div>
 <a href="https://wa.me/5562981045600?text=Oi%2C%20Raul!%20Vim%20pelo%20site%20e%20fiquei%20com%20uma%20d%C3%BAvida%20sobre%20a%20Planilha%20Personalizada." target="_blank" rel="noopener" aria-label="Falar no WhatsApp" class="hidden sm:flex fixed bottom-5 right-5 z-50 w-14 h-14 rounded-full bg-[#25D366] shadow-2xl items-center justify-center hover:scale-105 transition">
  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#09090b" class="w-7 h-7"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22c5.46 0 9.9-4.45 9.9-9.91C21.95 6.45 17.5 2 12.04 2zm0 18.13a8.2 8.2 0 0 1-4.19-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.24-8.24 4.54 0 8.24 3.7 8.24 8.24 0 4.54-3.7 8.24-8.24 8.24zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.22-.08-.37-.12-.53.13-.16.24-.62.8-.76.97-.14.16-.28.18-.53.06-.25-.13-1.05-.38-1.99-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.01-.38.11-.51.11-.11.25-.28.37-.43.12-.14.16-.25.25-.41.08-.16.04-.31-.02-.43-.06-.13-.53-1.29-.74-1.74-.2-.43-.4-.37-.53-.38h-.45c-.16 0-.43.06-.68.31-.25.25-1.05 1.02-1.05 2.52 0 1.49 1.09 2.93 1.24 3.13.16.2 2.14 3.27 5.19 4.59.73.31 1.29.5 1.74.64.73.23 1.39.2 1.86.12.57-.08 1.74-.71 2.13-1.43.39-.72.39-1.34.27-1.47-.12-.13-.25-.19-.5-.31z"/></svg>
@@ -991,11 +993,14 @@ main section>h2,main section>div>h2{font-size:clamp(1.7rem,4.5vw,2.15rem);line-h
             // amostra (passo 1) está na tela — nada de dois botões iguais.
             var ctaFixo = document.getElementById('cta-fixo-mobile');
             if (ctaFixo && 'IntersectionObserver' in window) {
-                new IntersectionObserver(function (entradas) {
+                var ctaObs = new IntersectionObserver(function (entradas) {
                     entradas.forEach(function (e) {
-                        ctaFixo.style.transform = e.isIntersecting ? 'translateY(110%)' : '';
+                        e.target.dataset.naTela = e.isIntersecting ? '1' : '';
+                        var algum = ['quiz-embutido','preco','inicio-quiz'].some(function(id){var el=document.getElementById(id); return el && el.dataset.naTela==='1';});
+                        ctaFixo.style.transform = algum ? 'translateY(110%)' : '';
                     });
-                }, { threshold: 0.12 }).observe(document.getElementById('quiz-embutido'));
+                }, { threshold: 0.12 });
+                ['quiz-embutido','preco','inicio-quiz'].forEach(function(id){var el=document.getElementById(id); if(el) ctaObs.observe(el);});
             }
         })();
     </script>
