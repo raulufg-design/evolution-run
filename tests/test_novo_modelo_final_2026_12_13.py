@@ -39,7 +39,7 @@ def test_amostra_novo_modelo_tres_partes():
     r = cliente.post("/amostra", json={
         "objetivo": "21 km", "nivel": "avancado", "rotina": "forte",
         "dias_treino": ["Terça", "Quarta", "Quinta", "Sábado", "Domingo"],
-        "dor": "nenhuma", "tempo_distancia": "21 km",
+        "dor": "nenhuma", "idade_faixa": "30_39", "tempo_distancia": "21 km",
         "tempo_recente": "1:31:00",
     })
     assert r.status_code == 200, r.text

@@ -35,7 +35,7 @@ PAYLOAD_BASE = {
     "objetivo": "21 km",
     "nivel": "intermediario",
     "rotina": "moderada",
-    "dor": "nenhuma",
+    "dor": "nenhuma", "idade_faixa": "30_39",
 }
 
 
@@ -101,7 +101,7 @@ def test_amostra_semana_muda_com_as_respostas(client):
 
 def test_amostra_arquetipo_dor_tem_prioridade(client):
     # Dor atual vence até o objetivo de maratona (mesma regra do /quiz)
-    resp = _post(client, objetivo="42 km", nivel="avancado", rotina="intensa", dor="atual")
+    resp = _post(client, objetivo="42 km", nivel="avancado", rotina="intensa", dor="atual", idade_faixa="30_39")
     dados = resp.json()
     assert dados["arquetipo"] == "E"
     assert dados["perfil_titulo"] == "Primeiro, correr sem dor"
@@ -125,7 +125,7 @@ def test_amostra_arquetipos_principais(client):
         {"objetivo": "21"},            # formato errado
         {"nivel": "profissional"},     # nível inexistente
         {"rotina": "todo dia"},        # rotina inexistente
-        {"dor": "muita"},              # dor fora do enum
+        {"dor": "muita", "idade_faixa": "30_39"},              # dor fora do enum
         {"objetivo": 21},              # tipo errado
         {"codigo_acesso": "EVO-TEST"}, # campo estranho não salva payload inválido
     ],
@@ -154,7 +154,7 @@ def test_amostra_nao_consome_nenhum_codigo(client):
     assert antes == 2
     # Várias amostras, de perfis diferentes: nenhum código pode mexer
     _post(client)
-    _post(client, objetivo="42 km", nivel="avancado", rotina="intensa", dor="atual")
+    _post(client, objetivo="42 km", nivel="avancado", rotina="intensa", dor="atual", idade_faixa="30_39")
     _post(client, objetivo="5 km", nivel="iniciante", rotina="parado")
     assert cs.contar_disponiveis() == antes
 
@@ -210,7 +210,7 @@ def test_amostra_com_tempo_real_usa_o_tempo_informado():
     tempo informado; o alvo segue a regra dos 5% mais rápido."""
     r = main.RespostasQuizCurto(
         objetivo="10 km", nivel="intermediario", rotina="moderada",
-        dor="nenhuma", tempo_distancia="10 km", tempo_recente="50:00",
+        dor="nenhuma", idade_faixa="30_39", tempo_distancia="10 km", tempo_recente="50:00",
     )
     ficha = main.mapear_quiz_para_ficha(r)
     assert ficha.tempo_atual == "0:50:00"
@@ -222,7 +222,7 @@ def test_amostra_tempo_real_preserva_o_pace_entre_distancias():
     pace: 50:00 nos 10 km (5:00/km) viram 1:45:29 nos 21 km."""
     r = main.RespostasQuizCurto(
         objetivo="21 km", nivel="intermediario", rotina="moderada",
-        dor="nenhuma", tempo_distancia="10 km", tempo_recente="50:00",
+        dor="nenhuma", idade_faixa="30_39", tempo_distancia="10 km", tempo_recente="50:00",
     )
     ficha = main.mapear_quiz_para_ficha(r)
     assert ficha.tempo_atual == "1:45:29"
@@ -274,7 +274,7 @@ def test_mapeamento_com_tempo_real_respeita_o_motor():
         for objetivo in ("3 km", "5 km", "10 km", "15 km", "21 km", "42 km"):
             r = main.RespostasQuizCurto(
                 objetivo=objetivo, nivel="intermediario", rotina="moderada",
-                dor="nenhuma", tempo_distancia=dist_tempo, tempo_recente=tempo,
+                dor="nenhuma", idade_faixa="30_39", tempo_distancia=dist_tempo, tempo_recente=tempo,
             )
             ficha = main.mapear_quiz_para_ficha(r)
             assert main.erro_tempo(ficha.tempo_atual, ficha.distancia, "Tempo atual") is None
@@ -369,7 +369,7 @@ def test_venda_quiz_embutido_tem_quinta_pergunta(client):
 def test_amostra_dias_reais_e_kmh():
     r = main.RespostasQuizCurto(
         objetivo="21 km", nivel="intermediario", rotina="leve",
-        dor="nenhuma", dias_treino=["Sexta", "Segunda", "Quarta"],
+        dor="nenhuma", idade_faixa="30_39", dias_treino=["Sexta", "Segunda", "Quarta"],
         tempo_distancia="10 km", tempo_recente="50:00")
     ficha = main.mapear_quiz_para_ficha(r)
     assert ficha.dias_treino == ["Segunda", "Quarta", "Sexta"]
@@ -380,7 +380,7 @@ def test_amostra_dias_reais_e_kmh():
     # contagem errada rejeita
     try:
         main.RespostasQuizCurto(objetivo="5 km", nivel="iniciante",
-                                rotina="leve", dor="nenhuma",
+                                rotina="leve", dor="nenhuma", idade_faixa="30_39",
                                 dias_treino=["Segunda"])
         assert False
     except Exception:

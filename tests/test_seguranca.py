@@ -39,7 +39,7 @@ def _ficha(codigo="EVO-TEST-SEG-1", **overrides):
         "volume_semanal": 30,
         "data_prova": (date.today() + timedelta(days=90)).isoformat(),
         "dias_treino": ["Terça", "Quinta", "Sábado"],
-        "dia_longo": "Sábado",
+        "dia_longo": "Sábado", "idade": 35,
     }
     dados.update(overrides)
     return dados

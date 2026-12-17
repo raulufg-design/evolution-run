@@ -7,7 +7,7 @@ RAIZ = pathlib.Path(main.__file__).parent
 
 def _resp(rotina, objetivo="42 km", nivel="iniciante"):
     return main.RespostasQuizCurto(objetivo=objetivo, nivel=nivel,
-                                  rotina=rotina, dor="nenhuma")
+                                  rotina=rotina, dor="nenhuma", idade_faixa="30_39")
 
 def test_quiz_iniciante_maratona_nao_limitado_a_30():
     assert main.mapear_quiz_para_ficha(_resp("forte")).volume_semanal == 40

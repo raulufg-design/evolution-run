@@ -71,7 +71,7 @@ def _ficha(codigo="EVO-TEST-AUD-1", **overrides):
         "volume_semanal": 30,
         "data_prova": (date.today() + timedelta(days=112)).isoformat(),
         "dias_treino": ["Terça", "Quinta", "Sábado", "Domingo"],
-        "dia_longo": "Domingo",
+        "dia_longo": "Domingo", "idade": 35,
     }
     dados.update(overrides)
     return dados
@@ -371,7 +371,7 @@ def test_versao_motor_no_pdf_e_amostra_deterministica(cliente):
     planos = fs.listar_planos_gerados()
     assert planos and planos[0]["versao_motor"] == fs.VERSAO_MOTOR
     payload = {"objetivo": "10 km", "nivel": "intermediario",
-               "rotina": "moderada", "dor": "nenhuma"}
+               "rotina": "moderada", "dor": "nenhuma", "idade_faixa": "30_39"}
     a = cliente.post("/amostra", json=payload).json()
     b = cliente.post("/amostra", json=payload).json()
     assert a["semana"] == b["semana"]

@@ -49,7 +49,7 @@ def test_contraste_alertas_e_copy_humana():
 
 
 def test_amostra_volume_total_forca_combustivel_raiox():
-    d = _amostra(objetivo="21 km", nivel="intermediario", dor="nenhuma")
+    d = _amostra(objetivo="21 km", nivel="intermediario", dor="nenhuma", idade_faixa="30_39")
     assert "volume_total_km" not in d["semana"]  # B6: vazamento fechado
     assert d["semana"]["resumo_8020"]["modulo_forca"]["texto"]
     assert d["semana"]["resumo_8020"]["combustivel_longo"]["texto"]
@@ -76,11 +76,11 @@ def test_sem_evolution_na_vitrine_e_fotos_diferentes():
     assert "Planilha Personalizada Raul Romão" in VENDA
     assert VENDA.count("/admin/foto-corrida.jpg") == 1
     assert VENDA.count("/admin/foto-quem-monta.jpg") == 1
-    assert "o mesmo quiz do topo" in VENDA
+    assert "Começar pela distância" in VENDA  # entrada única, sem duplicação do Passo 1
 
 
 def test_iniciante_absoluto_strides_adiados_e_pse():
-    d = _amostra(objetivo="10 km", dor="nenhuma", anos_corrida="comecando",
+    d = _amostra(objetivo="10 km", dor="nenhuma", idade_faixa="30_39", anos_corrida="comecando",
                  fortalecimento="nao", rotina="leve")
     texto = " ".join(b for t in d["semana"]["treinos"] if t.get("visivel")
                      for b in t["blocos"]).lower()

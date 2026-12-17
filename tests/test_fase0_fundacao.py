@@ -35,7 +35,7 @@ def _ficha_payload(**over):
         "volume_semanal": 30,
         "data_prova": (date.today() + timedelta(weeks=16)).isoformat(),
         "dias_treino": ["Terça", "Quinta", "Sábado", "Domingo"],
-        "dia_longo": "Domingo",
+        "dia_longo": "Domingo", "idade": 35,
         "funil_id": "funil-teste-123",
     }
     payload.update(over)
@@ -147,7 +147,7 @@ def test_eventos_funil_e_evento_desconhecido(client):
 def test_amostra_registra_evento_e_liga_checkout(client):
     resp = client.post("/amostra", json={
         "objetivo": "21 km", "nivel": "intermediario",
-        "rotina": "moderada", "dor": "nenhuma",
+        "rotina": "moderada", "dor": "nenhuma", "idade_faixa": "30_39",
         "funil_id": "funil-amostra-1",
         "utms": {"utm_source": "instagram"},
     })

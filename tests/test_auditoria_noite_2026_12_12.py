@@ -85,7 +85,7 @@ def test_nenhum_residuo_numerico_em_ciclos_variados():
               tempo_atual="50:00", tempo_alvo="45:00", anos_corrida="2a_5a",
               fortalecimento="1x", maior_distancia="10km"),
         ficha(distancia="5 km", experiencia="Iniciante", volume_semanal=12,
-              dias_treino=["Terça", "Quinta", "Sábado"], dia_longo="Sábado",
+              dias_treino=["Terça", "Quinta", "Sábado"], dia_longo="Sábado", idade=35,
               tempo_atual="35:00", tempo_alvo="30:00", anos_corrida="menos_6m",
               fortalecimento="nao", maior_distancia="ate_5km",
               regularidade="metade"),
@@ -110,7 +110,7 @@ def test_amostra_aceita_6_e_7_dias_nos_dias_reais(client):
     ]:
         resp = client.post("/amostra", json={
             "objetivo": "42 km", "nivel": "avancado", "rotina": rotina,
-            "dor": "nenhuma", "dias_treino": dias, "idade_faixa": "30_39",
+            "dor": "nenhuma", "idade_faixa": "30_39", "dias_treino": dias, "idade_faixa": "30_39",
             "anos_corrida": "mais_5a", "fortalecimento": "2x_mais",
             "tempo_distancia": "42 km", "tempo_recente": "2:56:12",
         })
@@ -130,14 +130,14 @@ def test_amostra_aceita_6_e_7_dias_nos_dias_reais(client):
 def test_amostra_6_dias_dias_incomuns_e_contagem_errada(client):
     resp = client.post("/amostra", json={
         "objetivo": "21 km", "nivel": "avancado", "rotina": "alta6",
-        "dor": "nenhuma",
+        "dor": "nenhuma", "idade_faixa": "30_39",
         "dias_treino": ["Segunda", "Terça", "Quinta", "Sexta", "Sábado", "Domingo"],
     })
     assert resp.status_code == 200
     assert resp.json()["semana"]["treinos"][-1]["dia"] == "Domingo"
     resp = client.post("/amostra", json={
         "objetivo": "42 km", "nivel": "avancado", "rotina": "alta7",
-        "dor": "nenhuma", "dias_treino": DIAS[:6],
+        "dor": "nenhuma", "idade_faixa": "30_39", "dias_treino": DIAS[:6],
     })
     assert resp.status_code == 422
 
@@ -189,7 +189,7 @@ def test_qualidade_na_faixa_ou_rotulo_honesto_e_progressao():
             fortalecimento="1x", maior_distancia="10km"),
         "iniciante3": ficha(
             distancia="5 km", experiencia="Iniciante", volume_semanal=12,
-            dias_treino=["Terça", "Quinta", "Sábado"], dia_longo="Sábado",
+            dias_treino=["Terça", "Quinta", "Sábado"], dia_longo="Sábado", idade=35,
             tempo_atual="35:00", tempo_alvo="30:00", anos_corrida="menos_6m",
             fortalecimento="nao", maior_distancia="ate_5km",
             regularidade="metade"),

@@ -106,7 +106,13 @@ def _corpo(mensagem, preferencia):
 
 # --- Montagem do e-mail ------------------------------------------------------
 
-def test_enviar_codigo_monta_email_com_ebook(smtp_falso, email_env):
+def test_enviar_codigo_monta_email_com_ebook(smtp_falso, email_env, monkeypatch):
+    # Bônus agora vai como link assinado do próprio domínio; a
+    # verificação de alcance é injetada (sem rede no teste).
+    import entrega_email
+    monkeypatch.setenv("EBOOK_LINK_SECRET", "segredo-de-teste")
+    monkeypatch.setattr(entrega_email, "verificar_ebook_url",
+                        lambda url=None, buscar=None: (True, "HTTP 200"))
     assert main.enviar_codigo_por_email("a@teste.com", "Comprador A", "EVO-TEST-EMAIL-1") is True
     assert len(_SMTPFalso.enviados) == 1
     mensagem = _SMTPFalso.enviados[0]
@@ -120,7 +126,8 @@ def test_enviar_codigo_monta_email_com_ebook(smtp_falso, email_env):
     assert "30 minutos" in texto
     assert "15 dias" in texto
     assert "https://wa.me/5562981045600" in texto
-    assert "https://exemplo.com/guia-do-corredor.pdf" in texto
+    assert "https://raulromao.com.br/bonus/ebook?t=" in texto
+    assert "exemplo.com/guia-do-corredor.pdf" not in texto
     assert "EVO-TEST-EMAIL-1" in _corpo(mensagem, "html")
 
 

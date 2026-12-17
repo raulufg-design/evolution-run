@@ -67,7 +67,7 @@ PERFIS = {
         volume_semanal=12, tempo_atual="32:00", tempo_alvo="29:00",
         anos_corrida="comecando", fortalecimento="nao",
         maior_distancia="ate_5km", regularidade="metade",
-        dias_treino=["Terça", "Quinta", "Sábado"], dia_longo="Sábado"),
+        dias_treino=["Terça", "Quinta", "Sábado"], dia_longo="Sábado", idade=35),
 }
 
 
@@ -255,7 +255,7 @@ def client():
 def test_quiz_aceita_3_e_15_km(client, objetivo, tempo_dist, tempo):
     resp = client.post("/amostra", json={
         "objetivo": objetivo, "nivel": "intermediario",
-        "rotina": "moderada", "dor": "nenhuma",
+        "rotina": "moderada", "dor": "nenhuma", "idade_faixa": "30_39",
         "tempo_distancia": tempo_dist, "tempo_recente": tempo})
     assert resp.status_code == 200, resp.text
     assert resp.json()["distancia"] == objetivo

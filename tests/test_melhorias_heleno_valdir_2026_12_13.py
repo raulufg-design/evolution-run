@@ -63,7 +63,7 @@ def test_pdf_aviso_destacado_forca_e_intencao(cliente):
         "volume_semanal": 60,
         "data_prova": (date.today() + timedelta(days=105)).isoformat(),
         "dias_treino": ["Terça", "Quarta", "Quinta", "Sábado", "Domingo"],
-        "dia_longo": "Domingo",
+        "dia_longo": "Domingo", "idade": 35,
         "fortalecimento": "2x_mais",
     }
     r = cliente.post("/gerar_planilha", json=dados)

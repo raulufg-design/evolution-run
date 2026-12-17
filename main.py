@@ -237,6 +237,11 @@ async def _cabecalhos_seguranca(request: Request, call_next):
     resposta.headers["X-Frame-Options"] = "DENY"
     resposta.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     resposta.headers["Content-Security-Policy"] = _CSP
+    if request.url.path.endswith((".jpg", ".png")):
+        # Performance: imagem estática com cache de 1 dia (antes: sem
+        # Cache-Control, hero baixava de novo a cada visita).
+        resposta.headers.setdefault(
+            "Cache-Control", "public, max-age=86400")
     return resposta
 
 
@@ -257,10 +262,14 @@ async def _erro_validacao_amigavel(request: Request, exc):
         msg = str(erro.get("msg") or "")
         # Mensagens próprias dos validadores já são amigáveis; as do
         # Pydantic (inglês) viram orientação genérica por campo.
-        if msg and not msg.startswith(("Field required", "Input should",
-                                       "Value error", "String should",
-                                       "List should", "Input is not")):
+        if msg.startswith("Value error, "):
+            # Validador próprio: a mensagem já é amigável e precisa
+            # chegar à pessoa (ex.: trava 18+), nunca virar genérico.
             mensagens.append(msg.removeprefix("Value error, "))
+        elif msg and not msg.startswith(("Field required", "Input should",
+                                       "String should",
+                                       "List should", "Input is not")):
+            mensagens.append(msg)
         else:
             loc = [str(x) for x in erro.get("loc", ()) if x != "body"]
             campo = loc[-1] if loc else "dados"
@@ -2108,7 +2117,7 @@ class FichaAluno(BaseModel):
     funil_id: str = Field(default="", max_length=64)  # Fase 0: liga quiz/amostra/checkout/plano
     # Lastro/perfil (11/12): opcionais p/ compatibilidade; alimentam
     # perfil, metodologia indicada e ajuste conservador por idade.
-    idade: int | None = Field(default=None, ge=10, le=90)  # trava 18+ no validador abaixo
+    idade: int | None = Field(default=None, ge=10, le=90)  # trava 18+ no validador; obrigatória nas portas (conferir/gerar)
     anos_corrida: Literal["comecando", "menos_6m", "6m_2a", "2a_5a", "mais_5a"] | None = None
     fortalecimento: Literal["nao", "vezes", "1x", "2x_mais"] | None = None
     lesao_12m: Literal["nao", "voltou", "com_dor"] | None = None
@@ -5128,6 +5137,49 @@ o mesmo código e o mesmo nome, sem gastar outro código.</p>
 </div></div></body></html>"""
 
 
+def _link_ebook_assinado():
+    """Link assinado (30 dias) do bônus, ou "" com alerta.
+
+    Diagnóstico 16/12: o modelo renderizado sem EBOOK_URL no
+    ambiente caía no fallback — comportamento correto para falha,
+    mas o caminho principal nunca verificava a URL de verdade nem
+    assinava o link (entrega_email.py existia só nos testes).
+    Agora: verifica EBOOK_URL (https + alcance) e só então emite
+    link assinado do próprio domínio; fallback visível + alerta
+    apenas em falha real verificada.
+    """
+    from entrega_email import token_ebook, verificar_ebook_url
+    ok, motivo = verificar_ebook_url()
+    if not ok:
+        print(f"ALERTA BONUS_EBOOK indisponivel ({motivo}); "
+              "e-mail sai com fallback visivel, nunca em silencio.")
+        return ""
+    token = token_ebook(dias=30)
+    if not token:
+        print("ALERTA BONUS_EBOOK sem segredo para assinar o link; "
+              "e-mail sai com fallback visivel.")
+        return ""
+    return f"https://raulromao.com.br/bonus/ebook?t={token}"
+
+
+@app.get("/bonus/ebook")
+def bonus_ebook(t: str = ""):
+    """Redireciona o link assinado do bônus para o arquivo real.
+
+    A URL real (EBOOK_URL) nunca vai no e-mail nem em log; token
+    vencido/adulterado recebe 410 com orientação de suporte.
+    """
+    from entrega_email import token_ebook_valido
+    destino = os.environ.get("EBOOK_URL", "").strip()
+    if not destino.startswith("https://") or not token_ebook_valido(t):
+        raise HTTPException(
+            status_code=410,
+            detail="Este link do bônus expirou ou não é válido. "
+                   "Chame no WhatsApp de suporte que reenviamos o "
+                   "Guia do Corredor para você.")
+    return _RedirectResponse(destino, status_code=302)
+
+
 def enviar_codigo_por_email(email, nome, codigo):
     """Envia o código de acesso ao comprador por Gmail SMTP.
 
@@ -5144,13 +5196,7 @@ def enviar_codigo_por_email(email, nome, codigo):
     if config is None:
         return False
     remetente, senha = config
-    ebook_url = os.environ.get("EBOOK_URL", "").strip()
-    if ebook_url and not ebook_url.startswith("https://"):
-        print("ALERTA EBOOK_URL invalida (nao https); fallback no e-mail.")
-        ebook_url = ""
-    if not ebook_url:
-        print("ALERTA EBOOK_URL ausente/invalida; e-mail sai com fallback "
-              "visivel do bonus, nunca em silencio.")
+    ebook_url = _link_ebook_assinado()
     mensagem = EmailMessage()
     mensagem["Subject"] = _assunto_codigo(nome)
     mensagem["From"] = _from_email(remetente)
@@ -6384,6 +6430,11 @@ def conferir_ficha_endpoint(ficha: FichaAluno):
     cruzada. NÃO valida, não queima e não guarda o código: o
     campo codigo_acesso é ignorado aqui de propósito.
     """
+    if ficha.idade is None:
+        raise HTTPException(status_code=422,
+                            detail="Informe a idade: a Planilha "
+                                   "Personalizada é para maiores de "
+                                   "18 anos.")
     return avaliar_plausibilidade(ficha)
 
 
@@ -6557,11 +6608,23 @@ def _montar_dados_plano(ficha, cod_validado):
             {"distancia": ficha.distancia,
              "volume_semanal": ficha.volume_semanal,
              "dias": len(ficha.dias_treino)}),
-        "invariantes_violacoes": _verificar_invariantes(
+        "invariantes_violacoes": _violacoes_com_alerta(
             {"dados_pdf": dados_pdf, "semanas_totais": semanas_totais},
             ficha),
         "trilha_decisao": _trilha_decisao({"dados_pdf": dados_pdf}),
     }
+
+
+def _violacoes_com_alerta(plano, ficha):
+    """Invariantes calculadas nunca são descartadas em silêncio:
+    violação gera ALERTA em log (sem dado pessoal) para o monitor
+    noturno/admin enxergar; não bloqueia a geração do comprador
+    por risco de falso positivo travar quem pagou."""
+    violacoes = _verificar_invariantes(plano, ficha)
+    if violacoes:
+        print(f"ALERTA INVARIANTES n={len(violacoes)} "
+              f"distancia={ficha.distancia}")
+    return violacoes
 
 
 def _pace_velocidade_texto(faixa):
@@ -6874,6 +6937,11 @@ def _tipo_curto_dia(estrutura):
 
 @app.post("/gerar_planilha")
 def gerar_planilha_pdf(ficha: FichaAluno):
+    if ficha.idade is None:
+        raise HTTPException(status_code=422,
+                            detail="Informe a idade: a Planilha "
+                                   "Personalizada é para maiores de "
+                                   "18 anos.")
     # Validar o código uma única vez, antes de gerar o PDF. O nome vai
     # junto (M1): dentro da janela de 30 min, só o mesmo atleta regenera.
     cod_validado = validar_codigo_acesso(ficha.codigo_acesso, ficha.nome)
@@ -7767,7 +7835,7 @@ class RespostasQuizCurto(BaseModel):
     dias_treino: list[Literal["Segunda", "Terça", "Quarta", "Quinta",
                                "Sexta", "Sábado", "Domingo"]] | None = None
     dor: Literal["nenhuma", "passada", "atual"]
-    idade_faixa: Literal["menor_18", "18_29", "ate_29", "30_39", "40_49", "50_59", "60_mais"] | None = None
+    idade_faixa: Literal["menor_18", "18_29", "ate_29", "30_39", "40_49", "50_59", "60_mais"] | None = None  # obrigatória na porta /amostra
     anos_corrida: Literal["comecando", "menos_6m", "6m_2a", "2a_5a", "mais_5a"] | None = None
     fortalecimento: Literal["nao", "vezes", "1x", "2x_mais"] | None = None
     lesao_12m: Literal["nao", "voltou", "com_dor"] | None = None
@@ -8173,6 +8241,11 @@ def gerar_amostra(respostas: RespostasQuizCurto,
     com as 2 primeiras sessões visíveis e o restante marcado como
     bloqueado (o blur é aplicado na página).
     """
+    if respostas.idade_faixa is None:
+        raise HTTPException(status_code=422,
+                            detail="Informe sua faixa de idade: a "
+                                   "Planilha Personalizada é para "
+                                   "maiores de 18 anos.")
     funil_id = _funil_id_valido(respostas.funil_id)
     chave_cache = _semente_amostra(respostas)
     with _TRAVA_CACHE_AMOSTRA:

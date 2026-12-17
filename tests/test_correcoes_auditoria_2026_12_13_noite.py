@@ -30,6 +30,6 @@ def test_erro_validacao_especifico():
 
 def test_avancado_nao_primeira_meia():
     c = TestClient(main.app, raise_server_exceptions=False)
-    r = c.post("/amostra", json={"objetivo":"21 km","nivel":"avancado","rotina":"intensa","dor":"nenhuma"})
+    r = c.post("/amostra", json={"objetivo":"21 km","nivel":"avancado","rotina":"intensa","dor":"nenhuma", "idade_faixa": "30_39"})
     assert r.status_code == 200
     assert r.json()["perfil_titulo"] == "Performance"

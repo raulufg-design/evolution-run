@@ -32,7 +32,7 @@ def _ficha(codigo="EVO-TEST-PDF-1", **overrides):
         "volume_semanal": 30,
         "data_prova": (date.today() + timedelta(days=90)).isoformat(),
         "dias_treino": ["Terça", "Quinta", "Sábado"],
-        "dia_longo": "Sábado",
+        "dia_longo": "Sábado", "idade": 35,
     }
     dados.update(overrides)
     return dados
@@ -70,7 +70,7 @@ def test_gerar_planilha_volume_minimo_7_dias(cliente):
             volume_semanal=7,
             data_prova=(date.today() + timedelta(days=56)).isoformat(),
             dias_treino=["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"],
-            dia_longo="Domingo",
+            dia_longo="Domingo", idade=35,
         ),
     )
     assert r.status_code == 200

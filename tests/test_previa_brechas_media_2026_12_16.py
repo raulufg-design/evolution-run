@@ -39,7 +39,7 @@ def test_b6_amostra_sem_vazamento_agregado():
     client = TestClient(main.app)
     r = client.post("/amostra", json={
         "objetivo": "21 km", "nivel": "intermediario",
-        "rotina": "moderada", "dor": "nenhuma"})
+        "rotina": "moderada", "dor": "nenhuma", "idade_faixa": "30_39"})
     assert r.status_code == 200
     semana = r.json()["semana"]
     assert "volume_total_km" not in semana
@@ -51,7 +51,7 @@ def test_b6_tempo_elite_iniciante_avisa():
     client = TestClient(main.app)
     r = client.post("/amostra", json={
         "objetivo": "42 km", "nivel": "iniciante", "rotina": "forte",
-        "dor": "nenhuma", "tempo_distancia": "5 km",
+        "dor": "nenhuma", "idade_faixa": "30_39", "tempo_distancia": "5 km",
         "tempo_recente": "0:15:00"})
     assert r.status_code == 200
     painel = r.json()["painel"]

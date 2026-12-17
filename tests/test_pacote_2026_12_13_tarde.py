@@ -151,7 +151,7 @@ def test_a8_amostra_cache_mesma_semana_funil_proprio():
     payload = {"objetivo": "21 km", "nivel": "intermediario",
                "rotina": "moderada",
                "dias_treino": ["Terça", "Quinta", "Sábado", "Domingo"],
-               "dor": "nenhuma", "tempo_distancia": "10 km",
+               "dor": "nenhuma", "idade_faixa": "30_39", "tempo_distancia": "10 km",
                "tempo_recente": "50:00", "funil_id": "funil-a8-um-123"}
     r1 = cliente.post("/amostra", json=payload)
     assert r1.status_code == 200
@@ -260,7 +260,7 @@ def test_a10_geracao_dispara_email_para_comprador(smtp_falso):
         "volume_semanal": 25,
         "data_prova": (date.today() + timedelta(weeks=12)).isoformat(),
         "dias_treino": ["Terça", "Quinta", "Sábado", "Domingo"],
-        "dia_longo": "Domingo",
+        "dia_longo": "Domingo", "idade": 35,
     }
     resp = cliente.post("/gerar_planilha", json=payload)
     assert resp.status_code == 200

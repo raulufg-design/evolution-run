@@ -86,7 +86,7 @@ def _ficha(codigo="EVO-TEST-ADAPT-1", **overrides):
         "volume_semanal": 30,
         "data_prova": (date.today() + timedelta(days=112)).isoformat(),
         "dias_treino": ["Terça", "Quinta", "Sábado", "Domingo"],
-        "dia_longo": "Domingo",
+        "dia_longo": "Domingo", "idade": 35,
     }
     dados.update(overrides)
     return dados
@@ -162,7 +162,7 @@ def test_downloads_descrevem_o_mesmo_ciclo_do_pdf(cliente):
 def test_amostra_gratis_sem_download_completo(cliente):
     r = cliente.post("/amostra", json={
         "objetivo": "10 km", "nivel": "intermediario",
-        "rotina": "moderada", "dor": "nenhuma"})
+        "rotina": "moderada", "dor": "nenhuma", "idade_faixa": "30_39"})
     assert r.status_code == 200
     texto = r.text.lower()
     for termo in ("exportar", "calendario.ics", "garmin", "coros", ".fit"):

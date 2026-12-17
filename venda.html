@@ -119,16 +119,14 @@ details.acordeao>summary .seta{transition:transform .2s ease}
    <a href="https://wa.me/5562981045600?text=Oi%2C%20Raul!%20Vim%20pelo%20site%20e%20fiquei%20com%20uma%20d%C3%BAvida%20sobre%20a%20Planilha%20Personalizada." target="_blank" rel="noopener" class="inline-block mt-3 text-sm text-slate-500 underline underline-offset-4 hover:text-emerald-700">ou tirar uma dúvida no WhatsApp</a>
   </div>
   <figure class="relative">
-   <img fetchpriority="high" decoding="async" src="/admin/foto-corrida.jpg" alt="Raul Romão correndo" class="w-full h-64 sm:h-[420px] object-cover object-top rounded-3xl shadow-xl" onerror="this.style.display='none'">
+   <img fetchpriority="high" decoding="async" src="/admin/foto-corrida.jpg" width="1200" height="800" alt="Raul Romão correndo" class="w-full h-64 sm:h-[420px] object-cover object-top rounded-3xl shadow-xl" onerror="this.style.display='none'">
    <figcaption class="absolute bottom-4 left-4 bg-[#0b2a4a]/90 text-white text-xs font-semibold rounded-xl px-3 py-2">Maratona em 2:56:12 · CREF 12582-G/GO</figcaption>
   </figure>
  </header>
 
  <section id="quiz-embutido" class="card p-6 sm:p-8 scroll-mt-24">
-  <p class="text-xs font-bold tracking-wider uppercase text-[#0077b6] mb-2">Passo 1 de 3</p>
-  <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0b2a4a] mb-3">Sua semana 1 grátis, com seus ritmos</h2>
   <div id="qe-inicial">
-   <p class="text-slate-600 text-sm sm:text-base">Toque na sua distância no topo da página — o mesmo quiz do topo continua aqui — e responda, sem cadastro e sem cartão. <a href="#inicio-quiz" class="font-bold text-[#0077b6] underline underline-offset-4">Começar pela distância ↑</a></p>
+   <p class="text-slate-600 text-sm sm:text-base">Comece tocando na sua distância no topo desta página — leva cerca de 1 minuto, sem cadastro e sem cartão. <a href="#inicio-quiz" class="font-bold text-[#0077b6] underline underline-offset-4">Começar pela distância ↑</a></p>
   </div>
   <div id="qe-pergunta" class="hidden">
    <div class="mb-5">
@@ -176,7 +174,7 @@ details.acordeao>summary .seta{transition:transform .2s ease}
  </section>
 
  <section class="grid md:grid-cols-2 gap-8 items-center">
-  <img loading="lazy" decoding="async" src="/admin/foto-quem-monta.jpg" alt="Raul Romão comemorando em prova de corrida" class="w-full h-56 sm:h-80 object-cover object-top rounded-3xl shadow-lg" onerror="this.style.display='none'">
+  <img loading="lazy" decoding="async" src="/admin/foto-quem-monta.jpg" width="1000" height="750" alt="Raul Romão comemorando em prova de corrida" class="w-full h-56 sm:h-80 object-cover object-top rounded-3xl shadow-lg" onerror="this.style.display='none'">
   <div>
    <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0b2a4a] mb-3">Quem monta é quem corre</h2>
    <p class="text-slate-600 mb-4">Raul Romão, profissional de Educação Física (UFG), treinador de corrida e maratonista sub-3h, com 2:56:12 na Maratona Internacional de São Paulo. Ele transformou esse método em um sistema que monta seu ciclo a partir das suas respostas.</p>
@@ -858,11 +856,14 @@ details.acordeao>summary .seta{transition:transform .2s ease}
                     var r8020 = d.semana.resumo_8020;
                     var linha8020 = document.createElement('p');
                     linha8020.className = 'text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 mb-3';
+                    // B6: a amostra não envia qualidade_km (deduziria
+                    // as sessões bloqueadas) — nunca imprimir undefined.
                     linha8020.textContent = 'Equilíbrio da semana completa: ' +
                         (r8020.distribuicao_texto || (r8020.leve_pct + '% leve / ' +
-                        r8020.qualidade_pct + '% qualidade')) + ' (' +
-                        String(r8020.qualidade_km).replace('.', ',') +
-                        ' km de qualidade). ' + (r8020.rotulo || '');
+                        r8020.qualidade_pct + '% qualidade')) +
+                        (r8020.qualidade_km != null
+                            ? ' (' + String(r8020.qualidade_km).replace('.', ',') + ' km de qualidade)'
+                            : '') + '. ' + (r8020.rotulo || '');
                     elResultado.appendChild(linha8020);
                 }
 
@@ -922,7 +923,6 @@ details.acordeao>summary .seta{transition:transform .2s ease}
                 nota.textContent = 'Isto é a semana 1 de verdade, gerada agora pelo motor com as suas respostas. No ciclo completo, você recebe todas as semanas até a sua prova — com os ritmos de cada treino, a progressão e as semanas de descarga.';
                 elResultado.appendChild(nota);
 
-                elResultado.appendChild(blocoLeadQE(d));
 
                 var ctas = document.createElement('div');
                 ctas.className = 'mt-6 space-y-3';
@@ -966,6 +966,7 @@ details.acordeao>summary .seta{transition:transform .2s ease}
                 ctas.appendChild(aWhats);
                 ctas.appendChild(btnRefazer);
                 elResultado.appendChild(ctas);
+                elResultado.appendChild(blocoLeadQE(d));
 
                 mostrarQE(elResultado);
                 pixelQE('Lead', { content_name: 'Quiz Embutido — Arquétipo ' + d.arquetipo, content_category: d.arquetipo });
