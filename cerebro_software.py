@@ -1,4 +1,5 @@
-"""Prévia 16/12 (não publicada): cérebro como software.
+"""Cérebro como software (nascido como prévia em 16/12; release
+1.2.0 na Fase 1, 17/12).
 
 Núcleo puro, sem I/O e sem FastAPI: recebe dicts do plano já
 montado e devolve invariantes, snapshot versionado, errata,
@@ -13,8 +14,17 @@ import re
 
 # Versionamento do motor: toda mudança de regra sobe a versão;
 # snapshot comprado guarda a versão que o gerou para sempre.
-VERSAO_MOTOR = "1.1.0-previa"
-VERSOES_CONHECIDAS = ("1.0.0", "1.1.0-previa")
+# Changelog de regras:
+# - 1.0.0: motor inicial.
+# - 1.1.0-previa: cerebro como software (snapshot, invariantes,
+#   errata, trilha) em previa, 16/12.
+# - 1.2.0 (Fase 1, Lote 1, 17/12): V1 alvo da primeira maratona
+#   promulgado ja limitado pela duracao segura (aviso honesto
+#   quando < 28 km); V2 trava de progressao (+14%) sobre o volume
+#   EXIBIDO; V3 taper calculado sobre o pico EXIBIDO. Release:
+#   sai o rotulo "previa" de producao (lacuna L5 da Fase 0).
+VERSAO_MOTOR = "1.2.0"
+VERSOES_CONHECIDAS = ("1.0.0", "1.1.0-previa", "1.2.0")
 
 
 def _canonico(obj):

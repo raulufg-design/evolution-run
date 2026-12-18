@@ -19,11 +19,17 @@ def test_quiz_iniciante_fora_maratona_mantem_teto():
     assert f.volume_semanal == 30
 
 def test_amostra_maratona_mostra_longo_alvo_30():
+    # Fase 1, V1 (auditoria Fase 0, 17/12): este caso codificava o
+    # defeito -- o raio-X promulgava alvo de 30 km para um perfil
+    # cujo ritmo leve so cabe ~26 km na duracao maxima segura de
+    # 3h50. Corrigido: o alvo promulgado e o viavel por duracao e a
+    # construcao nasce bloqueada com o aviso honesto (nunca
+    # prometer o que o plano nao entrega).
     d = main.gerar_amostra(_resp("forte"))
     rx = d["semana"]["raio_x_ciclo"]
     assert rx["volume_inicial_km"] == 40
-    assert rx["longo_alvo_km"] == 30
-    assert rx["construcao_primeira_maratona"]["bloqueado"] is False
+    assert rx["longo_alvo_km"] == 26
+    assert rx["construcao_primeira_maratona"]["bloqueado"] is True
     # nao vaza semana paga: bloqueadas so com dia
     for tr in d["semana"]["treinos"]:
         if not tr["visivel"]:

@@ -2810,6 +2810,37 @@ def construcao_primeira_maratona(ficha, semanas_totais=None):
         travas.append("ciclo curto para construir sem salto brusco")
         if semanas_totais <= 13 and volume < 50:
             alvo, piso = min(alvo, 26), 0
+    if duracao == 230:
+        # Fase 1, V1 (auditoria Fase 0): o teto de DURACAO do longo
+        # entra na construcao ANTES do aviso. Quem e lento no pace
+        # leve nao alcanca 28 km dentro de 3h50 (duracao maxima da
+        # construcao); antes o alvo de 30 km era promulgado aqui e
+        # cortado depois, em administracao_longao_cerebro, sem
+        # revisar o aviso -- o texto prometia 28-30 km e o plano
+        # entregava 22-26 km. Agora: alvo viavel por duracao < 28
+        # vira bloqueado com o aviso honesto; entre 28 e 29, a meta
+        # promulgada e a viavel. O teto de duracao (seguranca) nao
+        # se move: longo mais longo nao se compra com mais tempo.
+        try:
+            _pace_longo_seg = (converter_para_minutos(
+                getattr(ficha, "tempo_atual", "")) * 60
+                / distancias["42 km"] * 1.15)
+        except Exception:
+            _pace_longo_seg = None
+        if _pace_longo_seg:
+            _alvo_duracao = int(duracao * 60 // _pace_longo_seg)
+            if _alvo_duracao < alvo:
+                alvo = _alvo_duracao
+                if alvo >= 28:
+                    piso = 28
+                    travas.append(
+                        "duração máxima do longo (3h50) no seu ritmo "
+                        f"leve: meta ajustada para {alvo} km")
+                else:
+                    piso = 0
+                    travas.append(
+                        "o ritmo leve atual (28 km de longo passariam "
+                        "de 3h50 de duração segura)")
     bloqueado = alvo < 28 or (volume and volume < 35)
     aviso = ""
     if bloqueado:
@@ -6933,6 +6964,18 @@ def _montar_dados_plano(ficha, cod_validado):
     _historico_sessoes = [_maior_inicial]
     _segunda_prova_tmp = data_prova - timedelta(days=data_prova.weekday())
     _inicio_ciclo_tmp = _segunda_prova_tmp - timedelta(weeks=semanas_totais - 1)
+    # Fase 1, V2/V3 (auditoria Fase 0): travas sobre o volume
+    # EXIBIDO (o que o atleta treina), nao so o planejado. A
+    # distribuicao pode exibir salto de +19-21% sobre a semana
+    # anterior exibida (V2) e a primeira semana de polimento pode
+    # empatar com o pico exibido (V3), porque as travas antigas
+    # incidiam sobre o volume planejado. Correcao na geracao: se o
+    # exibido viola a trava, a semana e remontada UMA vez com o
+    # volume planejado reduzido ao teto exibido -- planos que nao
+    # violam nao sao remontados e saem identicos.
+    _exibido_anterior = None
+    _pico_exibido_pre_polimento = 0
+    _polimento_comecou = False
     for info_sem in semanas_planejadas[:ciclo_exibicao]:
         info_sem = dict(info_sem)
         # Maior sessao ja alcancada (inicial declarada ou exibida
@@ -6943,6 +6986,36 @@ def _montar_dados_plano(ficha, cod_validado):
         info_sem["maior_sessao_30d_km"] = max(_historico_sessoes)
         info_sem["maior_sessao_origem"] = _origem_maior
         tabela, volume_semana, resumo_8020 = montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=rng_plano)
+        _eh_polimento = "Polimento" in info_sem["fase"]
+        if _eh_polimento and not _polimento_comecou:
+            _polimento_comecou = True
+            # V3: taper sobre o pico EXIBIDO: a primeira semana de
+            # polimento tem que abrir abaixo do pico ja exibido.
+            if _pico_exibido_pre_polimento > 0 and \
+                    volume_semana >= _pico_exibido_pre_polimento:
+                _teto_taper = max(
+                    3, int(0.82 * _pico_exibido_pre_polimento))
+                if _teto_taper < info_sem["volume"]:
+                    info_sem["volume"] = _teto_taper
+                    tabela, volume_semana, resumo_8020 = \
+                        montar_tabela_semana_detalhada(
+                            info_sem, ficha, zonas, rng=rng_plano)
+        elif not _eh_polimento and not info_sem.get("semana_prova") \
+                and _exibido_anterior is not None \
+                and not _polimento_comecou:
+            # V2: progressao sobre o volume EXIBIDO, teto de +14%
+            # (o mesmo do retorno pos-descarga) sobre a semana
+            # anterior exibida, fora de polimento/prova.
+            _teto_prog = int(_exibido_anterior * 1.14)
+            if volume_semana > _teto_prog and _teto_prog >= 3:
+                info_sem["volume"] = min(info_sem["volume"], _teto_prog)
+                tabela, volume_semana, resumo_8020 = \
+                    montar_tabela_semana_detalhada(
+                        info_sem, ficha, zonas, rng=rng_plano)
+        if not _eh_polimento:
+            _pico_exibido_pre_polimento = max(
+                _pico_exibido_pre_polimento, volume_semana)
+        _exibido_anterior = volume_semana
         _vols_exibidos = []
         for _tr in tabela:
             try:
