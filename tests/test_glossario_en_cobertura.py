@@ -1,0 +1,253 @@
+"""Lote Cobertura do Glossário EN (18/12/2026) — trava ampliada.
+
+A governança do fallback (tests/test_governanca_fallback.py) prova
+que nenhuma superfície AMOSTRADA emite híbrido PT/EN. Este lote
+enumerou o inventário AMPLO que o motor pode emitir (matriz estendida
+de 725 planos do harness do Lote 2 + narrativos S1–S4 + casos da
+trava da Fase 2 Lote 1 + sondas da família V1) e achou 15 famílias de
+frases reais caindo no caminho seguro (PT íntegro no PDF EN) — 541
+ocorrências. As frases foram traduzidas no glossário (i18n_en.py);
+esta trava impede a regressão e nomeia qualquer frase futura sem
+cobertura.
+
+Mecanismo (mesma força da adaptação estrita plano a plano, sem o
+custo): translate_text é função pura da string de entrada, então
+basta exigir cobertura estrita de cada INPUT DISTINTO que a
+adaptação de produção recebe. Os inputs são coletados com um
+registrador no lugar de gerar_pdf_en.translate_text (a adaptação roda
+sem traduzir) sobre TODO o inventário, sob 3 códigos de comprador
+por ficha — a semente de variação do plano é hash(código + ficha) e
+códigos diferentes sorteiam formatos de estímulo diferentes para a
+mesma ficha (foi assim que a enumeração viu o progressivo
+Z3→Limiar que uma coleta de código único não via).
+
+As âncoras de presença das 8 famílias e os pisos de tamanho do
+inventário impedem a trava de encolher em silêncio.
+"""
+import os
+from datetime import date, timedelta
+
+import main
+import i18n_en
+import gerar_pdf_en
+from gerar_pdf_en import adaptar_plano_real
+from test_fase2_lote1_divida_en import _CASOS_PDF, _PERFIS_AMOSTRA, \
+    _ficha, client
+
+# ----------------- inventário (réplica dos builders) ----------------
+TEMPOS = {
+    "5 km": [("0:32:00", "0:28:00"), ("0:25:00", "0:23:00"),
+             ("0:20:00", "0:19:00")],
+    "10 km": [("1:08:00", "1:00:00"), ("0:52:00", "0:48:00"),
+              ("0:42:00", "0:40:00")],
+    "15 km": [("1:45:00", "1:35:00"), ("1:20:00", "1:14:00"),
+              ("1:05:00", "1:02:00")],
+    "21 km": [("2:30:00", "2:15:00"), ("1:50:00", "1:42:00"),
+              ("1:30:00", "1:26:00")],
+    "42 km": [("5:20:00", "4:50:00"), ("3:55:00", "3:40:00"),
+              ("3:10:00", "3:02:00")],
+}
+NIVEIS = [
+    dict(experiencia="Iniciante", anos_corrida="comecando",
+         maior_distancia="ate_5km", volume_semanal=25),
+    dict(experiencia="Intermediário", anos_corrida="2a_5a",
+         maior_distancia="15_21km", volume_semanal=45),
+    dict(experiencia="Avançado", anos_corrida="mais_5a",
+         maior_distancia="maratona_mais", volume_semanal=70),
+]
+SETS_DIAS = [["Terça", "Quinta", "Domingo"],
+             ["Segunda", "Terça", "Quinta", "Sexta", "Domingo"]]
+TERRENOS = [None, "ondulado", "montanhoso", "esteira"]
+TETOS = [None, 30, 45, 60, 90, 150]
+DIAS5 = ["Segunda", "Terça", "Quinta", "Sexta", "Domingo"]
+DIAS4 = ["Terça", "Quinta", "Sábado", "Domingo"]
+CODIGOS_COLETA = ["ENUM", "TRAVA-2", "TRAVA-3"]
+
+
+def _ficha_l2(dist, idx, dias, terreno, teto, teto_longo=None):
+    n = NIVEIS[idx]
+    return main.FichaAluno(
+        codigo_acesso="HL2", nome="Harness L2", distancia=dist, idade=35,
+        data_prova=(date.today() + timedelta(weeks=16)).isoformat(),
+        dias_treino=dias, dia_longo=dias[-1], fortalecimento="1x",
+        lesao_12m="nao", regularidade="quase_todas",
+        tempo_atual=TEMPOS[dist][idx][0], tempo_alvo=TEMPOS[dist][idx][1],
+        volume_semanal=n["volume_semanal"], experiencia=n["experiencia"],
+        anos_corrida=n["anos_corrida"],
+        maior_distancia=n["maior_distancia"], terreno=terreno,
+        tempo_max_sessao_min=teto, tempo_max_longo_min=teto_longo)
+
+
+def _ficha_l3(dist, idx, dias, semanas=16, **kw):
+    n = NIVEIS[idx]
+    base = dict(
+        codigo_acesso="L3CAP", nome="Captura Lote Tres", distancia=dist,
+        idade=35,
+        data_prova=(date.today() + timedelta(weeks=semanas)).isoformat(),
+        dias_treino=dias, dia_longo="Domingo", fortalecimento="1x",
+        lesao_12m="nao", regularidade="quase_todas",
+        tempo_atual=TEMPOS[dist][idx][0], tempo_alvo=TEMPOS[dist][idx][1],
+        volume_semanal=n["volume_semanal"], experiencia=n["experiencia"],
+        anos_corrida=n["anos_corrida"],
+        maior_distancia=n["maior_distancia"])
+    base.update(kw)
+    return main.FichaAluno(**base)
+
+
+def _casos_narrativos():
+    return {
+        "S1_longo/livre": lambda: _ficha_l3("21 km", 1, DIAS4),
+        "S1_longo/teto": lambda: _ficha_l3(
+            "21 km", 1, DIAS4, tempo_max_longo_min=100),
+        "S1b_longo_pico/livre": lambda: _ficha_l3("21 km", 1, DIAS4),
+        "S1b_longo_pico/teto": lambda: _ficha_l3(
+            "21 km", 1, DIAS4, tempo_max_longo_min=120),
+        "S2_leve/livre": lambda: _ficha_l3(
+            "10 km", 1, DIAS5, lesao_12m="com_dor", dor_atual=True,
+            tipo_dor="muscular", dor_escala=4),
+        "S2_leve/teto": lambda: _ficha_l3(
+            "10 km", 1, DIAS5, lesao_12m="com_dor", dor_atual=True,
+            tipo_dor="muscular", dor_escala=4, tempo_max_sessao_min=60,
+            tempo_max_longo_min=400),
+        "S3_qualidade/livre": lambda: _ficha_l3("10 km", 0, DIAS5),
+        "S3_qualidade/teto": lambda: _ficha_l3(
+            "10 km", 0, DIAS5, tempo_max_sessao_min=54,
+            tempo_max_longo_min=400),
+        "S4_narrativo/livre": lambda: _ficha_l3(
+            "42 km", 0, DIAS4, semanas=20, volume_semanal=40,
+            terreno="montanhoso"),
+        "S4_narrativo/teto": lambda: _ficha_l3(
+            "42 km", 0, DIAS4, semanas=20, volume_semanal=40,
+            terreno="montanhoso", tempo_max_longo_min=90),
+    }
+
+
+def _casos_matriz():
+    for dist in TEMPOS:
+        for idx in range(3):
+            for dias in SETS_DIAS:
+                for terreno in TERRENOS:
+                    for teto in TETOS:
+                        yield _ficha_l2(dist, idx, dias, terreno, teto)
+    for dist, idx, tl in [("42 km", 0, 90), ("42 km", 0, 45),
+                          ("21 km", 1, 60), ("10 km", 1, 30),
+                          ("42 km", 2, 240)]:
+        yield _ficha_l2(dist, idx, SETS_DIAS[1], "montanhoso", None,
+                        teto_longo=tl)
+
+
+def _ficha_v1(**kw):
+    base = dict(
+        codigo_acesso="SONDA", nome="Sonda V1", distancia="42 km",
+        idade=35,
+        data_prova=(date.today() + timedelta(weeks=20)).isoformat(),
+        dias_treino=DIAS4, dia_longo="Domingo", fortalecimento="1x",
+        lesao_12m="nao", regularidade="quase_todas",
+        tempo_atual="5:20:00", tempo_alvo="4:50:00", volume_semanal=40,
+        experiencia="Iniciante", anos_corrida="comecando",
+        maior_distancia="ate_5km")
+    base.update(kw)
+    return main.FichaAluno(**base)
+
+
+def _sondas_v1():
+    yield _ficha_v1(volume_semanal=45)
+    yield _ficha_v1(volume_semanal=50, dias_treino=DIAS5)
+    yield _ficha_v1(volume_semanal=60, dias_treino=DIAS5)
+    yield _ficha_v1(volume_semanal=35,
+                    dias_treino=["Terça", "Quinta", "Domingo"])
+    yield _ficha_v1(volume_semanal=55, tempo_atual="5:50:00",
+                    tempo_alvo="5:20:00")
+    yield _ficha_v1(tempo_atual="4:50:00", tempo_alvo="4:25:00",
+                    volume_semanal=65, dias_treino=DIAS5)
+    yield _ficha_v1(tempo_atual="4:30:00", tempo_alvo="4:10:00",
+                    volume_semanal=50)
+    yield _ficha_v1(tempo_atual="4:30:00", tempo_alvo="4:10:00",
+                    volume_semanal=70, dias_treino=DIAS5)
+
+
+def _todas_as_fichas():
+    fichas = list(_casos_matriz())
+    fichas += [fabrica() for fabrica in _casos_narrativos().values()]
+    fichas += [_ficha(**kw) for kw in _CASOS_PDF]
+    fichas += list(_sondas_v1())
+    return fichas
+
+
+# Famílias achadas pela enumeração do lote: a coleta TEM que
+# exercitá-las (âncora contra encolhimento silencioso do inventário).
+_FAMILIAS_LOTE = [
+    "qualidade concentrada no estímulo principal da semana",
+    "sem segundo estímulo enquanto houver dor",
+    "começando em Z3 e terminando em Ritmo de Limiar",
+    "Maratona em 3 dias/semana: para construir",
+    "Maratona em 3 dias/semana tem teto real",
+    "Prontidão para a maratona incompleta",
+    "Construção da primeira maratona ajustada",
+]
+
+
+def _coletar_inputs():
+    inputs = set()
+    planos = 0
+    original = gerar_pdf_en.translate_text
+
+    def registrador(texto):
+        if isinstance(texto, str):
+            inputs.add(texto)
+        return texto
+
+    gerar_pdf_en.translate_text = registrador
+    try:
+        for ficha in _todas_as_fichas():
+            for codigo in CODIGOS_COLETA:
+                plano = main._montar_dados_plano(ficha, codigo)
+                adaptar_plano_real(plano, ficha, main._blocos_enxutos,
+                                   main._blocos_grafico_treino)
+                planos += 1
+    finally:
+        gerar_pdf_en.translate_text = original
+    return inputs, planos
+
+
+def test_inventario_amplo_exige_cobertura_estrita_total():
+    inputs, planos = _coletar_inputs()
+    # Pisos anti-encolhimento (medidos no lote: 2.262 planos,
+    # 1.363 inputs distintos).
+    assert planos >= 2200, planos
+    assert len(inputs) >= 1200, len(inputs)
+    for trecho in _FAMILIAS_LOTE:
+        assert any(trecho in i for i in inputs), \
+            f"família do lote sumiu do inventário: {trecho}"
+    assert any(i.endswith("em Ritmo de Limiar") and "começando" not in i
+               for i in inputs), "linha solta de Ritmo de Limiar sumiu"
+    i18n_en.limpar_registros_cobertura()
+    i18n_en.definir_modo_estrito(True)
+    falhas = []
+    try:
+        for texto in inputs:
+            try:
+                i18n_en.translate_text(texto)
+            except i18n_en.TraducaoSemCobertura as exc:
+                falhas.append(exc.frase)
+    finally:
+        i18n_en.definir_modo_estrito(False)
+        i18n_en.limpar_registros_cobertura()
+    assert not falhas, (
+        "frases sem cobertura EN no inventário amplo: "
+        + " | ".join(sorted(falhas)[:10]))
+
+
+def test_amostras_en_sem_registro_no_inventario_do_lote():
+    # A amostra passa pela fronteira HTTP (modo normal + coletor),
+    # como na trava da governança; cache limpo p/ forçar geração real.
+    os.environ["EN_ENABLED"] = "1"
+    main._CACHE_AMOSTRA.clear()
+    i18n_en.limpar_registros_cobertura()
+    for payload in _PERFIS_AMOSTRA:
+        main._limpar_limites_taxa()
+        r = client.post("/en/sample", json=payload)
+        assert r.status_code == 200, r.text
+    registros = i18n_en.registros_cobertura()
+    i18n_en.limpar_registros_cobertura()
+    assert registros == [], registros

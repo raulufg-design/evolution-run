@@ -593,6 +593,33 @@ _GLOSSARY = [
     ("rampa", "ramp"),
     ("esforço forte", "hard effort"),
     ("esforço", "effort"),
+    # Lote Cobertura do Glossário EN (18/12/2026): lacunas medidas
+    # pela enumeração ampla (matriz estendida de 725 planos +
+    # narrativos + sondas da família V1) — frases reais do motor que
+    # caíam no caminho seguro da governança (PT íntegro no PDF EN).
+    # Chaves das frases completas casam com o texto em estágio de
+    # glossário (depois das regexes de unidade), como no Lote 1 da
+    # Fase 2. Nenhuma tradução existente muda.
+    ("Maratona em 3 dias/semana: para construir o longo de 17.40–18.64 mi, ele concentra perto de metade da semana-pico e os outros dois dias ficam aliviados. Um quarto dia distribuiria melhor a mesma bagagem.",
+     "Marathon on 3 days/week: to build the 17.40–18.64 mi long run, it concentrates close to half of the peak week and the other two days are eased. A fourth day would spread the same load better."),
+    ("Maratona em 3 dias/semana tem teto real de durabilidade: neste formato o longão fica em torno de até 16.16 mi, porque não há dias suficientes para distribuir um longo maior sem concentrar a semana. Para longos de 18.64–21.13 mi, o formato precisa de 4 ou mais dias/semana e volume que sustente.",
+     "Marathon on 3 days/week has a real durability ceiling: in this format the long run stays around up to 16.16 mi, because there are not enough days to spread a longer long run without concentrating the week. For long runs of 18.64–21.13 mi, the format needs 4 or more days/week and the volume to sustain them."),
+    ("qualidade concentrada no estímulo principal da semana",
+     "quality concentrated in the week's main stimulus"),
+    ("sem segundo estímulo enquanto houver dor",
+     "no second stimulus while there is pain"),
+    ("Ritmo de Limiar", "Threshold pace"),
+    ("começando", "starting"),
+    ("com o ritmo leve atual", "with the current easy pace"),
+    ("de longo passariam de", "long run would exceed"),
+    ("de duração segura", "of safe duration"),
+    ("Construção da primeira maratona ajustada",
+     "First-marathon build, adjusted"),
+    ("duração máxima do longo (3h50) no seu ritmo leve: meta ajustada para",
+     "maximum long-run duration (3h50) at your easy pace: target adjusted to"),
+    ("o ciclo mira", "the cycle targets"),
+    ("com véspera protegida e dias comuns aliviados",
+     "with the day before protected and ordinary days eased"),
 
 ]
 
