@@ -187,6 +187,16 @@ _FAMILIAS_LOTE = [
 ]
 
 
+# Famílias do caminho de exportação (item 2): a coleta TEM que
+# exercitá-las (âncora contra encolhimento silencioso).
+_FAMILIAS_EXPORT = [
+    "Tiros", "Ativação", "Longo leve", "Longo de descarga",
+    "Recuperação leve", "Retorno leve", "Rodagem leve",
+    "Blocos de Ritmo", "Cruzeiros", "Fartlek", "Tempo Aeróbico",
+    "Sustentação", "PROVA", "Soltura",
+]
+
+
 def _coletar_inputs():
     inputs = set()
     planos = 0
@@ -208,6 +218,53 @@ def _coletar_inputs():
     finally:
         gerar_pdf_en.translate_text = original
     return inputs, planos
+
+
+def _fichas_subconjunto_export():
+    """Subconjunto diverso do inventário para o caminho de
+    exportação (item 2): narrativos + casos do PDF + sondas V1 —
+    todas as fichas fora da matriz grande. A superfície nova das
+    exportações é título de sessão e nome de passo (a descrição
+    exportada é a linha enxuta, já exigida sobre os 2.262 planos
+    pela coleta da adaptação): vocabulário finito de moldes,
+    exercitado por este subconjunto (dor, tetos, terrenos,
+    distâncias e níveis variados). As âncoras _FAMILIAS_EXPORT
+    falham alto se o subconjunto encolher e deixar de exercitar
+    alguma família."""
+    fichas = [fabrica() for fabrica in _casos_narrativos().values()]
+    fichas += [_ficha(**kw) for kw in _CASOS_PDF]
+    fichas += list(_sondas_v1())
+    return fichas
+
+
+def _coletar_inputs_export():
+    """Coleta própria e leve do caminho de exportação: monta o
+    plano cru (como a rota de exportação faz em produção — sem
+    adaptação) e roda _treinos_do_plano(idioma="en") com um
+    registrador em i18n_en.translate_text, que é de onde o caminho
+    importa a tradução na hora da chamada. Delega ao original —
+    a localização roda de verdade."""
+    inputs_export = set()
+    treinos_export = 0
+    planos_export = 0
+    _translate_original = i18n_en.translate_text
+
+    def registrador_export(texto):
+        if isinstance(texto, str):
+            inputs_export.add(texto)
+        return _translate_original(texto)
+
+    i18n_en.translate_text = registrador_export
+    try:
+        for ficha in _fichas_subconjunto_export():
+            for codigo in CODIGOS_COLETA:
+                plano = main._montar_dados_plano(ficha, codigo)
+                treinos = main._treinos_do_plano(ficha, plano, "en")
+                treinos_export += len(treinos)
+                planos_export += 1
+    finally:
+        i18n_en.translate_text = _translate_original
+    return inputs_export, treinos_export, planos_export
 
 
 def test_inventario_amplo_exige_cobertura_estrita_total():
@@ -235,6 +292,44 @@ def test_inventario_amplo_exige_cobertura_estrita_total():
         i18n_en.limpar_registros_cobertura()
     assert not falhas, (
         "frases sem cobertura EN no inventário amplo: "
+        + " | ".join(sorted(falhas)[:10]))
+
+
+def test_exportacoes_en_exigem_cobertura_estrita():
+    # Item 2 (18/12/2026): a trava passa a enxergar o caminho das
+    # exportações do ciclo (calendário/Garmin/COROS). Os inputs são
+    # os textos que _treinos_do_plano(idioma="en") manda para
+    # translate_text — título/partes, linhas enxutas da descrição e
+    # nomes de passo — coletados pela coleta própria do caminho
+    # (_coletar_inputs_export) sobre o subconjunto diverso, sob os
+    # mesmos 3 códigos da coleta da adaptação; as linhas enxutas,
+    # que são a descrição exportada, já são exigidas sobre os
+    # 2.262 planos pelo teste acima. Frase futura sem cobertura
+    # quebra aqui nomeando a frase, antes de chegar ao comprador.
+    inputs_export, treinos_export, _planos_export = \
+        _coletar_inputs_export()
+    # Pisos anti-encolhimento (medidos no lote do item 2:
+    # 87 planos do subconjunto, 6.561 sessões, 1.533 inputs
+    # distintos — pisos a ~85% da medição).
+    assert treinos_export >= 5500, treinos_export
+    assert len(inputs_export) >= 1300, len(inputs_export)
+    for trecho in _FAMILIAS_EXPORT:
+        assert any(trecho in i for i in inputs_export), \
+            f"família das exportações sumiu do inventário: {trecho}"
+    i18n_en.limpar_registros_cobertura()
+    i18n_en.definir_modo_estrito(True)
+    falhas = []
+    try:
+        for texto in inputs_export:
+            try:
+                i18n_en.translate_text(texto)
+            except i18n_en.TraducaoSemCobertura as exc:
+                falhas.append(exc.frase)
+    finally:
+        i18n_en.definir_modo_estrito(False)
+        i18n_en.limpar_registros_cobertura()
+    assert not falhas, (
+        "frases sem cobertura EN nas exportações: "
         + " | ".join(sorted(falhas)[:10]))
 
 

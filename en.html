@@ -290,6 +290,17 @@ Speed mph already come side by side.</p>
  <p class="err" id="gen-error" hidden></p>
  <p class="ok" id="gen-done" hidden>Your plan PDF was generated and downloaded. Keep the email backup copy too.</p>
  <button type="button" class="cta" id="gen-submit">I checked it — generate my plan (PDF)</button>
+ <div id="pos-geracao" hidden>
+  <h3>Take your plan to your calendar and watch</h3>
+  <p class="small">With the same code and name used at generation — <strong>no extra code spent</strong> and no 30-minute window. The files describe exactly the cycle in your PDF — the specific cycle you bought, in another format.</p>
+  <div>
+   <button type="button" data-exportar-en="/en/export/calendar.ics" data-arquivo="Personalized_Running_Plan.ics">📅 Calendar (.ics)<span>Google/Apple/Outlook, with reminders</span></button>
+   <button type="button" data-exportar-en="/en/export/garmin.zip" data-arquivo="Personalized_Running_Plan_Garmin.zip">⌚ Garmin (.FIT)<span>1 file per workout, by USB</span></button>
+   <button type="button" data-exportar-en="/en/export/coros.txt" data-arquivo="Personalized_Running_Plan_COROS.txt">⌚ COROS (guided sheet)<span>Step by step to build in the app</span></button>
+  </div>
+  <p class="small">Honest limits: Garmin Connect does not import planned workouts by file — copy the .FIT files by USB into the watch's <strong>GARMIN/NewFiles</strong> folder and check the steps before running (compatibility varies by model/firmware). COROS does not import planned workout files — that is why the guided sheet exists, to build in Profile &gt; Workout Library and sync.</p>
+  <p class="err" id="pos-erro" hidden></p>
+ </div>
 </div>
 </section>
 </main>
@@ -503,9 +514,23 @@ show(0);
    document.body.appendChild(a);a.click();a.remove();
    setTimeout(()=>URL.revokeObjectURL(a.href),4000);
    $('gen-done').hidden=false;
+   $('pos-geracao').hidden=false;
   }catch(e){showError('Could not generate right now (connection). Your code was not spent — try again.');}
   finally{btn.disabled=false;btn.textContent='I checked it — generate my plan (PDF)';}
  };
+ document.querySelectorAll('[data-exportar-en]').forEach(btn=>btn.addEventListener('click', async ()=>{
+  const perr=$('pos-erro');perr.hidden=true;
+  const original=btn.innerHTML;btn.disabled=true;btn.textContent='Preparing file…';
+  try{
+   const r=await fetch(btn.dataset.exportarEn,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload())});
+   if(!r.ok){let d={};try{d=await r.json();}catch(e){}
+    throw new Error(typeof d.detail==='string'?d.detail:'Check the code, name and the exact data used at generation and try again.');}
+   const blob=await r.blob();const url=URL.createObjectURL(blob);
+   const a=document.createElement('a');a.href=url;a.download=btn.dataset.arquivo;
+   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
+  }catch(error){perr.textContent='Heads up: '+error.message;perr.hidden=false;}
+  finally{btn.disabled=false;btn.innerHTML=original;}
+ }));
 })();
 </script>
 <script>

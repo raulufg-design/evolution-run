@@ -7904,9 +7904,18 @@ def _finalizar_geracao_pdf(ficha, cod_validado, plano, pdf_bytes,
                 try:
                     _h, _m = ficha.horario_treino.split(":")
                     from datetime import time as _time
-                    _ics = gerar_ics(
-                        _treinos_do_plano(ficha, plano),
-                        hora_inicio=_time(int(_h), int(_m)))
+                    if idioma == "en":
+                        # Item 2: o anexo do e-mail EN é o calendário
+                        # EN (mesmo idioma do PDF e do corpo do e-mail).
+                        _ics = gerar_ics(
+                            _treinos_do_plano(ficha, plano, "en"),
+                            hora_inicio=_time(int(_h), int(_m)),
+                            nome_calendario="Running Plan — Raul Romão",
+                            prodid="-//Raul Romao//Running Plan//EN")
+                    else:
+                        _ics = gerar_ics(
+                            _treinos_do_plano(ficha, plano),
+                            hora_inicio=_time(int(_h), int(_m)))
                 except Exception:
                     _ics = None
                 _token = _token_redownload(_plano_id)
@@ -8680,7 +8689,7 @@ def gerar_planilha_en(dados: FichaAlunoEN):
 # sai sem consumir o código) e a amostra grátis não tem acesso a
 # nada disto. O código vai no corpo do POST, nunca na URL.
 
-def _autorizar_exportacao(ficha):
+def _autorizar_exportacao(ficha, idioma="pt"):
     """401 se não gerou, se revogado ou se a ficha diverge (C1/A3).
 
     A exportação é do plano comprado: mesmo código, nome compatível
@@ -8691,6 +8700,16 @@ def _autorizar_exportacao(ficha):
         return (ficha.codigo_acesso or "").strip().upper()
     if not _validar_exportacao(ficha.codigo_acesso, ficha.nome,
                                _hash_ficha(ficha)):
+        if idioma == "en":
+            raise HTTPException(
+                status_code=401,
+                detail=("Downloads are released for the plan already "
+                        "generated with this code, name and the exact "
+                        "same data used at generation. Check that the "
+                        "form matches the generated plan exactly; a "
+                        "different form is a new cycle and needs a "
+                        "new code."),
+            )
         raise HTTPException(
             status_code=401,
             detail=("Downloads liberados para o plano já gerado com "
@@ -8808,12 +8827,19 @@ def _passos_da_estrutura(estrutura, vol_km):
     return passos[:50]
 
 
-def _treinos_do_plano(ficha, plano):
+def _treinos_do_plano(ficha, plano, idioma="pt"):
     """Sessões do ciclo com data real (âncora: semana da prova).
 
     A última semana é a da prova; contando para trás, cada sessão
     cai no seu dia da semana. Sessões já passadas e dias de descanso
     (0km) ficam fora dos downloads. Devolve os treinos do ciclo.
+
+    idioma="en" (item 2 da fila, 18/12/2026): MESMAS sessões, datas e
+    doses — só o texto exibido nasce em inglês, pelo mesmo caminho
+    de produção do PDF EN: título composto com dia/milhas, descrição
+    das linhas enxutas (_blocos_enxutos + translate_text, a cobertura
+    travada no item 1) e nome de passo traduzido DEPOIS do parsing
+    de dose (as regexes leem o PT; traduzir antes quebraria a dose).
     """
     inicio_ciclo = plano.get("inicio_ciclo")
     if inicio_ciclo is None:
@@ -8847,136 +8873,265 @@ def _treinos_do_plano(ficha, plano):
                 rotulo = "Rodagem leve"
             else:
                 rotulo = "Treino"
-            titulo = (f"Semana {sem_info['semana']} · {tr['Dia']} — "
-                      f"{tr['Treino']} · {rotulo}")
             duracao = int(round(vol_km * pace_atual * 1.12 / 60)) if vol_km else 60
+            passos = _passos_da_estrutura(tr["Estrutura"], vol_km)
+            if idioma == "en":
+                from i18n_en import fmt_mi, translate_text
+                from gerar_pdf_en import _DAY_EN
+                zonas = plano.get("zonas") or {}
+                linhas = _blocos_enxutos(
+                    tr["Estrutura"], tr["Treino"], zonas.get("Z2"),
+                    p_z6=zonas.get("Z6"), fase=sem_info.get("fase"),
+                    p_z5=zonas.get("Z5"))
+                titulo = (f"Week {sem_info['semana']} · "
+                          f"{_DAY_EN.get(tr['Dia'], tr['Dia'])} — "
+                          f"{translate_text(tr['Treino'])} · "
+                          f"{translate_text(rotulo)}")
+                descricao = (
+                    "\n".join(translate_text(str(linha))
+                              for linha in linhas)
+                    + f"\nWeek {sem_info['semana']} "
+                      f"({translate_text(str(sem_info['fase']))}) · "
+                      f"week volume {fmt_mi(sem_info['volume'])} · "
+                      "Raul Romão Running Plan. Pain that changes "
+                      "your stride: stop and seek evaluation — a "
+                      "plan does not treat pain.")
+                passos = [Passo(translate_text(p.nome), p.duracao,
+                                p.intensidade, p.pace_s_km, p.repeticoes)
+                          for p in passos]
+            else:
+                titulo = (f"Semana {sem_info['semana']} · {tr['Dia']} — "
+                          f"{tr['Treino']} · {rotulo}")
+                descricao = (
+                    f"{tr['Estrutura']}\n"
+                    f"Semana {sem_info['semana']} ({sem_info['fase']}) · "
+                    f"volume da semana {fmt_km(sem_info['volume'])}km · "
+                    "Planilha Raul Romão. Dor que altera a passada: "
+                    "pare e procure avaliação — planilha não trata dor.")
             treinos.append(Treino(
-                data=data_sessao, titulo=titulo,
-                descricao=(f"{tr['Estrutura']}\n"
-                           f"Semana {sem_info['semana']} ({sem_info['fase']}) · "
-                           f"volume da semana {fmt_km(sem_info['volume'])}km · "
-                           "Planilha Raul Romão. Dor que altera a passada: "
-                           "pare e procure avaliação — planilha não trata dor."),
+                data=data_sessao, titulo=titulo, descricao=descricao,
                 duracao_min=max(20, min(300, duracao)),
-                passos=_passos_da_estrutura(tr["Estrutura"], vol_km),
+                passos=passos,
             ))
     return treinos
 
 
-def _plano_para_exportacao(ficha):
-    cod = _autorizar_exportacao(ficha)
+def _plano_para_exportacao(ficha, idioma="pt"):
+    cod = _autorizar_exportacao(ficha, idioma)
     plano = _montar_dados_plano(ficha, cod)
-    treinos = _treinos_do_plano(ficha, plano)
+    treinos = _treinos_do_plano(ficha, plano, idioma)
     return plano, treinos
+
+
+def _exportar_calendario(ficha, idioma="pt"):
+    """Calendário do ciclo (.ics) com lembrete."""
+    _plano, treinos = _plano_para_exportacao(ficha, idioma)
+    if _plano.get("aviso_ciclo_longo"):
+        # A4: o calendário marca quando gerar o ciclo final, para o
+        # trecho sem polimento/prova não virar surpresa.
+        if idioma == "en":
+            treinos = list(treinos) + [Treino(
+                data=max(_plano["data_novo_ciclo"], date.today()),
+                titulo="Generate the final cycle for your race (new code)",
+                descricao=(
+                    "Your current plan covers the first 24 weeks, "
+                    f"through {_plano['fim_exibicao'].strftime('%m/%d/%Y')}, "
+                    "without the taper or race week. Now that 24 weeks "
+                    "remain, generate the final cycle with a new code so "
+                    "it is built from your current times."),
+                duracao_min=30, passos=[])]
+        else:
+            treinos = list(treinos) + [Treino(
+                data=max(_plano["data_novo_ciclo"], date.today()),
+                titulo="Gerar o ciclo final da sua prova (novo código)",
+                descricao=(
+                    "Sua planilha atual cobre as 24 primeiras semanas, "
+                    f"até {_plano['fim_exibicao'].strftime('%d/%m/%Y')}, sem "
+                    "polimento nem semana da prova. Agora que faltam 24 "
+                    "semanas, gere o ciclo final com um novo código para "
+                    "ele nascer dos seus tempos atuais."),
+                duracao_min=30, passos=[])]
+    _h, _m = ficha.horario_treino.split(':')
+    from datetime import time as _time
+    if idioma == "en":
+        conteudo = gerar_ics(
+            treinos, hora_inicio=_time(int(_h), int(_m)),
+            nome_calendario="Running Plan — Raul Romão",
+            prodid="-//Raul Romao//Running Plan//EN")
+        arquivo = (f"Personalized_Running_Plan_"
+                   f"{_nome_arquivo_seguro(ficha.nome)}.ics")
+    else:
+        conteudo = gerar_ics(treinos, hora_inicio=_time(int(_h), int(_m)))
+        arquivo = f"Planilha_RaulRomao_{_nome_arquivo_seguro(ficha.nome)}.ics"
+    return Response(
+        content=conteudo, media_type="text/calendar; charset=utf-8",
+        headers={"Content-Disposition":
+                 f'attachment; filename="{arquivo}"'})
 
 
 @app.post("/exportar/calendario.ics")
 def exportar_calendario(ficha: FichaAluno):
-    """Calendário do ciclo (.ics) com lembrete."""
-    _plano, treinos = _plano_para_exportacao(ficha)
-    if _plano.get("aviso_ciclo_longo"):
-        # A4: o calendário marca quando gerar o ciclo final, para o
-        # trecho sem polimento/prova não virar surpresa.
-        treinos = list(treinos) + [Treino(
-            data=max(_plano["data_novo_ciclo"], date.today()),
-            titulo="Gerar o ciclo final da sua prova (novo código)",
-            descricao=(
-                "Sua planilha atual cobre as 24 primeiras semanas, "
-                f"até {_plano['fim_exibicao'].strftime('%d/%m/%Y')}, sem "
-                "polimento nem semana da prova. Agora que faltam 24 "
-                "semanas, gere o ciclo final com um novo código para "
-                "ele nascer dos seus tempos atuais."),
-            duracao_min=30, passos=[])]
-    _h, _m = ficha.horario_treino.split(':')
-    from datetime import time as _time
-    conteudo = gerar_ics(treinos, hora_inicio=_time(int(_h), int(_m)))
-    return Response(
-        content=conteudo, media_type="text/calendar; charset=utf-8",
-        headers={"Content-Disposition":
-                 f'attachment; filename="Planilha_RaulRomao_{_nome_arquivo_seguro(ficha.nome)}.ics"'})
+    return _exportar_calendario(ficha)
 
 
-@app.post("/exportar/garmin.zip")
-def exportar_garmin(ficha: FichaAluno):
+@app.post("/en/export/calendar.ics")
+def exportar_calendario_en(dados: FichaAlunoEN):
+    _en_ou_404()
+    return _exportar_calendario(_ficha_pt_da_en(dados), "en")
+
+
+def _exportar_garmin(ficha, idioma="pt"):
     """Um .FIT de treino por sessão + instruções USB (NewFiles).
 
-    Limite honesto (também no LEIA-ME): o Garmin Connect não importa
-    treino planejado por arquivo; o caminho é copiar via USB para
-    GARMIN/NewFiles. Compatibilidade varia por modelo/firmware e o
-    arquivo não foi testado em relógio físico — conferir os passos
-    no relógio antes de correr.
+    Limite honesto (também no LEIA-ME/README): o Garmin Connect não
+    importa treino planejado por arquivo; o caminho é copiar via USB
+    para GARMIN/NewFiles. Compatibilidade varia por modelo/firmware
+    e o arquivo não foi testado em relógio físico — conferir os
+    passos no relógio antes de correr.
     """
-    _plano, treinos = _plano_para_exportacao(ficha)
+    _plano, treinos = _plano_para_exportacao(ficha, idioma)
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("LEIA-ME-GARMIN.txt", (
-            "GARMIN — treinos da sua planilha (arquivos .FIT)\n\n"
-            "1. Conecte o relógio ao computador pelo cabo USB.\n"
-            "2. Copie os arquivos .FIT das próximas sessões para a pasta "
-            "GARMIN/NewFiles do relógio.\n"
-            "3. Desconecte, abra Treino > Treinos no relógio e confira os "
-            "passos antes de correr.\n\n"
-            "Limites honestos: o Garmin Connect NÃO importa treino "
-            "planejado por arquivo (upload lá vira atividade já feita ou "
-            "percurso) — por isso o caminho é o USB. A compatibilidade "
-            "do NewFiles varia por modelo/firmware; se um arquivo não "
-            "aparecer no relógio, monte a sessão pelo calendário/PDF e "
-            "avise o Raul pelo WhatsApp da compra.\n"
-            + (f"\nCICLO MAIOR QUE 24 SEMANAS: estes arquivos cobrem "
-               f"as 24 primeiras semanas, até "
-               f"{_plano['fim_exibicao'].strftime('%d/%m/%Y')}, sem "
-               f"polimento/prova. A partir de "
-               f"{_plano['data_novo_ciclo'].strftime('%d/%m/%Y')} gere "
-               "o ciclo final com um novo código.\n"
-               if _plano.get("aviso_ciclo_longo") else "")))
+        if idioma == "en":
+            z.writestr("README-GARMIN.txt", (
+                "GARMIN — your plan's workouts (.FIT files)\n\n"
+                "1. Connect the watch to the computer with the USB cable.\n"
+                "2. Copy the .FIT files for the upcoming sessions into "
+                "the watch's GARMIN/NewFiles folder.\n"
+                "3. Disconnect, open Training > Workouts on the watch "
+                "and check the steps before running.\n\n"
+                "Honest limits: Garmin Connect does NOT import planned "
+                "workouts by file (an upload there becomes a completed "
+                "activity or a course) — that is why the path is USB. "
+                "NewFiles compatibility varies by model/firmware; if a "
+                "file does not show up on the watch, build the session "
+                "from the calendar/PDF and let Raul know on the "
+                "purchase WhatsApp.\n"
+                + (f"\nCYCLE LONGER THAN 24 WEEKS: these files cover "
+                   f"the first 24 weeks, through "
+                   f"{_plano['fim_exibicao'].strftime('%m/%d/%Y')}, "
+                   f"without taper/race week. From "
+                   f"{_plano['data_novo_ciclo'].strftime('%m/%d/%Y')} "
+                   "generate the final cycle with a new code.\n"
+                   if _plano.get("aviso_ciclo_longo") else "")))
+        else:
+            z.writestr("LEIA-ME-GARMIN.txt", (
+                "GARMIN — treinos da sua planilha (arquivos .FIT)\n\n"
+                "1. Conecte o relógio ao computador pelo cabo USB.\n"
+                "2. Copie os arquivos .FIT das próximas sessões para a pasta "
+                "GARMIN/NewFiles do relógio.\n"
+                "3. Desconecte, abra Treino > Treinos no relógio e confira os "
+                "passos antes de correr.\n\n"
+                "Limites honestos: o Garmin Connect NÃO importa treino "
+                "planejado por arquivo (upload lá vira atividade já feita ou "
+                "percurso) — por isso o caminho é o USB. A compatibilidade "
+                "do NewFiles varia por modelo/firmware; se um arquivo não "
+                "aparecer no relógio, monte a sessão pelo calendário/PDF e "
+                "avise o Raul pelo WhatsApp da compra.\n"
+                + (f"\nCICLO MAIOR QUE 24 SEMANAS: estes arquivos cobrem "
+                   f"as 24 primeiras semanas, até "
+                   f"{_plano['fim_exibicao'].strftime('%d/%m/%Y')}, sem "
+                   f"polimento/prova. A partir de "
+                   f"{_plano['data_novo_ciclo'].strftime('%d/%m/%Y')} gere "
+                   "o ciclo final com um novo código.\n"
+                   if _plano.get("aviso_ciclo_longo") else "")))
         for tr in treinos:
-            m_tit = re.match(r"Semana (\d+) · (\S+) —", tr.titulo)
+            m_tit = re.match(r"(?:Semana|Week) (\d+) · (\S+) —", tr.titulo)
             sufixo = (f"S{m_tit.group(1)}_{_nome_arquivo_seguro(m_tit.group(2))}"
                       if m_tit else "treino")
             nome = f"{tr.data.isoformat()}_{sufixo}.fit"
             z.writestr(nome, gerar_fit_garmin(tr))
+    arquivo = (f"Personalized_Running_Plan_Garmin_"
+               f"{_nome_arquivo_seguro(ficha.nome)}.zip"
+               if idioma == "en" else
+               f"Planilha_Garmin_{_nome_arquivo_seguro(ficha.nome)}.zip")
     return Response(
         content=buffer.getvalue(), media_type="application/zip",
         headers={"Content-Disposition":
-                 f'attachment; filename="Planilha_Garmin_{_nome_arquivo_seguro(ficha.nome)}.zip"'})
+                 f'attachment; filename="{arquivo}"'})
 
 
-@app.post("/exportar/coros.txt")
-def exportar_coros(ficha: FichaAluno):
+@app.post("/exportar/garmin.zip")
+def exportar_garmin(ficha: FichaAluno):
+    return _exportar_garmin(ficha)
+
+
+@app.post("/en/export/garmin.zip")
+def exportar_garmin_en(dados: FichaAlunoEN):
+    _en_ou_404()
+    return _exportar_garmin(_ficha_pt_da_en(dados), "en")
+
+
+def _exportar_coros(ficha, idioma="pt"):
     """Folha guiada COROS (montagem no app/Training Hub).
 
     A COROS não documenta importação de arquivo de treino planejado;
     prometer arquivo seria falso. A folha traz ordem, duração e pace
     de cada passo para montar e sincronizar.
     """
-    _plano, treinos = _plano_para_exportacao(ficha)
-    partes = [
-        "COROS — folha de montagem da sua planilha (Raul Romão)",
-        "A COROS não importa arquivo de treino planejado: monte cada "
-        "treino em Perfil > Biblioteca de Treinos (app) ou no Training "
-        "Hub, agende na data e sincronize o relógio antes da sessão. "
-        "Confira os passos no relógio.",
-        "",
-    ]
-    if _plano.get("aviso_ciclo_longo"):
-        partes += [
-            f"CICLO MAIOR QUE 24 SEMANAS: esta folha cobre as 24 "
-            f"primeiras semanas, até "
-            f"{_plano['fim_exibicao'].strftime('%d/%m/%Y')}, sem "
-            f"polimento/prova. A partir de "
-            f"{_plano['data_novo_ciclo'].strftime('%d/%m/%Y')} gere o "
-            "ciclo final com um novo código.",
+    _plano, treinos = _plano_para_exportacao(ficha, idioma)
+    if idioma == "en":
+        partes = [
+            "COROS — build sheet for your plan (Raul Romão)",
+            "COROS does not import planned workout files: build each "
+            "workout in Profile > Workout Library (app) or in the "
+            "Training Hub, schedule it on the date and sync the watch "
+            "before the session. Check the steps on the watch.",
             "",
         ]
+        if _plano.get("aviso_ciclo_longo"):
+            partes += [
+                f"CYCLE LONGER THAN 24 WEEKS: this sheet covers the "
+                f"first 24 weeks, through "
+                f"{_plano['fim_exibicao'].strftime('%m/%d/%Y')}, "
+                f"without taper/race week. From "
+                f"{_plano['data_novo_ciclo'].strftime('%m/%d/%Y')} "
+                "generate the final cycle with a new code.",
+                "",
+            ]
+    else:
+        partes = [
+            "COROS — folha de montagem da sua planilha (Raul Romão)",
+            "A COROS não importa arquivo de treino planejado: monte cada "
+            "treino em Perfil > Biblioteca de Treinos (app) ou no Training "
+            "Hub, agende na data e sincronize o relógio antes da sessão. "
+            "Confira os passos no relógio.",
+            "",
+        ]
+        if _plano.get("aviso_ciclo_longo"):
+            partes += [
+                f"CICLO MAIOR QUE 24 SEMANAS: esta folha cobre as 24 "
+                f"primeiras semanas, até "
+                f"{_plano['fim_exibicao'].strftime('%d/%m/%Y')}, sem "
+                f"polimento/prova. A partir de "
+                f"{_plano['data_novo_ciclo'].strftime('%d/%m/%Y')} gere o "
+                "ciclo final com um novo código.",
+                "",
+            ]
     for tr in treinos:
         partes.append(f"=== {tr.titulo} ===")
-        partes.append(folha_coros(tr))
+        partes.append(folha_coros(tr, idioma))
         partes.append("")
+    arquivo = (f"Personalized_Running_Plan_COROS_"
+               f"{_nome_arquivo_seguro(ficha.nome)}.txt"
+               if idioma == "en" else
+               f"Planilha_COROS_{_nome_arquivo_seguro(ficha.nome)}.txt")
     return Response(
         content="\n".join(partes).encode("utf-8"),
         media_type="text/plain; charset=utf-8",
         headers={"Content-Disposition":
-                 f'attachment; filename="Planilha_COROS_{_nome_arquivo_seguro(ficha.nome)}.txt"'})
+                 f'attachment; filename="{arquivo}"'})
+
+
+@app.post("/exportar/coros.txt")
+def exportar_coros(ficha: FichaAluno):
+    return _exportar_coros(ficha)
+
+
+@app.post("/en/export/coros.txt")
+def exportar_coros_en(dados: FichaAlunoEN):
+    _en_ou_404()
+    return _exportar_coros(_ficha_pt_da_en(dados), "en")
 
 
 # ==========================================

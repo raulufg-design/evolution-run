@@ -77,6 +77,7 @@ def _ics_fold(linha: str) -> list:
 def gerar_ics(treinos, hora_inicio: time = time(6, 0),
               lembrete_min: int | None = 720,
               nome_calendario: str = "Planilha de Corrida — Raul Romão",
+              prodid: str = "-//Raul Romao//Planilha de Corrida//PT-BR",
               agora: datetime | None = None) -> bytes:
     """ICS com horário flutuante: 06:00 é 06:00 no aparelho que abrir,
     em qualquer fuso — o certo para treino (não é reunião entre fusos).
@@ -85,7 +86,7 @@ def gerar_ics(treinos, hora_inicio: time = time(6, 0),
     agora = agora or datetime.now(timezone.utc)
     dtstamp = agora.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     linhas = ["BEGIN:VCALENDAR", "VERSION:2.0",
-              "PRODID:-//Raul Romao//Planilha de Corrida//PT-BR",
+              f"PRODID:{prodid}",
               "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
               f"X-WR-CALNAME:{_ics_escape(nome_calendario)}"]
     for t in sorted(treinos, key=lambda x: (x.data, x.titulo)):
@@ -215,24 +216,54 @@ def _fmt_pace(s_km: float) -> str:
     return f"{m}:{s:02d}/km"
 
 
-def folha_coros(treino: Treino) -> str:
+def _fmt_pace_mi(s_km: float) -> str:
+    m, s = divmod(int(round(s_km * 1.609344)), 60)
+    return f"{m}:{s:02d}/mi"
+
+
+def folha_coros(treino: Treino, idioma: str = "pt") -> str:
     """Passo a passo manual — a COROS não importa arquivo de treino
-    planejado; o treino é montado no app/Training Hub e sincronizado."""
-    linhas = [f"COROS — montar no app: Perfil > Biblioteca de Treinos > Criar",
-              f"Nome: {treino.titulo}  |  Data: {treino.data.isoformat()}",
-              "Tipo: Corrida. Adicione os exercícios nesta ordem:"]
-    rotulo = {"aquecimento": "Aquecimento", "ativo": "Treino",
-              "descanso": "Descanso", "desaquecimento": "Desaquecimento"}
+    planejado; o treino é montado no app/Training Hub e sincronizado.
+
+    idioma="en": mesmos passos e doses; textos da folha em inglês e
+    pace em /mi (paridade com o PDF EN). Distâncias de passo seguem
+    em metros, como no PDF EN — converter mudaria a dose programada.
+    """
+    if idioma == "en":
+        linhas = ["COROS — build in the app: Profile > Workout Library > Create",
+                  f"Name: {treino.titulo}  |  Date: {treino.data.isoformat()}",
+                  "Type: Run. Add the steps in this order:"]
+        rotulo = {"aquecimento": "Warm-up", "ativo": "Workout",
+                  "descanso": "Recovery", "desaquecimento": "Cooldown"}
+        padrao = "Workout"
+        aberto, sem_alvo = "open-ended", "no target (by feel)"
+        fmt_pace = _fmt_pace_mi
+        fecho = ("Save it, schedule it on the date and sync the watch "
+                 "in the app before the workout. Check the steps on "
+                 "the watch.")
+    else:
+        linhas = [f"COROS — montar no app: Perfil > Biblioteca de Treinos > Criar",
+                  f"Nome: {treino.titulo}  |  Data: {treino.data.isoformat()}",
+                  "Tipo: Corrida. Adicione os exercícios nesta ordem:"]
+        rotulo = {"aquecimento": "Aquecimento", "ativo": "Treino",
+                  "descanso": "Descanso", "desaquecimento": "Desaquecimento"}
+        padrao = "Treino"
+        aberto, sem_alvo = "aberto", "sem alvo (por sensação)"
+        fmt_pace = _fmt_pace
+        fecho = ("Salve, agende na data e sincronize o relógio no app "
+                 "antes do treino. Confira os passos no relógio.")
     for i, p in enumerate(_expandir(treino.passos), 1):
         tipo, valor = p.duracao
         dur = (f"{valor // 60} min" if tipo == "tempo" and valor % 60 == 0
                else f"{valor} s" if tipo == "tempo"
-               else f"{valor} m" if tipo == "distancia" else "aberto")
-        alvo = (f"pace {_fmt_pace(min(p.pace_s_km))} a "
-                f"{_fmt_pace(max(p.pace_s_km))}" if p.pace_s_km
-                else "sem alvo (por sensação)")
-        linhas.append(f"{i}. {rotulo.get(p.intensidade, 'Treino')} — "
+               else f"{valor} m" if tipo == "distancia" else aberto)
+        if p.pace_s_km:
+            ligacao = "to" if idioma == "en" else "a"
+            alvo = (f"pace {fmt_pace(min(p.pace_s_km))} {ligacao} "
+                    f"{fmt_pace(max(p.pace_s_km))}")
+        else:
+            alvo = sem_alvo
+        linhas.append(f"{i}. {rotulo.get(p.intensidade, padrao)} — "
                       f"{p.nome}: {dur}, {alvo}")
-    linhas.append("Salve, agende na data e sincronize o relógio no app "
-                  "antes do treino. Confira os passos no relógio.")
+    linhas.append(fecho)
     return "\n".join(linhas)
