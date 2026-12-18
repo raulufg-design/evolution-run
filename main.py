@@ -5115,6 +5115,9 @@ def gerar_grafico_bytes(dados_pdf):
             _inicio = _i
     ax.plot(x, volumes, color="#0077b6", linewidth=3.2, marker="o", markersize=6.5, zorder=3)
     ax.fill_between(x, volumes, color="#00AEEF", alpha=0.38, zorder=2)
+    # Folga lateral (Fase 2, Lote 2 — E8): o rotulo do primeiro/ultimo
+    # ponto nao encosta na borda da area de plotagem.
+    ax.set_xlim(-0.7, max(len(semanas) - 0.3, 0.7))
     
     for idx, fase in enumerate(fases):
         if "Polimento" in fase: ax.scatter([x[idx]], [volumes[idx]], color="#e07a00", s=45, zorder=4)
@@ -7727,6 +7730,25 @@ def _finalizar_geracao_pdf(ficha, cod_validado, plano, pdf_bytes,
     )
 
 
+class _PlanilhaPDF(FPDF):
+    """FPDF da planilha com rodape de paginacao (Fase 2, Lote 2 — E2).
+
+    O layout aprovado previa rodape com pagina, mas o gerador usava
+    FPDF puro e nenhuma pagina saia numerada. Rodape discreto (cinza,
+    7,5 pt) em todas as paginas menos a capa: "Pagina X de Y".
+    """
+
+    def footer(self):
+        if self.page_no() <= 1:
+            return
+        self.set_y(-13)
+        self.set_font("DejaVu", "", 7.5)
+        self.set_text_color(120, 130, 140)
+        self.cell(0, 6, f"Página {self.page_no()} de {{nb}}",
+                  align="C")
+        self.set_text_color(0, 0, 0)
+
+
 def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
     idioma = idioma_forcado or "pt"
     if ficha.idade is None:
@@ -7795,10 +7817,10 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
         # como .b64 (o .ttf é binário e é gerado na primeira execução).
         # No fpdf2 2.8.x, add_font NÃO tem parâmetro `uni`.
         _fonts_dir = _garantir_fontes()
-        pdf = FPDF()
+        pdf = _PlanilhaPDF()
         pdf.add_font("DejaVu", "", os.path.join(_fonts_dir, "DejaVuSans.ttf"))
         pdf.add_font("DejaVu", "B", os.path.join(_fonts_dir, "DejaVuSans-Bold.ttf"))
-        pdf.set_auto_page_break(auto=True, margin=12)
+        pdf.set_auto_page_break(auto=True, margin=15)
         # CAPA + CARTA (aperfeicoamento 12/12): primeira pagina do ciclo
         pdf.add_page()
         pdf.set_fill_color(11, 42, 74)
@@ -7943,12 +7965,30 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
         pdf.multi_cell(0, 4.4, "O limiar (Z4) nasce do seu tempo atual; o ritmo de prova é a meta do ciclo — não force o limiar no ritmo de prova.", align='L')
         pdf.ln(2)
 
+        # Texto da forca calculado ANTES do grafico (Fase 2, Lote 2
+        # — E7): grafico + titulo + caixa de forca sao tratados como
+        # um bloco so na decisao de quebra, medindo a caixa de verdade
+        # (dry-run) em vez do chute fixo antigo (y > 200).
+        _forca = getattr(ficha, "fortalecimento", None)
+        _modulo_forca = modulo_forca_cerebro(ficha)
+        if _forca == "2x_mais":
+            _txt_forca = ("Você declarou força 2x/semana ou mais: mantenha, longe do dia de qualidade "
+                          "e da véspera do longo. " + _modulo_forca["texto"])
+        elif _forca == "1x":
+            _txt_forca = ("Você declarou força 1x/semana: mantenha esse dia e, se sobrar energia na base, "
+                          "some a segunda sessão do módulo. " + _modulo_forca["texto"])
+        else:
+            _txt_forca = _modulo_forca["texto"] + " Dor articular não é meta."
+        pdf.set_font("DejaVu", '', 9)
+        _alt_forca = pdf.multi_cell(0, 4.9, _txt_forca, dry_run=True,
+                                    output="HEIGHT")
+
         # Gráfico (com quebra de página se necessário), em memória
         # (BytesIO). Se a geração falhar, o erro fica no log e o PDF
         # avisa no lugar do gráfico — nada de falha silenciosa (F13).
         try:
             grafico_buf = gerar_grafico_bytes(dados_pdf)
-            if pdf.get_y() > 200:
+            if pdf.get_y() + 61 + 5.8 + _alt_forca + 3 > 282:
                 pdf.add_page()
             pdf.set_x(pdf.l_margin)
             pdf.image(grafico_buf, x=pdf.l_margin+11, y=pdf.get_y(), w=168)
@@ -7969,20 +8009,14 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
         # cinza em caixa branca de borda fina, branquinho/
         # transparente, sem amarelo. Nao repete nas semanas
         # nem no final.
+        # Se o grafico caiu no caminho de excecao (altura diferente),
+        # re-checa: titulo + caixa de forca nao abrem no pe da pagina.
+        if pdf.get_y() + 5.8 + _alt_forca + 3 > 282:
+            pdf.add_page()
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", 'B', 10)
         pdf.set_text_color(11, 42, 74)
         pdf.cell(0, 5.8, "FORÇA NA SEMANA:", new_x="LMARGIN", new_y="NEXT", align='L')
-        _forca = getattr(ficha, "fortalecimento", None)
-        _modulo_forca = modulo_forca_cerebro(ficha)
-        if _forca == "2x_mais":
-            _txt_forca = ("Você declarou força 2x/semana ou mais: mantenha, longe do dia de qualidade "
-                          "e da véspera do longo. " + _modulo_forca["texto"])
-        elif _forca == "1x":
-            _txt_forca = ("Você declarou força 1x/semana: mantenha esse dia e, se sobrar energia na base, "
-                          "some a segunda sessão do módulo. " + _modulo_forca["texto"])
-        else:
-            _txt_forca = _modulo_forca["texto"] + " Dor articular não é meta."
         pdf.set_x(pdf.l_margin)
         pdf.set_font("DejaVu", '', 9)
         pdf.set_text_color(50, 50, 50)
@@ -8006,8 +8040,29 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
             cab_sem = f" SEMANA {sem_info['semana']} — {sem_info['fase']} | Volume: {fmt_km(sem_info['volume'])} km{_datas}"
             # Nunca deixar o cabecalho da semana orfao no pe da
             # pagina: precisa caber cabecalho + intencao +
-            # distribuicao + primeiro cartao (~55 mm).
-            if pdf.get_y() > 235:
+            # distribuicao + primeiro cartao. Com o cartao inteiro
+            # (E1), a guarda antiga (y > 235) nao bastava: o bloco
+            # do cabecalho cabia e o primeiro cartao ia sozinho
+            # para a pagina seguinte. Agora a altura REAL do
+            # primeiro cartao entra na conta (Fase 2, Lote 2 — E1b).
+            _alt_primeiro = 0.0
+            if sem_info['treinos']:
+                _tr0 = sem_info['treinos'][0]
+                _linhas0 = _blocos_enxutos(
+                    _tr0['Estrutura'], _tr0['Treino'], p_Z2,
+                    p_z6=p_Z6, fase=sem_info.get('fase'), p_z5=p_Z5)
+                _alt_primeiro = 8.6 + 1.1
+                for _lt0 in _linhas0:
+                    pdf.set_font("DejaVu",
+                                 'B' if _lt0.endswith(':') else '', 9)
+                    pdf.set_x(pdf.l_margin)
+                    _alt_primeiro += pdf.multi_cell(
+                        0, 4.9, f"  {_lt0}", dry_run=True,
+                        output="HEIGHT")
+            if pdf.get_y() > 235 or (
+                    _alt_primeiro
+                    and pdf.get_y() + 22 + _alt_primeiro > 282
+                    and 22 + _alt_primeiro <= 268):
                 pdf.add_page()
             pdf.cell(0, 6.6, cab_sem, new_x="LMARGIN", new_y="NEXT", fill=True, align='L')
             if sem_info.get("intencao"):
@@ -8038,7 +8093,20 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
             pdf.set_text_color(0, 0, 0)
             for tr in sem_info['treinos']:
                 _linhas_tr = _blocos_enxutos(tr['Estrutura'], tr['Treino'], p_Z2, p_z6=p_Z6, fase=sem_info.get('fase'), p_z5=p_Z5)
-                if pdf.get_y() > 268:
+                # Cartao inteiro na mesma pagina (Fase 2, Lote 2 —
+                # E1): estima a altura real do cartao (cabecalho +
+                # linhas medidas em dry-run + fecho) e quebra ANTES
+                # se ele nao cabe aqui mas cabe numa pagina inteira.
+                # Cartao maior que uma pagina (raro) continua fluindo.
+                _alt_cartao = 8.6 + 1.1
+                for _lt in _linhas_tr:
+                    pdf.set_font("DejaVu", 'B' if _lt.endswith(':') else '', 9)
+                    pdf.set_x(pdf.l_margin)
+                    _alt_cartao += pdf.multi_cell(
+                        0, 4.9, f"  {_lt}", dry_run=True, output="HEIGHT")
+                if pdf.get_y() > 268 or (
+                        pdf.get_y() + _alt_cartao > 282
+                        and _alt_cartao <= 268):
                     pdf.add_page()
                 pdf.set_x(pdf.l_margin)
                 pdf.set_font("DejaVu", 'B', 9.5)

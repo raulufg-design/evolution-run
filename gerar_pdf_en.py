@@ -62,17 +62,90 @@ class _PDF(FPDF):
     def cell(self, w=None, h=None, text="", *a, **k):
         return super().cell(w, h, _limpar(text), *a, **k)
 
+    def footer(self):
+        # Page numbering footer (Fase 2, Lote 2 — E2), mirroring PT:
+        # discreet gray "Page X of Y" on every page but the cover.
+        if self.page_no() <= 1:
+            return
+        self.set_y(-13)
+        self.set_font("helvetica", "", 7.5)
+        self.set_text_color(120, 130, 140)
+        self.cell(0, 6, f"Page {self.page_no()} of {{nb}}",
+                  align="C")
+        self.set_text_color(0, 0, 0)
 
-def _chart_png(volumes_mi: list[float]) -> bytes:
-    fig, ax = plt.subplots(figsize=(7.2, 2.4), dpi=150)
-    ax.bar(range(1, len(volumes_mi) + 1), volumes_mi, color="#00b0f8")
-    ax.set_xticks(range(1, len(volumes_mi) + 1))
-    ax.set_xlabel("Week")
-    ax.set_ylabel("mi/week")
-    ax.set_title("Weekly volume evolution")
-    fig.tight_layout()
+
+def _fase_en(fase: str) -> str:
+    """Phase band label for the chart, from the PT fase string."""
+    f = str(fase or "")
+    if "Polimento" in f or "Taper" in f:
+        return "Taper"
+    if "Espec" in f or "Specific" in f:
+        return "Specific"
+    return "Base"
+
+
+def _chart_png(volumes_mi: list[float], fases=None) -> bytes:
+    """Weekly volume chart mirroring the PT chart (Fase 2, Lote 2 —
+    E3): same line+area style, phase bands and per-week value labels,
+    with EN labels and miles. Before this lot the EN chart was a
+    generic bar chart with no phases and no value labels."""
+    semanas = [f"W{i + 1}" for i in range(len(volumes_mi))]
+    rotulos = [_fase_en(f) for f in (fases or [])]
+    while len(rotulos) < len(volumes_mi):
+        rotulos.append("Base")
+
+    fig, ax = plt.subplots(figsize=(8.5, 3.0), dpi=180)
+    fig.patch.set_facecolor("#ffffff")
+    ax.set_facecolor("#f8fafc")
+
+    x = list(range(len(semanas)))
+    _cores_fase = {"Base": "#dbeafe", "Specific": "#fef3c7",
+                   "Taper": "#ffedd5"}
+    _inicio = 0
+    for _i in range(1, len(rotulos) + 1):
+        if _i == len(rotulos) or rotulos[_i] != rotulos[_inicio]:
+            _rotulo = rotulos[_inicio]
+            ax.axvspan(_inicio - .5, _i - .5,
+                       color=_cores_fase[_rotulo], alpha=.55, zorder=0)
+            ax.text((_inicio + _i - 1) / 2,
+                    max(volumes_mi) * 1.13 if volumes_mi else 1,
+                    _rotulo, ha="center", fontsize=7.5,
+                    fontweight="bold", color="#475569")
+            _inicio = _i
+    ax.plot(x, volumes_mi, color="#0077b6", linewidth=3.2, marker="o",
+            markersize=6.5, zorder=3)
+    ax.fill_between(x, volumes_mi, color="#00AEEF", alpha=0.38, zorder=2)
+    # Side room so edge value labels never touch the plot border (E8).
+    ax.set_xlim(-0.7, max(len(semanas) - 0.3, 0.7))
+
+    for idx, rotulo in enumerate(rotulos):
+        if rotulo == "Taper":
+            ax.scatter([x[idx]], [volumes_mi[idx]], color="#e07a00",
+                       s=45, zorder=4)
+
+    for idx, vol in enumerate(volumes_mi):
+        txt = f"{vol:.1f}".rstrip("0").rstrip(".")
+        ax.annotate(txt, (x[idx], volumes_mi[idx]), xytext=(0, 6),
+                    textcoords="offset points", ha="center",
+                    fontsize=7.5, fontweight="bold", color="#1e293b")
+
+    ax.set_title("WEEKLY VOLUME EVOLUTION (MI / WEEK)", fontsize=9.5,
+                 fontweight="bold", color="#0f172a", loc="left", pad=10)
+    ax.set_xticks(x)
+    ax.set_xticklabels(semanas, fontsize=7.5, color="#334155")
+    ax.set_ylabel("Volume (mi)", fontsize=8, color="#334155")
+    ax.tick_params(axis="y", labelsize=7.5, colors="#475569")
+    ax.set_ylim(0, max(volumes_mi) * 1.22 if volumes_mi else 10)
+    ax.grid(axis="y", linestyle="--", linewidth=0.6, alpha=0.5,
+            color="#cbd5e1", zorder=1)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.spines["left"].set_color("#cbd5e1")
+    ax.spines["bottom"].set_color("#cbd5e1")
+    plt.tight_layout()
     buf = io.BytesIO()
-    fig.savefig(buf, format="png")
+    plt.savefig(buf, format="png", dpi=180)
     plt.close(fig)
     return buf.getvalue()
 
@@ -422,7 +495,7 @@ def _render_pdf_en(plano: dict) -> bytes:
     atleta = plano.get("atleta", {})
     semanas = plano.get("semanas", [])
     pdf = _PDF()
-    pdf.set_auto_page_break(True, margin=12)
+    pdf.set_auto_page_break(True, margin=15)
 
     # Cover letter (same opening as PT)
     pdf.add_page()
@@ -471,16 +544,12 @@ def _render_pdf_en(plano: dict) -> bytes:
         "CREF 12582-G/GO (Brazilian professional license) - marathon in 2:56:12 (Sao Paulo)")
     pdf.multi_cell(160, 6.5, carta, align="L")
 
-    # Athlete data + important notice + zones + chart + strength
+    # Athlete data + important notice + zones + chart + strength.
+    # No brand band on this page (Fase 2, Lote 2 — E4): the PT data
+    # page opens straight at the athlete data; EN mirrors it now.
     pdf.add_page()
-    pdf.set_fill_color(13, 13, 13)
-    pdf.rect(0, 0, 210, 36, "F")
-    pdf.set_y(12)
-    pdf.set_font("helvetica", "B", 18)
+    pdf.set_y(pdf.t_margin)
     pdf.set_text_color(*_CYAN)
-    pdf.cell(0, 10, "RAUL ROMAO RUNNING COACHING", align="C",
-             new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(18)
     pdf.set_font("helvetica", "B", 12)
     pdf.cell(0, 5.8, "ATHLETE DATA:", align="L",
              new_x="LMARGIN", new_y="NEXT")
@@ -544,35 +613,69 @@ def _render_pdf_en(plano: dict) -> bytes:
             align="L")
         pdf.ln(2)
 
+    # Strength text first (Fase 2, Lote 2 — E7): chart + strength
+    # are kept together as one block when the break is decided,
+    # measuring the real box height (dry-run) like the PT path.
+    _forca_txt = plano.get("forca_texto") or (
+        "Strength training: resistance work supports running "
+        "economy and durability. Multi-joint exercises first "
+        "with more volume; isolated work later with less. Keep "
+        "strength away from the hardest quality day when "
+        "possible. Joint pain is not a goal.")
+    pdf.set_font("helvetica", "", 9)
+    _alt_forca = pdf.multi_cell(0, 4.9, _forca_txt, dry_run=True,
+                                output="HEIGHT")
     volumes = [km_to_mi(float(s.get("volume_km", 0))) for s in semanas]
     if volumes:
-        if pdf.get_y() > 200:
+        if pdf.get_y() + 61 + 5.8 + _alt_forca + 3 > 282:
             pdf.add_page()
-        pdf.image(io.BytesIO(_chart_png(volumes)),
+        pdf.image(io.BytesIO(_chart_png(
+            volumes, [str(s.get("fase", "")) for s in semanas])),
                   x=pdf.l_margin + 11, y=pdf.get_y(), w=168)
         pdf.ln(61)
+    if pdf.get_y() + 5.8 + _alt_forca + 3 > 282:
+        pdf.add_page()
     pdf.set_font("helvetica", "B", 10)
     pdf.set_text_color(*_NAVY)
     pdf.cell(0, 5.8, "STRENGTH IN THE WEEK:", align="L",
              new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("helvetica", "", 9)
     pdf.set_text_color(50, 50, 50)
-    pdf.multi_cell(
-        0, 4.9,
-        plano.get("forca_texto") or (
-            "Strength training: resistance work supports running "
-            "economy and durability. Multi-joint exercises first "
-            "with more volume; isolated work later with less. Keep "
-            "strength away from the hardest quality day when "
-            "possible. Joint pain is not a goal."),
-        border=1, align="L")
+    pdf.multi_cell(0, 4.9, _forca_txt, border=1, align="L")
     pdf.ln(3)
     pdf.set_text_color(0, 0, 0)
 
     # Weeks start on their own page, then continuous flow (PT packing)
     pdf.add_page()
     for semana in semanas:
-        if pdf.get_y() > 235:
+        # Week header never orphaned at the page foot (Fase 2,
+        # Lote 2 — E1b), mirroring PT: with whole cards, the header
+        # block must fit together with the FIRST card, whose real
+        # height is measured here (dry-run).
+        _alt_primeiro = 0.0
+        _treinos_sem = semana.get("treinos", [])
+        if _treinos_sem:
+            _linhas0 = _treinos_sem[0].get("linhas")
+            if not _linhas0:
+                _linhas0 = []
+                for _parte in ("aquecimento", "principal",
+                               "desaquecimento"):
+                    if _treinos_sem[0].get(_parte):
+                        _linhas0.append(
+                            _t(str(_treinos_sem[0][_parte])))
+            _alt_primeiro = 8.6 + 1.1
+            for _linha0 in _linhas0:
+                pdf.set_font(
+                    "helvetica",
+                    "B" if str(_linha0).rstrip().endswith(":") else "",
+                    9)
+                _alt_primeiro += pdf.multi_cell(
+                    0, 4.9, f"  {_t(str(_linha0))}", dry_run=True,
+                    output="HEIGHT")
+        if pdf.get_y() > 235 or (
+                _alt_primeiro
+                and pdf.get_y() + 24 + _alt_primeiro > 282
+                and 24 + _alt_primeiro <= 268):
             pdf.add_page()
         pdf.set_fill_color(45, 45, 45)
         pdf.set_text_color(255, 255, 255)
@@ -623,7 +726,30 @@ def _render_pdf_en(plano: dict) -> bytes:
                 fill=True, align="L")
         pdf.set_text_color(0, 0, 0)
         for treino in semana.get("treinos", []):
-            if pdf.get_y() > 268:
+            linhas = treino.get("linhas")
+            if not linhas:
+                linhas = []
+                for parte in ("aquecimento", "principal",
+                              "desaquecimento"):
+                    if treino.get(parte):
+                        linhas.append(
+                            _t(str(treino[parte])))
+            # Whole card on one page (Fase 2, Lote 2 — E1), same
+            # rule as PT: measure the real card height (header +
+            # dry-run lines + closing strip) and break BEFORE it
+            # when it does not fit here but fits on a fresh page.
+            _alt_cartao = 8.6 + 1.1
+            for _linha in linhas:
+                pdf.set_font(
+                    "helvetica",
+                    "B" if str(_linha).rstrip().endswith(":") else "",
+                    9)
+                _alt_cartao += pdf.multi_cell(
+                    0, 4.9, f"  {_t(str(_linha))}", dry_run=True,
+                    output="HEIGHT")
+            if pdf.get_y() > 268 or (
+                    pdf.get_y() + _alt_cartao > 282
+                    and _alt_cartao <= 268):
                 pdf.add_page()
             pdf.set_x(pdf.l_margin)
             pdf.set_fill_color(224, 242, 254)
@@ -652,14 +778,6 @@ def _render_pdf_en(plano: dict) -> bytes:
                         treino.get("mini_grafico") or [0.2, 0.6, 0.2])),
                     x=pdf.l_margin + 124, y=y_cab + 1.2, w=54, h=11)
                 pdf.set_y(y_cab + 8.6)
-            linhas = treino.get("linhas")
-            if not linhas:
-                linhas = []
-                for parte in ("aquecimento", "principal",
-                              "desaquecimento"):
-                    if treino.get(parte):
-                        linhas.append(
-                            _t(str(treino[parte])))
             for linha in linhas:
                 pdf.set_font(
                     "helvetica",
@@ -741,8 +859,29 @@ def _render_pdf_en(plano: dict) -> bytes:
     pdf.set_font("helvetica", "", 8.5)
     pdf.set_text_color(50, 50, 50)
     for aviso in plano.get("avisos", []):
-        pdf.multi_cell(0, 4.6, "- " + _t(str(aviso)),
-                       border=1, align="L")
+        # Section headings on the final page (Fase 2, Lote 2 — E9),
+        # mirroring the PT hierarchy: the notice's own lead-in label
+        # ("Race strategy, sleep and contingency:" etc.) becomes a
+        # bold heading above the box — navy, red for safety. Same
+        # words, only the hierarchy changes; notices without a
+        # lead-in label keep the plain boxed rendering.
+        _texto = _t(str(aviso))
+        _m = re.match(r"^([^:]{3,60}):\s+(.+)$", _texto, flags=re.S)
+        if _m and "." not in _m.group(1):
+            _rotulo, _corpo = _m.group(1), _m.group(2)
+            pdf.set_font("helvetica", "B", 10)
+            if _rotulo.lower().startswith("safety"):
+                pdf.set_text_color(180, 25, 25)
+            else:
+                pdf.set_text_color(*_NAVY)
+            pdf.cell(0, 6.5, _rotulo + ":", align="L",
+                     new_x="LMARGIN", new_y="NEXT")
+            pdf.set_font("helvetica", "", 8.5)
+            pdf.set_text_color(50, 50, 50)
+            pdf.multi_cell(0, 4.6, _corpo, border=1, align="L")
+        else:
+            pdf.multi_cell(0, 4.6, "- " + _texto,
+                           border=1, align="L")
         pdf.ln(2)
     return bytes(pdf.output())
 
