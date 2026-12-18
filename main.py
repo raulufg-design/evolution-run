@@ -2929,6 +2929,30 @@ def _parse_km_treino(treino):
     return float(m.group(1).replace(",", ".")) if m else None
 
 
+def _descansos_em_pe_min(estrutura):
+    """Descansos em pé impressos na Estrutura ("c/ X' rec" x
+    repetições do bloco). Mesma leitura da estimativa de duração:
+    paradas e descansos sem tempo impresso não entram."""
+    import re as _re
+    descansos = 0.0
+    for dm in _re.finditer(r"c/\s*(\d+(?:[.,]\d+)?)'\s*rec",
+                           str(estrutura)):
+        janela = str(estrutura)[max(0, dm.start() - 80):dm.start()]
+        reps = _re.findall(r"(\d+)\s*x\b", janela)
+        n = int(reps[-1]) if reps else 1
+        descansos += n * float(dm.group(1).replace(",", "."))
+    return descansos
+
+
+def _pace_lento_seg_km(texto):
+    """Maior pace (seg/km) impresso num texto de pace/estrutura —
+    o mesmo que a estimativa de duração enxerga como teto."""
+    import re as _re
+    paces = [int(a) * 60 + int(b) for a, b in
+             _re.findall(r"(\d{1,2}):(\d{2})/km", str(texto))]
+    return max(paces) if paces else 0
+
+
 def _duracao_estimada_sessao_min(treino, ficha, fator_terreno=None,
                                  pace_fallback_seg_km=None):
     """Duração ESTIMADA (min) de uma sessão exibida.
@@ -2954,12 +2978,7 @@ def _duracao_estimada_sessao_min(treino, ficha, fator_terreno=None,
     pace_lento = max(paces) if paces else pace_fallback_seg_km
     if not pace_lento:
         return 0.0
-    descansos = 0.0
-    for dm in _re.finditer(r"c/\s*(\d+(?:[.,]\d+)?)'\s*rec", estrutura):
-        janela = estrutura[max(0, dm.start() - 80):dm.start()]
-        reps = _re.findall(r"(\d+)\s*x\b", janela)
-        n = int(reps[-1]) if reps else 1
-        descansos += n * float(dm.group(1).replace(",", "."))
+    descansos = _descansos_em_pe_min(estrutura)
     fator = _fator_terreno(ficha) if fator_terreno is None \
         else fator_terreno
     return (km * pace_lento / 60.0 + descansos) * fator
@@ -6190,12 +6209,14 @@ def _rodagem_leve_texto(p_Z2, rng=None, longo=False, sem_strides=False, sem_prog
     return prefixo + rng.choice(variantes)
 
 
-def montar_tabela_semana(info_sem, ficha, zonas, rng=None):
-    tabela, volume_total, _resumo = montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=rng)
+def montar_tabela_semana(info_sem, ficha, zonas, rng=None,
+                         tetos_tempo=None):
+    tabela, volume_total, _resumo = montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=rng, tetos_tempo=tetos_tempo)
     return tabela, volume_total
 
 
-def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
+def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None,
+                                   tetos_tempo=None):
     """Monta a tabela de treinos de UMA semana do ciclo.
 
     Extraído do laço de gerar_planilha_pdf: recebe a semana planejada
@@ -6623,6 +6644,184 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None):
                 else:
                     vols_dias[_d] = 0
                     dias_descanso_polimento.add(_d)
+
+    if tetos_tempo is not None:
+        # Fase 1, Lote 3 — L7 CIRÚRGICA: o teto de tempo corta
+        # SOMENTE a sessão que estoura, dentro da própria montagem
+        # (passagem única): nada de remontar a semana com volume
+        # menor (o Lote 2 mudava dias inocentes e consumia rng de
+        # novo). O corte é no km do dia, neste ponto — depois de
+        # distribuição, trava de pico, orçamento 80/20 e escolha
+        # dos estímulos, antes de gerar as linhas — e o km cortado
+        # NÃO é redistribuído: sai da semana (o volume exibido cai
+        # pelo corte, e V2/V3 leem o exibido). Não consome rng:
+        # dias leves sorteiam o texto independentemente do km e a
+        # geração da qualidade é determinística — os demais dias
+        # (e as outras semanas) saem byte a byte iguais aos do
+        # plano sem teto. O teto em km de cada dia resolve a MESMA
+        # fórmula da detecção (pace mais lento impresso + descansos
+        # em pé, x fator do terreno) para km; nos dias de qualidade
+        # a duração é medida por SIMULAÇÃO da própria geração da
+        # linha, porque a reescrita da dose pode trocar recuperação
+        # em distância por descanso em pé (a fórmula sobre a dose
+        # original subestima — medido no Lote 3). Piso de 1 km/dia
+        # como no Lote 2; o que nem no piso couber é sinalizado
+        # pela verificação exata de _montar_dados_plano (bloqueio
+        # honesto, padrão V1).
+        _tg = tetos_tempo.get("teto_geral")
+        _tl = tetos_tempo.get("teto_longo")
+        _fat = tetos_tempo.get("fator") or 1.0
+        _pz1 = _pace_lento_seg_km(p_Z1)
+        _pz2 = _pace_lento_seg_km(p_Z2)
+
+        def _alvo_corte(dia):
+            """(teto_min, pace_lento_seg, descansos_min, km_min,
+            estimulo) do dia, espelhando o papel que o laço de
+            linhas vai dar a ele; None = dia sem teto aplicável.
+            estimulo preenchido marca dia de QUALIDADE: nele a
+            duração é medida por simulação (abaixo), não pela
+            fórmula — a reescrita da dose pode trocar recuperação
+            em distância por descanso em pé, e só o texto final
+            diz a duração verdadeira."""
+            if dia == ficha.dia_longo:
+                if not _tl:
+                    return None
+                if longo_especifico:
+                    # Bloco de prova é a parte principal do longo:
+                    # o corte recai sobre a parte leve; o mínimo
+                    # estrutural preserva bloco + leve + desaq.
+                    return (_tl, _pz1, 0.0, b_prova + 2, None)
+                return (_tl, _pz2, 0.0, 1, None)
+            if not _tg:
+                return None
+            if dia == dia_f:
+                if dia_prova:
+                    _qual = (dias_semana_ordem[dia_prova]
+                             - dias_semana_ordem[dia] >= 4
+                             and not dor and aloc_primario > 0)
+                else:
+                    _qual = not (base_inicial or aloc_primario <= 0)
+                if _qual and t_forte:
+                    return (_tg, 0, 0.0, 1, t_forte)
+                return (_tg, _pz2, 0.0, 1, None)
+            if dia_q2 and dia == dia_q2:
+                if q2_ativo and t_sec and not (
+                        descarga or dor or base_inicial
+                        or bloco_previsto or aloc_secundario <= 0):
+                    return (_tg, 0, 0.0, 1, t_sec)
+                return (_tg, _pz2, 0.0, 1, None)
+            if dia_pre and dia == dia_pre:
+                # Soltura pré-longo imprime pace de Z1.
+                return (_tg, _pz1, 0.0, 1, None)
+            return (_tg, _pz2, 0.0, 1, None)
+
+        def _est_sessao_qualidade(est_obj, km):
+            """Duração estimada EXATA da sessão de qualidade se o
+            dia tiver `km`: roda a mesma maquinaria que gera a
+            linha (dose reescrita para caber no dia + estrutura
+            aq/principal/desaq) e mede o texto resultante com o
+            estimador oficial."""
+            _e2, _parte = _estimulo_no_dia(dict(est_obj), km)
+            _vx, _estr = montar_estrutura_qualidade(
+                km, _e2["dist_parte"], _e2["desc_parte"], p_Z2,
+                p_Z1, rec_km=_e2.get("rec_km", 0.0))
+            # A linha final passa por aplicar_descanso_proporcional
+            # (fim do montar): o descanso impresso vira pausa em pé
+            # proporcional ao pace, o que pode AUMENTAR a duração
+            # real (recuperação em distância não contava pausa). A
+            # simulação aplica a MESMA reescrita e mede o texto
+            # final — sem isso, sessões de qualidade escapavam do
+            # teto por poucos minutos (achado do Lote 3).
+            _estr = aplicar_descanso_proporcional(
+                _estr, perfil_info["perfil"], dor)
+            return _duracao_estimada_sessao_min(
+                {"Treino": f"{_vx}km", "Estrutura": _estr},
+                ficha, _fat, None)
+
+        _cortados = {}
+        for _dia in list(vols_dias):
+            _vol = vols_dias.get(_dia, 0)
+            if not _vol or _vol <= 0:
+                continue
+            if dia_prova and _dia == dia_prova:
+                continue  # dia da prova fora do teto (regra L7)
+            _alvo = _alvo_corte(_dia)
+            if not _alvo:
+                continue
+            _teto_min, _pace_l, _desc_m, _km_min, _est_obj = _alvo
+            if _est_obj is not None:
+                if _est_sessao_qualidade(_est_obj, _vol) \
+                        <= _teto_min:
+                    continue
+                _novo = _vol
+                while _novo > max(1, _km_min) and \
+                        _est_sessao_qualidade(_est_obj, _novo) \
+                        > _teto_min:
+                    _novo -= 1
+            else:
+                if not _pace_l:
+                    continue
+                _km_teto = int(((_teto_min / _fat) - _desc_m) * 60.0
+                               / _pace_l + 1e-9)
+                if _km_teto >= _vol:
+                    continue
+                _novo = max(1, _km_min, _km_teto)
+            if _novo < _vol:
+                vols_dias[_dia] = _novo
+                _cortados[_dia] = [_vol, _novo]
+
+        _cortados_faixa = {}
+        if _cortados and not dia_prova:
+            # Guarda da faixa 80/20 (invariante executável do
+            # cérebro: qualidade exibida <= 25% do volume da
+            # semana). Cortar só o leve/longo com a dose intacta
+            # pode empurrar a fração para cima da faixa; nesse
+            # caso — e só nesse caso — apara a dose de qualidade
+            # da própria semana (dia forte, depois o 2º estímulo,
+            # depois o bloco do longo), 1 km por vez até voltar à
+            # faixa. É o mínimo que o Lote 2 obtinha remontando a
+            # semana inteira, sem tocar em nenhum outro dia. Sem
+            # corte de tempo na semana, a guarda nem roda: plano
+            # idêntico ao legado.
+            def _projecao_8020():
+                _q = 0.0
+                if longo_especifico:
+                    _q += b_prova
+                if t_forte and not (base_inicial
+                                    or aloc_primario <= 0) \
+                        and vols_dias.get(dia_f, 0) > 0:
+                    _q += _estimulo_no_dia(
+                        dict(t_forte), vols_dias[dia_f])[1]
+                if q2_ativo and t_sec and not (
+                        descarga or dor or base_inicial
+                        or bloco_previsto or aloc_secundario <= 0) \
+                        and vols_dias.get(dia_q2, 0) > 0:
+                    _q += _estimulo_no_dia(
+                        dict(t_sec), vols_dias[dia_q2])[1]
+                _v = sum(vols_dias.get(_d, 0)
+                         for _d in dias_exibidos)
+                return round(100 * round(_q, 1) / _v) if _v else 0
+
+            def _apara(dia):
+                _antes = vols_dias.get(dia, 0)
+                while vols_dias.get(dia, 0) > 1 \
+                        and _projecao_8020() > 25:
+                    vols_dias[dia] -= 1
+                if vols_dias.get(dia, 0) != _antes:
+                    _cortados_faixa[dia] = [_antes,
+                                            vols_dias[dia]]
+
+            if _projecao_8020() > 25:
+                if dia_f:
+                    _apara(dia_f)
+                if _projecao_8020() > 25 and q2_ativo and dia_q2:
+                    _apara(dia_q2)
+                while b_prova > 1 and _projecao_8020() > 25:
+                    b_prova -= 1
+        _reg = tetos_tempo.get("registro")
+        if _reg is not None:
+            _reg["cortados"] = _cortados
+            _reg["cortados_faixa"] = _cortados_faixa
     tabela = []
     volume_treino = 0
     qualidade_km = 0
@@ -7105,6 +7304,15 @@ def _montar_dados_plano(ficha, cod_validado):
         or _teto_geral
     _tem_teto_tempo = bool(_teto_geral or _teto_longo_efetivo)
     _fator_terr = _fator_terreno(ficha)
+    # Fase 1, Lote 3: os tetos descem para DENTRO da montagem
+    # (corte cirúrgico na sessão que estoura, passagem única);
+    # "registro" recebe, a cada montagem, os dias cortados da
+    # tabela final daquela chamada — a última chamada da semana é
+    # a que vale. Sem tetos, None: montagem idêntica ao legado.
+    _tetos_param = {
+        "teto_geral": _teto_geral, "teto_longo": _teto_longo_efetivo,
+        "fator": _fator_terr, "registro": {},
+    } if _tem_teto_tempo else None
     _pace_fallback = (converter_para_minutos(ficha.tempo_atual) * 60
                       / distancias[ficha.distancia] * 1.15)
     _limites = {
@@ -7126,7 +7334,7 @@ def _montar_dados_plano(ficha, cod_validado):
         info_sem["semanas_totais"] = semanas_totais
         info_sem["maior_sessao_30d_km"] = max(_historico_sessoes)
         info_sem["maior_sessao_origem"] = _origem_maior
-        tabela, volume_semana, resumo_8020 = montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=rng_plano)
+        tabela, volume_semana, resumo_8020 = montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=rng_plano, tetos_tempo=_tetos_param)
         _eh_polimento = "Polimento" in info_sem["fase"]
         if _eh_polimento and not _polimento_comecou:
             _polimento_comecou = True
@@ -7140,7 +7348,8 @@ def _montar_dados_plano(ficha, cod_validado):
                     info_sem["volume"] = _teto_taper
                     tabela, volume_semana, resumo_8020 = \
                         montar_tabela_semana_detalhada(
-                            info_sem, ficha, zonas, rng=rng_plano)
+                            info_sem, ficha, zonas, rng=rng_plano,
+                            tetos_tempo=_tetos_param)
         elif not _eh_polimento and not info_sem.get("semana_prova") \
                 and _exibido_anterior is not None \
                 and not _polimento_comecou:
@@ -7152,38 +7361,30 @@ def _montar_dados_plano(ficha, cod_validado):
                 info_sem["volume"] = min(info_sem["volume"], _teto_prog)
                 tabela, volume_semana, resumo_8020 = \
                     montar_tabela_semana_detalhada(
-                        info_sem, ficha, zonas, rng=rng_plano)
+                        info_sem, ficha, zonas, rng=rng_plano,
+                        tetos_tempo=_tetos_param)
         if _tem_teto_tempo:
-            # L7: trava de tempo sobre o EXIBIDO, dentro do loop e
-            # ANTES de atualizar pico/histórico exibidos — assim
-            # progressão (V2) e taper (V3) continuam calculados
-            # sobre o que o atleta realmente vai treinar. Remonta
-            # a semana com o volume reduzido pelo fator da pior
-            # sessão (até 3 tentativas, piso de 1 km/dia). Se nem
-            # no piso couber, mantém o piso e marca bloqueado com
-            # aviso honesto (padrão V1) — nunca estoura em silêncio
-            # e nunca zera o plano (regra: trava não pode impedir
-            # um plano adequado; o comprador gera uma vez só).
-            _vol_antes_teto = info_sem["volume"]
-            for _tent in range(3):
-                _viol = _violacoes_tempo_sessao(
-                    tabela, ficha, _teto_geral, _teto_longo_efetivo,
-                    _fator_terr, _pace_fallback)
-                if not _viol:
-                    break
-                if any(tr.get("Dia") == ficha.dia_longo
-                       for tr, _t, _e in _viol):
+            # L7 (Lote 3, cirúrgica): o corte já aconteceu DENTRO
+            # da montagem, só na sessão que estourou (ver
+            # montar_tabela_semana_detalhada) — aqui só se lê o
+            # registro da montagem final da semana e roda a
+            # verificação EXATA sobre o exibido, antes de atualizar
+            # pico/histórico (progressão V2 e taper V3 continuam
+            # sobre o que o atleta realmente vai treinar). O que
+            # nem no piso estrutural coube (teto fisicamente
+            # impossível) marca bloqueado com aviso honesto
+            # (padrão V1) — nunca estoura em silêncio e nunca zera
+            # o plano (regra: trava não pode impedir um plano
+            # adequado; o comprador gera uma vez só). Até o Lote 2
+            # este bloco REMONTAVA a semana inteira com o volume
+            # reduzido pelo fator da pior sessão: dias dentro do
+            # teto mudavam junto — defeito corrigido neste lote.
+            _cortados = (_tetos_param["registro"].get("cortados")
+                         or {}) if _tetos_param else {}
+            if _cortados:
+                _limites["semanas_ajustadas"] += 1
+                if ficha.dia_longo in _cortados:
                     _limites["longo_limitado"] = True
-                _fator_red = min(t / e for _tr, t, e in _viol) * 0.98
-                _novo_vol = int(info_sem["volume"] * _fator_red)
-                _piso_vol = len(ficha.dias_treino)
-                if _novo_vol < _piso_vol or \
-                        _novo_vol >= info_sem["volume"]:
-                    break
-                info_sem["volume"] = _novo_vol
-                tabela, volume_semana, resumo_8020 = \
-                    montar_tabela_semana_detalhada(
-                        info_sem, ficha, zonas, rng=rng_plano)
             _viol_final = _violacoes_tempo_sessao(
                 tabela, ficha, _teto_geral, _teto_longo_efetivo,
                 _fator_terr, _pace_fallback)
@@ -7193,8 +7394,6 @@ def _montar_dados_plano(ficha, cod_validado):
                 if any(tr.get("Dia") == ficha.dia_longo
                        for tr, _t, _e in _viol_final):
                     _limites["longo_limitado"] = True
-            if info_sem["volume"] != _vol_antes_teto:
-                _limites["semanas_ajustadas"] += 1
         if not _eh_polimento:
             _pico_exibido_pre_polimento = max(
                 _pico_exibido_pre_polimento, volume_semana)

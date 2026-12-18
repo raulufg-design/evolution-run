@@ -96,7 +96,7 @@ def test_legado_sem_campos_e_terreno_plano_identicos():
     p_plano = main._montar_dados_plano(_ficha(terreno="plano"),
                                        "FASE1L2")
     assert _hash_conteudo(p_sem) == _hash_conteudo(p_plano)
-    assert p_sem["snapshot"]["versao_motor"] == "1.3.0"
+    assert p_sem["snapshot"]["versao_motor"] == "1.4.0"
 
 
 def test_terreno_ondulado_aviso_estimulo_e_volumes_iguais():

@@ -115,4 +115,4 @@ def test_submissao_sem_campos_identica_ao_legado():
         _ficha(terreno="plano"), "L2PUB")
     assert _hash_conteudo(sem) == _hash_conteudo(plano_explicito)
     assert sem["limites_sessao"]["terreno"] is None
-    assert sem["snapshot"]["versao_motor"] == "1.3.0"
+    assert sem["snapshot"]["versao_motor"] == "1.4.0"

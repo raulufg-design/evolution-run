@@ -30,8 +30,17 @@ import re
 #   sobre a duracao ESTIMADA do EXIBIDO (padrao V1: reduz/bloqueia
 #   com aviso honesto, nunca estoura em silencio). Campos novos
 #   opcionais: sem eles, o plano sai identico ao da 1.2.0.
-VERSAO_MOTOR = "1.3.0"
-VERSOES_CONHECIDAS = ("1.0.0", "1.1.0-previa", "1.2.0", "1.3.0")
+# - 1.4.0 (Fase 1, Lote 3, 18/12, PREVIA nao publicada): refino
+#   cirurgico da L7 — o teto de tempo corta SOMENTE a sessao que
+#   estoura, dentro da propria montagem (passagem unica, sem
+#   remontar a semana, sem redistribuir o km cortado e sem
+#   consumir rng extra): as demais sessoes do plano saem byte a
+#   byte iguais as do plano sem teto. A trava em si (formula da
+#   duracao estimada, pisos, bloqueio honesto, avisos) nao muda;
+#   sem os campos de teto, o plano sai identico ao da 1.3.0.
+VERSAO_MOTOR = "1.4.0"
+VERSOES_CONHECIDAS = ("1.0.0", "1.1.0-previa", "1.2.0", "1.3.0",
+                      "1.4.0")
 
 
 def _canonico(obj):
