@@ -244,6 +244,17 @@ Speed mph already come side by side.</p>
   <option value="almost_all">I train almost every week</option></select></div>
   <div><label for="gen-longest-session">Longest session in the last 30 days (miles, optional)</label>
   <input type="number" id="gen-longest-session" min="0.6" max="37.3" step="0.1" placeholder="Ex: 11" inputmode="decimal"></div>
+  <div><label for="gen-terrain">Where do you usually train? (optional)</label>
+  <select id="gen-terrain"><option value="">Prefer not to say — default: flat</option>
+  <option value="flat">Flat terrain</option><option value="rolling">Rolling, with ups and downs</option>
+  <option value="hilly">Very hilly</option><option value="treadmill">Treadmill</option></select>
+  <p class="small">Used to estimate how long each workout really takes and to guide the climbs. It does not change your paces or your volume.</p></div>
+  <div><label for="gen-max-session">Max time per regular workout (minutes, optional)</label>
+  <input type="number" id="gen-max-session" min="20" max="300" placeholder="Ex: 60" inputmode="numeric">
+  <p class="small">If a workout would run longer than this, the week is adjusted and your plan tells you. Leave blank for no limit.</p></div>
+  <div><label for="gen-max-long">Max time for the long run (minutes, optional)</label>
+  <input type="number" id="gen-max-long" min="20" max="400" placeholder="Ex: 150" inputmode="numeric">
+  <p class="small">Applies only to long-run day. If blank, the regular workout limit applies (if you set one).</p></div>
  </div>
  <label><input type="checkbox" id="gen-current-pain"> I have pain now or I am returning from injury
  <span class="small">(safety lock: lighter load at the start)</span></label>
@@ -456,6 +467,9 @@ show(0);
    longest_distance:$('gen-longest-distance').value||null,
    regularity:$('gen-regularity').value||null,
    longest_session_miles:longest?parseFloat(longest):null,
+   terrain:$('gen-terrain').value||null,
+   max_session_minutes:parseInt($('gen-max-session').value,10)||null,
+   max_long_minutes:parseInt($('gen-max-long').value,10)||null,
    workout_time:$('gen-workout-time').value||'06:00'
   };
  }

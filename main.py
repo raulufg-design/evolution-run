@@ -2360,6 +2360,15 @@ class FichaAluno(BaseModel):
     tipo_dor: Literal["nenhuma", "tendinea", "ossea_focal", "muscular", "outra"] | None = None
     dor_escala: int | None = Field(default=None, ge=0, le=10)
     calor_prova: Literal["ameno", "quente", "muito_quente"] | None = None
+    # Fase 1, Lote 2 (L6/L7, prévia 17/12): opcionais, padrão None =
+    # comportamento legado idêntico. Terreno predominante declarado
+    # (sem altimetria real: efeito conservador em tempo estimado,
+    # estímulo textual de subida e orientação — nunca dose/pace).
+    terreno: Literal["plano", "ondulado", "montanhoso", "esteira"] | None = None
+    # Tempo máximo por sessão (min): trava sobre a duração ESTIMADA
+    # do exibido; o do longo, se ausente, herda o geral.
+    tempo_max_sessao_min: int | None = Field(default=None, ge=20, le=300)
+    tempo_max_longo_min: int | None = Field(default=None, ge=20, le=400)
     pausa_recente: Literal["nenhuma", "ate_7d", "7_14d", "mais_14d", "doenca"] | None = None
     horario_treino: str = Field(default="06:00", max_length=5)  # hora do calendário .ics
 
@@ -2869,6 +2878,112 @@ def construcao_primeira_maratona(ficha, semanas_totais=None):
             "bloqueado": bloqueado, "aviso": aviso}
 
 
+# ==========================================
+# FASE 1, LOTE 2 — L6 TERRENO + L7 TEMPO MÁXIMO POR SESSÃO (prévia)
+# ==========================================
+# Desenho (relatório do lote): terreno declarado NÃO é altimetria
+# real — sem percurso/GPX, o efeito seguro é (a) fator sobre o
+# TEMPO estimado da sessão, (b) estímulo textual de subida em 1
+# sessão leve/semana, (c) orientação. Nunca altera dose, volume,
+# qualidade nem pace-alvo. L7 é trava verificável sobre a duração
+# ESTIMADA do exibido, no padrão V1 (reduz/bloqueia com aviso).
+FATOR_TERRENO_TEMPO = {"plano": 1.0, "esteira": 1.0,
+                       "ondulado": 1.05, "montanhoso": 1.10}
+
+AVISOS_TERRENO = {
+    "ondulado": (
+        "Terreno ondulado considerado: nos treinos leves e no "
+        "longo, o esforço manda e o pace varia nas subidas — não "
+        "force para segurar o ritmo na subida; nas descidas, "
+        "passos curtos e controlados."),
+    "montanhoso": (
+        "Terreno montanhoso considerado: nos treinos leves e no "
+        "longo, o esforço manda e o pace varia bastante nas "
+        "subidas; faça os treinos de qualidade no trecho mais "
+        "plano que encontrar e desça com passos curtos e "
+        "controlados."),
+    "esteira": (
+        "Treinos em esteira considerados: use inclinação de 0,5% "
+        "a 1% para simular a corrida ao ar livre; o pace da "
+        "esteira pode divergir um pouco do pace de rua e do GPS."),
+}
+
+ESTIMULO_SUBIDA = {
+    "ondulado": (" + Subidas no percurso: suba em esforço leve, "
+                 "sem buscar pace; desça com passos curtos e "
+                 "controlados."),
+    "montanhoso": (" + Subidas no percurso: inclua subidas neste "
+                   "treino, sempre em esforço leve; desça com "
+                   "passos curtos e controlados."),
+}
+
+
+def _fator_terreno(ficha):
+    return FATOR_TERRENO_TEMPO.get(
+        getattr(ficha, "terreno", None) or "plano", 1.0)
+
+
+def _parse_km_treino(treino):
+    import re as _re
+    m = _re.match(r"([\d.,]+)\s*km", str(treino.get("Treino", "")))
+    return float(m.group(1).replace(",", ".")) if m else None
+
+
+def _duracao_estimada_sessao_min(treino, ficha, fator_terreno=None,
+                                 pace_fallback_seg_km=None):
+    """Duração ESTIMADA (min) de uma sessão exibida.
+
+    Fórmula documentada: km exibido (que já inclui aquecimento,
+    desaquecimento e recuperações leves) x pace MAIS LENTO
+    impresso na Estrutura (teto conservador: a duração real tende
+    a ser menor ou igual) + descansos em pé impressos
+    ("c/ X' rec" x repetições do bloco), tudo x fator do terreno.
+    Sem pace impresso, usa o pace de fallback (pace atual x 1,15,
+    o mesmo do longo). Limite declarado: paradas e descansos sem
+    tempo impresso não entram na estimativa.
+    """
+    import re as _re
+    texto_km = str(treino.get("Treino", ""))
+    m = _re.match(r"([\d.,]+)\s*km", texto_km)
+    if not m:
+        return 0.0
+    km = float(m.group(1).replace(",", "."))
+    estrutura = str(treino.get("Estrutura", ""))
+    paces = [int(a) * 60 + int(b) for a, b in
+             _re.findall(r"(\d{1,2}):(\d{2})/km", estrutura)]
+    pace_lento = max(paces) if paces else pace_fallback_seg_km
+    if not pace_lento:
+        return 0.0
+    descansos = 0.0
+    for dm in _re.finditer(r"c/\s*(\d+(?:[.,]\d+)?)'\s*rec", estrutura):
+        janela = estrutura[max(0, dm.start() - 80):dm.start()]
+        reps = _re.findall(r"(\d+)\s*x\b", janela)
+        n = int(reps[-1]) if reps else 1
+        descansos += n * float(dm.group(1).replace(",", "."))
+    fator = _fator_terreno(ficha) if fator_terreno is None \
+        else fator_terreno
+    return (km * pace_lento / 60.0 + descansos) * fator
+
+
+def _violacoes_tempo_sessao(tabela, ficha, teto_geral, teto_longo,
+                            fator_terreno, pace_fallback_seg_km):
+    """Sessões exibidas acima do teto de tempo: [(treino, teto, est)]."""
+    viol = []
+    for tr in tabela:
+        if str(tr.get("Estrutura", "")).startswith("Descanso") \
+                or "PROVA" in str(tr.get("Treino", "")):
+            continue
+        teto = teto_longo if tr.get("Dia") == ficha.dia_longo \
+            else teto_geral
+        if not teto:
+            continue
+        est = _duracao_estimada_sessao_min(
+            tr, ficha, fator_terreno, pace_fallback_seg_km)
+        if est > teto:
+            viol.append((tr, teto, est))
+    return viol
+
+
 def avisos_do_plano(ficha, semanas_totais=None):
     """Avisos explícitos antes de gerar (calibração 11/12): meta
     agressiva, volume baixo para a distância, ciclo longo, poucos
@@ -2962,6 +3077,10 @@ def avisos_do_plano(ficha, semanas_totais=None):
             "ciclo, sem salto brusco de uma semana para outra.")
     if getattr(ficha, "calor_prova", None) in ("quente", "muito_quente"):
         avisos.append(ajuste_calor_cerebro(ficha)["texto"])
+    # Fase 1, Lote 2 (L6): orientação do terreno declarado.
+    _aviso_terreno = AVISOS_TERRENO.get(getattr(ficha, "terreno", None))
+    if _aviso_terreno:
+        avisos.append(_aviso_terreno)
     _ret = retorno_e_aderencia_cerebro(ficha)
     if getattr(ficha, "pausa_recente", None) in ("7_14d", "mais_14d", "doenca"):
         avisos.append(_ret["retorno"])
@@ -6974,6 +7093,25 @@ def _montar_dados_plano(ficha, cod_validado):
     # volume planejado reduzido ao teto exibido -- planos que nao
     # violam nao sao remontados e saem identicos.
     _exibido_anterior = None
+    # Fase 1, Lote 2 (L6/L7): tetos de tempo por sessão e fator de
+    # terreno, preparados uma vez. Sem campos novos, _tetos_tempo
+    # fica None e _fator_terr = 1.0: o loop abaixo não muda nada e
+    # o plano sai idêntico ao legado (provado por hash).
+    _teto_geral = getattr(ficha, "tempo_max_sessao_min", None)
+    _teto_longo_efetivo = getattr(ficha, "tempo_max_longo_min", None) \
+        or _teto_geral
+    _tem_teto_tempo = bool(_teto_geral or _teto_longo_efetivo)
+    _fator_terr = _fator_terreno(ficha)
+    _pace_fallback = (converter_para_minutos(ficha.tempo_atual) * 60
+                      / distancias[ficha.distancia] * 1.15)
+    _limites = {
+        "terreno": getattr(ficha, "terreno", None),
+        "tempo_max_sessao_min": _teto_geral,
+        "tempo_max_longo_min": getattr(ficha, "tempo_max_longo_min", None),
+        "semanas_ajustadas": 0, "longo_limitado": False,
+        "longo_max_km": 0.0, "bloqueado": False,
+        "sessoes_acima_teto": 0, "estimulo_subida_semanas": 0,
+    }
     _pico_exibido_pre_polimento = 0
     _polimento_comecou = False
     for info_sem in semanas_planejadas[:ciclo_exibicao]:
@@ -7012,6 +7150,48 @@ def _montar_dados_plano(ficha, cod_validado):
                 tabela, volume_semana, resumo_8020 = \
                     montar_tabela_semana_detalhada(
                         info_sem, ficha, zonas, rng=rng_plano)
+        if _tem_teto_tempo:
+            # L7: trava de tempo sobre o EXIBIDO, dentro do loop e
+            # ANTES de atualizar pico/histórico exibidos — assim
+            # progressão (V2) e taper (V3) continuam calculados
+            # sobre o que o atleta realmente vai treinar. Remonta
+            # a semana com o volume reduzido pelo fator da pior
+            # sessão (até 3 tentativas, piso de 1 km/dia). Se nem
+            # no piso couber, mantém o piso e marca bloqueado com
+            # aviso honesto (padrão V1) — nunca estoura em silêncio
+            # e nunca zera o plano (regra: trava não pode impedir
+            # um plano adequado; o comprador gera uma vez só).
+            _vol_antes_teto = info_sem["volume"]
+            for _tent in range(3):
+                _viol = _violacoes_tempo_sessao(
+                    tabela, ficha, _teto_geral, _teto_longo_efetivo,
+                    _fator_terr, _pace_fallback)
+                if not _viol:
+                    break
+                if any(tr.get("Dia") == ficha.dia_longo
+                       for tr, _t, _e in _viol):
+                    _limites["longo_limitado"] = True
+                _fator_red = min(t / e for _tr, t, e in _viol) * 0.98
+                _novo_vol = int(info_sem["volume"] * _fator_red)
+                _piso_vol = len(ficha.dias_treino)
+                if _novo_vol < _piso_vol or \
+                        _novo_vol >= info_sem["volume"]:
+                    break
+                info_sem["volume"] = _novo_vol
+                tabela, volume_semana, resumo_8020 = \
+                    montar_tabela_semana_detalhada(
+                        info_sem, ficha, zonas, rng=rng_plano)
+            _viol_final = _violacoes_tempo_sessao(
+                tabela, ficha, _teto_geral, _teto_longo_efetivo,
+                _fator_terr, _pace_fallback)
+            if _viol_final:
+                _limites["bloqueado"] = True
+                _limites["sessoes_acima_teto"] += len(_viol_final)
+                if any(tr.get("Dia") == ficha.dia_longo
+                       for tr, _t, _e in _viol_final):
+                    _limites["longo_limitado"] = True
+            if info_sem["volume"] != _vol_antes_teto:
+                _limites["semanas_ajustadas"] += 1
         if not _eh_polimento:
             _pico_exibido_pre_polimento = max(
                 _pico_exibido_pre_polimento, volume_semana)
@@ -7027,6 +7207,48 @@ def _montar_dados_plano(ficha, cod_validado):
         if _vols_exibidos:
             _historico_sessoes.append(max(_vols_exibidos))
         dados_pdf.append({"inicio_semana": _inicio_ciclo_tmp + timedelta(weeks=info_sem["semana"] - 1), "semana": info_sem["semana"], "fase": info_sem["fase"], "volume": volume_semana, "treinos": tabela, "resumo_8020": resumo_8020, "intencao": (resumo_8020.get("explicacao_cerebro") or intencao_semana(info_sem["fase"], info_sem.get("descarga", False), info_sem.get("semana_prova", False)))})
+    # Fase 1, Lote 2 (L6): estímulo textual de subida — 1 sessão
+    # leve por semana (fora de polimento/prova), dose zero: não
+    # muda km, intensidade nem o 80/20. E (L7) avisos dinâmicos da
+    # trava de tempo, no padrão honesto da V1.
+    _estimulo_subida = ESTIMULO_SUBIDA.get(getattr(ficha, "terreno", None))
+    if _estimulo_subida:
+        for _sem in dados_pdf:
+            if "Polimento" in _sem["fase"] or "Prova" in _sem["fase"]:
+                continue
+            for _tr in _sem["treinos"]:
+                if _tr.get("Dia") == ficha.dia_longo:
+                    continue
+                if str(_tr.get("Estrutura", "")).startswith("Rodagem Leve") \
+                        and "semana da prova" not in str(_tr.get("Estrutura", "")):
+                    _tr["Estrutura"] = str(_tr["Estrutura"]) + _estimulo_subida
+                    _limites["estimulo_subida_semanas"] += 1
+                    break
+    if _tem_teto_tempo:
+        for _sem in dados_pdf:
+            for _tr in _sem["treinos"]:
+                if _tr.get("Dia") == ficha.dia_longo:
+                    _km_l = _parse_km_treino(_tr)
+                    if _km_l:
+                        _limites["longo_max_km"] = max(
+                            _limites["longo_max_km"], _km_l)
+        if _limites["bloqueado"]:
+            avisos.append(
+                "Tempo máximo por sessão muito curto: mesmo no "
+                "mínimo seguro de 1 km por dia, alguma sessão "
+                "passa do seu teto — essas sessões saíram no "
+                "mínimo seguro, acima do teto pedido. Aumente o "
+                "tempo máximo por sessão para o plano caber "
+                "inteiro no seu tempo.")
+        elif _limites["longo_limitado"]:
+            avisos.append(
+                "Tempo máximo por sessão aplicado: o treino "
+                f"longo foi limitado a cerca de "
+                f"{fmt_km(_limites['longo_max_km'])} km para "
+                "caber no seu teto de tempo. Se quiser o longo "
+                "completo do ciclo, aumente o tempo máximo do "
+                "dia do longo, adicione um dia de treino ou "
+                "aceite uma preparação mais conservadora.")
     segunda_prova = data_prova - timedelta(days=data_prova.weekday())
     inicio_ciclo = segunda_prova - timedelta(weeks=semanas_totais - 1)
     fim_exibicao = inicio_ciclo + timedelta(weeks=ciclo_exibicao) - timedelta(days=1)
@@ -7042,6 +7264,9 @@ def _montar_dados_plano(ficha, cod_validado):
         "aviso_ciclo_longo": semanas_totais > MAX_SEMANAS_EXIBIDAS,
         "semente_variacao": semente_variacao, "dados_pdf": dados_pdf,
         "plausibilidade": plausibilidade,
+        # Fase 1, Lote 2: limites aplicados (terreno/teto de tempo),
+        # estruturado para PDF/teste/harness lerem sem parsear texto.
+        "limites_sessao": _limites,
         # PRÉVIA 16/12: cérebro como software (núcleo puro em
         # cerebro_software.py): snapshot versionado, invariantes
         # executáveis e trilha de decisão por semana.
@@ -8034,6 +8259,10 @@ class FichaAlunoEN(BaseModel):
                        "other"] | None = None
     pain_scale: int | None = Field(default=None, ge=0, le=10)
     race_heat: Literal["mild", "hot", "very_hot"] | None = None
+    # Fase 1, Lote 2 (L6/L7): same optional fields as PT.
+    terrain: Literal["flat", "rolling", "hilly", "treadmill"] | None = None
+    max_session_minutes: int | None = Field(default=None, ge=20, le=300)
+    max_long_minutes: int | None = Field(default=None, ge=20, le=400)
     recent_break: Literal["none", "up_to_7d", "7_14d",
                           "over_14d", "illness"] | None = None
     workout_time: str = Field(default="06:00", max_length=5)
@@ -8084,6 +8313,8 @@ _EN_HEAT = {"mild": "ameno", "hot": "quente",
 _EN_BREAK = {"none": "nenhuma", "up_to_7d": "ate_7d",
              "7_14d": "7_14d", "over_14d": "mais_14d",
              "illness": "doenca"}
+_EN_TERRAIN = {"flat": "plano", "rolling": "ondulado",
+               "hilly": "montanhoso", "treadmill": "esteira"}
 
 
 def _ficha_pt_da_en(dados: FichaAlunoEN) -> FichaAluno:
@@ -8116,6 +8347,9 @@ def _ficha_pt_da_en(dados: FichaAlunoEN) -> FichaAluno:
         dor_escala=dados.pain_scale,
         calor_prova=_EN_HEAT.get(dados.race_heat or ""),
         pausa_recente=_EN_BREAK.get(dados.recent_break or ""),
+        terreno=_EN_TERRAIN.get(dados.terrain or ""),
+        tempo_max_sessao_min=dados.max_session_minutes,
+        tempo_max_longo_min=dados.max_long_minutes,
         horario_treino=dados.workout_time,
     )
 

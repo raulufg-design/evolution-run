@@ -23,8 +23,15 @@ import re
 #   quando < 28 km); V2 trava de progressao (+14%) sobre o volume
 #   EXIBIDO; V3 taper calculado sobre o pico EXIBIDO. Release:
 #   sai o rotulo "previa" de producao (lacuna L5 da Fase 0).
-VERSAO_MOTOR = "1.2.0"
-VERSOES_CONHECIDAS = ("1.0.0", "1.1.0-previa", "1.2.0")
+# - 1.3.0 (Fase 1, Lote 2, 17/12, PREVIA nao publicada): L6
+#   terreno predominante (fator de tempo estimado + estimulo de
+#   subida textual + orientacao; sem altimetria real, nao altera
+#   dose/volume/pace-alvo); L7 tempo maximo por sessao como trava
+#   sobre a duracao ESTIMADA do EXIBIDO (padrao V1: reduz/bloqueia
+#   com aviso honesto, nunca estoura em silencio). Campos novos
+#   opcionais: sem eles, o plano sai identico ao da 1.2.0.
+VERSAO_MOTOR = "1.3.0"
+VERSOES_CONHECIDAS = ("1.0.0", "1.1.0-previa", "1.2.0", "1.3.0")
 
 
 def _canonico(obj):

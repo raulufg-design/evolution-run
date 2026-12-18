@@ -48,6 +48,27 @@ def kmh_to_mph(kmh: float) -> float:
 # Glossary PT -> EN. Long phrases first; short words are applied with
 # word boundaries so we never produce hybrids inside other words.
 _GLOSSARY = [
+    # Fase 1, Lote 2 (L6/L7): textos novos nascem com tradução pareada.
+    ("Terreno ondulado considerado: nos treinos leves e no longo, o esforço manda e o pace varia nas subidas — não force para segurar o ritmo na subida; nas descidas, passos curtos e controlados.",
+     "Rolling terrain taken into account: on easy runs and the long run, effort leads and pace varies on the climbs — do not push to hold pace uphill; on descents, take short, controlled steps."),
+    ("Terreno montanhoso considerado: nos treinos leves e no longo, o esforço manda e o pace varia bastante nas subidas; faça os treinos de qualidade no trecho mais plano que encontrar e desça com passos curtos e controlados.",
+     "Hilly terrain taken into account: on easy runs and the long run, effort leads and pace varies a lot on the climbs; do quality sessions on the flattest stretch you can find and descend with short, controlled steps."),
+    ("Treinos em esteira considerados: use inclinação de 0,5% a 1% para simular a corrida ao ar livre; o pace da esteira pode divergir um pouco do pace de rua e do GPS.",
+     "Treadmill sessions taken into account: use a 0.5% to 1% incline to simulate outdoor running; treadmill pace can differ slightly from road and GPS pace."),
+    ("Subidas no percurso: suba em esforço leve, sem buscar pace; desça com passos curtos e controlados.",
+     "Hills on the route: climb at an easy effort, without chasing pace; descend with short, controlled steps."),
+    ("Subidas no percurso: inclua subidas neste treino, sempre em esforço leve; desça com passos curtos e controlados.",
+     "Hills on the route: include climbs in this session, always at an easy effort; descend with short, controlled steps."),
+    ("Tempo máximo por sessão aplicado: o treino longo foi limitado a cerca de",
+     "Maximum session time applied: the long run was capped at about"),
+    ("para caber no seu teto de tempo",
+     "to fit your session time cap"),
+    ("Se quiser o longo completo do ciclo, aumente o tempo máximo do dia do longo, adicione um dia de treino ou aceite uma preparação mais conservadora.",
+     "If you want the full long run of this cycle, raise the maximum time on your long day, add a training day, or accept a more conservative build."),
+    # (o "1 km" desta frase ja virou "0.62 mi" pela regex de km que
+    # roda antes do glossario; a chave casa com o texto convertido)
+    ("Tempo máximo por sessão muito curto: mesmo no mínimo seguro de 0.62 mi por dia, alguma sessão passa do seu teto — essas sessões saíram no mínimo seguro, acima do teto pedido. Aumente o tempo máximo por sessão para o plano caber inteiro no seu tempo.",
+     "Maximum session time too short: even at the safe minimum of 0.62 mi per day, some sessions exceed your cap — those sessions came out at the safe minimum, above the requested cap. Raise the maximum session time so the plan fits fully into your schedule."),
     ("Aquecimento", "Warm-up"),
     ("Desaquecimento", "Cool-down"),
     ("Parte principal", "Main set"),

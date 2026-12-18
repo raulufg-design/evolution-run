@@ -226,6 +226,29 @@
       <span class="ajuda">Junto com anos, volume e dias, define seu perfil com trava de segurança.</span>
      </div>
     </div>
+    <div class="grid sm:grid-cols-2 gap-4">
+     <div>
+      <label class="rotulo" for="terreno">Onde você costuma treinar? (opcional)</label>
+      <select id="terreno" class="campo">
+       <option value="" selected>Não declarar — padrão: terreno plano</option>
+       <option value="plano">Terreno plano</option>
+       <option value="ondulado">Ondulado, com subidas e descidas</option>
+       <option value="montanhoso">Muito montanhoso</option>
+       <option value="esteira">Esteira</option>
+      </select>
+      <span class="ajuda">Serve para estimar o tempo real de cada treino e orientar as subidas. Não muda seus ritmos nem seu volume.</span>
+     </div>
+     <div>
+      <label class="rotulo" for="tempo_max_sessao_min">Tempo máximo por treino comum (min, opcional)</label>
+      <input type="number" id="tempo_max_sessao_min" min="20" max="300" placeholder="Ex: 60" inputmode="numeric" class="campo">
+      <span class="ajuda">Se um treino passar desse tempo, a semana é ajustada e a planilha avisa. Deixe vazio para não limitar.</span>
+     </div>
+     <div>
+      <label class="rotulo" for="tempo_max_longo_min">Tempo máximo para o longão (min, opcional)</label>
+      <input type="number" id="tempo_max_longo_min" min="20" max="400" placeholder="Ex: 150" inputmode="numeric" class="campo">
+      <span class="ajuda">Vale só para o dia do longão. Se ficar vazio, vale o tempo máximo do treino comum (se houver).</span>
+     </div>
+    </div>
     <label class="flex items-start gap-2.5 text-sm text-slate-700 cursor-pointer bg-slate-50 border border-slate-200 rounded-xl p-4">
      <input type="checkbox" id="dor_atual" class="mt-0.5 accent-[#0077b6] w-4 h-4">
      <span>Estou com dor ou voltando de lesão agora <span class="text-slate-500">(trava de segurança: carga mais leve no começo)</span></span>
@@ -325,7 +348,7 @@ const dataInput = $('data_prova');
 (function(){ const m=new Date(); m.setDate(m.getDate()+7); dataInput.min=m.toISOString().split('T')[0]; })();
 
 // ---------- persistência (não perde respostas; código fica fora) ----------
-const CAMPOS = ['nome','distancia','data_prova','tempo_atual','tempo_alvo','volume_semanal','idade','anos_corrida','fortalecimento','lesao_12m','maior_distancia','regularidade','experiencia','dia_longo'];
+const CAMPOS = ['nome','distancia','data_prova','tempo_atual','tempo_alvo','volume_semanal','idade','anos_corrida','fortalecimento','lesao_12m','maior_distancia','regularidade','terreno','tempo_max_sessao_min','tempo_max_longo_min','experiencia','dia_longo'];
 const RASCUNHO_VALIDADE_MS = 7*24*60*60*1000;
 function salvar(){ try{ const d={_salvo_em:Date.now()}; CAMPOS.forEach(c=>d[c]=$(c).value);
  d.dor_atual=$('dor_atual').checked;
@@ -474,6 +497,9 @@ function montarPayload(dias_treino, dia_longo){
   idade:parseInt($('idade').value)||null, anos_corrida:$('anos_corrida').value||null,
   fortalecimento:$('fortalecimento').value||null, lesao_12m:$('lesao_12m').value||null,
   maior_distancia:$('maior_distancia').value||null, regularidade:$('regularidade').value||null,
+  terreno:$('terreno').value||null,
+  tempo_max_sessao_min:parseInt($('tempo_max_sessao_min').value)||null,
+  tempo_max_longo_min:parseInt($('tempo_max_longo_min').value)||null,
   funil_id:(new URLSearchParams(location.search).get('funil_id')||(function(){try{return sessionStorage.getItem('funil_id')||'';}catch(e){return '';}})()) };
 }
 
