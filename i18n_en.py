@@ -9,6 +9,7 @@ the PT plan. EN generation mirrors PT; EN_ENABLED=0 is the reversal switch.
 from __future__ import annotations
 
 import copy
+import logging
 import os
 import re
 
@@ -628,8 +629,13 @@ def _pace_repl(m: re.Match) -> str:
     return out
 
 
-def translate_text(text: str) -> str:
-    """Localize one PT display string to EN/miles. Numbers keep value."""
+def _translate_candidato(text: str) -> str:
+    """Raw localization pipeline (units + glossary), no governance.
+
+    Anything without glossary coverage passes through unchanged, mixed
+    with the translated parts — that silent hybrid is exactly what the
+    governance wrapper in translate_text() exists to catch.
+    """
     if not isinstance(text, str):
         return text
     out = _PACE_RANGE.sub(_pace_repl, text)
@@ -653,6 +659,165 @@ def translate_text(text: str) -> str:
     for i, en in enumerate(protected):
         out = out.replace(f"\x00{i}\x00", en)
     return out
+
+
+# ---------------------------------------------------------------------
+# Coverage governance (Fase 2, governança do fallback — 17/12/2026).
+#
+# The raw pipeline above lets uncovered PT pass through unchanged,
+# mixed with translated parts: a silent PT/EN hybrid (the Fase 2
+# Lote 1 debt: "each km", "neste ciclo", "Combustível... mire...").
+# Governance closes that door at the origin:
+#   * every candidate output is screened for PT residue (distinctive
+#     PT markers + PT accents outside permitted proper names — the
+#     same detection base as tests/test_fase2_lote1_divida_en.py);
+#   * clean candidate -> returned byte-for-byte as before;
+#   * residue -> the occurrence is RECORDED (structured registry
+#     below + one warning log per phrase) and the buyer receives the
+#     WHOLE PT sentence instead of a disguised hybrid: an honest,
+#     visible defect, never a silent one. Production NEVER raises
+#     for a missing translation — delivery is never broken.
+#   * strict mode (tests/CI only, I18N_EN_ESTRITO=1 or
+#     definir_modo_estrito(True)) raises TraducaoSemCobertura naming
+#     the phrase, so the suite demands full coverage. NEVER enable
+#     strict mode in production.
+# Known limit: an accented proper name outside the permitted list may
+# be recorded as a false positive; the output is unaffected (the
+# candidate equals the input in those cases) — registry noise for
+# human triage, documented on purpose.
+# ---------------------------------------------------------------------
+_log_cobertura = logging.getLogger("i18n_en.cobertura")
+
+_MARCADORES_PT = (
+    "Aquecimento", "Desaquecimento", "Parte principal", "semana",
+    "treino", "prova", "leve", "longo", "longos", "longão", "ritmo",
+    "moderado", "limiar", "trotando", "caminhando", "parado",
+    "descarga", "soltura", "terço", "tiro", "km", "min/km", "km/h",
+    "força", "você", "não", "dias", "cada", "neste", "nesta",
+    "equivalente", "relógio", "suba", "desça", "buscar", "passos",
+    "controlados", "firmes", "respiração", "conversável", "ainda",
+    "ativação", "resto", "combustível", "carboidrato", "mire",
+    "chegar", "inteiro", "precisa", "intensidade", "progressão",
+    "corpo", "acompanhe", "trata", "abaixo", "nasce", "carga",
+    "deveria", "machucar", "construção", "estreante", "primeiro",
+    "correr", "fizer", "lógica", "distância", "início", "atenção",
+    "saúde", "lesão", "objetivo", "planilha", "corrida",
+    "aquecimento", "desaquecimento", "descanso", "velocidade",
+    "iniciante", "construindo", "também", "está", "depois", "isso",
+    "maior", "menor", "começando", "terminando", "qualidade",
+    "sentido", "guie", "sessão", "foi", "quem", "pune", "improvisa",
+    "verdade", "rampa", "atalho", "volta", "jogo", "rumo", "meia",
+    "constância", "diferença", "soltos", "repetem", "começo",
+    "definida", "correu", "antes", "hoje", "parou", "onde", "suas",
+    "respostas", "registrando", "desconforto", "treinado",
+    "tolerado", "subindo",
+    # Ampliação da governança (17/12/2026): plurais e vocabulário
+    # plausível de treino fora da lista original da trava — nenhum
+    # destes termos é palavra válida em inglês, então o custo de
+    # falso positivo é nulo e a rede fica mais larga.
+    "semanas", "treinos", "provas", "ritmos", "sessões", "tiros",
+    "descansos", "pista", "vento", "forte", "contra", "curtos",
+    "banho", "gelo", "polimento", "alongamento", "mobilidade",
+    "quadril", "sair", "dinâmico",
+)
+_MARCADORES_RE = re.compile(
+    r"(?<!\w)(?:"
+    + "|".join(re.escape(p) for p in sorted(set(_MARCADORES_PT),
+                                            key=len, reverse=True))
+    + r")(?!\w)",
+    flags=re.I,
+)
+_ACENTO_PT_RE = re.compile(r"[ãõçáéíóúâêôà]")
+_NOMES_PERMITIDOS = ("Raul Romão", "Romão", "Goiás", "Goiânia",
+                     "Brasília", "São Paulo")
+
+
+class TraducaoSemCobertura(RuntimeError):
+    """Strict mode: a phrase would leave the translator with PT
+    residue. Carries the offending phrase and the markers found."""
+
+    def __init__(self, frase: str, marcadores):
+        self.frase = frase
+        self.marcadores = list(marcadores)
+        super().__init__(
+            "Tradução EN sem cobertura para a frase: "
+            f"{frase!r} (marcadores PT: {', '.join(self.marcadores)})")
+
+
+_REGISTRO_COBERTURA: dict = {}
+_MODO_ESTRITO = os.environ.get("I18N_EN_ESTRITO", "").strip() == "1"
+
+
+def definir_modo_estrito(ativo: bool) -> None:
+    """Enable/disable strict mode (tests/CI only — see header)."""
+    global _MODO_ESTRITO
+    _MODO_ESTRITO = bool(ativo)
+
+
+def modo_estrito() -> bool:
+    return _MODO_ESTRITO
+
+
+def registros_cobertura() -> list:
+    """Recorded missing-coverage occurrences, sorted by phrase.
+
+    Each item: {"frase_pt", "candidata_rejeitada", "marcadores",
+    "ocorrencias"}. Inspect in tests via this function; in production
+    the same events appear once per phrase in the log (logger
+    "i18n_en.cobertura")."""
+    return [dict(_REGISTRO_COBERTURA[k]) for k in sorted(_REGISTRO_COBERTURA)]
+
+
+def limpar_registros_cobertura() -> None:
+    _REGISTRO_COBERTURA.clear()
+
+
+def _marcadores_residuo(texto: str) -> list:
+    limpo = texto
+    for nome in _NOMES_PERMITIDOS:
+        limpo = limpo.replace(nome, "")
+    achados = {m.group(0) for m in _MARCADORES_RE.finditer(limpo)}
+    if _ACENTO_PT_RE.search(limpo):
+        achados.add("<acento-pt>")
+    return sorted(achados)
+
+
+def _registrar_sem_cobertura(frase: str, candidata: str,
+                             marcadores) -> None:
+    item = _REGISTRO_COBERTURA.get(frase)
+    if item is None:
+        _REGISTRO_COBERTURA[frase] = {
+            "frase_pt": frase,
+            "candidata_rejeitada": candidata,
+            "marcadores": list(marcadores),
+            "ocorrencias": 1,
+        }
+        _log_cobertura.warning(
+            "traducao_sem_cobertura frase=%r marcadores=%s",
+            frase, ",".join(marcadores))
+    else:
+        item["ocorrencias"] += 1
+
+
+def translate_text(text: str) -> str:
+    """Localize one PT display string to EN/miles. Numbers keep value.
+
+    Governance wrapper over _translate_candidato: a candidate with PT
+    residue is never shipped as a hybrid — the occurrence is recorded
+    and the whole PT sentence is returned instead (strict mode raises
+    TraducaoSemCobertura). Clean candidates are returned byte-for-byte
+    as the raw pipeline produced them.
+    """
+    if not isinstance(text, str):
+        return text
+    candidata = _translate_candidato(text)
+    marcadores = _marcadores_residuo(candidata)
+    if not marcadores:
+        return candidata
+    _registrar_sem_cobertura(text, candidata, marcadores)
+    if _MODO_ESTRITO:
+        raise TraducaoSemCobertura(text, marcadores)
+    return text
 
 
 def localize(obj):
