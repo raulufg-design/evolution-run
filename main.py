@@ -1925,20 +1925,38 @@ def og_en():
             f.write(dados)
     return FileResponse(caminho, media_type="image/jpeg")
 
+def _garantir_arquivo_b64(nome):
+    """Materializa um ativo guardado como .b64 no repo, sem sombra.
+
+    Item 3 (18/12/2026): o padrão antigo ("se o arquivo existe,
+    serve ele") fazia um binário velho já materializado sombrear o
+    .b64 novo para sempre — atualizar o exemplo público no repo não
+    mudava o que a rota servia. Agora o arquivo em disco é conferido
+    contra o .b64 a cada chamada e redecodificado se divergir.
+    """
+    import base64
+
+    pasta = os.path.dirname(os.path.abspath(__file__))
+    caminho = os.path.join(pasta, nome)
+    with open(caminho + ".b64", "r", encoding="ascii") as f:
+        dados = base64.b64decode(f.read())
+    atual = None
+    if os.path.exists(caminho):
+        with open(caminho, "rb") as f:
+            atual = f.read()
+    if atual != dados:
+        with open(caminho, "wb") as f:
+            f.write(dados)
+    return caminho
+
+
 @app.get("/miniatura-pdf.jpg")
 @app.get("/miniatura-ebook.jpg")
 def miniatura_produto(request: Request):
     """Miniatura real do PDF/e-book para a /venda (b64 no repo)."""
-    import base64
     nome = "miniatura-ebook.jpg" if "ebook" in request.url.path else "miniatura-pdf.jpg"
-    pasta = os.path.dirname(os.path.abspath(__file__))
-    caminho = os.path.join(pasta, nome)
-    if not os.path.exists(caminho):
-        with open(caminho + ".b64", "r", encoding="ascii") as f:
-            dados = base64.b64decode(f.read())
-        with open(caminho, "wb") as f:
-            f.write(dados)
-    return FileResponse(caminho, media_type="image/jpeg")
+    return FileResponse(_garantir_arquivo_b64(nome),
+                        media_type="image/jpeg")
 
 @app.get("/venda")
 def pagina_venda():
@@ -1962,22 +1980,16 @@ def pagina_quiz(request: Request):
 
 
 def _garantir_amostra_pdf():
-    """Garante o PDF de exemplo, decodificando o .b64 do repo.
+    """Garante o PDF de exemplo a partir do .b64 do repo.
 
     O .pdf é binário e não vai para o Git pelo conector; o repositório
-    guarda só o .b64 (como as fontes DejaVu) e o .pdf é gerado na
-    primeira requisição. Devolve o caminho do PDF.
+    guarda só o .b64 (como as fontes DejaVu). Sem sombra (item 3):
+    um .pdf velho em disco não vence o .b64 atual — ver
+    _garantir_arquivo_b64. A frescor do conteúdo é travada por
+    tests/test_item3_frescor_pdf_publico.py; a correção, quando ela
+    falhar, é rodar gerar_exemplo_publico.py.
     """
-    import base64
-
-    pasta = os.path.dirname(os.path.abspath(__file__))
-    caminho = os.path.join(pasta, "amostra-planilha.pdf")
-    if not os.path.exists(caminho):
-        with open(caminho + ".b64", "r", encoding="ascii") as f:
-            dados = base64.b64decode(f.read())
-        with open(caminho, "wb") as f:
-            f.write(dados)
-    return caminho
+    return _garantir_arquivo_b64("amostra-planilha.pdf")
 
 
 @app.get("/amostra-planilha.pdf")
