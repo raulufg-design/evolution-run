@@ -36,6 +36,11 @@ _CORRECAO = ("PDF público de exemplo desatualizado em relação ao "
              "`python gerar_exemplo_publico.py` e commitar "
              "amostra-planilha.pdf.b64 + miniatura-pdf.jpg.b64 "
              "regenerados junto com esta mudança.")
+_CORRECAO_EN = ("EN public example PDF missing or stale relative to "
+                "the current generator. Fix: run "
+                "`python gerar_exemplo_publico.py` and commit the "
+                "regenerated sample-plan-en.pdf.b64 + "
+                "miniatura-pdf-en.jpg.b64 together with this change.")
 
 
 def _estatico(nome):
@@ -85,10 +90,61 @@ def test_miniatura_nasceu_do_pdf_publico_atual():
     ), _CORRECAO
 
 
+def _estatico_en(nome):
+    """Estático EN com a correção nomeada quando o arquivo falta:
+    sem ele a vitrine EN volta a não ter exemplo, e a falha precisa
+    dizer como corrigir, não só estourar FileNotFoundError."""
+    caminho = os.path.join(_RAIZ, nome + ".b64")
+    assert os.path.exists(caminho), _CORRECAO_EN
+    with open(caminho, "rb") as fh:
+        return base64.b64decode(fh.read())
+
+
+def test_pdf_publico_en_fresco_em_relacao_ao_gerador():
+    """Item 3 da nova fila (18/12/2026): a vitrine EN não tinha
+    exemplo público nenhum. O estático EN (sample-plan-en.pdf.b64)
+    nasce do MESMO caso canônico pelo caminho real do comprador EN
+    e esta trava o compara, regenerado, com o mesmo rigor semântico
+    do PT — sem o arquivo, a falha nomeia a correção."""
+    estatico = _estatico_en("sample-plan-en.pdf")
+    regenerado = exemplo.gerar_pdf_exemplo_en_bytes()
+    texto_estatico = exemplo.texto_normalizado(estatico)
+    texto_regenerado = exemplo.texto_normalizado(regenerado)
+    assert texto_estatico == texto_regenerado, _CORRECAO_EN
+    paginas = texto_estatico.split("\n<pagina>\n")
+    # Paridade de paginação com o exemplo PT do mesmo caso.
+    paginas_pt = exemplo.texto_normalizado(
+        _estatico("amostra-planilha.pdf")).split("\n<pagina>\n")
+    assert len(paginas) == len(paginas_pt)
+    assert len(paginas) >= 10
+    assert "Page 2 of" not in paginas[0]
+    for i, pagina in enumerate(paginas[1:], start=2):
+        assert f"Page {i} of {len(paginas)}" in pagina, _CORRECAO_EN
+    assert "FINAL NOTICES" in texto_estatico
+    assert "CYCLE SUMMARY" in texto_estatico
+    # O exemplo EN é o produto EN: milhas, sem resíduo do PT.
+    assert " mi" in texto_estatico
+    assert "Página" not in texto_estatico
+    assert "AVISOS FINAIS" not in texto_estatico
+
+
+def test_miniatura_en_nasceu_do_pdf_publico_en():
+    pdf = _estatico_en("sample-plan-en.pdf")
+    miniatura = _estatico_en("miniatura-pdf-en.jpg")
+    assert miniatura[:2] == b"\xff\xd8"  # JPEG
+    comentario = exemplo.ler_comentario_jpeg(miniatura)
+    assert comentario == (
+        "exemplo-pdf-texto-sha256:" + exemplo.hash_texto_pdf(pdf)
+    ), _CORRECAO_EN
+
+
 @pytest.mark.parametrize("rota,nome", [
     ("/exemplo.pdf", "amostra-planilha.pdf"),
     ("/amostra-planilha.pdf", "amostra-planilha.pdf"),
     ("/miniatura-pdf.jpg", "miniatura-pdf.jpg"),
+    ("/en/example.pdf", "sample-plan-en.pdf"),
+    ("/sample-plan-en.pdf", "sample-plan-en.pdf"),
+    ("/miniatura-pdf-en.jpg", "miniatura-pdf-en.jpg"),
 ])
 def test_rota_nao_serve_arquivo_velho_sombreando_o_b64(rota, nome):
     """Um binário velho já materializado em disco não pode vencer o

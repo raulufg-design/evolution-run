@@ -1,4 +1,9 @@
-"""Regenera o PDF público de exemplo (/exemplo, /amostra-planilha.pdf).
+"""Regenera os PDFs públicos de exemplo PT e EN.
+
+PT: /exemplo, /amostra-planilha.pdf. EN: /en/example,
+/sample-plan-en.pdf (item 3 da nova fila, 18/12/2026 — a vitrine EN
+não tinha exemplo público; fonte única do caso, os dois idiomas
+regeneram com o mesmo comando).
 
 Item 3 da fila (18/12/2026): o exemplo público envelheceu em silêncio
 atrás do produto (gerado em 16/12, antes do editorial 9,4 e dos
@@ -96,6 +101,25 @@ def gerar_pdf_exemplo_bytes() -> bytes:
     return resposta.body
 
 
+def gerar_pdf_exemplo_en_bytes() -> bytes:
+    """PDF EN do MESMO caso canônico, pelo caminho real do comprador EN.
+
+    Item 3 da nova fila (18/12/2026): a vitrine EN não tinha exemplo
+    público nenhum. A fonte do caso continua única (CASO_EXEMPLO +
+    DATA_REFERENCIA): só muda o idioma forçado, que é exatamente o
+    que um comprador EN equivalente recebe (milhas, DejaVu, rodapé
+    "Page X of Y"). Trocar o caso aqui regenera PT e EN juntos.
+    """
+    import codigos_store
+    import main
+
+    codigos_store.inserir_codigos([CASO_EXEMPLO["codigo_acesso"]])
+    with data_congelada():
+        resposta = main._gerar_planilha_pdf(
+            ficha_exemplo(), idioma_forcado="en")
+    return resposta.body
+
+
 def texto_normalizado(pdf_bytes: bytes) -> str:
     """Texto do PDF normalizado para comparação semântica.
 
@@ -184,8 +208,12 @@ def main_regenerar() -> None:
 
     pdf = gerar_pdf_exemplo_bytes()
     miniatura = gerar_miniatura_bytes(pdf)
+    pdf_en = gerar_pdf_exemplo_en_bytes()
+    miniatura_en = gerar_miniatura_bytes(pdf_en)
     for nome, dados in (("amostra-planilha.pdf", pdf),
-                        ("miniatura-pdf.jpg", miniatura)):
+                        ("miniatura-pdf.jpg", miniatura),
+                        ("sample-plan-en.pdf", pdf_en),
+                        ("miniatura-pdf-en.jpg", miniatura_en)):
         with open(os.path.join(raiz, nome), "wb") as fh:
             fh.write(dados)
         with open(os.path.join(raiz, nome + ".b64"), "wb") as fh:

@@ -2151,6 +2151,41 @@ def exemplo_planilha():
         headers={"Content-Disposition":
                  'attachment; filename="Exemplo_Planilha_RaulRomao.pdf"'})
 
+
+# Exemplo público EN (item 3 da nova fila, 18/12/2026): espelho das
+# rotas PT acima — mesmo caso canônico, mesmo mecanismo
+# anti-sombreamento, guarda _en_ou_404() das demais rotas EN. A
+# frescor é travada por tests/test_item3_frescor_pdf_publico.py; a
+# correção, quando ela falhar, é rodar gerar_exemplo_publico.py
+# (regenera PT e EN juntos, fonte única do caso).
+@app.get("/en/example")
+@app.get("/en/example.pdf")
+def exemplo_planilha_en():
+    """Full example plan PDF (EN mirror of /exemplo)."""
+    _en_ou_404()
+    return FileResponse(
+        _garantir_arquivo_b64("sample-plan-en.pdf"),
+        media_type="application/pdf",
+        headers={"Content-Disposition":
+                 'attachment; filename="Sample_Plan_RaulRomao.pdf"'})
+
+
+@app.get("/sample-plan-en.pdf")
+def amostra_planilha_en():
+    _en_ou_404()
+    return FileResponse(
+        _garantir_arquivo_b64("sample-plan-en.pdf"),
+        media_type="application/pdf")
+
+
+@app.get("/miniatura-pdf-en.jpg")
+def miniatura_pdf_en():
+    """Real first-page thumbnail of the EN example PDF (for /en)."""
+    _en_ou_404()
+    return FileResponse(
+        _garantir_arquivo_b64("miniatura-pdf-en.jpg"),
+        media_type="image/jpeg")
+
 # ==========================================
 # CONSTANTES DO MOTOR (decisões de treino)
 # ==========================================
