@@ -24,7 +24,34 @@ import hashlib
 import json
 from datetime import date, timedelta
 
+import pytest
+
 import main
+
+# Item 4 (19/12/2026): DATA DE REFERÊNCIA CONGELADA deste módulo.
+# As fichas nasciam de date.today() + 16 semanas — e a data da prova
+# entra na semente de variação do plano e no alinhamento do ciclo,
+# então o cenário desenhado mudava a cada dia: o teste do bloqueio
+# honesto passava em 18/12 e falhava em 19/12 sem nenhuma mudança de
+# código (provado na base intacta durante a publicação do item 3).
+# Agora a ficha nasce de uma data fixa e o motor enxerga essa mesma
+# data como "hoje" durante cada teste (fixture abaixo): o cenário
+# verificado é EXATAMENTE o desenhado, em qualquer dia do calendário.
+_HOJE_CONGELADO = date(2026, 12, 18)
+
+
+class _DataCongelada(date):
+    @classmethod
+    def today(cls):
+        return _HOJE_CONGELADO
+
+
+@pytest.fixture(autouse=True)
+def _congelar_hoje_no_motor(monkeypatch):
+    """O motor (main) enxerga a data congelada como hoje: sem isto,
+    _montar_dados_plano mediria o ciclo contra o hoje real e o
+    número de semanas derivaria com o calendário."""
+    monkeypatch.setattr(main, "date", _DataCongelada)
 
 TEMPOS = {
     "10 km": [("1:08:00", "1:00:00"), ("0:52:00", "0:48:00"),
@@ -51,7 +78,7 @@ def _ficha(dist, idx, dias, semanas=16, **kw):
     base = dict(
         codigo_acesso="FASE1L3", nome="Fase Um Lote Tres",
         distancia=dist, idade=35,
-        data_prova=(date.today() + timedelta(weeks=semanas)).isoformat(),
+        data_prova=(_HOJE_CONGELADO + timedelta(weeks=semanas)).isoformat(),
         dias_treino=dias, dia_longo="Domingo", fortalecimento="1x",
         lesao_12m="nao", regularidade="quase_todas",
         tempo_atual=TEMPOS[dist][idx][0],
@@ -181,6 +208,18 @@ def test_sem_teto_e_teto_folgado_identicos():
         _ficha("10 km", 0, DIAS5, tempo_max_sessao_min=300,
                tempo_max_longo_min=400), "FASE1L3")
     assert _hash_conteudo(p_sem) == _hash_conteudo(p_folgado)
+
+
+def test_data_de_referencia_congelada_nos_dois_lados():
+    """Trava do congelamento (item 4): a ficha nasce da data fixa e
+    o motor enxerga a mesma data como hoje — se alguém devolver
+    date.today() a qualquer um dos lados, esta trava quebra em
+    qualquer dia que não seja 18/12/2026."""
+    assert main.date.today() == _HOJE_CONGELADO
+    f = _ficha("15 km", 1, DIAS5, tempo_max_sessao_min=30)
+    assert f.data_prova == "2027-04-09"  # 2026-12-18 + 16 semanas
+    p = main._montar_dados_plano(f, "FASE1L3")
+    assert p["semanas_totais"] == 16
 
 
 def test_teto_incompativel_com_minimo_estrutural_bloqueia_honesto():

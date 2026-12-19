@@ -677,6 +677,32 @@ _GLOSSARY = [
     ("PROVA", "RACE"),
     ("Desaq", "Cool-down"),
     ("Aq", "Warm-up"),
+    # Item 4 (19/12/2026): famílias achadas pela enumeração
+    # ESTRUTURAL do banco de estímulos (produto cartesiano do banco
+    # + esqueletos da reescrita de dose + geradores fixos — 7.664
+    # inputs derivados). A coleta por sorteio (semente/data) nunca
+    # desenhou estas famílias; a de coordenação só apareceu quando
+    # o calendário virou para 19/12 e quebrou a trava na publicação
+    # do item 3. Nenhuma tradução existente muda.
+    ("Strides de Coordenação", "Coordination Strides"),
+    ("Coordenação", "Coordination"),
+    ("coordenação", "coordination"),
+    ("força específica sem impacto de tiro",
+     "specific strength with no interval impact"),
+    ("mesmo esforço dos tiros, sem impacto",
+     "same effort as the intervals, without the impact"),
+    ("impacto de tiro", "interval impact"),
+    ("sem impacto", "without the impact"),
+    ("impacto", "impact"),
+    ("cada repetição um pouco mais firme", "each rep a little firmer"),
+    ("repetição", "rep"),
+    ("repetições", "reps"),
+    ("aceleração solta e confortável", "loose, comfortable acceleration"),
+    ("aceleração solta", "loose acceleration"),
+    ("confortável", "comfortable"),
+    ("sem pace-alvo", "no target pace"),
+    ("pace-alvo", "target pace"),
+    ("Nos strides", "On the strides"),
 
 ]
 

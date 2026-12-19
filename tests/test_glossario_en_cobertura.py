@@ -333,6 +333,89 @@ def test_exportacoes_en_exigem_cobertura_estrita():
         + " | ".join(sorted(falhas)[:10]))
 
 
+# Famílias do item 4 (19/12/2026): linhas estruturais que a
+# enumeração do banco achou sem cobertura — literais, sem pace,
+# exigidas uma a uma (âncora contra encolhimento silencioso).
+_FAMILIAS_ESTRUTURAIS_ITEM4 = [
+    "Strides de Coordenação",
+    "6x 200m subida firme com descanso descendo leve caminhando ou trotando entre cada subida (força específica sem impacto de tiro)",
+    "10x 250m subida forte com descanso descendo leve caminhando ou trotando entre cada subida (mesmo esforço dos tiros, sem impacto)",
+    "8x 100m subida, cada repetição um pouco mais firme, descida leve",
+    "4 strides de 80 m cada, com descanso de 1 minuto e 15 segundos parado ou caminhando entre cada stride por esforço (PSE 6/10, aceleração solta e confortável, sem pace-alvo) no final",
+    "    Nos strides: aceleração solta e confortável (PSE 6/10), sem pace-alvo e sem sprint máximo",
+]
+
+
+def test_banco_estimulos_cobertura_estrutural():
+    """Item 4 (19/12/2026): a coleta por sorteio (semente/data)
+    deixou o estímulo de coordenação passar — ele só foi desenhado
+    quando o calendário virou para 19/12. Esta coleta é ESTRUTURAL:
+    enumera o banco de estímulos pelo produto cartesiano das suas
+    entradas (fases x distâncias x experiências x perfis), compõe a
+    Estrutura de cada template pela função de produção e exige
+    cobertura estrita de cada rótulo (pela regex de produção), das
+    variantes de nome de passo "rótulo i/N" e das linhas
+    estruturais do item 4. Não depende de semente nem de data:
+    estímulo que existe no banco é exigido, sorteado ou não."""
+    import re as _re
+
+    zonas = main._calcular_zonas_pace("1:20:00", "15 km", "1:14:00")
+    fases = ["Base Aeróbica", "Fase Específica", "Polimento (Tapering)"]
+    distancias = ["3 km", "5 km", "10 km", "15 km", "21 km", "42 km"]
+    experiencias = ["Iniciante", "Iniciante (Completar a Prova)",
+                    "Intermediário", "Avançado"]
+    perfis = [None, "base", "evolucao", "experiente"]
+    templates = {}
+    for fase in fases:
+        for dist in distancias:
+            for exp in experiencias:
+                for perfil in perfis:
+                    prim, sec = main._banco_estimulos(
+                        fase, dist, exp, zonas["Z2"], zonas["Z3"],
+                        zonas["Z4"], zonas["Z5"], zonas["Z6"],
+                        perfil=perfil)
+                    for est in list(prim) + list(sec):
+                        desc = est["desc_parte"]
+                        for chave in ("Z1", "Z2", "Z3", "Z4", "Z5",
+                                      "Z6", "Alvo"):
+                            desc = desc.replace(zonas[chave],
+                                                "{" + chave + "}")
+                        templates.setdefault(desc, est["desc_parte"])
+    # Piso anti-encolhimento (medido no item 4: 106 templates).
+    assert len(templates) >= 100, len(templates)
+    rotulos = set()
+    for desc_real in templates.values():
+        _v, estr = main.montar_estrutura_qualidade(
+            5, 1.0, desc_real, zonas["Z2"], zonas["Z1"], rec_km=0.5)
+        m = _re.search(r"(?:^|\+ )([A-ZÀ-Ú][^:+()]{2,42}):", estr)
+        if m:
+            rotulos.add(m.group(1).strip())
+    # Âncora nomeada: o estímulo que motivou o item 4 TEM que estar
+    # no repertório enumerado — se o banco mudar e ele sumir, a
+    # trava quebra nomeando a ausência, não em silêncio.
+    assert "Strides de Coordenação" in rotulos, sorted(rotulos)
+    exigir = list(rotulos)
+    for rotulo in rotulos:
+        exigir += [f"{rotulo} 1/8", f"{rotulo} 3/8"]
+    exigir += list(_FAMILIAS_ESTRUTURAIS_ITEM4)
+    exigir += fases
+    i18n_en.limpar_registros_cobertura()
+    i18n_en.definir_modo_estrito(True)
+    falhas = []
+    try:
+        for texto in exigir:
+            try:
+                i18n_en.translate_text(texto)
+            except i18n_en.TraducaoSemCobertura as exc:
+                falhas.append(exc.frase)
+    finally:
+        i18n_en.definir_modo_estrito(False)
+        i18n_en.limpar_registros_cobertura()
+    assert not falhas, (
+        "frases sem cobertura EN na enumeração estrutural do banco: "
+        + " | ".join(sorted(falhas)[:10]))
+
+
 def test_amostras_en_sem_registro_no_inventario_do_lote():
     # A amostra passa pela fronteira HTTP (modo normal + coletor),
     # como na trava da governança; cache limpo p/ forçar geração real.
