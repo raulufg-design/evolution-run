@@ -51,10 +51,13 @@ def _estatico(nome):
 def test_caso_canonico_e_o_mesmo_que_o_publico_via():
     """O caso representado não pode derivar em silêncio: é a
     maratona de 16 semanas que a vitrine sempre mostrou, com os
-    volumes do PDF original de 16/12/2026."""
+    volumes do PDF original de 16/12/2026. A data da prova é a da
+    troca deliberada do item 5 da nova fila (19/12/2026):
+    04/04/2027 → 07/11/2027, só calendário — qualquer outra data
+    aqui é deriva não aprovada e esta trava tem que falhar."""
     ficha = exemplo.ficha_exemplo()
     assert (ficha.nome, ficha.distancia, ficha.data_prova) == (
-        "Atleta Exemplo", "42 km", "2027-04-04")
+        "Atleta Exemplo", "42 km", "2027-11-07")
     with exemplo.data_congelada():
         plano = main._montar_dados_plano(ficha, ficha.codigo_acesso)
     assert plano["semanas_totais"] == 16
@@ -136,6 +139,28 @@ def test_miniatura_en_nasceu_do_pdf_publico_en():
     assert comentario == (
         "exemplo-pdf-texto-sha256:" + exemplo.hash_texto_pdf(pdf)
     ), _CORRECAO_EN
+
+
+def test_vitrine_dentro_da_validade_declarada():
+    """Item 5 da nova fila (19/12/2026): a vitrine tem validade
+    declarada e esta trava é o mecanismo que impede o envelhecimento
+    silencioso que motivou a troca. A troca seguinte é devida até a
+    segunda-feira da semana 9 do ciclo (DATA_REFERENCIA + 8 semanas)
+    e obrigatória antes da prova; passado o limite, a suíte falha
+    nomeando a correção em vez de a vitrine apodrecer calada."""
+    from datetime import date, timedelta
+
+    limite = exemplo.DATA_REFERENCIA + timedelta(weeks=8)
+    hoje = date.today()
+    assert hoje <= limite, (
+        f"Vitrine do exemplo fora da validade declarada: o ciclo "
+        f"do caso canônico começou em {exemplo.DATA_REFERENCIA} e "
+        f"a troca de caso era devida até {limite} (segunda da "
+        f"semana 9). Correção: repetir o procedimento do item 5 — "
+        f"novo CASO_EXEMPLO/DATA_REFERENCIA em "
+        f"gerar_exemplo_publico.py, rodar "
+        f"`python gerar_exemplo_publico.py`, atualizar a "
+        f"expectativa da trava anti-deriva e republicar.")
 
 
 @pytest.mark.parametrize("rota,nome", [

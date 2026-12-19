@@ -16,9 +16,18 @@ falha e a correção é rodar:
     python gerar_exemplo_publico.py
 
 O caso é o mesmo que o público já via (reconstruído do PDF de
-16/12/2026: maratona 42 km, 16 semanas, prova 04/04/2027; volumes,
-zonas e travas reproduzem o original). A data de referência é
-congelada no início do ciclo impresso (14/12/2026): sem congelar,
+16/12/2026: maratona 42 km, 16 semanas; volumes, zonas e travas
+reproduzem o original). Item 5 da nova fila (19/12/2026): troca
+deliberada SÓ do calendário — a prova de 04/04/2027 envelheceria a
+vitrine (prova vencida a partir de abril/2027 e ciclo de 14/12/2026
+cada vez mais no passado). Prova nova: 07/11/2027 (primeiro domingo
+de novembro), referência 19/07/2027 — a mesma geometria (segunda de
+início, domingo de prova, 111 dias, 16 semanas) e a mesma ficha, de
+modo que o motor entrega a mesma progressão de volumes. Validade
+desta vitrine: troca seguinte devida até a segunda da semana 9 do
+ciclo (13/09/2027) e obrigatória antes da prova (07/11/2027).
+A data de referência é
+congelada no início do ciclo impresso (19/07/2027): sem congelar,
 regenerar depois encurtaria o ciclo e a trava acusaria falso
 positivo. A geração usa banco descartável temporário e um código de
 exemplo que só existe nele — nunca toca codes.db, produção ou
@@ -46,14 +55,14 @@ CASO_EXEMPLO = {
     "tempo_alvo": "4:20:00",
     "experiencia": "Iniciante",
     "volume_semanal": 45,
-    "data_prova": "2027-04-04",
+    "data_prova": "2027-11-07",
     "dias_treino": ["Segunda", "Terça", "Quinta", "Sábado", "Domingo"],
     "dia_longo": "Domingo",
     "idade": 35,
     "anos_corrida": "menos_6m",
     "fortalecimento": "1x",
 }
-DATA_REFERENCIA = date(2026, 12, 14)  # segunda-feira de início do ciclo
+DATA_REFERENCIA = date(2027, 7, 19)  # segunda-feira de início do ciclo
 
 
 def ficha_exemplo():
