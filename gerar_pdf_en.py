@@ -35,7 +35,7 @@ _ZONE_STYLE = {
     "Z3": ("Z3 Moderate", (253, 224, 71), (113, 63, 18)),
     "Z4": ("Z4 Threshold", (251, 191, 36), (120, 53, 15)),
     "Z5": ("Z5 Strong", (248, 113, 113), (127, 29, 29)),
-    "Z6": ("Z6 Short strides", (239, 68, 68), (255, 255, 255)),
+    "Z6": ("Z6 Short reps", (239, 68, 68), (255, 255, 255)),
     "Alvo": ("Race pace", (56, 189, 248), (12, 74, 110)),
 }
 _DAY_EN = {
@@ -133,9 +133,12 @@ def _chart_png(volumes_mi: list[float], fases=None) -> bytes:
                     _rotulo, ha="center", fontsize=7.5,
                     fontweight="bold", color="#475569")
             _inicio = _i
-    ax.plot(x, volumes_mi, color="#0077b6", linewidth=3.2, marker="o",
+    # Bloco 2: linha e preenchimento no token de ação do design
+    # system (decisão D-01) — os cianos antigos foram banidos da
+    # vitrine no Bloco 1 e saem do gráfico.
+    ax.plot(x, volumes_mi, color="#0b6fa4", linewidth=3.2, marker="o",
             markersize=6.5, zorder=3)
-    ax.fill_between(x, volumes_mi, color="#00AEEF", alpha=0.38, zorder=2)
+    ax.fill_between(x, volumes_mi, color="#0b6fa4", alpha=0.38, zorder=2)
     # Side room so edge value labels never touch the plot border (E8).
     ax.set_xlim(-0.7, max(len(semanas) - 0.3, 0.7))
 
@@ -257,7 +260,7 @@ def _tempo_legivel(tempo: str) -> str:
 
 
 def adaptar_plano_real(plano: dict, ficha, blocos_enxutos=None,
-                       blocos_grafico=None) -> dict:
+                       blocos_grafico=None, itens_estrategia=None) -> dict:
     """Adapt the real PT engine plan to the EN PDF shape.
 
     ``plano`` is ``main._montar_dados_plano`` output; ``ficha`` is the
@@ -265,6 +268,12 @@ def adaptar_plano_real(plano: dict, ficha, blocos_enxutos=None,
     Neither input is mutated.
     """
     plano = copy.deepcopy(plano)
+    # Bloco 2 (F2): o nome exibido do caso canônico da vitrine é
+    # localizado ("Atleta Exemplo" -> "Example Athlete"). Só o caso
+    # canônico: nome real de comprador nunca é tocado.
+    if getattr(ficha, "nome", None) == "Atleta Exemplo":
+        ficha = copy.copy(ficha)
+        ficha.nome = "Example Athlete"
     zonas_pt = plano.get("zonas") or {}
     data_prova = plano["data_prova"]
     inicio = plano["inicio_ciclo"]
@@ -441,6 +450,26 @@ def adaptar_plano_real(plano: dict, ficha, blocos_enxutos=None,
                   else " Joint pain is not a goal.")
         forca_texto = prefixo + translate_text(str(modulo)) + sufixo
 
+    # Bloco 2 (F-ED2): o bloco de estratégia do EN nasce da MESMA
+    # fonte de itens do PT (main._itens_estrategia_finais, injetada
+    # pelo chamador ou importada tardiamente — quando o adaptar
+    # roda, main já está carregado em todos os caminhos reais).
+    # Antes era um parágrafo único comprimido, sem a progressão de
+    # carboidrato, a meta de processo e o repetir-a-semana do PT.
+    if itens_estrategia is None:
+        from main import _itens_estrategia_finais
+        itens_estrategia = _itens_estrategia_finais(ficha)
+    _ROTULOS_ESTRATEGIA_EN = {
+        "Prova": "Race", "Sono e rotina": "Sleep and routine",
+        "Combustível": "Fuel", "Calor": "Heat", "Âncoras": "Anchors",
+        "Contingência": "Contingency",
+    }
+    _estrategia_en = (
+        "Race strategy, sleep and contingency:\n" + "\n".join(
+            f"- {_ROTULOS_ESTRATEGIA_EN[rotulo]}: "
+            f"{translate_text(corpo)}"
+            for rotulo, corpo in itens_estrategia))
+
     avisos_finais = [
         "Take this cycle to your calendar and watch: on the same "
         "page where you generated this plan, with the same code and "
@@ -455,13 +484,7 @@ def adaptar_plano_real(plano: dict, ficha, blocos_enxutos=None,
         "Hub and sync (COROS does not import planned workout files - "
         "that is why it is a build sheet, not a file). It is the "
         "specific cycle you bought, only in another format.",
-        "Race strategy, sleep and contingency: keep goal pace "
-        "controlled in the first third; in taper weeks, sleep and a "
-        "regular schedule matter more than an extra workout; use "
-        "only fuel you have tested in long runs; in heat, reduce "
-        "goal pace and guide quality by effort/talk test; if you "
-        "miss a workout, do not double the next one - follow the "
-        "cycle.",
+        _estrategia_en,
         "Safety guidance and warning signs: expected sensations "
         "include proportional breathlessness, fatigue and/or "
         "temporary muscle burn in threshold work and repetitions, "
@@ -904,7 +927,25 @@ def _render_pdf_en(plano: dict) -> bytes:
                      new_x="LMARGIN", new_y="NEXT")
             pdf.set_font("DejaVu", "", 8.5)
             pdf.set_text_color(50, 50, 50)
-            pdf.multi_cell(0, 4.6, _corpo, border=1, align="L")
+            # Bloco 2 (F-ED3): corpo com itens "- Rótulo: ..." (o
+            # bloco de estratégia, F-ED2) renderiza item a item —
+            # rótulo em negrito + corpo em caixa, com respiro —
+            # espelhando o render PT dos avisos finais. Os demais
+            # avisos seguem no parágrafo único de sempre.
+            _itens = re.findall(r"^- ([^:]{2,40}): (.+)$", _corpo,
+                                flags=re.M)
+            if len(_itens) >= 3 and _corpo.lstrip().startswith("- "):
+                for _rot, _corp in _itens:
+                    pdf.set_font("DejaVu", "B", 8.5)
+                    pdf.set_text_color(*_NAVY)
+                    pdf.cell(0, 4.6, _rot + ":", align="L",
+                             new_x="LMARGIN", new_y="NEXT")
+                    pdf.set_font("DejaVu", "", 8.5)
+                    pdf.set_text_color(50, 50, 50)
+                    pdf.multi_cell(0, 4.6, _corp, border=1, align="L")
+                    pdf.ln(1.2)
+            else:
+                pdf.multi_cell(0, 4.6, _corpo, border=1, align="L")
         else:
             pdf.multi_cell(0, 4.6, "- " + _texto,
                            border=1, align="L")

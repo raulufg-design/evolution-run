@@ -3157,7 +3157,7 @@ def avisos_do_plano(ficha, semanas_totais=None):
     if semanas_totais and semanas_totais > MAX_SEMANAS_EXIBIDAS:
         avisos.append("Ciclo maior que 24 semanas: esta planilha cobre as 24 primeiras; gere uma nova quando faltarem 24 semanas para a prova.")
     if len(getattr(ficha, "dias_treino", []) or []) < 3:
-        avisos.append("Com menos de 3 dias/semana, o longão fica limitado a 30% do volume e a evolução é mais lenta.")
+        avisos.append("Com menos de 3 dias/semana, o longão concentra uma fatia maior do volume (perto de metade da semana) e a evolução é mais lenta.")
     _construcao = construcao_primeira_maratona(ficha, semanas_totais)
     if _construcao["aplicavel"]:
         avisos.append(_construcao["aviso"])
@@ -3967,6 +3967,32 @@ def retorno_e_aderencia_cerebro(ficha):
         aderência += " Iniciante pode repetir a semana sem punição: concluir o ciclo vale mais que o ritmo."
     return {"fator_volume_inicial": fator, "retorno": retorno,
             "aderencia": aderência, "texto": retorno + " " + aderência}
+
+def _itens_estrategia_finais(ficha):
+    """Itens rotulados do bloco de estratégia dos avisos finais.
+
+    Fonte única PT×EN (Bloco 2, F-ED1/F-ED2): o PDF PT renderiza
+    estes itens e o PDF EN traduz os mesmos corpos — paridade de
+    conteúdo por construção, não por manutenção dupla. Cada corpo
+    passa pela deduplicação rótulo×corpo (F-ED1): os textos do
+    cérebro começam com o próprio rótulo ("Combustível do longo:
+    mire...", "Âncoras de campo: leve é...") e a junção antiga
+    imprimia "- Combustível: Combustível do longo: ...".
+    """
+    from i18n_en import corpo_sem_rotulo_repetido
+    itens = [
+        ("Prova", predicao_e_pacing_cerebro(ficha)["texto"]),
+        ("Sono e rotina",
+         "nas semanas de polimento, sono e horário regular valem "
+         "mais que um treino extra."),
+        ("Combustível",
+         combustivel_longo_cerebro(180, ficha.distancia, 8)["texto"]),
+        ("Calor", ajuste_calor_cerebro(ficha)["texto"]),
+        ("Âncoras", ancoras_campo_cerebro()["texto"]),
+        ("Contingência", retorno_e_aderencia_cerebro(ficha)["texto"]),
+    ]
+    return [(rotulo, corpo_sem_rotulo_repetido(rotulo, texto))
+            for rotulo, texto in itens]
 
 def _banco_estimulos(fase, dist_nome, experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6, perfil=None):
     """Banco de estímulos EQUIVALENTES por objetivo fisiológico e fase.
@@ -5264,8 +5290,11 @@ def gerar_grafico_bytes(dados_pdf):
             ax.text((_inicio + _i - 1) / 2, max(volumes) * 1.13 if volumes else 1,
                     _rotulo, ha="center", fontsize=7.5, fontweight="bold", color="#475569")
             _inicio = _i
-    ax.plot(x, volumes, color="#0077b6", linewidth=3.2, marker="o", markersize=6.5, zorder=3)
-    ax.fill_between(x, volumes, color="#00AEEF", alpha=0.38, zorder=2)
+    # Bloco 2: linha e preenchimento no token de ação do design
+    # system (decisão D-01) — os cianos antigos foram banidos da
+    # vitrine no Bloco 1 e saem do gráfico.
+    ax.plot(x, volumes, color="#0b6fa4", linewidth=3.2, marker="o", markersize=6.5, zorder=3)
+    ax.fill_between(x, volumes, color="#0b6fa4", alpha=0.38, zorder=2)
     # Folga lateral (Fase 2, Lote 2 — E8): o rotulo do primeiro/ultimo
     # ponto nao encosta na borda da area de plotagem.
     ax.set_xlim(-0.7, max(len(semanas) - 0.3, 0.7))
@@ -8286,7 +8315,8 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
                 adaptar_plano_real, gerar_pdf_en_bytes)
             pdf_bytes = gerar_pdf_en_bytes(adaptar_plano_real(
                 plano, ficha, _blocos_enxutos,
-                _blocos_grafico_treino))
+                _blocos_grafico_treino,
+                itens_estrategia=_itens_estrategia_finais(ficha)))
             return _finalizar_geracao_pdf(
                 ficha, cod_validado, plano, pdf_bytes, "en")
 
@@ -8694,18 +8724,21 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
         pdf.set_font("DejaVu", 'B', 10)
         pdf.set_text_color(11, 42, 74)
         pdf.cell(0, 6.5, "ESTRATÉGIA DE PROVA, SONO E CONTINGÊNCIA:", new_x="LMARGIN", new_y="NEXT", align='L')
-        pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", '', 8.5)
-        pdf.set_text_color(50, 50, 50)
-        texto_estrategia_pdf = (
-            "- Prova: " + predicao_e_pacing_cerebro(ficha)["texto"] + "\n"
-            "- Sono e rotina: nas semanas de polimento, sono e horário regular valem mais que um treino extra.\n"
-            "- Combustível: " + combustivel_longo_cerebro(180, ficha.distancia, 8)["texto"] + "\n"
-            "- Calor: " + ajuste_calor_cerebro(ficha)["texto"] + "\n"
-            "- Âncoras: " + ancoras_campo_cerebro()["texto"] + "\n"
-            "- Contingência: " + retorno_e_aderencia_cerebro(ficha)["texto"]
-        )
-        pdf.multi_cell(0, 4.6, texto_estrategia_pdf, border=1, align='L')
+        # Bloco 2 (F-ED1/F-ED3): itens da fonte única, um parágrafo
+        # por item — rótulo em negrito + corpo em caixa, com respiro
+        # entre itens. Antes era um bloco único denso com o rótulo
+        # duplicado na abertura de dois itens.
+        for _rotulo, _corpo in _itens_estrategia_finais(ficha):
+            pdf.set_x(pdf.l_margin)
+            pdf.set_font("DejaVu", 'B', 8.5)
+            pdf.set_text_color(11, 42, 74)
+            pdf.cell(0, 4.6, f"{_rotulo}:", new_x="LMARGIN",
+                     new_y="NEXT", align='L')
+            pdf.set_x(pdf.l_margin)
+            pdf.set_font("DejaVu", '', 8.5)
+            pdf.set_text_color(50, 50, 50)
+            pdf.multi_cell(0, 4.6, _corpo, border=1, align='L')
+            pdf.ln(1.2)
 
         # Orientações Finais e Alertas (Rodapé de Segurança)
         pdf.ln(3)

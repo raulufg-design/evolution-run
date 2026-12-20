@@ -108,8 +108,8 @@ _GLOSSARY = [
     ("registrando desconforto gastrointestinal; na prova, só o que foi treinado",
      "logging any gastrointestinal discomfort; on race day, use only what you have trained with"),
     ("até o alvo tolerado", "up to the tolerated target"),
-    ("Com menos de 3 dias/semana, o longão fica limitado a 30% do volume e a evolução é mais lenta.",
-     "With fewer than 3 days/week, the long run is capped at 30% of the volume and the progression is slower."),
+    ("Com menos de 3 dias/semana, o longão concentra uma fatia maior do volume (perto de metade da semana) e a evolução é mais lenta.",
+     "With fewer than 3 days/week, the long run takes a larger share of the volume (close to half the week) and progression is slower."),
     ("Calor forte previsto: ritmo-alvo", "Strong heat expected: goal pace"),
     ("mais lento que o de clima ameno, qualidade guiada por PSE/talk test e bloco de aclimatação de 10-14 dias antes da prova, sem roubar o polimento.",
      "slower than in mild weather, quality guided by RPE/talk test and a 10-14 day acclimation block before the race, without stealing the taper."),
@@ -685,6 +685,11 @@ _GLOSSARY = [
     # o calendário virou para 19/12 e quebrou a trava na publicação
     # do item 3. Nenhuma tradução existente muda.
     ("Strides de Coordenação", "Coordination Strides"),
+    # Bloco 2 (F2): buraco latente que a régua ampliada revelou —
+    # "leves" virou marcador e a enumeração estrutural passou a
+    # enxergar a família sem cobertura (a governança era cega a ela).
+    ("Strides Estendidos Leves", "Extended Easy Strides"),
+    ("strides estendidos leves", "extended easy strides"),
     ("Coordenação", "Coordination"),
     ("coordenação", "coordination"),
     ("força específica sem impacto de tiro",
@@ -703,8 +708,150 @@ _GLOSSARY = [
     ("sem pace-alvo", "no target pace"),
     ("pace-alvo", "target pace"),
     ("Nos strides", "On the strides"),
+    # Bloco 2 (F2 ampliado): titulos de fartlek que faltavam — todos
+    # caiam no calque "Fartlek of ..." (a familia segue o padrao da
+    # casa: adjetivo primeiro, como "Race fartlek"/"Pace fartlek").
+    ("Fartlek de Blocos Crescentes", "Progressive-blocks fartlek"),
+    ("Fartlek de 1500m", "1500m fartlek"),
+    ("Fartlek de 600m", "600m fartlek"),
+    ("Fartlek de Minutos", "Minute fartlek"),
+    ("Fartlek de Toque", "Touch fartlek"),
+    # Bloco 2 (F2 ampliado): rotulo da zona Z6 — o PT diz "Tiro
+    # curto"; "Short strides" era outro conceito (strides sao
+    # conteudo de sessao, nao o nome da zona).
+    ("Tiro curto", "Short reps"),
+    ("tiro curto", "short reps"),
+    # Bloco 2 (F2 ampliado, A9): fragmentos-fonte dos nomes de passo
+    # do COROS. Os nomes sao truncados em 40 caracteres no parsing
+    # (main._passos_da_estrutura), entao a frase inteira raramente
+    # chega ao tradutor: quem chega e o fragmento truncado.
+    ("voltando trotando/caminhando entre eles",
+     "jogging or walking back between them"),
+    ("voltando", "jogging back"),
+    ("dentro da zona", "within the zone"),
+    ("da zona", "of the zone"),
+    ("zona", "zone"),
+    # Bloco 2 (F2 ampliado): fragmentos de descanso que sobrevivem
+    # a reescrita enxuta em linhas de fartlek ("em Z3 c/ 2' leves
+    # entre blocos") e o substantivo solto da mesma familia.
+    ("leves entre blocos", "easy between blocks"),
+    ("leves entre trechos", "easy between stretches"),
+    ("leve entre trechos", "easy between stretches"),
+    ("leve entre blocos", "easy between blocks"),
+    ("c/", "with"),
+    ("em Z2", "in Z2"),
+    ("em Z3", "in Z3"),
+    ("em Z4", "in Z4"),
+    ("em Z5", "in Z5"),
+    ("bloco de prova", "race block"),
+    ("bloco", "block"),
+    # Bloco 2 (F-ED2): textos do cerebro dos avisos finais que nao
+    # tinham cobertura e caiam no PT integro pela governanca. As
+    # chaves vao na forma POS-conversao de unidades (o pipeline
+    # converte km->mi antes do glossario).
+    ("Pacing da meia: primeiros 3.11 mi controlados, nunca mais de "
+     "2% acima do ritmo-alvo; permissão para acelerar só depois dos "
+     "9.32 mi.",
+     "Half-marathon pacing: first 3.11 mi controlled, never more "
+     "than 2% above goal pace; permission to speed up only after "
+     "9.32 mi."),
+    ("Pacing: largue no ritmo-alvo ou um pouco abaixo; quem sai "
+     "forte demais paga no final.",
+     "Pacing: start at goal pace or a little below; whoever goes "
+     "out too hard pays at the end."),
+    ("nas semanas de polimento, sono e horário regular valem mais "
+     "que um treino extra.",
+     "in taper weeks, sleep and a regular schedule matter more "
+     "than an extra workout."),
+    # Bloco 2 (F-ED2): o corpo das âncoras SEM o rótulo de abertura
+    # — é a forma que os avisos finais usam depois da deduplicação
+    # rótulo×corpo (F-ED1); o EN espelha a tradução da frase inteira.
+    ("leve é conseguir falar frases completas (PSE 2-3/10); limiar "
+     "é só frases curtas (PSE 6-7/10). Em calor, cansaço ou pace "
+     "velho, a âncora manda mais que o relógio.",
+     "easy means being able to speak full sentences (RPE 2-3/10); "
+     "threshold is short phrases only (RPE 6-7/10). In heat, "
+     "fatigue or with a stale pace, the anchor rules over the "
+     "clock."),
 
 ]
+
+def _glossario_efetivo():
+    """Glossário + formas em-frase derivadas (Bloco 2, F2 — A2).
+
+    A classe do defeito A2 ("easy run easy"): o glossário registra a
+    frase como ela aparece no início de linha ("Rodagem leve"), mas
+    no meio da frase o PT usa a mesma frase com a inicial minúscula
+    ("...: rodagem leve (...)"), e essa forma caía na composição
+    palavra por palavra. A correção é no mecanismo, não frase a
+    frase: toda entrada cuja forma PT começa com maiúscula ganha a
+    forma em-frase derivada (inicial minúscula no PT -> inicial
+    minúscula no EN). Entrada explícita sempre vence a derivada —
+    a única colisão do inventário atual é "ritmo": a explícita
+    ("ritmo", "tempo") prevalece sobre a derivada de
+    ("Ritmo", "Pace"), e a trava do Bloco 2 registra a exceção.
+    """
+    explicito = {}
+    for pt, en in _GLOSSARY:
+        explicito.setdefault(pt, en)
+    efetivo = list(_GLOSSARY)
+    for pt, en in _GLOSSARY:
+        if len(pt) > 1 and pt[:1].isupper():
+            forma = pt[0].lower() + pt[1:]
+            if forma != pt and forma not in explicito:
+                efetivo.append(
+                    (forma, en[:1].lower() + en[1:] if en else en))
+    return efetivo
+
+
+_GLOSSARY_EFETIVO = _glossario_efetivo()
+
+
+def _frases_insensiveis():
+    """Frases multipalavra para o casamento insensível à caixa
+    (Bloco 2, F2 — segunda dimensão da classe A2).
+
+    O PT de exibição mistura padrões de caixa: a chave do glossário
+    pode ser "Rodagem leve" e o nome-fonte vir "Rodagem Leve"
+    (rótulo), e vice-versa. O casamento exato não pega a outra
+    caixa e a frase compõe palavra por palavra ("Easy run Easy").
+    Entram aqui só os grupos casefold SEM ambiguidade de redação:
+    variantes que diferem além da caixa inicial ficam de fora e
+    mantêm o comportamento exato de sempre (1 grupo hoje, o de
+    "começando agora: base primeiro, ...", registrado na trava).
+    """
+    grupos = {}
+    for pt, en in _GLOSSARY:
+        if " " not in pt:
+            continue
+        chave = pt.casefold()
+        grupos.setdefault(chave, []).append((pt, en))
+    saida = []
+    for itens in grupos.values():
+        redacoes = {en[:1].lower() + en[1:] for _pt, en in itens}
+        if len(redacoes) == 1:
+            saida.append(itens[0])
+    return sorted(saida, key=lambda item: -len(item[0]))
+
+
+_FRASES_INSENSIVEIS = _frases_insensiveis()
+
+# Listas ordenadas pré-computadas (Bloco 2, F2 — desempenho): o
+# casamento em camadas ordena por tamanho a cada chamada; ordenar
+# uma vez na carga preserva a semântica e não cobra o custo por
+# tradução. O índice da camada insensível agrupa por primeira
+# palavra (casefold): frase cuja primeira palavra não está no texto
+# não pode casar — o pré-filtro é exato, não heurístico.
+_FRASES_ORDENADAS = sorted(
+    (p for p in _GLOSSARY_EFETIVO if " " in p[0]),
+    key=lambda item: -len(item[0]))
+_PALAVRAS_ORDENADAS = sorted(
+    (p for p in _GLOSSARY_EFETIVO if " " not in p[0]),
+    key=lambda item: -len(item[0]))
+_INDICE_CI = {}
+for _pt, _en in _FRASES_INSENSIVEIS:
+    _INDICE_CI.setdefault(_pt.split()[0].casefold(), []).append(
+        (_pt, _en))
 
 _PACE_RANGE = re.compile(
     r"(?:Pace\s+)?(\d+):(\d{2})(?:\s*(?:[\u2013-]|a)\s*(\d+):(\d{2}))?"
@@ -760,12 +907,37 @@ def _translate_candidato(text: str) -> str:
     out = _KM_NUM.sub(lambda m: fmt_mi(_num(m.group(1))), out)
     # Protect each replacement: English output must never be
     # re-translated by short PT words ("no" -> "in the", "a" -> "to").
+    # Casamento em camadas (Bloco 2, F2): (A) frases multipalavra na
+    # caixa exata (inclui as formas em-frase derivadas); (B) frases
+    # multipalavra insensíveis à caixa, com a caixa da saída
+    # adaptada à ocorrência — fecha a classe "Rodagem Leve" x
+    # "Rodagem leve" sem tocar no comportamento exato; (C) palavras
+    # soltas na caixa exata (a distinção "Ritmo"/"ritmo" mora aqui
+    # e é proposital). Frase sempre vence palavra, como no passe
+    # único ordenado por tamanho que existia antes.
     protected = []
-    for pt, en in sorted(_GLOSSARY, key=lambda item: -len(item[0])):
-        def _protect(_m, en=en):
-            protected.append(en)
-            return f"\x00{len(protected) - 1}\x00"
-        out = re.sub(rf"(?<!\w){re.escape(pt)}(?!\w)", _protect, out)
+
+    def _protect(en):
+        protected.append(en)
+        return f"\x00{len(protected) - 1}\x00"
+
+    for pt, en in _FRASES_ORDENADAS:
+        out = re.sub(rf"(?<!\w){re.escape(pt)}(?!\w)",
+                     lambda _m, en=en: _protect(en), out)
+    _palavras_do_texto = set(re.findall(r"\w+", out.casefold()))
+    for _primeira, _grupo in _INDICE_CI.items():
+        if _primeira not in _palavras_do_texto:
+            continue
+        for pt, en in _grupo:
+            def _protect_ci(_m, en=en):
+                if _m.group(0)[:1].islower():
+                    en = en[:1].lower() + en[1:]
+                return _protect(en)
+            out = re.sub(rf"(?<!\w){re.escape(pt)}(?!\w)",
+                         _protect_ci, out, flags=re.I)
+    for pt, en in _PALAVRAS_ORDENADAS:
+        out = re.sub(rf"(?<!\w){re.escape(pt)}(?!\w)",
+                     lambda _m, en=en: _protect(en), out)
     for i, en in enumerate(protected):
         out = out.replace(f"\x00{i}\x00", en)
     return out
@@ -829,6 +1001,15 @@ _MARCADORES_PT = (
     "descansos", "pista", "vento", "forte", "contra", "curtos",
     "banho", "gelo", "polimento", "alongamento", "mobilidade",
     "quadril", "sair", "dinâmico",
+    # Bloco 2 (F2 ampliado — classe A9): os fragmentos que escaparam
+    # pela folha COROS EN ("voltando", "dentro") e os calques sem
+    # resíduo de marcador ("blocos", "leves", "zona", "teto",
+    # "minutos", "toque"). Nenhum é palavra válida em inglês neste
+    # domínio — custo de falso positivo nulo, mesmo critério da
+    # ampliação de 17/12. Sem isto, fragmento futuro sem tradução
+    # embarca como híbrido silencioso em vez de cair na governança.
+    "voltando", "dentro", "blocos", "bloco", "leves", "zona",
+    "teto", "minutos", "toque",
 )
 _MARCADORES_RE = re.compile(
     r"(?<!\w)(?:"
@@ -907,6 +1088,38 @@ def _registrar_sem_cobertura(frase: str, candidata: str,
             frase, ",".join(marcadores))
     else:
         item["ocorrencias"] += 1
+
+
+def corpo_sem_rotulo_repetido(rotulo: str, texto: str) -> str:
+    """Remove a abertura do corpo quando ela repete o rótulo do item
+    (Bloco 2, F-ED1: "- Combustível: Combustível do longo: ...").
+
+    A duplicação nasce da JUNÇÃO rótulo + corpo na composição dos
+    avisos finais — os textos do cérebro começam com o próprio
+    rótulo ("Combustível do longo: mire...", "Âncoras de campo:
+    leve é..."). Regra: se o segmento do corpo até o primeiro ": "
+    (<= 5 palavras) começa com a primeira palavra do rótulo
+    (comparação sem acento/caixa), o corpo passa a começar depois
+    desse segmento. Corpo cuja abertura não repete o rótulo volta
+    intacto. Função única usada pelos dois lados (PT compõe e o EN
+    traduz o corpo já deduplicado — paridade estrutural F-ED2).
+    """
+    import unicodedata
+
+    def _norm(s: str) -> str:
+        return "".join(
+            c for c in unicodedata.normalize("NFKD", s)
+            if not unicodedata.combining(c)).casefold()
+
+    palavras_rotulo = (rotulo or "").split()
+    if not palavras_rotulo or not isinstance(texto, str):
+        return texto
+    m = re.match(r"([^:]{1,60}):\s+(.*)$", texto, flags=re.S)
+    if not m or len(m.group(1).split()) > 5:
+        return texto
+    if _norm(m.group(1).split()[0]) == _norm(palavras_rotulo[0]):
+        return m.group(2)
+    return texto
 
 
 def translate_text(text: str) -> str:
