@@ -202,14 +202,14 @@ async def _limite_taxa(request: Request, call_next):
 # ==========================================
 # Registrado DEPOIS do rate limiting para ser o middleware mais externo
 # e incluir os cabeçalhos também nas respostas 429. A CSP permite o
-# Tailwind via CDN e o script inline do formulário (unsafe-inline);
-# ver README. Se o Bubble passar a embutir esta página num iframe, o
-# X-Frame-Options DENY precisará ser revisto.
+# script inline do formulário (unsafe-inline); ver README. Se o Bubble
+# passar a embutir esta página num iframe, o X-Frame-Options DENY
+# precisará ser revisto.
 _CSP = (
     "default-src 'self'; "
-    "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://connect.facebook.net; "
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-    "font-src 'self' https://fonts.gstatic.com; "
+    "script-src 'self' 'unsafe-inline' https://connect.facebook.net; "
+    "style-src 'self' 'unsafe-inline'; "
+    "font-src 'self'; "
     "img-src 'self' data: https://www.facebook.com; "
     "connect-src 'self' https://www.facebook.com; "
     "object-src 'none'; base-uri 'self'; form-action 'self' "
@@ -217,10 +217,13 @@ _CSP = (
     "upgrade-insecure-requests"
 )
 # B10 (previa): unsafe-inline de script/style continua porque o
-# quiz da /venda e inline e o Tailwind e CDN. Endurecimento real
-# exige extrair o JS inline p/ arquivo proprio + Tailwind
-# compilado local; ai script-src cai p/ 'self' + pixel. O que ja
-# fechou sem quebrar: form-action, upgrade-insecure-requests.
+# quiz da /venda e inline. F1 (Fase 3, 2026-12-19): o Tailwind virou
+# CSS compilado local (/site.css) e a Inter e auto-hospedada
+# (/fonts/), entao cdn.tailwindcss.com, fonts.googleapis.com e
+# fonts.gstatic.com sairam da CSP. Endurecimento restante: extrair
+# o JS inline p/ arquivo proprio; ai script-src cai p/ 'self' +
+# pixel. O que ja fechou sem quebrar: form-action,
+# upgrade-insecure-requests.
 
 
 @app.middleware("http")
@@ -319,6 +322,24 @@ async def _erro_http_amigavel(request: Request, exc):
         aceita_html = "text/html" in (request.headers.get("accept") or "")
         if aceita_html and request.method in ("GET", "HEAD"):
             from fastapi.responses import HTMLResponse as _HR
+            # E404 (Bloco 1, pacote v3): o ramo HTML respeita o idioma do
+            # caminho, como o ramo JSON abaixo ja fazia — /en... recebe a
+            # pagina em ingles, com a identidade da vitrine (navy + token
+            # de acao do design system) e links do proprio idioma.
+            if request.url.path.startswith("/en"):
+                return _HR(
+                    "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                    "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+                    "<title>Page not found — Raul Romão</title></head>"
+                    "<body style='font-family:system-ui,sans-serif;max-width:640px;"
+                    "margin:48px auto;padding:0 20px;color:#0b2a4a'>"
+                    "<h1>Page not found</h1>"
+                    "<p>This address does not exist or has moved. "
+                    "<a style='color:#0b6fa4' href='/en'>See the Personalized "
+                    "Running Plan</a> or "
+                    "<a style='color:#0b6fa4' href='/en/quiz'>get your free "
+                    "Week 1 sample</a>.</p></body></html>",
+                    status_code=404)
             return _HR(
                 "<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'>"
                 "<meta name='viewport' content='width=device-width, initial-scale=1'>"
@@ -327,7 +348,7 @@ async def _erro_http_amigavel(request: Request, exc):
                 "margin:48px auto;padding:0 20px;color:#0b2a4a'>"
                 "<h1>Página não encontrada</h1>"
                 "<p>Este endereço não existe ou mudou. "
-                "<a href='/venda'>Ver a Planilha Personalizada</a> ou "
+                "<a style='color:#0b6fa4' href='/venda'>Ver a Planilha Personalizada</a> ou "
                 "<a href='/'>gerar minha planilha</a>.</p></body></html>",
                 status_code=404)
         return JSONResponse(
@@ -1710,6 +1731,21 @@ _CONSENTIMENTO_TEXTO = (
     "momento pelo WhatsApp de suporte."
 )
 
+# LEAD-1 (Bloco 1, pacote v3) — amostra por e-mail ao lead do quiz.
+# O mecanismo esta construido, mas o ENVIO nasce DESATIVADO: so liga
+# com a variavel de ambiente LEAD_AMOSTRA_EMAIL_ATIVO=1 E a aprovacao
+# expressa do Raul sobre a redacao abaixo (consentimento + e-mail),
+# registrada no relatorio da previa do Bloco 1. Sem a flag, o /leads
+# se comporta exatamente como antes desta mudanca.
+LEAD1_ENVIO_ATIVO = os.environ.get("LEAD_AMOSTRA_EMAIL_ATIVO") == "1"
+LEAD1_CONSENTIMENTO_TEXTO = (
+    "Autorizo Raul Romão Assessoria Esportiva a me enviar, uma única "
+    "vez, a minha amostra da semana 1 neste e-mail e a falar comigo "
+    "sobre a Planilha Personalizada. Posso pedir a exclusão dos meus "
+    "dados a qualquer momento pelo WhatsApp de suporte."
+)
+LEAD1_ASSUNTO = "Sua amostra da semana 1 — Planilha Personalizada de Corrida"
+
 _EVENTOS_FUNIL = {
     "quiz_iniciado", "quiz_concluido", "amostra_gerada",
     "lead_capturado", "checkout_clicado", "whatsapp_clicado",
@@ -1824,6 +1860,8 @@ def capturar_lead(lead: LeadQuiz):
         "evento lead", fundacao_store.registrar_evento,
         funil_id, "lead_capturado", lead.origem, {}, _utms_limpos(lead.utms),
     )
+    # LEAD-1: no-op enquanto a flag estiver desligada (padrao).
+    _lead1_talvez_enviar_amostra(lead, lead_id)
     return {"status": "ok", "funil_id": funil_id, "lead_id": lead_id}
 
 
@@ -1957,6 +1995,48 @@ def miniatura_produto(request: Request):
     nome = "miniatura-ebook.jpg" if "ebook" in request.url.path else "miniatura-pdf.jpg"
     return FileResponse(_garantir_arquivo_b64(nome),
                         media_type="image/jpeg")
+
+@app.get("/inter.css")
+def css_inter():
+    """B-DS3 (Bloco 1, pacote v3): @font-face da Inter auto-hospedada
+    para as paginas publicas fora do site.css (en, quiz-en,
+    calculadoras, comparativo) — tipografia unica na vitrine.
+    Os faces sao os mesmos do site.src.css (trava confere)."""
+    return FileResponse(
+        "inter.css", media_type="text/css",
+        headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/site.css")
+def css_vitrine():
+    """F1 (Fase 3, 2026-12-19): CSS compilado local da vitrine PT.
+
+    Gerado por build_site_css.py (Tailwind CLI sobre venda.html +
+    index.html); as paginas referenciam /site.css?v=<hash do arquivo>,
+    entao o cache de 1 dia nunca serve CSS velho com nome novo.
+    """
+    return FileResponse(
+        "site.css", media_type="text/css",
+        headers={"Cache-Control": "public, max-age=86400"})
+
+
+_FONTES_WEB = {"inter-latin.woff2", "inter-latin-ext.woff2"}
+
+
+@app.get("/fonts/{nome}")
+def fonte_web(nome: str):
+    """F1: Inter variavel auto-hospedada (os mesmos woff2 do Google).
+
+    Lista branca fechada: so os dois subsets versionados como .b64
+    (padrao da casa, materializados por _garantir_arquivo_b64, sem
+    sombra). Qualquer outro nome e 404.
+    """
+    if nome not in _FONTES_WEB:
+        raise HTTPException(status_code=404)
+    return FileResponse(
+        _garantir_arquivo_b64(f"fonts/{nome}"), media_type="font/woff2",
+        headers={"Cache-Control": "public, max-age=86400"})
+
 
 @app.get("/venda")
 def pagina_venda():
@@ -2131,7 +2211,12 @@ async def amostra_en(request: Request):
             km_to_mi(float(semana.pop("volume_visivel_km"))), 2)
     # Official EN checkout (Hotmart EN, US$39, checkoutMode=10 shows
     # the 15-day guarantee seal). EN never falls into the BR checkout.
-    resultado["checkout_url"] = "https://pay.hotmart.com/D109028906H?off=v4tn6czs&checkoutMode=10"
+    # MED-EN (Bloco 1, pacote v3): UTM no checkout da amostra EN,
+    # espelhando o PT (utm_campaign=quiz_embutido + funil no content).
+    resultado["checkout_url"] = (
+        "https://pay.hotmart.com/D109028906H?off=v4tn6czs&checkoutMode=10"
+        "&utm_source=site&utm_medium=venda&utm_campaign=quiz_embutido"
+        "&utm_content=" + str(dados.get("funil_id") or "en-sem-funil")[:64])
     resultado["checkout_status"] = "hotmart_en_active"
     resultado.pop("whatsapp_url", None)
     _fundacao_segura(
@@ -5598,13 +5683,13 @@ def _corpo_email_html(nome, codigo, ebook_url):
     return f"""<html><body style="margin:0;background:#f7f8fa;font-family:Arial,sans-serif;color:#223">
 <div style="display:none">Seu código chegou: gere sua planilha em 2 minutos.</div>
 <div style="max-width:600px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden">
-<div style="background:#112036;color:#fff;padding:24px 32px"><strong style="font-size:24px">RAUL ROMÃO</strong><br><span style="color:#00b0f8;font-size:13px">ASSESSORIA ESPORTIVA · CORRIDA · CREF 12582-G/GO</span></div>
+<div style="background:#0b2a4a;color:#fff;padding:24px 32px"><strong style="font-size:24px">RAUL ROMÃO</strong><br><span style="color:#00b0f8;font-size:13px">ASSESSORIA ESPORTIVA · CORRIDA · CREF 12582-G/GO</span></div>
 <div style="padding:28px 32px">
 <p>Olá, {nome_seguro} — sua planilha está a um passo.</p>
 <p>Sua compra da <strong>Planilha Personalizada de Corrida de Rua — Raul Romão Assessoria Esportiva</strong> foi confirmada.
 Aqui está o seu código de acesso único:</p>
 <p style="font-size: 22px; font-weight: bold; letter-spacing: 1px;">{codigo_seguro}</p>
-<p><a href="{_URL_GERADOR}" style="display:block;text-align:center;background:#0077b6;color:#fff;padding:14px;border-radius:999px;text-decoration:none;font-weight:bold">Gerar minha planilha</a></p>
+<p><a href="{_URL_GERADOR}" style="display:block;text-align:center;background:#0b6fa4;color:#fff;padding:14px;border-radius:999px;text-decoration:none;font-weight:bold">Gerar minha planilha</a></p>
 <p><strong>Como usar:</strong></p>
 <ol>
 <li>Abra <a href="{_URL_GERADOR}">{_URL_GERADOR}</a></li>
@@ -5622,6 +5707,147 @@ o mesmo código e o mesmo nome, sem gastar outro código.</p>
 <p>Bons treinos!<br><strong>Raul Romão, maratonista 2:56:12</strong></p>
 <hr><p style="font-size:12px;color:#778">Raul Romão Assessoria Esportiva · CREF 12582-G/GO<br>MEI Raul Romão Costa · CNPJ 38.424.267/0001-89 · Goiânia/GO<br>Você recebeu este e-mail porque comprou a Planilha Personalizada; seus dados são usados só para entregar seu produto (LGPD).</p>
 </div></div></body></html>"""
+
+
+# LEAD-1 (Bloco 1, pacote v3): corpo do e-mail da amostra ao lead.
+# A REDACAO abaixo e a proposta que vai a aprovacao do Raul junto com
+# a previa do bloco — nao e texto publicado enquanto a flag estiver
+# desligada (ver LEAD1_ENVIO_ATIVO). Mesma identidade dos e-mails do
+# codigo (navy + token de acao + acento de marca).
+def _treinos_visiveis_amostra(amostra):
+    semana = (amostra or {}).get("semana") or {}
+    return [t for t in (semana.get("treinos") or []) if t.get("visivel")]
+
+
+def _corpo_email_amostra_lead_texto(nome, amostra):
+    primeiro = ((nome or "").strip().split() or ["corredor(a)"])[0]
+    linhas = [
+        f"Olá, {primeiro}!",
+        "",
+        "Você pediu sua amostra no quiz da Planilha Personalizada e ela "
+        "chegou: esta é a semana 1 do seu ciclo, montada das suas "
+        "respostas.",
+        "",
+        f"Seu perfil: {amostra.get('perfil_titulo', '')} — "
+        f"{amostra.get('distancia', '')}",
+        "",
+    ]
+    for t in _treinos_visiveis_amostra(amostra):
+        linhas.append(f"{t.get('dia', '')} — {t.get('treino', '')}")
+        if t.get("estrutura"):
+            linhas.append(str(t["estrutura"]))
+        linhas.append("")
+    linhas += [
+        "As outras sessões da semana fazem parte do ciclo completo: "
+        "progressão, semanas de recuperação e o longo construídos até "
+        "a sua prova.",
+        "",
+        "O ciclo completo (PDF, calendário e arquivos de relógio) está "
+        "aqui:",
+        str(amostra.get("checkout_url") or
+            "https://raulromao.com.br/venda"),
+        "",
+        "Dúvidas? Fale com a gente no WhatsApp:",
+        f"https://wa.me/{_WHATSAPP_SUPORTE}",
+        "",
+        "Bons treinos!",
+        "Raul Romão, maratonista 2:56:12",
+        "",
+        # Rodape proprio do lead (o _RODAPE_EMAIL_TEXTO e do comprador:
+        # o lead NAO comprou — recebeu porque pediu a amostra).
+        "Raul Romão Assessoria Esportiva · CREF 12582-G/GO",
+        "MEI Raul Romão Costa · CNPJ 38.424.267/0001-89 · Goiânia/GO",
+        "Você recebeu este e-mail porque pediu a amostra no quiz e "
+        "autorizou o envio; para excluir seus dados, peça pelo "
+        "WhatsApp de suporte (LGPD).",
+    ]
+    return "\n".join(linhas)
+
+
+def _corpo_email_amostra_lead_html(nome, amostra):
+    nome_seguro = html.escape(nome) if nome else "corredor(a)"
+    primeiro = html.escape(
+        ((nome or "").strip().split() or ["corredor(a)"])[0])
+    treinos = ""
+    for t in _treinos_visiveis_amostra(amostra):
+        treinos += (
+            f"<p><strong>{html.escape(str(t.get('dia', '')))} — "
+            f"{html.escape(str(t.get('treino', '')))}</strong><br>"
+            f"{html.escape(str(t.get('estrutura', '')))}</p>")
+    checkout = html.escape(str(amostra.get("checkout_url") or
+                               "https://raulromao.com.br/venda"))
+    return f"""<html><body style="margin:0;background:#f7f8fa;font-family:Arial,sans-serif;color:#223">
+<div style="display:none">Sua semana 1 chegou: os treinos visíveis da sua amostra.</div>
+<div style="max-width:600px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden">
+<div style="background:#0b2a4a;color:#fff;padding:24px 32px"><strong style="font-size:24px">RAUL ROMÃO</strong><br><span style="color:#00b0f8;font-size:13px">ASSESSORIA ESPORTIVA · CORRIDA · CREF 12582-G/GO</span></div>
+<div style="padding:28px 32px">
+<p>Olá, {primeiro}!</p>
+<p>Você pediu sua amostra no quiz da <strong>Planilha Personalizada de Corrida</strong> e ela chegou: esta é a <strong>semana 1</strong> do seu ciclo, montada das suas respostas.</p>
+<p><strong>Seu perfil:</strong> {html.escape(str(amostra.get('perfil_titulo', '')))} — {html.escape(str(amostra.get('distancia', '')))}</p>
+{treinos}
+<p>As outras sessões da semana fazem parte do ciclo completo: progressão, semanas de recuperação e o longo construídos até a sua prova.</p>
+<p><a href="{checkout}" style="display:block;text-align:center;background:#0b6fa4;color:#fff;padding:14px;border-radius:999px;text-decoration:none;font-weight:bold">Quero meu ciclo completo</a></p>
+<p>Dúvidas? Fale com a gente no WhatsApp:
+<a href="https://wa.me/{_WHATSAPP_SUPORTE}">+55 62 98104-5600</a></p>
+<p>Bons treinos!<br><strong>Raul Romão, maratonista 2:56:12</strong></p>
+<hr><p style="font-size:12px;color:#778">Raul Romão Assessoria Esportiva · CREF 12582-G/GO<br>MEI Raul Romão Costa · CNPJ 38.424.267/0001-89 · Goiânia/GO<br>Você recebeu este e-mail porque pediu a amostra no quiz e autorizou o envio; para excluir seus dados, peça pelo WhatsApp de suporte (LGPD).</p>
+</div></div></body></html>"""
+
+
+def _enviar_amostra_lead(email, nome, amostra):
+    """LEAD-1: envio UNICO da amostra ao lead, via o mesmo Gmail SMTP
+    dos demais e-mails. Nunca lanca; devolve True so se aceito."""
+    email = (email or "").strip()
+    if not email or "@" not in email or not amostra:
+        return False
+    config = _config_email()
+    if config is None:
+        return False
+    remetente, senha = config
+    mensagem = EmailMessage()
+    mensagem["Subject"] = LEAD1_ASSUNTO
+    mensagem["From"] = _from_email(remetente)
+    mensagem["To"] = email
+    mensagem.set_content(_corpo_email_amostra_lead_texto(nome, amostra))
+    mensagem.add_alternative(
+        _corpo_email_amostra_lead_html(nome, amostra), subtype="html")
+    try:
+        with smtplib.SMTP("smtp.gmail.com", 587, timeout=30) as smtp:
+            smtp.starttls()
+            smtp.login(remetente, senha)
+            smtp.send_message(mensagem)
+    except Exception as exc:
+        print(f"ERRO LEAD-1 ao enviar amostra para {email}: "
+              f"{type(exc).__name__}")
+        return False
+    return True
+
+
+def _lead1_talvez_enviar_amostra(lead, lead_id):
+    """Gancho do LEAD-1 no /leads. Com a flag desligada (padrao), nao
+    faz nada. Ligada: gera a amostra das respostas do quiz e envia uma
+    unica vez ao e-mail do lead, registrando o evento. Qualquer falha
+    e silenciosa para o visitante (a captura do lead ja aconteceu)."""
+    if not LEAD1_ENVIO_ATIVO:
+        return
+    email = (lead.email or "").strip()
+    if not email or lead_id is None:
+        return
+    try:
+        campos = {k: v for k, v in (lead.respostas or {}).items()
+                  if k in RespostasQuizCurto.model_fields}
+        campos["funil_id"] = _funil_id_valido(lead.funil_id)
+        campos["utms"] = _utms_limpos(lead.utms)
+        respostas = RespostasQuizCurto(**campos)
+        amostra = gerar_amostra(respostas, None)
+    except Exception as exc:
+        print(f"LEAD-1: amostra nao gerada ({type(exc).__name__})")
+        return
+    if _enviar_amostra_lead(email, lead.nome, amostra):
+        _fundacao_segura(
+            "evento lead1", fundacao_store.registrar_evento,
+            _funil_id_valido(lead.funil_id), "lead_amostra_email_enviada",
+            lead.origem, {"lead_id": lead_id}, {})
 
 
 def _link_ebook_assinado(idioma="pt"):

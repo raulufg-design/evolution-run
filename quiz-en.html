@@ -3,9 +3,26 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Free Week 1 Sample — Personalized Running Plan</title><meta name="description" content="Answer 9 questions and see Week 1 of your personalized running cycle, in miles. Free, 18+ only.">
 <link rel="canonical" href="https://raulromao.com.br/en/quiz">
-<link rel="alternate" hreflang="pt-BR" href="https://raulromao.com.br/venda">
+<link rel="alternate" hreflang="pt-BR" href="https://raulromao.com.br/quiz">
 <link rel="alternate" hreflang="en" href="https://raulromao.com.br/en/quiz">
-<link rel="alternate" hreflang="x-default" href="https://raulromao.com.br/venda">
+<link rel="alternate" hreflang="x-default" href="https://raulromao.com.br/quiz">
+<!-- Meta Pixel Code (MED-EN, Bloco 1: o quiz PT vive dentro da /venda,
+     que tem o pixel; esta pagina espelha essa medicao) -->
+<script>
+!function(f,b,e,v,n,t,s)
+{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+n.queue=[];t=b.createElement(e);t.async=!0;
+t.src=v;s=b.getElementsByTagName(e)[0];
+s.parentNode.insertBefore(t,s)}(window, document,'script',
+'https://connect.facebook.net/en_US/fbevents.js');
+fbq('init', '1915602596523769');
+fbq('track', 'PageView');
+</script>
+<noscript><img height="1" width="1" style="display:none"
+src="https://www.facebook.com/tr?id=1915602596523769&ev=PageView&noscript=1"/></noscript>
+<!-- End Meta Pixel Code -->
 <meta property="og:url" content="https://raulromao.com.br/en/quiz">
 <meta property="og:image" content="https://raulromao.com.br/og-en.jpg">
 <meta property="og:image:width" content="1200">
@@ -15,8 +32,9 @@
 
 <meta property="og:title" content="Free Week 1 Sample — Personalized Running Plan"><meta property="og:description" content="Answer 9 questions and see Week 1 of your personalized running cycle, in miles. Free, 18+ only.">
 <meta property="og:type" content="website">
+<link rel="stylesheet" href="/inter.css">
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:#f6f9fc;color:#12263a;line-height:1.55}
+*{box-sizing:border-box}body{margin:0;font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:#f6f9fc;color:#12263a;line-height:1.55}
 header{background:#0b2a4a;color:#fff;padding:16px 5vw;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
 header b{letter-spacing:.04em}header span{color:#9fd8f5;font-size:14px}
 main{width:100%;padding:0 5vw 56px}.hero{padding:44px 0 8px;max-width:1100px}
@@ -24,21 +42,21 @@ h1{font-size:clamp(32px,5vw,54px);line-height:1.08;margin:10px 0}h2{font-size:cl
 .sub{font-size:19px;color:#3d5a73;max-width:820px}.badges{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}
 .badge{background:#e3f2fb;border:1px solid #b9dcf2;border-radius:999px;padding:7px 14px;font-weight:700;font-size:14px}
 section{padding:34px 0;border-top:1px solid #dbe7f1}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
-.card{background:#fff;border:1px solid #d8e4ee;border-radius:16px;padding:22px}.card .num{font-size:34px;font-weight:900;color:#00a3e0}
+.card{background:#fff;border:1px solid #d8e4ee;border-radius:16px;padding:22px}.card .num{font-size:34px;font-weight:900;color:#0b6fa4}
 ul.check{list-style:none;padding:0;margin:0}ul.check li{padding:7px 0 7px 28px;position:relative}
-ul.check li:before{content:'✓';position:absolute;left:0;color:#00a3e0;font-weight:900}
+ul.check li:before{content:'✓';position:absolute;left:0;color:#0b6fa4;font-weight:900}
 details{background:#fff;border:1px solid #d8e4ee;border-radius:14px;padding:16px 20px;margin:10px 0}
-summary{font-weight:800;cursor:pointer}.cta{display:inline-block;background:#00a3e0;color:#fff;font-weight:800;padding:16px 26px;border-radius:12px;text-decoration:none;border:0;font-size:17px;cursor:pointer}
+summary{font-weight:800;cursor:pointer}.cta{display:inline-block;background:#0b6fa4;color:#fff;font-weight:800;padding:16px 26px;border-radius:12px;text-decoration:none;border:0;font-size:17px;cursor:pointer}
 .cta:disabled{opacity:.5;cursor:default}.ghost{background:#fff;color:#0b2a4a;border:2px solid #0b2a4a}
 .price{font-size:clamp(36px,5vw,54px);font-weight:900;color:#0b2a4a}
 .quiz{background:#fff;border:1px solid #d8e4ee;border-radius:18px;padding:26px;max-width:860px;box-shadow:0 10px 30px rgba(11,42,74,.08)}
 .bar{height:10px;background:#e3edf5;border-radius:999px;overflow:hidden;margin:12px 0 20px}
-.bar i{display:block;height:100%;background:#00b0f8;transition:width .25s}
+.bar i{display:block;height:100%;background:#0b6fa4;transition:width .25s}
 .opts{display:grid;gap:10px}.opt{text-align:left;background:#f4f9fd;border:2px solid #cfe2ef;border-radius:12px;padding:15px 18px;font-size:17px;font-weight:650;cursor:pointer;color:#12263a}
-.opt:hover,.opt.sel{border-color:#00a3e0;background:#e6f5fd}.days{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin:14px 0}
+.opt:hover,.opt.sel{border-color:#0b6fa4;background:#e6f5fd}.days{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin:14px 0}
 .day{padding:14px 2px;border-radius:12px;border:2px solid #cfe2ef;background:#f4f9fd;font-weight:800;cursor:pointer}
 .day.sel{background:#0b2a4a;color:#fff;border-color:#0b2a4a}
-.back{background:none;border:0;color:#0077b6;font-weight:800;cursor:pointer;padding:8px 0;font-size:15px}
+.back{background:none;border:0;color:#0b6fa4;font-weight:800;cursor:pointer;padding:8px 0;font-size:15px}
 .err{background:#fdecec;border:1px solid #f3b8b8;color:#8c1d1d;border-radius:12px;padding:14px 16px}
 .workout{background:#f4f9fd;border:1px solid #d8e4ee;border-radius:14px;padding:18px;margin:12px 0;white-space:pre-wrap}
 .locked{opacity:.75}.small{font-size:14px;color:#5b748c}footer{padding:30px 5vw;background:#0b2a4a;color:#cfe6f5;font-size:14px}
@@ -50,9 +68,9 @@ table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px s
 .lang-switch{display:inline-flex;gap:.35rem;align-items:center;font-weight:800;font-size:.85rem;white-space:nowrap}
 .lang-switch a{color:#bae6fd;text-decoration:none;padding:.35rem .55rem;border:1px solid rgba(186,230,253,.55);border-radius:999px}
 .lang-switch a[aria-current="true"]{background:#fff;color:#0b2a4a;border-color:#fff}
-.lang-switch a:focus-visible,.en-banner a:focus-visible,.en-banner button:focus-visible{outline:3px solid #00b0f8;outline-offset:2px}
+.lang-switch a:focus-visible,.en-banner a:focus-visible,.en-banner button:focus-visible{outline:3px solid #0b6fa4;outline-offset:2px}
 .en-banner{display:none;background:#e0f2fe;color:#0b2a4a;padding:.8rem 5vw;align-items:center;justify-content:space-between;gap:1rem;font-weight:700}
-.en-banner.show{display:flex}.en-banner a{color:#075985}.en-banner button{background:transparent;border:0;font-size:1.25rem;cursor:pointer;color:#0b2a4a}
+.en-banner.show{display:flex}.en-banner a{color:#0b6fa4}.en-banner button{background:transparent;border:0;font-size:1.25rem;cursor:pointer;color:#0b2a4a}
 </style>
 </head><body>
 <header><b>RAUL ROMÃO · RUNNING</b><nav class="lang-switch" aria-label="Language"><a href="/venda" hreflang="pt-BR" lang="pt-BR">PT</a><span aria-hidden="true">|</span><a href="/en/quiz" hreflang="en" lang="en" aria-current="true">EN</a></nav><span>Free Week 1 · no sign-up · no card</span></header>
@@ -167,6 +185,9 @@ async function submit(){
  $('q-title').textContent='Building your week…';
  $('q-opts').innerHTML='<p>Crossing distance, level, routine and progression.</p>';
  $('q-error').hidden=true;
+ // C-1 (Bloco 1): quiz answers become a 7-day local draft so the
+ // generator form starts filled in — the buyer does not answer twice.
+ try{localStorage.setItem('quiz-draft-en',JSON.stringify(Object.assign({},answers,{saved_at:Date.now()})));}catch(e){}
  const payload={goal:answers.goal,level:answers.level,routine:answers.routine,days:answers.days||[],
   pain:answers.pain,age:answers.age,years:answers.years||null,strength:answers.strength||null,
   time_distance:answers.time_distance||null,time_recent:answers.time_recent||null};
@@ -211,6 +232,6 @@ $('q-back').onclick=()=>{if(idx>0)show(idx-1);};
 show(0);
 </script><script>
 (function(){var enviado=false;function ev(nome){fetch('/eventos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({funil_id:'en-'+Date.now(),evento:nome,origem:'quiz_en',dados:{idioma:'en'},utms:{}})}).catch(function(){});}
-document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.href.indexOf('pay.hotmart.com/D109028906H')>-1)ev('checkout_clicado');if(!enviado){enviado=true;ev('quiz_iniciado');}});})();
+document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.href.indexOf('pay.hotmart.com/D109028906H')>-1){ev('checkout_clicado');if(window.fbq)fbq('track','InitiateCheckout',{value:39.00,currency:'USD'});}if(!enviado){enviado=true;ev('quiz_iniciado');}});})();
 </script>
 </body></html>

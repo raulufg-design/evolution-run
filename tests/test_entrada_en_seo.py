@@ -27,12 +27,30 @@ def test_seletor_pt_en_equivalente_e_atual():
         assert f'href="{en}" hreflang="en"' in s, name
         assert s.count('aria-current="true"') >= 1, name
 
+# Bloco 1 (A3/F3): os alternates do <head> seguem os clusters do
+# sitemap — a raiz e singleton (o gerador EN vive em /en, cluster da
+# vitrine) e o par do quiz EN e /quiz (nao /venda). O seletor de
+# idioma (PAGES acima) continua apontando para as paginas-irma.
+PAGES_SEO = {
+ "index.html": ("/", "/", None),
+ "venda.html": ("/venda", "/venda", "/en"),
+ "en.html": ("/en", "/venda", "/en"),
+ "quiz-en.html": ("/en/quiz", "/quiz", "/en/quiz"),
+ "calculadora.html": ("/calculadora", "/calculadora", "/en/calculator"),
+ "calculadora-en.html": ("/en/calculator", "/calculadora", "/en/calculator"),
+}
+
 def test_seo_canonico_hreflang_og_por_rota():
-    for name, (canon, pt, en) in PAGES.items():
+    for name, (canon, pt, en) in PAGES_SEO.items():
         s = html(name); base = "https://raulromao.com.br"
         assert f'rel="canonical" href="{base}{canon}"' in s, name
         assert f'hreflang="pt-BR" href="{base}{pt}"' in s, name
-        assert f'hreflang="en" href="{base}{en}"' in s, name
+        if en is None:
+            # sem alternate en no <head> (o hreflang="en" do seletor
+            # de idioma no cabecalho e outra coisa e continua)
+            assert '<link rel="alternate" hreflang="en"' not in s, name
+        else:
+            assert f'hreflang="en" href="{base}{en}"' in s, name
         assert 'hreflang="x-default"' in s, name
         assert f'property="og:url" content="{base}{canon}"' in s, name
         img = "/og-en.jpg" if name.endswith("-en.html") or name == "en.html" else "/og-venda.jpg"

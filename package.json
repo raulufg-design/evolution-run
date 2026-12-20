@@ -1,0 +1,8 @@
+{
+  "name": "raulromao-site",
+  "private": true,
+  "description": "Build do CSS da vitrine (F1): Tailwind compilado local, sem runtime de CDN.",
+  "devDependencies": {
+    "tailwindcss": "^3.4.17"
+  }
+}

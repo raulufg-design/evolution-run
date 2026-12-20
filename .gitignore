@@ -26,3 +26,9 @@ logo-admin.png
 # Fontes geradas em tempo de execução a partir do .b64 do repo
 fonts/*.ttf
 og-venda.jpg
+
+# F1 (Fase 3): build do CSS da vitrine — dependencias locais do Tailwind
+# CLI (o versionado e package.json + package-lock.json) e os woff2
+# materializados a partir dos .b64 de fonts/
+node_modules/
+fonts/*.woff2

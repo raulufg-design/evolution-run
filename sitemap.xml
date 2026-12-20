@@ -5,7 +5,6 @@
   <url>
     <loc>https://raulromao.com.br/</loc>
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://raulromao.com.br/"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://raulromao.com.br/en"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://raulromao.com.br/"/>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
@@ -69,10 +68,19 @@
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
-  <!-- Exemplo de planilha (so PT) -->
+  <!-- Exemplo de planilha PT x EN -->
   <url>
     <loc>https://raulromao.com.br/exemplo</loc>
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://raulromao.com.br/exemplo"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://raulromao.com.br/en/example"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://raulromao.com.br/exemplo"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://raulromao.com.br/en/example</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://raulromao.com.br/exemplo"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://raulromao.com.br/en/example"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://raulromao.com.br/exemplo"/>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>

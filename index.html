@@ -6,7 +6,6 @@
 <title>Gerar minha planilha | Raul Romão Assessoria Esportiva</title>
 <link rel="canonical" href="https://raulromao.com.br/">
 <link rel="alternate" hreflang="pt-BR" href="https://raulromao.com.br/">
-<link rel="alternate" hreflang="en" href="https://raulromao.com.br/en">
 <link rel="alternate" hreflang="x-default" href="https://raulromao.com.br/">
 <meta property="og:url" content="https://raulromao.com.br/">
 <meta property="og:image" content="https://raulromao.com.br/og-venda.jpg">
@@ -15,22 +14,22 @@
 <meta property="og:image:alt" content="Planilha Personalizada de Corrida de Rua — Raul Romão">
 <meta name="twitter:card" content="summary_large_image">
 
-<script src="https://cdn.tailwindcss.com"></script>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css?v=822f3799f8de">
 <style>
  body{font-family:'Inter',sans-serif;background:#f6f9fc;color:#0f172a}
- .btn-cyan{background:#0077b6;transition:all .2s ease;color:#fff} /* CTA azul: contraste branco 4,87:1 */
- .btn-cyan:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 10px 25px -5px rgba(0,119,182,.45)}
+ .btn-cyan{background:#0b6fa4;transition:all .2s ease;color:#fff} /* CTA azul: contraste branco 4,87:1 */
+ .btn-cyan:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 10px 25px -5px rgba(11,111,164,.45)}
  .btn-cyan:disabled{opacity:.6;cursor:not-allowed}
  .card{background:#fff;border:1px solid #e2e8f0;border-radius:1.25rem;box-shadow:0 8px 30px rgba(2,32,71,.06)}
  .campo{width:100%;background:#fff;border:1.5px solid #cbd5e1;border-radius:.85rem;padding:.8rem 1rem;color:#0f172a;font-size:1rem}
- .campo:focus{outline:none;border-color:#0077b6;box-shadow:0 0 0 3px rgba(0,174,239,.18)}
+ .campo:focus{outline:none;border-color:#0b6fa4;box-shadow:0 0 0 3px rgba(11,111,164,.18)}
  .campo-erro{border-color:#dc2626!important}
  .rotulo{display:block;font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#0b2a4a;margin-bottom:.4rem}
+ .convite-destaque{background:#e6f5fd;border:2px solid #0b6fa4;border-radius:14px;padding:14px 18px;font-size:1rem}
  .ajuda{display:block;font-size:.78rem;color:#475569;margin-top:.35rem}
  .erro-campo{display:none;font-size:.82rem;color:#b91c1c;margin-top:.35rem;font-weight:600}
  input[type="checkbox"]:checked + label.dia{background:#0b2a4a;color:#fff;border-color:#0b2a4a;font-weight:800}
- input[type="checkbox"]:focus-visible + label.dia{outline:3px solid #0077b6;outline-offset:2px}
+ input[type="checkbox"]:focus-visible + label.dia{outline:3px solid #0b6fa4;outline-offset:2px}
  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
  .dist-card{border:1.5px solid #cbd5e1;border-radius:.85rem;padding:.8rem .4rem;text-align:center;font-weight:700;cursor:pointer;background:#fff;width:100%}
  .dist-card.ativo{background:#0b2a4a;color:#fff;border-color:#0b2a4a}
@@ -51,9 +50,9 @@
 .lang-switch{display:inline-flex;gap:.35rem;align-items:center;font-weight:800;font-size:.85rem;white-space:nowrap}
 .lang-switch a{color:#bae6fd;text-decoration:none;padding:.35rem .55rem;border:1px solid rgba(186,230,253,.55);border-radius:999px}
 .lang-switch a[aria-current="true"]{background:#fff;color:#0b2a4a;border-color:#fff}
-.lang-switch a:focus-visible,.en-banner a:focus-visible,.en-banner button:focus-visible{outline:3px solid #00b0f8;outline-offset:2px}
+.lang-switch a:focus-visible,.en-banner a:focus-visible,.en-banner button:focus-visible{outline:3px solid #0b6fa4;outline-offset:2px}
 .en-banner{display:none;background:#e0f2fe;color:#0b2a4a;padding:.8rem 5vw;align-items:center;justify-content:space-between;gap:1rem;font-weight:700}
-.en-banner.show{display:flex}.en-banner a{color:#075985}.en-banner button{background:transparent;border:0;font-size:1.25rem;cursor:pointer;color:#0b2a4a}
+.en-banner.show{display:flex}.en-banner a{color:#0b6fa4}.en-banner button{background:transparent;border:0;font-size:1.25rem;cursor:pointer;color:#0b2a4a}
 </style>
 </head>
 <body class="min-h-screen">
@@ -80,18 +79,18 @@
 </script>
 <main class="max-w-6xl mx-auto px-4 py-8 sm:py-12">
  <header class="mb-8">
-  <p class="text-xs font-bold tracking-widest uppercase text-[#0077b6] mb-2">Você já comprou · agora é só montar</p>
+  <p class="text-xs font-bold tracking-widest uppercase text-[#0b6fa4] mb-2">Você já comprou · agora é só montar</p>
   <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#0b2a4a] mb-3">Sua planilha personalizada, em 4 etapas</h1>
-  <p class="text-slate-600 max-w-2xl">Um assunto por vez, sem parede de campos. Suas respostas ficam salvas neste aparelho por até 7 dias se você fechar a página (inclui dor/lesão, só para montar seu ciclo). No fim, você confere tudo antes de gerar o PDF. <button type="button" id="btn-limpar-rascunho" class="font-bold text-[#0077b6] underline underline-offset-2 cursor-pointer">Apagar respostas salvas</button></p>
+  <p class="text-slate-600 max-w-2xl">Um assunto por vez, sem parede de campos. Suas respostas ficam salvas neste aparelho por até 7 dias se você fechar a página (inclui dor/lesão, só para montar seu ciclo). No fim, você confere tudo antes de gerar o PDF. <button type="button" id="btn-limpar-rascunho" class="font-bold text-[#0b6fa4] underline underline-offset-2 cursor-pointer">Apagar respostas salvas</button></p>
   <p class="mt-3 text-sm text-slate-600 max-w-2xl"><strong class="text-[#0b2a4a]">Primeira maratona?</strong> O ciclo se organiza para construir até <strong>28–30 km de longo</strong> por marcos graduais. Com volume atual abaixo de 35 km/semana, ciclo curto (menos de 14 semanas) ou dor/pausa recente, a meta do longo é reduzida por segurança e a planilha avisa que a bagagem fica incompleta — sem fingir prontidão. Com 3 dias/semana dá para chegar, mas a semana fica concentrada no longo.</p>
-  <p class="mt-3 text-sm"><a href="/venda#quiz-embutido" class="font-semibold text-[#0077b6] underline underline-offset-4">Ainda não comprei — quero ver minha semana 1 grátis primeiro →</a></p>
+  <p class="mt-3 text-sm" id="convite-amostra"><a href="/venda#quiz-embutido" class="font-semibold text-[#0b6fa4] underline underline-offset-4">Ainda não comprei — quero ver minha semana 1 grátis primeiro →</a></p>
  </header>
 
  <div class="grid lg:grid-cols-[1fr_340px] gap-6 items-start">
  <section class="card p-5 sm:p-8">
   <div class="mb-6">
    <div class="flex justify-between text-xs font-bold text-slate-500 mb-2"><span id="etapa-texto">Etapa 1 de 4 · Seu acesso</span><span id="etapa-pct">25%</span></div>
-   <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden"><div id="barra" class="barra h-full bg-[#00AEEF]" style="width:25%"></div></div>
+   <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden"><div id="barra" class="barra h-full bg-[#0b6fa4]" style="width:25%"></div></div>
    <ol class="grid grid-cols-4 gap-1 mt-3 text-[11px] sm:text-xs font-bold text-center text-slate-600">
     <li data-passo="1" class="text-[#0b2a4a]">1 · Acesso</li><li data-passo="2">2 · Sua prova</li><li data-passo="3">3 · Seu momento</li><li data-passo="4">4 · Sua semana</li>
    </ol>
@@ -106,7 +105,7 @@
      <span class="ajuda">Código enviado após a compra. Conferimos agora, antes de você preencher o resto — conferir não gasta o código.</span>
      <span class="erro-campo" id="erro-codigo_acesso"></span>
      <span id="codigo-ok" class="hidden text-sm font-bold text-emerald-700 mt-2">✓ Código conferido. Pode seguir.</span>
-     <span class="ajuda">Já gerou sua planilha e quer baixar o calendário/relógio? <button type="button" id="btn-ja-gerei" class="font-bold text-[#0077b6] underline underline-offset-2 cursor-pointer">Ir para os downloads</button> (preencha código, nome e os mesmos dados da geração; não gasta outro código).</span>
+     <span class="ajuda">Já gerou sua planilha e quer baixar o calendário/relógio? <button type="button" id="btn-ja-gerei" class="font-bold text-[#0b6fa4] underline underline-offset-2 cursor-pointer">Ir para os downloads</button> (preencha código, nome e os mesmos dados da geração; não gasta outro código).</span>
     </div>
     <div>
      <label class="rotulo" for="nome">Nome completo do atleta</label>
@@ -250,7 +249,7 @@
      </div>
     </div>
     <label class="flex items-start gap-2.5 text-sm text-slate-700 cursor-pointer bg-slate-50 border border-slate-200 rounded-xl p-4">
-     <input type="checkbox" id="dor_atual" class="mt-0.5 accent-[#0077b6] w-4 h-4">
+     <input type="checkbox" id="dor_atual" class="mt-0.5 accent-[#0b6fa4] w-4 h-4">
      <span>Estou com dor ou voltando de lesão agora <span class="text-slate-500">(trava de segurança: carga mais leve no começo)</span></span>
     </label>
    </div>
@@ -279,7 +278,7 @@
       <span class="ajuda">A véspera do longão é soltura leve de verdade.</span>
      </div>
     </div>
-    <div id="recomendacao-nivel" class="bg-[#00AEEF]/5 border border-[#00AEEF]/25 rounded-xl p-4 text-sm text-slate-700"></div>
+    <div id="recomendacao-nivel" class="bg-[#0b6fa4]/5 border border-[#0b6fa4]/25 rounded-xl p-4 text-sm text-slate-700"></div>
     <div>
      <span class="rotulo">Dias disponíveis para treinar</span>
      <div class="grid grid-cols-4 sm:grid-cols-7 gap-2">
@@ -354,12 +353,42 @@ function salvar(){ try{ const d={_salvo_em:Date.now()}; CAMPOS.forEach(c=>d[c]=$
  d.dor_atual=$('dor_atual').checked;
  d.dias=[...document.querySelectorAll('input[type="checkbox"][id^="d-"]:checked')].map(c=>c.value);
  localStorage.setItem('gerar-planilha-rascunho', JSON.stringify(d)); }catch(e){} }
-function restaurar(){ try{ const d=JSON.parse(localStorage.getItem('gerar-planilha-rascunho')||'null'); if(!d) return;
- if(!d._salvo_em || Date.now()-d._salvo_em > RASCUNHO_VALIDADE_MS){ localStorage.removeItem('gerar-planilha-rascunho'); return; }
+function restaurar(){ try{ const d=JSON.parse(localStorage.getItem('gerar-planilha-rascunho')||'null'); if(!d) return false;
+ if(!d._salvo_em || Date.now()-d._salvo_em > RASCUNHO_VALIDADE_MS){ localStorage.removeItem('gerar-planilha-rascunho'); return false; }
  CAMPOS.forEach(c=>{ if(d[c]) $(c).value=d[c]; });
  $('dor_atual').checked=!!d.dor_atual;
  if(Array.isArray(d.dias)&&d.dias.length) document.querySelectorAll('input[type="checkbox"][id^="d-"]').forEach(c=>c.checked=d.dias.includes(c.value));
- }catch(e){} }
+ return true;
+ }catch(e){ return false; } }
+
+// C-1 (Bloco 1, pacote v3): sem rascunho proprio valido, as respostas
+// do quiz (gravadas pela /venda em 'quiz-rascunho', 7 dias) preenchem o
+// formulario — o comprador nao responde duas vezes. O volume vem do
+// ponto medio da faixa que o proprio quiz declara; o tempo so migra
+// quando e da MESMA distancia do objetivo (o motor le tempo_atual como
+// tempo na distancia da prova). Tudo continua editavel e o servidor
+// valida o envio como sempre: o rascunho e conveniencia, nao verdade.
+const QUIZ_NIVEL = {iniciante:'Iniciante (Completar a Prova)', intermediario:'Intermediário (Melhorar Tempo)', avancado:'Avançado (Alta Performance)'};
+const QUIZ_VOLUME = {leve:'12', moderada:'22', forte:'40', intensa:'55', alta6:'65', alta7:'70'};
+function aplicarRascunhoQuiz(){ try{ const q=JSON.parse(localStorage.getItem('quiz-rascunho')||'null'); if(!q) return false;
+ if(!q._salvo_em || Date.now()-q._salvo_em > RASCUNHO_VALIDADE_MS){ localStorage.removeItem('quiz-rascunho'); return false; }
+ if(q.objetivo) $('distancia').value=q.objetivo;
+ if(q.nivel && QUIZ_NIVEL[q.nivel]) $('experiencia').value=QUIZ_NIVEL[q.nivel];
+ if(q.rotina && QUIZ_VOLUME[q.rotina]) $('volume_semanal').value=QUIZ_VOLUME[q.rotina];
+ if(Array.isArray(q.dias_treino)&&q.dias_treino.length){
+  document.querySelectorAll('input[type="checkbox"][id^="d-"]').forEach(c=>c.checked=q.dias_treino.includes(c.value));
+  if(!q.dias_treino.includes($('dia_longo').value))
+   $('dia_longo').value=q.dias_treino.includes('Domingo')?'Domingo':q.dias_treino[q.dias_treino.length-1];
+ }
+ if(q.dor==='atual'){ $('dor_atual').checked=true; $('lesao_12m').value='com_dor'; }
+ else if(q.dor==='passada'){ $('lesao_12m').value='voltou'; }
+ else if(q.dor==='nenhuma'){ $('lesao_12m').value='nao'; }
+ if(q.anos_corrida) $('anos_corrida').value=q.anos_corrida;
+ if(q.fortalecimento) $('fortalecimento').value=q.fortalecimento;
+ if(q.tempo_recente && q.tempo_distancia && q.tempo_distancia===q.objetivo) $('tempo_atual').value=q.tempo_recente;
+ salvar();
+ return true;
+ }catch(e){ return false; } }
 
 // ---------- máscara de tempo MM:SS / H:MM:SS ----------
 function mascaraTempo(el){ el.addEventListener('input',()=>{ let v=el.value.replace(/[^\d]/g,'').slice(0,6);
@@ -581,7 +610,12 @@ $('btn-ja-gerei').addEventListener('click', ()=>{
  $('pos-geracao').scrollIntoView({behavior:'smooth'});
 });
 
-restaurar(); sincronizarDist(); mostrarEtapa(1);
+// C-2 (Bloco 1, pacote v3): o seletor e a presenca de rascunho —
+// com rascunho (proprio ou vindo do quiz), o gerador abre pronto;
+// sem nenhum, o convite da amostra gratuita ganha destaque.
+const temRascunhoGerador = restaurar() || aplicarRascunhoQuiz();
+if(!temRascunhoGerador){ const convite=document.getElementById('convite-amostra'); if(convite) convite.classList.add('convite-destaque'); }
+sincronizarDist(); mostrarEtapa(1);
 </script>
 </body>
 </html>

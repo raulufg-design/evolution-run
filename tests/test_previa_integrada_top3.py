@@ -42,7 +42,8 @@ def test_chaves_liga_desliga_e_contraste_cta():
     assert "RR_FLAGS.previaFolheavel" in html
     assert 'id="bloco-folheavel"' in html
     assert "Veja antes de pagar" in html  # fallback do bloco antigo ao desligar
-    # CTA principal azul solido, contraste branco 4,87:1 (>= 4,5:1)
-    assert ".btn-cyan{background:#0077b6;color:#fff" in html
+    # CTA principal no token de acao do DS (Bloco 1, D-01):
+    # branco sobre #0b6fa4 = 5,49:1 (>= 4,5:1)
+    assert ".btn-cyan{background:#0b6fa4;color:#fff" in html
     assert "linear-gradient(135deg,#00AEEF,#0077b6)" not in html
     assert "btn-cyan w-full text-zinc-950" not in html

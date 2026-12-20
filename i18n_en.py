@@ -1040,7 +1040,7 @@ def build_code_email_en(name: str, code: str,
         'plan in 2 minutes.</div>'
         '<div style="max-width:600px;margin:0 auto;background:#fff;'
         'border-radius:16px;overflow:hidden">'
-        '<div style="background:#112036;color:#fff;padding:24px 32px">'
+        '<div style="background:#0b2a4a;color:#fff;padding:24px 32px">'
         '<strong style="font-size:24px">RAUL ROMÃO</strong><br>'
         '<span style="color:#00b0f8;font-size:13px">RUNNING COACHING '
         '· CREF 12582-G/GO</span></div>'
@@ -1052,7 +1052,7 @@ def build_code_email_en(name: str, code: str,
         f'<p style="font-size:22px;font-weight:bold;'
         f'letter-spacing:1px">{code}</p>'
         f'<p><a href="{_GENERATOR_EN}" style="display:block;'
-        'text-align:center;background:#0077b6;color:#fff;'
+        'text-align:center;background:#0b6fa4;color:#fff;'
         'padding:14px;border-radius:999px;text-decoration:none;'
         'font-weight:bold">Generate my plan</a></p>'
         "<p><strong>How to use it:</strong></p><ol>"

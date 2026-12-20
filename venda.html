@@ -19,8 +19,7 @@
 <meta property="og:image:alt" content="Planilha Personalizada de Corrida de Rua — Raul Romão, semana 1 grátis">
 <meta name="twitter:card" content="summary_large_image">
 
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/site.css?v=822f3799f8de">
     <!-- Meta Pixel Code -->
     <script>
         !function(f,b,e,v,n,t,s)
@@ -51,11 +50,11 @@
     <script>window.RR_FLAGS={cartaoCompartilhavel:true,previaFolheavel:true,provaSocial:false};</script>
     <style>
  body{font-family:'Inter',sans-serif;background:#f6f9fc;color:#0f172a}
- .btn-cyan{background:#0077b6;color:#fff;transition:all .2s ease} /* CTA azul: contraste branco 4,87:1 (auditoria 16/12) */
- .btn-cyan:hover{background:#005f8f;transform:translateY(-2px);box-shadow:0 10px 25px -5px rgba(0,119,182,.45)}
+ .btn-cyan{background:#0b6fa4;color:#fff;transition:all .2s ease} /* CTA no token de acao do DS (D-01): branco sobre #0b6fa4 = 5,49:1 */
+ .btn-cyan:hover{background:#095983;transform:translateY(-2px);box-shadow:0 10px 25px -5px rgba(11,111,164,.45)}
  .card{background:#fff;border:1px solid #e2e8f0;border-radius:1.25rem;box-shadow:0 8px 30px rgba(2,32,71,.06)}
  .opcao{transition:all .15s ease;background:#fff}
- .opcao:hover{border-color:#0077b6;background:rgba(0,174,239,.07)}
+ .opcao:hover{border-color:#0b6fa4;background:rgba(11,111,164,.07)}
  .barra-progresso{transition:width .35s ease}
  .bloqueado{filter:blur(3px);user-select:none;pointer-events:none}
  details.faq summary{cursor:pointer;list-style:none}
@@ -72,7 +71,7 @@ main section>h2,main section>div>h2{font-size:clamp(1.7rem,4.5vw,2.15rem);line-h
 /* Enxugamento mobile 16/12 (previa reversivel, frente a frente) */
 details.acordeao>summary{cursor:pointer;list-style:none;min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 details.acordeao>summary::-webkit-details-marker{display:none}
-details.acordeao>summary:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid #0077b6;outline-offset:2px}
+details.acordeao>summary:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid #0b6fa4;outline-offset:2px}
 details.acordeao[open]>summary .seta{transform:rotate(180deg)}
 details.acordeao>summary .seta{transition:transform .2s ease}
 #cta-fixo-mobile{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
@@ -94,9 +93,9 @@ details.acordeao>summary .seta{transition:transform .2s ease}
 .lang-switch{display:inline-flex;gap:.35rem;align-items:center;font-weight:800;font-size:.85rem;white-space:nowrap}
 .lang-switch a{color:#bae6fd;text-decoration:none;padding:.35rem .55rem;border:1px solid rgba(186,230,253,.55);border-radius:999px}
 .lang-switch a[aria-current="true"]{background:#fff;color:#0b2a4a;border-color:#fff}
-.lang-switch a:focus-visible,.en-banner a:focus-visible,.en-banner button:focus-visible{outline:3px solid #00b0f8;outline-offset:2px}
+.lang-switch a:focus-visible,.en-banner a:focus-visible,.en-banner button:focus-visible{outline:3px solid #0b6fa4;outline-offset:2px}
 .en-banner{display:none;background:#e0f2fe;color:#0b2a4a;padding:.8rem 5vw;align-items:center;justify-content:space-between;gap:1rem;font-weight:700}
-.en-banner.show{display:flex}.en-banner a{color:#075985}.en-banner button{background:transparent;border:0;font-size:1.25rem;cursor:pointer;color:#0b2a4a}
+.en-banner.show{display:flex}.en-banner a{color:#0b6fa4}.en-banner button{background:transparent;border:0;font-size:1.25rem;cursor:pointer;color:#0b2a4a}
 </style>
 </head>
 <body class="min-h-screen">
@@ -124,10 +123,10 @@ details.acordeao>summary .seta{transition:transform .2s ease}
 <main class="max-w-6xl mx-auto px-4 py-6 sm:py-12 flex flex-col gap-6 sm:gap-8">
  <header class="grid md:grid-cols-2 gap-8 items-center">
   <div>
-   <p class="text-xs font-bold tracking-widest uppercase text-[#0077b6] mb-3">5 km • 10 km • 15 km • 21 km • 42 km</p>
-   <h1 id="hero-titulo" class="text-4xl sm:text-5xl font-extrabold tracking-tight text-[#0b2a4a] mb-4">Veja sua semana 1 de treino, <span class="text-[#0077b6]">grátis e com seus ritmos</span></h1>
+   <p class="text-xs font-bold tracking-widest uppercase text-[#0b6fa4] mb-3">5 km • 10 km • 15 km • 21 km • 42 km</p>
+   <h1 id="hero-titulo" class="text-4xl sm:text-5xl font-extrabold tracking-tight text-[#0b2a4a] mb-4">Veja sua semana 1 de treino, <span class="text-[#0b6fa4]">grátis e com seus ritmos</span></h1>
    <p class="text-slate-600 text-base sm:text-lg mb-4">9 perguntas rápidas, cerca de 1 minuto. Para 5, 10, 15, 21 ou 42 km.</p>
-   <p class="flex flex-wrap gap-2 mb-6" aria-label="Preço, garantia e registro profissional"><span class="bg-[#0b2a4a] text-white text-sm font-bold rounded-full px-3 py-1.5">R$ 97 no Pix ou 12x de R$ 10,03</span><span class="bg-white border border-[#0077b6] text-[#0077b6] text-sm font-bold rounded-full px-3 py-1.5">Garantia de 15 dias</span><span class="bg-white border border-slate-300 text-slate-600 text-sm font-semibold rounded-full px-3 py-1.5">CREF 12582-G/GO</span></p>
+   <p class="flex flex-wrap gap-2 mb-6" aria-label="Preço, garantia e registro profissional"><span class="bg-[#0b2a4a] text-white text-sm font-bold rounded-full px-3 py-1.5">R$ 97 no Pix ou 12x de R$ 10,03</span><span class="bg-white border border-[#0b6fa4] text-[#0b6fa4] text-sm font-bold rounded-full px-3 py-1.5">Garantia de 15 dias</span><span class="bg-white border border-slate-300 text-slate-600 text-sm font-semibold rounded-full px-3 py-1.5">CREF 12582-G/GO</span></p>
    <div id="inicio-quiz" class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 sm:p-5 scroll-mt-24">
     <p class="font-extrabold text-[#0b2a4a] text-lg mb-1">Qual é a sua prova?</p>
     <p class="text-xs text-slate-500 mb-3">Toque numa distância para começar · Pergunta 1 de 9</p>
@@ -141,7 +140,7 @@ details.acordeao>summary .seta{transition:transform .2s ease}
     </div>
     <p class="text-xs text-slate-500 mt-3">Amostra real gerada com seus dados — não é ilustração. Você decide depois de ver.</p>
    </div>
-   <a href="https://pay.hotmart.com/K108837364X?checkoutMode=10&utm_source=site&utm_medium=venda&utm_campaign=compra_direta" class="inline-block mt-3 mr-4 text-sm font-semibold text-[#0077b6] underline underline-offset-4">Já decidiu? Comprar direto — R$ 97 no Pix ou 12x de R$ 10,03 (total R$ 120,36)</a>
+   <a href="https://pay.hotmart.com/K108837364X?checkoutMode=10&utm_source=site&utm_medium=venda&utm_campaign=compra_direta" class="inline-block mt-3 mr-4 text-sm font-semibold text-[#0b6fa4] underline underline-offset-4">Já decidiu? Comprar direto — R$ 97 no Pix ou 12x de R$ 10,03 (total R$ 120,36)</a>
    <a href="https://wa.me/5562981045600?text=Oi%2C%20Raul!%20Vim%20pelo%20site%20e%20fiquei%20com%20uma%20d%C3%BAvida%20sobre%20a%20Planilha%20Personalizada." target="_blank" rel="noopener" class="inline-block mt-3 text-sm text-slate-500 underline underline-offset-4 hover:text-emerald-700">ou tirar uma dúvida no WhatsApp</a>
   </div>
   <figure class="relative">
@@ -152,12 +151,12 @@ details.acordeao>summary .seta{transition:transform .2s ease}
 
  <section id="quiz-embutido" class="card p-6 sm:p-8 scroll-mt-24">
   <div id="qe-inicial">
-   <p class="text-slate-600 text-sm sm:text-base">Comece tocando na sua distância no topo desta página — leva cerca de 1 minuto, sem cadastro e sem cartão. <a href="#inicio-quiz" class="font-bold text-[#0077b6] underline underline-offset-4">Começar pela distância ↑</a></p>
+   <p class="text-slate-600 text-sm sm:text-base">Comece tocando na sua distância no topo desta página — leva cerca de 1 minuto, sem cadastro e sem cartão. <a href="#inicio-quiz" class="font-bold text-[#0b6fa4] underline underline-offset-4">Começar pela distância ↑</a></p>
   </div>
   <div id="qe-pergunta" class="hidden">
    <div class="mb-5">
     <div class="flex justify-between text-[11px] text-slate-500 mb-1.5"><span id="qe-progresso-texto">Pergunta 1 de 9</span><span>menos de 1 min</span></div>
-    <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden"><div id="qe-barra" class="barra-progresso h-full bg-[#00AEEF]" style="width:0%"></div></div>
+    <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden"><div id="qe-barra" class="barra-progresso h-full bg-[#0b6fa4]" style="width:0%"></div></div>
    </div>
    <h3 id="qe-titulo" class="text-lg sm:text-xl font-bold text-slate-900 mb-4"></h3>
    <div id="qe-opcoes" class="space-y-3"></div>
@@ -169,7 +168,7 @@ details.acordeao>summary .seta{transition:transform .2s ease}
   </div>
   <div id="qe-erro" class="hidden">
    <p class="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-3 mb-4">Não consegui montar a sua amostra agora. Toque em tentar de novo — suas respostas continuam aqui, você não precisa recomeçar.</p>
-   <button id="qe-tentar" class="py-3 px-6 rounded-xl border border-slate-300 text-slate-800 font-semibold hover:border-[#0077b6] transition cursor-pointer">Tentar de novo</button>
+   <button id="qe-tentar" class="py-3 px-6 rounded-xl border border-slate-300 text-slate-800 font-semibold hover:border-[#0b6fa4] transition cursor-pointer">Tentar de novo</button>
   </div>
   <div id="qe-resultado" class="hidden"></div>
  </section>
@@ -204,7 +203,7 @@ details.acordeao>summary .seta{transition:transform .2s ease}
   <div>
    <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0b2a4a] mb-3">Quem monta é quem corre</h2>
    <p class="text-slate-600 mb-4">Raul Romão, profissional de Educação Física (UFG), treinador de corrida e maratonista sub-3h, com 2:56:12 na Maratona Internacional de São Paulo. Ele transformou esse método em um sistema que monta seu ciclo a partir das suas respostas.</p>
-   <p class="text-sm font-semibold text-[#0b2a4a]">CREF 12582-G/GO · Raul Romão Assessoria Esportiva</p><p class="text-sm mt-2"><a href="https://www.instagram.com/raulromao.personal/" target="_blank" rel="noopener" class="underline underline-offset-4 font-semibold text-[#0077b6]">Instagram @raulromao.personal</a></p>
+   <p class="text-sm font-semibold text-[#0b2a4a]">CREF 12582-G/GO · Raul Romão Assessoria Esportiva</p><p class="text-sm mt-2"><a href="https://www.instagram.com/raulromao.personal/" target="_blank" rel="noopener" class="underline underline-offset-4 font-semibold text-[#0b6fa4]">Instagram @raulromao.personal</a></p>
   </div>
  </section>
 
@@ -224,12 +223,12 @@ details.acordeao>summary .seta{transition:transform .2s ease}
      <section class="pagina-folha" aria-label="Semanas seguintes, bloqueadas"><h4>Semanas 3–16</h4><p class="lock">🔒 Construção, pico e polimento de 4 semanas</p></section>
      <section class="pagina-folha" aria-label="E-book bônus"><h4>Guia do Corredor</h4><p class="lock">E-book bônus incluído na compra</p></section>
     </div>
-    <p class="text-slate-600 mt-2 text-sm">Arraste para folhear. <a href="/exemplo" class="underline font-semibold text-[#0077b6]">Baixar o PDF de exemplo completo</a></p></div>
+    <p class="text-slate-600 mt-2 text-sm">Arraste para folhear. <a href="/exemplo" class="underline font-semibold text-[#0b6fa4]">Baixar o PDF de exemplo completo</a></p></div>
 <script>
     if(!(window.RR_FLAGS&&window.RR_FLAGS.previaFolheavel)){
       var bf=document.getElementById('bloco-folheavel');
       if(bf){bf.className='bg-slate-50 border border-slate-200 rounded-xl p-4';
-        bf.innerHTML='<strong>Veja antes de pagar</strong><div class="flex gap-3 mt-2"><img loading="lazy" decoding="async" src="/miniatura-pdf.jpg" alt="Primeira página real do PDF da planilha" class="w-24 rounded border border-slate-200"><img loading="lazy" decoding="async" src="/miniatura-ebook.jpg" alt="Capa real do e-book Guia do Corredor" class="w-24 rounded border border-slate-200"></div><p class="text-slate-600 mt-2">Página real do PDF e capa do Guia do Corredor. <a href="/exemplo" class="underline font-semibold text-[#0077b6]">Baixar o PDF de exemplo completo</a></p>';}
+        bf.innerHTML='<strong>Veja antes de pagar</strong><div class="flex gap-3 mt-2"><img loading="lazy" decoding="async" src="/miniatura-pdf.jpg" alt="Primeira página real do PDF da planilha" class="w-24 rounded border border-slate-200"><img loading="lazy" decoding="async" src="/miniatura-ebook.jpg" alt="Capa real do e-book Guia do Corredor" class="w-24 rounded border border-slate-200"></div><p class="text-slate-600 mt-2">Página real do PDF e capa do Guia do Corredor. <a href="/exemplo" class="underline font-semibold text-[#0b6fa4]">Baixar o PDF de exemplo completo</a></p>';}
     }
    </script>
    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><strong>Janela de correção de 30 minutos</strong><p class="text-slate-600 mt-1">Errou um dado? O mesmo código gera de novo por 30 minutos, sem custo.</p></div>
@@ -241,14 +240,14 @@ details.acordeao>summary .seta{transition:transform .2s ease}
  <section id="comparativo-enxuto" aria-label="Comparativo enxuto">
   <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0b2a4a] mb-2">Comparativo honesto, sem maquiagem</h2>
   <p class="text-slate-600 mb-3">Sem mensalidade e com semana 1 real antes de pagar — mas <strong>não readapta sozinha nem tem acompanhamento semanal</strong>. Compare com aplicativo, assessoria e plano gratuito:</p>
-  <details class="acordeao"><summary class="font-bold text-[#0077b6]"><span>Ver o comparativo</span><span class="seta" aria-hidden="true">▾</span></summary><div class="pt-4">
+  <details class="acordeao"><summary class="font-bold text-[#0b6fa4]"><span>Ver o comparativo</span><span class="seta" aria-hidden="true">▾</span></summary><div class="pt-4">
   <div class="grid sm:grid-cols-3 gap-4">
-   <div class="card p-6 ring-2 ring-[#00AEEF]"><h3 class="font-bold text-lg mb-2">Planilha Raul Romão</h3><p class="text-slate-600 text-sm mb-3">Ciclo único até a prova, <strong>sem mensalidade</strong>, com semana 1 real antes de pagar.</p><p class="text-sm text-slate-600"><strong>Limite honesto:</strong> não readapta sozinha nem tem acompanhamento semanal.</p></div>
+   <div class="card p-6 ring-2 ring-[#0b6fa4]"><h3 class="font-bold text-lg mb-2">Planilha Raul Romão</h3><p class="text-slate-600 text-sm mb-3">Ciclo único até a prova, <strong>sem mensalidade</strong>, com semana 1 real antes de pagar.</p><p class="text-sm text-slate-600"><strong>Limite honesto:</strong> não readapta sozinha nem tem acompanhamento semanal.</p></div>
    <div class="card p-6"><h3 class="font-bold text-lg mb-2">Aplicativo por assinatura</h3><p class="text-slate-600 text-sm mb-3">Ajustes contínuos a partir do relógio e sincronização automática, quando compatível.</p><p class="text-sm text-slate-600"><strong>Em troca:</strong> mensalidade recorrente enquanto você usar.</p></div>
    <div class="card p-6"><h3 class="font-bold text-lg mb-2">Assessoria online</h3><p class="text-slate-600 text-sm mb-3">Um treinador acompanhando você de perto, semana a semana.</p><p class="text-sm text-slate-600"><strong>Em troca:</strong> mensalidade maior, conforme o treinador.</p></div>
   </div>
   <div class="card p-6 mt-4"><h3 class="font-bold text-lg mb-2">Plano gratuito de aplicativo/relógio</h3><p class="text-slate-600 text-sm mb-3">Ótimo para começar sem gastar e sair do sofá.</p><p class="text-sm text-slate-600"><strong>Limite honesto:</strong> costuma ser genérico para sua prova e seus dias reais.</p></div>
-    <p class="text-sm text-slate-600 mt-4">Quer os critérios lado a lado? <a href="/comparativo" class="underline underline-offset-4 font-semibold text-[#0077b6]">Ver o comparativo completo</a></p>
+    <p class="text-sm text-slate-600 mt-4">Quer os critérios lado a lado? <a href="/comparativo" class="underline underline-offset-4 font-semibold text-[#0b6fa4]">Ver o comparativo completo</a></p>
   </div></details>
  </section>
 
@@ -285,19 +284,19 @@ details.acordeao>summary .seta{transition:transform .2s ease}
  <p style="text-align:center;padding:14px"><a href="/comparativo">Comparativo honesto</a> · <a href="/exemplo">PDF de exemplo</a> · <a href="/calculadora">Calculadora pace/km/h</a> · <a href="https://www.instagram.com/raulromao.personal/" target="_blank" rel="noopener">Instagram</a></p></footer>
  <section id="mini-calculadora" class="card p-6 sm:p-8" aria-label="Mini-calculadora de ritmos">
   <details class="acordeao">
-   <summary aria-label="Calculadora grátis: seu ritmo em pace e velocidade de esteira"><span><span class="block text-xs font-bold tracking-wider uppercase text-[#0077b6] mb-1">Ferramenta grátis</span><span class="block text-2xl font-extrabold text-[#0b2a4a]">Seu ritmo, em pace e em velocidade de esteira</span></span><span class="seta" aria-hidden="true">▾</span></summary>
+   <summary aria-label="Calculadora grátis: seu ritmo em pace e velocidade de esteira"><span><span class="block text-xs font-bold tracking-wider uppercase text-[#0b6fa4] mb-1">Ferramenta grátis</span><span class="block text-2xl font-extrabold text-[#0b2a4a]">Seu ritmo, em pace e em velocidade de esteira</span></span><span class="seta" aria-hidden="true">▾</span></summary>
    <div class="pt-4">
   <p class="text-slate-600 text-sm mb-5">Digite um pace e veja os km/h da esteira — ou o contrário. Na planilha, Pace e Velocidade já vêm lado a lado.</p>
   <div class="grid sm:grid-cols-3 gap-4">
    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
     <label for="mc-pace" class="text-sm font-bold text-[#0b2a4a] block mb-2">Pace (min:seg por km)</label>
-    <input id="mc-pace" inputmode="numeric" value="5:30" class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold text-lg focus:border-[#00AEEF] focus:outline-none">
+    <input id="mc-pace" inputmode="numeric" value="5:30" class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold text-lg focus:border-[#0b6fa4] focus:outline-none">
     <p class="text-2xl font-extrabold text-[#0b2a4a] mt-3"><span id="mc-kmh">10,9 km/h</span></p>
     <p class="text-xs text-slate-500">Velocidade para colocar na esteira.</p>
    </div>
    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
     <label for="mc-vel" class="text-sm font-bold text-[#0b2a4a] block mb-2">Velocidade (km/h)</label>
-    <input id="mc-vel" inputmode="decimal" value="10,9" class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold text-lg focus:border-[#00AEEF] focus:outline-none">
+    <input id="mc-vel" inputmode="decimal" value="10,9" class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold text-lg focus:border-[#0b6fa4] focus:outline-none">
     <p class="text-2xl font-extrabold text-[#0b2a4a] mt-3"><span id="mc-pace-out">5:30/km</span></p>
     <p class="text-xs text-slate-500">Pace equivalente na rua.</p>
    </div>
@@ -306,7 +305,7 @@ details.acordeao>summary .seta{transition:transform .2s ease}
     <table class="w-full text-sm"><tbody id="mc-tempos"></tbody></table>
    </div>
   </div>
-  <p class="text-xs text-slate-500 mt-4">Conversão matemática: km/h = 60 ÷ pace em minutos. <a href="/calculadora" class="underline underline-offset-4 font-semibold text-[#0077b6]">Abrir a calculadora completa</a></p>
+  <p class="text-xs text-slate-500 mt-4">Conversão matemática: km/h = 60 ÷ pace em minutos. <a href="/calculadora" class="underline underline-offset-4 font-semibold text-[#0b6fa4]">Abrir a calculadora completa</a></p>
    </div></details>
  </section>
 </main>
@@ -429,13 +428,13 @@ details.acordeao>summary .seta{transition:transform .2s ease}
                  ['whatsapp','Seu WhatsApp com DDD','tel','tel']].forEach(function (c) {
                     var inp = document.createElement('input');
                     inp.type = c[2]; inp.placeholder = c[1]; inp.autocomplete = c[3]; inp.setAttribute('aria-label', c[1]);
-                    inp.className = 'w-full mb-2.5 px-4 py-3 rounded-xl border border-slate-300 bg-white text-slate-800 placeholder:text-slate-500 focus:border-[#00AEEF] focus:outline-none';
+                    inp.className = 'w-full mb-2.5 px-4 py-3 rounded-xl border border-slate-300 bg-white text-slate-800 placeholder:text-slate-500 focus:border-[#0b6fa4] focus:outline-none';
                     campos[c[0]] = inp; wrap.appendChild(inp);
                 });
                 var rot = document.createElement('label');
                 rot.className = 'flex gap-2.5 text-xs text-slate-500 leading-relaxed cursor-pointer';
                 var chk = document.createElement('input');
-                chk.type = 'checkbox'; chk.className = 'mt-0.5 accent-[#00AEEF]';
+                chk.type = 'checkbox'; chk.className = 'mt-0.5 accent-[#0b6fa4]';
                 var txt = document.createElement('span');
                 txt.textContent = 'Autorizo Raul Romão Assessoria Esportiva a usar meu nome, e-mail e/ou WhatsApp para falar comigo sobre minha amostra e a Planilha Personalizada. Posso pedir a exclusão dos meus dados a qualquer momento pelo WhatsApp de suporte.';
                 rot.appendChild(chk); rot.appendChild(txt); wrap.appendChild(rot);
@@ -444,7 +443,7 @@ details.acordeao>summary .seta{transition:transform .2s ease}
                 wrap.appendChild(msg);
                 var btn = document.createElement('button');
                 btn.type = 'button';
-                btn.className = 'w-full mt-3.5 py-3 rounded-xl border border-[#00AEEF] text-[#0077b6] font-bold hover:bg-[#00AEEF]/10 transition cursor-pointer';
+                btn.className = 'w-full mt-3.5 py-3 rounded-xl border border-[#0b6fa4] text-[#0b6fa4] font-bold hover:bg-[#0b6fa4]/10 transition cursor-pointer';
                 btn.textContent = 'Salvar meu contato';
                 btn.addEventListener('click', function () {
                     msg.className = 'hidden text-sm mt-3';
@@ -590,11 +589,11 @@ details.acordeao>summary .seta{transition:transform .2s ease}
                         chips.forEach(function (c) {
                             var ativo = c.getAttribute('data-dist') === distSel;
                             c.className = 'opcao px-2 py-3 rounded-xl border text-center font-semibold cursor-pointer ' +
-                                (ativo ? 'border-[#00AEEF] bg-[#00AEEF]/15 text-slate-900' : 'border-slate-300 bg-slate-50/80 text-slate-800');
+                                (ativo ? 'border-[#0b6fa4] bg-[#0b6fa4]/15 text-slate-900' : 'border-slate-300 bg-slate-50/80 text-slate-800');
                         });
                     });
                     chip.className = 'opcao px-2 py-3 rounded-xl border text-center font-semibold cursor-pointer ' +
-                        (distSel === d.v ? 'border-[#00AEEF] bg-[#00AEEF]/15 text-slate-900' : 'border-slate-300 bg-slate-50/80 text-slate-800');
+                        (distSel === d.v ? 'border-[#0b6fa4] bg-[#0b6fa4]/15 text-slate-900' : 'border-slate-300 bg-slate-50/80 text-slate-800');
                     chips.push(chip);
                     grade.appendChild(chip);
                 });
@@ -607,7 +606,7 @@ details.acordeao>summary .seta{transition:transform .2s ease}
                 input.autocomplete = 'off';
                 input.placeholder = 'Ex: 25:00'; input.setAttribute('aria-label', 'Seu tempo recente');
                 input.value = respostasQE.tempo_recente || '';
-                input.className = 'w-full px-4 py-3.5 rounded-xl border border-slate-300 bg-slate-50/80 text-slate-800 font-semibold text-lg tracking-wider placeholder:text-slate-500 placeholder:font-normal focus:border-[#00AEEF] focus:outline-none';
+                input.className = 'w-full px-4 py-3.5 rounded-xl border border-slate-300 bg-slate-50/80 text-slate-800 font-semibold text-lg tracking-wider placeholder:text-slate-500 placeholder:font-normal focus:border-[#0b6fa4] focus:outline-none';
                 input.addEventListener('input', function () {
                     var dig = input.value.replace(/\D/g, '').slice(0, 6);
                     var out = dig;
@@ -696,6 +695,14 @@ details.acordeao>summary .seta{transition:transform .2s ease}
 
             function gerarAmostraQE() {
                 mostrarQE(elCarregando);
+                // C-1 (Bloco 1, pacote v3): as respostas do quiz viram
+                // rascunho local (7 dias) para pre-preencher a geracao —
+                // o comprador nao responde duas vezes. Conveniencia no
+                // navegador; o servidor continua validando tudo.
+                try {
+                    localStorage.setItem('quiz-rascunho', JSON.stringify(
+                        Object.assign({}, respostasQE, { _salvo_em: Date.now() })));
+                } catch (e) { /* sem localStorage, o fluxo segue normal */ }
                 fetch('/amostra', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -735,7 +742,7 @@ details.acordeao>summary .seta{transition:transform .2s ease}
                 dia.className = 'text-slate-900';
                 dia.textContent = tr.dia;
                 var vol = document.createElement('span');
-                vol.className = 'text-[#0077b6] font-bold';
+                vol.className = 'text-[#0b6fa4] font-bold';
                 vol.textContent = tr.treino ? ' · ' + tr.treino : '';
                 cab.appendChild(dia);
                 cab.appendChild(vol);
@@ -758,7 +765,7 @@ details.acordeao>summary .seta{transition:transform .2s ease}
                     var cadeado = document.createElement('div');
                     cadeado.className = 'absolute inset-0 flex items-center justify-center';
                     var selo = document.createElement('span');
-                    selo.className = 'bg-zinc-950/85 border border-[#00AEEF]/40 text-[#0077b6] text-[11px] font-bold px-3 py-1.5 rounded-full';
+                    selo.className = 'bg-zinc-950/85 border border-[#0b6fa4]/40 text-[#0b6fa4] text-[11px] font-bold px-3 py-1.5 rounded-full';
                     selo.textContent = '🔒 NO SEU CICLO COMPLETO';
                     cadeado.appendChild(selo);
                     wrap.appendChild(conteudo);
@@ -773,7 +780,7 @@ details.acordeao>summary .seta{transition:transform .2s ease}
                 elResultado.innerHTML = '';
 
                 var rotulo = document.createElement('p');
-                rotulo.className = 'text-xs font-bold tracking-wider uppercase text-[#0077b6] mb-2';
+                rotulo.className = 'text-xs font-bold tracking-wider uppercase text-[#0b6fa4] mb-2';
                 rotulo.textContent = 'Seu perfil';
                 var titulo = document.createElement('h3');
                 titulo.className = 'text-2xl font-extrabold text-slate-900 mb-2.5';
@@ -824,7 +831,7 @@ details.acordeao>summary .seta{transition:transform .2s ease}
                 // Mini-painel científico: VDOT (Daniels & Gilbert) + nível.
                 if (d.painel) {
                     var painel = document.createElement('div');
-                    painel.className = 'rounded-xl border border-[#00AEEF]/40 bg-[#00AEEF]/5 px-4 py-4 mb-4 grid grid-cols-2 gap-4';
+                    painel.className = 'rounded-xl border border-[#0b6fa4]/40 bg-[#0b6fa4]/5 px-4 py-4 mb-4 grid grid-cols-2 gap-4';
                     var celVdot = document.createElement('div');
                     var labVdot = document.createElement('p');
                     labVdot.className = 'text-[11px] font-bold tracking-wider uppercase text-slate-500';
@@ -845,7 +852,7 @@ details.acordeao>summary .seta{transition:transform .2s ease}
                     labNivel.className = 'text-[11px] font-bold tracking-wider uppercase text-slate-500';
                     labNivel.textContent = 'Nível do corredor';
                     var valNivel = document.createElement('p');
-                    valNivel.className = 'text-xl sm:text-2xl font-extrabold text-[#0077b6] leading-tight pt-1';
+                    valNivel.className = 'text-xl sm:text-2xl font-extrabold text-[#0b6fa4] leading-tight pt-1';
                     valNivel.textContent = d.painel.nivel_corredor;
                     var subNivel = document.createElement('p');
                     subNivel.className = 'text-xs text-slate-500';
@@ -916,7 +923,7 @@ details.acordeao>summary .seta{transition:transform .2s ease}
                 if (d.semana.raio_x_ciclo) {
                     var rx = d.semana.raio_x_ciclo;
                     var caixaRx = document.createElement('div');
-                    caixaRx.className = 'rounded-xl border border-[#00AEEF]/40 bg-[#00AEEF]/5 px-4 py-4 mt-4';
+                    caixaRx.className = 'rounded-xl border border-[#0b6fa4]/40 bg-[#0b6fa4]/5 px-4 py-4 mt-4';
                     var hRx = document.createElement('p'); hRx.className = 'font-bold text-[#0b2a4a] text-sm mb-2';
                     hRx.textContent = 'Raio-X do seu ciclo (' + rx.semanas_totais + ' semanas · volume de ' + String(rx.volume_inicial_km).replace('.', ',') + ' km até pico de ' + String(rx.volume_pico_km).replace('.', ',') + ' km/semana)';
                     caixaRx.appendChild(hRx);
@@ -985,7 +992,7 @@ details.acordeao>summary .seta{transition:transform .2s ease}
                 if(window.RR_FLAGS&&window.RR_FLAGS.cartaoCompartilhavel){ var aCompartilhar = document.createElement('a');
                 aCompartilhar.href = 'https://wa.me/?text=' + encodeURIComponent('Acabei de ver minha semana 1 de treino grátis, com meus ritmos: https://raulromao.com.br/venda');
                 aCompartilhar.target = '_blank'; aCompartilhar.rel = 'noopener';
-                aCompartilhar.className = 'block w-full text-center py-3.5 min-h-[48px] rounded-xl border-2 border-[#0077b6] text-[#0077b6] font-bold hover:bg-sky-50 transition';
+                aCompartilhar.className = 'block w-full text-center py-3.5 min-h-[48px] rounded-xl border-2 border-[#0b6fa4] text-[#0b6fa4] font-bold hover:bg-sky-50 transition';
                 aCompartilhar.textContent = 'Compartilhar minha semana 1 no WhatsApp';
                 aCompartilhar.addEventListener('click', function () { eventoQE('compartilhar_semana1', { arquetipo: d.arquetipo }); });
                 ctas.appendChild(aCompartilhar); }
@@ -1085,7 +1092,7 @@ details.acordeao>summary .seta{transition:transform .2s ease}
 // continua a promessa do anúncio em vez de reiniciar a conversa.
 (function(){try{var d=new URLSearchParams(location.search).get('dist');
 var nomes={'5':'5 km','10':'10 km','15':'15 km','21':'meia maratona (21 km)','42':'maratona (42 km)'};
-if(nomes[d]){document.getElementById('hero-titulo').innerHTML='Veja sua semana 1 para '+nomes[d]+', <span class="text-[#0077b6]">grátis e com seus ritmos</span>';}}catch(e){}})();
+if(nomes[d]){document.getElementById('hero-titulo').innerHTML='Veja sua semana 1 para '+nomes[d]+', <span class="text-[#0b6fa4]">grátis e com seus ritmos</span>';}}catch(e){}})();
 </script>
 </body>
 </html>

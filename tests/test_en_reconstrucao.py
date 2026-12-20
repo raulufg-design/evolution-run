@@ -79,7 +79,12 @@ def test_amostra_en_mesmo_motor(monkeypatch):
     r = client.post("/en/sample", json=_PAYLOAD_EN)
     assert r.status_code == 200, r.text
     dados = r.json()
-    assert dados["checkout_url"] == "https://pay.hotmart.com/D109028906H?off=v4tn6czs&checkoutMode=10"
+    # MED-EN (Bloco 1, pacote v3): o checkout da amostra EN carrega as
+    # UTMs do funil, espelhando o PT (antes era a URL crua).
+    assert dados["checkout_url"] == (
+        "https://pay.hotmart.com/D109028906H?off=v4tn6czs&checkoutMode=10"
+        "&utm_source=site&utm_medium=venda&utm_campaign=quiz_embutido"
+        "&utm_content=en-sem-funil")
     assert dados["checkout_status"] == "hotmart_en_active"
     texto = json.dumps(dados, ensure_ascii=False)
     assert "min/km" not in texto
