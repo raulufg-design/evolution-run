@@ -865,6 +865,52 @@ _RACE_MI = {"42": "26.22 mi", "21": "13.11 mi", "15": "9.32 mi",
             "10": "6.21 mi", "5": "3.11 mi", "3": "1.86 mi"}
 _KMH_NUM = re.compile(r"(\d+(?:[.,]\d+)?)\s*km/h\b")
 
+# ---------------------------------------------------------------------
+# Lote F4 (21/12/2026) — casamento pré-compilado e pré-filtrado.
+#
+# O defeito (Bateria 20/12, achado F4 + Bateria nº 2, achado N1):
+# _translate_candidato chamava re.sub com um padrão textual novo
+# para cada entrada do glossário (~555 por chamada); o cache do
+# módulo re (512 entradas) não comporta o conjunto e recompilava
+# tudo a cada tradução — e, desde o casamento em camadas do
+# Bloco 2, cada camada varria o texto com todas as entradas
+# (+49% de CPU por chamada, medido em process_time). A correção é
+# mecânica, sem mudar a lógica: compilar cada padrão UMA vez, na
+# carga do módulo, e pular o sub que não pode casar.
+#
+# O pré-filtro é exato, não heurístico: um padrão literal
+# (?<!\w)PT(?!\w) só casa se o literal PT ocorre no texto, e as
+# substituições das camadas só inserem marcadores \x00N\x00 —
+# que nunca criam ocorrência nova de literal do glossário (um
+# literal que cruzasse um marcador conteria \x00, e nenhum
+# literal do glossário contém). Logo, literal ausente no retrato
+# do texto na entrada da camada está ausente na hora do sub, e
+# pular esse sub é provadamente sem efeito. A ordem de
+# aplicação, as substituições e os textos são exatamente os de
+# sempre; a prova do lote é a igualdade byte a byte das saídas
+# sobre o corpus estrutural completo e sobre planos EN inteiros.
+# ---------------------------------------------------------------------
+
+
+def _padrao_literal(pt: str) -> "re.Pattern":
+    return re.compile(rf"(?<!\w){re.escape(pt)}(?!\w)")
+
+
+_FRASES_COMPILADAS = [(_padrao_literal(pt), pt, en)
+                      for pt, en in _FRASES_ORDENADAS]
+_PALAVRAS_COMPILADAS = [(_padrao_literal(pt), pt, en)
+                        for pt, en in _PALAVRAS_ORDENADAS]
+_INDICE_CI_COMPILADO = {
+    primeira: [(re.compile(rf"(?<!\w){re.escape(pt)}(?!\w)", re.I),
+                en)
+               for pt, en in grupo]
+    for primeira, grupo in _INDICE_CI.items()}
+_KM_SEMANA_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*km/sem(?:ana)?\b")
+_RACE_MI_COMPILADOS = [
+    (re.compile(rf"(?<![\d.,]){km_txt}\s*km\b"), mi_txt)
+    for km_txt, mi_txt in _RACE_MI.items()]
+_TOKEN_RE = re.compile(r"\w+")
+
 
 def _num(text: str) -> float:
     return float(text.replace(",", "."))
@@ -899,10 +945,10 @@ def _translate_candidato(text: str) -> str:
     out = _KM_RANGE.sub(
         lambda m: f"{km_to_mi(_num(m.group(1))):.2f}\u2013"
                   f"{km_to_mi(_num(m.group(2))):.2f} mi", out)
-    out = re.sub(r"(\d+(?:[.,]\d+)?)\s*km/sem(?:ana)?\b",
-                 lambda m: f"{km_to_mi(_num(m.group(1))):.2f} mi/week", out)
-    for km_txt, mi_txt in _RACE_MI.items():
-        out = re.sub(rf"(?<![\d.,]){km_txt}\s*km\b", mi_txt, out)
+    out = _KM_SEMANA_RE.sub(
+        lambda m: f"{km_to_mi(_num(m.group(1))):.2f} mi/week", out)
+    for _padrao, mi_txt in _RACE_MI_COMPILADOS:
+        out = _padrao.sub(mi_txt, out)
     out = _KMH_NUM.sub(lambda m: f"{kmh_to_mph(_num(m.group(1))):.1f} mph", out)
     out = _KM_NUM.sub(lambda m: fmt_mi(_num(m.group(1))), out)
     # Protect each replacement: English output must never be
@@ -921,23 +967,26 @@ def _translate_candidato(text: str) -> str:
         protected.append(en)
         return f"\x00{len(protected) - 1}\x00"
 
-    for pt, en in _FRASES_ORDENADAS:
-        out = re.sub(rf"(?<!\w){re.escape(pt)}(?!\w)",
-                     lambda _m, en=en: _protect(en), out)
-    _palavras_do_texto = set(re.findall(r"\w+", out.casefold()))
-    for _primeira, _grupo in _INDICE_CI.items():
+    _retrato = out
+    for _padrao, pt, en in _FRASES_COMPILADAS:
+        if pt not in _retrato:
+            continue
+        out = _padrao.sub(lambda _m, en=en: _protect(en), out)
+    _palavras_do_texto = set(_TOKEN_RE.findall(out.casefold()))
+    for _primeira, _grupo in _INDICE_CI_COMPILADO.items():
         if _primeira not in _palavras_do_texto:
             continue
-        for pt, en in _grupo:
+        for _padrao, en in _grupo:
             def _protect_ci(_m, en=en):
                 if _m.group(0)[:1].islower():
                     en = en[:1].lower() + en[1:]
                 return _protect(en)
-            out = re.sub(rf"(?<!\w){re.escape(pt)}(?!\w)",
-                         _protect_ci, out, flags=re.I)
-    for pt, en in _PALAVRAS_ORDENADAS:
-        out = re.sub(rf"(?<!\w){re.escape(pt)}(?!\w)",
-                     lambda _m, en=en: _protect(en), out)
+            out = _padrao.sub(_protect_ci, out)
+    _retrato = out
+    for _padrao, pt, en in _PALAVRAS_COMPILADAS:
+        if pt not in _retrato:
+            continue
+        out = _padrao.sub(lambda _m, en=en: _protect(en), out)
     for i, en in enumerate(protected):
         out = out.replace(f"\x00{i}\x00", en)
     return out
