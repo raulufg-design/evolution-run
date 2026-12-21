@@ -5097,6 +5097,44 @@ def escolher_estimulos_qualidade(sem, fase, dist_nome, experiencia, p_Z2, p_Z3, 
 
     pool_primario = _sem_repetir(pool_primario)
     pool_secundario = _sem_repetir(pool_secundario)
+    # Bloco 5 (monotonia, O2): filtro pelo formato ENTREGUE. A
+    # memória acima compara a chave do estímulo do BANCO (pré-dose),
+    # mas o histórico registra a chave PÓS-dose — formatos que a
+    # reescrita de dose colapsa para a mesma forma entregue
+    # ("Limiar: Xkm contínuos", "Moderado: Xkm contínuos em Z3")
+    # escapavam do filtro e a mesma forma se repetia em semanas
+    # seguidas (estudo de monotonia 20/12, camada 1+2). Aqui cada
+    # candidato do pool primário é pré-ajustado com os mesmos tetos
+    # da semana e filtrado pela chave da forma que ele ENTREGARIA;
+    # colisão com as 2 últimas formas entregues exclui o candidato
+    # (fallback: pool original, comportamento anterior preservado
+    # no limite). Seleção apenas: dose, volume e regras não mudam.
+    _hist_entregue = getattr(rng, "_historico_entregue_prim", None)
+    if _hist_entregue is None:
+        _hist_entregue = []
+        try:
+            rng._historico_entregue_prim = _hist_entregue
+        except Exception:
+            _hist_entregue = []
+
+    def _chave_entregue(cand):
+        try:
+            ajustado, _sobra = _aplicar_tetos_dose(
+                cand, cand, volume_semana,
+                max_dist_parte_primario, None,
+                p_Z3, p_Z4, p_z5_dose, p_z6_dose, unico=unico,
+                descarga=descarga, conservador=conservador,
+                dist_nome=dist_nome)
+            return _chave_formato(ajustado)
+        except Exception:
+            return None
+
+    if _hist_entregue:
+        _recentes_ent = set(_hist_entregue[-2:])
+        _filtrado_ent = [e for e in pool_primario
+                         if _chave_entregue(e) not in _recentes_ent]
+        if _filtrado_ent:
+            pool_primario = _filtrado_ent
     # Cérebro especialista: objetivo primário pelo maior déficit
     # em relação à matriz da distância (determinístico).
     historico_objetivos = getattr(rng, "_historico_objetivos", None)
@@ -5128,6 +5166,10 @@ def escolher_estimulos_qualidade(sem, fase, dist_nome, experiencia, p_Z2, p_Z3, 
         dist_nome=dist_nome)
     if registrar_historico:
         historico.append(_chave_formato(primario))
+        # Bloco 5 (O2): registra a forma ENTREGUE do primário
+        # (pós-teto — a mesma base da chave do filtro acima) para
+        # as próximas semanas.
+        _hist_entregue.append(_chave_formato(primario))
         if "Específica" in fase:
             historico_objetivos.append(primario["objetivo"])
         if max_dist_parte_secundario:
@@ -7535,7 +7577,45 @@ def _rodagem_leve_texto(p_Z2, rng=None, longo=False, sem_strides=False, sem_prog
         variantes = [v for v in variantes if "strides" not in v]
     if sem_progressivo:
         variantes = [v for v in variantes if "progressiva" not in v]
-    return prefixo + rng.choice(variantes)
+    # Bloco 5 (monotonia, O3): sorteio sem reposição por SEMANA
+    # ENTREGUE e contexto (leve comum × longo). A memória por
+    # chamada falhou onde a semana é remontada pelas travas V2/V3:
+    # a chamada entregue cai sempre na mesma paridade e a
+    # alternância não aparece no plano (armadilha medida no estudo
+    # de 20/12). Aqui a referência é a variante registrada para a
+    # semana ANTERIOR (a última montagem de cada semana é a
+    # entregue; remontagens da mesma semana sobrescrevem o próprio
+    # registro, nunca o da anterior). Texto apenas; dose e carga
+    # não mudam.
+    _attr_var = "_var_longo_semana" if longo else "_var_leve_semana"
+    _por_semana = getattr(rng, _attr_var, None)
+    if _por_semana is None:
+        _por_semana = {}
+        try:
+            setattr(rng, _attr_var, _por_semana)
+        except Exception:
+            _por_semana = {}
+    _sem_atual = getattr(rng, "_semana_atual", None)
+    _anterior = None
+    if _sem_atual is not None and _por_semana:
+        _sem_anteriores = [s for s in _por_semana if s < _sem_atual]
+        if _sem_anteriores:
+            _anterior = _por_semana[max(_sem_anteriores)]
+    if _anterior is None:
+        _anterior = getattr(
+            rng, "_ultima_variante_longo" if longo
+            else "_ultima_variante_leve", None)
+    _opcoes = [v for v in variantes if v != _anterior] \
+        if _anterior and len(variantes) > 1 else variantes
+    _escolhida = rng.choice(_opcoes or variantes)
+    if _sem_atual is not None:
+        _por_semana[_sem_atual] = _escolhida
+    try:
+        setattr(rng, "_ultima_variante_longo" if longo
+                else "_ultima_variante_leve", _escolhida)
+    except Exception:
+        pass
+    return prefixo + _escolhida
 
 
 def montar_tabela_semana(info_sem, ficha, zonas, rng=None,
@@ -7561,6 +7641,13 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None,
     + bloco em pace de prova do longo) e os percentuais.
     """
     sem = info_sem["semana"]
+    # Bloco 5 (O3): publica a semana corrente no rng para a
+    # memória de variantes por semana entregue.
+    if rng is not None:
+        try:
+            rng._semana_atual = sem
+        except Exception:
+            pass
     fase = info_sem["fase"]
     v_sem = info_sem["volume"]
     semanas_faltando = info_sem["semanas_faltando"]

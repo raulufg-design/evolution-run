@@ -38,9 +38,22 @@ import re
 #   byte iguais as do plano sem teto. A trava em si (formula da
 #   duracao estimada, pisos, bloqueio honesto, avisos) nao muda;
 #   sem os campos de teto, o plano sai identico ao da 1.3.0.
-VERSAO_MOTOR = "1.4.0"
+# - 1.5.0 (Bloco 5, lote da monotonia): selecao de estimulos e de
+#   variantes de texto passa a enxergar a forma ENTREGUE — O2
+#   filtra o pool primario pela forma pos-teto contra as 2 ultimas
+#   formas entregues (a memoria antiga comparava a escolha do
+#   banco e a reescrita de dose colapsava formatos distintos na
+#   mesma forma lida pelo aluno); O3 sorteia as variantes da
+#   rodagem leve sem reposicao POR SEMANA entregue (a memoria por
+#   chamada falhava nas remontagens V2/V3). Nenhuma dose, volume,
+#   progressao ou regra muda: mudam qual formato dentre os
+#   elegiveis e qual frase dentre as existentes. Medido na grade
+#   da Bateria Aleatoria (1.952 planos): semanas consecutivas
+#   identicas 260 planos -> 0; rep3 verificado 85 -> 65 (residuo
+#   100% micro-dose, correcao de redacao e lote futuro).
+VERSAO_MOTOR = "1.5.0"
 VERSOES_CONHECIDAS = ("1.0.0", "1.1.0-previa", "1.2.0", "1.3.0",
-                      "1.4.0")
+                      "1.4.0", "1.5.0")
 
 
 def _canonico(obj):

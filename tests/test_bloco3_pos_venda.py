@@ -12,6 +12,7 @@ Usa só códigos de teste (EVO-TEST-*).
 import hashlib
 import io
 import json
+import re
 import zipfile
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -474,7 +475,18 @@ def test_pacote_do_plano_salvo_iguala_a_entrega(cliente):
 
     ics_vivo = cliente.post("/exportar/calendario.ics", json=ficha)
     assert ics_vivo.status_code == 200
-    assert pacote["ics"] == ics_vivo.content
+    # Bloco 5 (higiene): o gerador grava DTSTAMP com o instante da
+    # geração (segundo, UTC); pacote e exportação viva são gerados
+    # em instantes distintos e a comparação byte a byte flutuava
+    # quando as duas gerações cruzavam a virada do segundo sob
+    # contenção (registrado nas publicações dos Blocos 3 e 4).
+    # Normaliza o carimbo dos dois lados, como este teste já faz
+    # com o carimbo do FIT abaixo — o restante do ICS continua
+    # comparado byte a byte.
+    def _sem_dtstamp(b):
+        return re.sub(rb"DTSTAMP:[^\r\n]*", b"DTSTAMP:<geracao>",
+                      b)
+    assert _sem_dtstamp(pacote["ics"]) == _sem_dtstamp(ics_vivo.content)
 
     coros_vivo = cliente.post("/exportar/coros.txt", json=ficha)
     assert coros_vivo.status_code == 200
