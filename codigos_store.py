@@ -186,6 +186,10 @@ def _migrar_colunas_envio(conn):
             "email_ultima_tentativa": ts,
             "email_proxima_tentativa": ts,
             "idioma": "TEXT NOT NULL DEFAULT 'pt'",
+            # Bloco 3 (pós-venda): descadastro dos contatos de
+            # relacionamento (E-1 v2). Os transacionais (código/PDF)
+            # NÃO respeitam esta flag — não são marketing.
+            "opt_out_relacionamento": "INTEGER NOT NULL DEFAULT 0",
         },
         "codigos": {
             "revogado": "INTEGER NOT NULL DEFAULT 0",
@@ -216,6 +220,35 @@ def _migrar_colunas_envio(conn):
                   "duplicadas antigas.")
 
 
+def _migrar_pos_venda(conn):
+    """Bloco 3 (pós-venda, E-1 v2): tabelas da cadeia de relacionamento.
+
+    `pos_venda_contatos` é o registro de contatos já enviados — a
+    PRIMARY KEY (codigo, contato) é a trava de dedupe no banco:
+    nenhum comprador recebe o mesmo contato duas vezes, mesmo com
+    varreduras sobrepostas. `pos_venda_eventos` guarda os cliques
+    medidos via redirect próprio (sem pixel de abertura).
+    """
+    id_evento = ("SERIAL PRIMARY KEY" if _usar_postgres()
+                 else "INTEGER PRIMARY KEY AUTOINCREMENT")
+    with _cursor(conn) as cur:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS pos_venda_contatos (
+                codigo TEXT NOT NULL,
+                contato TEXT NOT NULL,
+                enviado_em TEXT NOT NULL DEFAULT '',
+                PRIMARY KEY (codigo, contato)
+            )""")
+        cur.execute(f"""
+            CREATE TABLE IF NOT EXISTS pos_venda_eventos (
+                id {id_evento},
+                codigo TEXT NOT NULL DEFAULT '',
+                contato TEXT NOT NULL DEFAULT '',
+                destino TEXT NOT NULL DEFAULT '',
+                criado_em TEXT NOT NULL DEFAULT ''
+            )""")
+
+
 def _conectar():
     url = _database_url()
     if url:
@@ -230,6 +263,7 @@ def _conectar():
         cur.execute(_SCHEMA)
         cur.execute(_SCHEMA_VENDAS_POSTGRES if url else _SCHEMA_VENDAS_SQLITE)
     _migrar_colunas_envio(conn)
+    _migrar_pos_venda(conn)
     conn.commit()
     return conn
 
@@ -679,7 +713,8 @@ def saude_banco():
 _COLUNAS_VENDA = (
     "id, email, nome, codigo, produto, transacao, criado_em,"
     " email_enviado, email_enviado_em, revogado, email_tentativas,"
-    " email_ultima_tentativa, email_proxima_tentativa, idioma"
+    " email_ultima_tentativa, email_proxima_tentativa, idioma,"
+    " opt_out_relacionamento"
 )
 
 
@@ -701,6 +736,7 @@ def _venda_para_dict(row):
         "email_ultima_tentativa",
         "email_proxima_tentativa",
         "idioma",
+        "opt_out_relacionamento",
     )
     return dict(zip(chaves, row))
 
@@ -938,3 +974,111 @@ def estatisticas_codigos():
         and stats["semanas_restantes"] < 4
     )
     return stats
+
+
+# --- Bloco 3 (pós-venda, E-1 v2): leitura e registro da cadeia ---------
+
+def listar_vendas_pos_venda():
+    """Vendas + estado do código (usado/usado_em) para a varredura.
+
+    Só leitura: a varredura decide os contatos devidos a partir
+    destes dados reais (comprou, gerou ou não, idioma, revogado,
+    opt-out). Nenhuma inferência além do que está gravado.
+    """
+    colunas_v = ", ".join(
+        f"v.{c.strip()}" for c in _COLUNAS_VENDA.split(","))
+    with _banco() as conn:
+        with _cursor(conn) as cur:
+            cur.execute(
+                f"SELECT {colunas_v}, c.usado, c.usado_em"
+                " FROM vendas v LEFT JOIN codigos c"
+                " ON c.codigo = v.codigo")
+            linhas = cur.fetchall()
+    chaves = [c.strip() for c in _COLUNAS_VENDA.split(",")] + [
+        "usado", "usado_em"]
+    return [dict(zip(chaves, row)) for row in linhas]
+
+
+def registrar_contato_pos_venda(codigo, contato, enviado_em):
+    """Registra o contato como enviado; False se já estava (dedupe).
+
+    A PRIMARY KEY (codigo, contato) é a trava: duas varreduras
+    sobrepostas não mandam o mesmo contato duas vezes.
+    """
+    try:
+        with _banco() as conn:
+            with _cursor(conn) as cur:
+                cur.execute(
+                    "INSERT INTO pos_venda_contatos"
+                    " (codigo, contato, enviado_em) VALUES"
+                    f" ({_ph()}, {_ph()}, {_ph()})",
+                    (codigo, contato, enviado_em))
+        return True
+    except Exception:
+        return False
+
+
+def contatos_pos_venda(codigo):
+    """Conjunto dos contatos já enviados para um código."""
+    with _banco() as conn:
+        with _cursor(conn) as cur:
+            cur.execute(
+                "SELECT contato FROM pos_venda_contatos"
+                f" WHERE codigo = {_ph()}", (codigo,))
+            return {row[0] for row in cur.fetchall()}
+
+
+def contar_contatos_pos_venda_desde(iso_inicio):
+    """Quantos contatos de relacionamento saíram desde um instante.
+
+    É a leitura da trava de volume diário (o remetente é um Gmail
+    pessoal: a reputação dele é a entregabilidade de tudo).
+    """
+    with _banco() as conn:
+        with _cursor(conn) as cur:
+            cur.execute(
+                "SELECT COUNT(*) FROM pos_venda_contatos"
+                f" WHERE enviado_em >= {_ph()}", (iso_inicio,))
+            return int(cur.fetchone()[0])
+
+
+def definir_opt_out_relacionamento(codigo):
+    """Marca o descadastro dos contatos de relacionamento da venda."""
+    with _banco() as conn:
+        with _cursor(conn) as cur:
+            cur.execute(
+                "UPDATE vendas SET opt_out_relacionamento = 1"
+                f" WHERE codigo = {_ph()}", (codigo,))
+            return cur.rowcount > 0
+
+
+def registrar_evento_pos_venda(codigo, contato, destino, criado_em):
+    """Registra um clique medido via redirect próprio (sem pixel)."""
+    with _banco() as conn:
+        with _cursor(conn) as cur:
+            cur.execute(
+                "INSERT INTO pos_venda_eventos"
+                " (codigo, contato, destino, criado_em) VALUES"
+                f" ({_ph()}, {_ph()}, {_ph()}, {_ph()})",
+                (codigo, contato, destino, criado_em))
+
+
+def estatisticas_pos_venda():
+    """Contadores da cadeia para o painel: enviados e cliques."""
+    with _banco() as conn:
+        with _cursor(conn) as cur:
+            cur.execute(
+                "SELECT contato, COUNT(*) FROM pos_venda_contatos"
+                " GROUP BY contato")
+            enviados = {row[0]: int(row[1]) for row in cur.fetchall()}
+            cur.execute(
+                "SELECT contato, destino, COUNT(*)"
+                " FROM pos_venda_eventos GROUP BY contato, destino")
+            cliques = {f"{row[0]}:{row[1]}": int(row[2])
+                       for row in cur.fetchall()}
+            cur.execute(
+                "SELECT COUNT(*) FROM vendas"
+                " WHERE opt_out_relacionamento = 1")
+            opt_outs = int(cur.fetchone()[0])
+    return {"enviados": enviados, "cliques": cliques,
+            "opt_outs": opt_outs}

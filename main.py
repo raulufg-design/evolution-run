@@ -83,6 +83,12 @@ async def lifespan(app):
         threading.Thread(
             target=_worker_reenvio_email, args=(parar,),
             name="reenvio-email", daemon=True).start()
+    # Bloco 3: varredura diária do pós-venda — só existe com a
+    # flag ligada (POS_VENDA_ATIVO=1); desligada, nem a thread nasce.
+    if POS_VENDA_ATIVO:
+        threading.Thread(
+            target=_worker_pos_venda, args=(parar,),
+            name="pos-venda", daemon=True).start()
     try:
         yield
     finally:
@@ -1745,6 +1751,20 @@ LEAD1_CONSENTIMENTO_TEXTO = (
     "dados a qualquer momento pelo WhatsApp de suporte."
 )
 LEAD1_ASSUNTO = "Sua amostra da semana 1 — Planilha Personalizada de Corrida"
+
+# BLOCO 3 (Pacote v3) — pós-venda E-1 v2: a cadeia de 5 contatos
+# (cadeia_pos_venda.py) nasce DESATIVADA. Só roda com
+# POS_VENDA_ATIVO=1 no ambiente E a aprovação expressa do Raul
+# sobre os textos dos 5 e-mails (relatório da prévia do Bloco 3).
+# Sem a flag: nenhuma varredura dispara, nenhum e-mail de
+# relacionamento sai, e as rotas /pv/* e /arquivos/* apenas
+# respondem aos links já assinados (medição e pacote E-3).
+POS_VENDA_ATIVO = os.environ.get("POS_VENDA_ATIVO") == "1"
+try:
+    POS_VENDA_TETO_DIARIO = int(
+        os.environ.get("POS_VENDA_TETO_DIARIO", "200"))
+except ValueError:
+    POS_VENDA_TETO_DIARIO = 200
 
 _EVENTOS_FUNIL = {
     "quiz_iniciado", "quiz_concluido", "amostra_gerada",
@@ -5534,6 +5554,407 @@ def redownload_planilha(token: str):
                  'attachment; filename="Planilha_RaulRomao.pdf"'})
 
 
+# ==========================================
+# BLOCO 3 (Pacote v3) — PÓS-VENDA: tokens, medição, pacote E-3
+# ==========================================
+# Tokens assinados com a mesma chave derivada do re-download, mas
+# com bases com propósito ("pv|", "desc|", "pacote|"): um token de
+# uma finalidade não serve em outra rota.
+
+def _assinar_pos_venda(base):
+    chave = _chave_redownload()
+    if chave is None:
+        return None
+    sig = hmac.new(chave, base.encode("utf-8"),
+                   hashlib.sha256).hexdigest()[:32]
+    return f"{base}.{sig}"
+
+
+def _conferir_pos_venda(token, prefixo):
+    """Devolve as partes da base se assinatura e validade batem."""
+    chave = _chave_redownload()
+    if chave is None or not token or "." not in token:
+        return None
+    base, sig = token.rsplit(".", 1)
+    esperado = hmac.new(chave, base.encode("utf-8"),
+                        hashlib.sha256).hexdigest()[:32]
+    if not hmac.compare_digest(sig, esperado):
+        return None
+    partes = base.split("|")
+    if not partes or partes[0] != prefixo:
+        return None
+    try:
+        if int(partes[-1]) < int(time.time()):
+            return None
+    except (ValueError, IndexError):
+        return None
+    return partes
+
+
+def _token_link_pos_venda(codigo, contato, destino, dias=45):
+    expira = int(time.time()) + dias * 86400
+    return _assinar_pos_venda(
+        f"pv|{codigo}|{contato}|{destino}|{expira}")
+
+
+def _token_descadastro_pos_venda(codigo, dias=90):
+    expira = int(time.time()) + dias * 86400
+    return _assinar_pos_venda(f"desc|{codigo}|{expira}")
+
+
+def _token_pacote_pos_venda(plano_id, idioma="pt", dias=45):
+    expira = int(time.time()) + dias * 86400
+    return _assinar_pos_venda(
+        f"pacote|{int(plano_id)}|{idioma}|{expira}")
+
+
+class _LinksPosVenda:
+    """URLs que a cadeia injeta nos e-mails (redirect + descadastro)."""
+
+    def redirect(self, codigo, contato, destino):
+        token = _token_link_pos_venda(codigo, contato, destino)
+        if not token:
+            return "https://raulromao.com.br/"
+        return f"https://raulromao.com.br/pv/{token}"
+
+    def descadastro(self, codigo):
+        token = _token_descadastro_pos_venda(codigo)
+        if not token:
+            return "https://raulromao.com.br/"
+        return f"https://raulromao.com.br/pv/descadastrar/{token}"
+
+
+def _enviar_email_relacionamento(email, nome, assunto, texto, html):
+    """Envio SMTP dos contatos da cadeia (o mesmo Gmail da entrega).
+
+    Nunca lança; devolve True só se o servidor aceitou. `nome` não
+    entra no corpo aqui — quem monta o texto é a cadeia.
+    """
+    email = (email or "").strip()
+    if not email or "@" not in email:
+        return False
+    config = _config_email()
+    if config is None:
+        return False
+    remetente, senha = config
+    mensagem = EmailMessage()
+    mensagem["Subject"] = assunto
+    mensagem["From"] = _from_email(remetente)
+    mensagem["To"] = email
+    mensagem.set_content(texto)
+    mensagem.add_alternative(html, subtype="html")
+    try:
+        with smtplib.SMTP("smtp.gmail.com", 587, timeout=30) as smtp:
+            smtp.starttls()
+            smtp.login(remetente, senha)
+            smtp.send_message(mensagem)
+    except Exception as exc:
+        print(f"ERRO ao enviar e-mail de pós-venda: "
+              f"{type(exc).__name__}")
+        return False
+    return True
+
+
+def _rodar_varredura_pos_venda(agora=None):
+    """Uma passada da cadeia — SÓ com a flag POS_VENDA_ATIVO ligada.
+
+    Desligada, devolve o contador de desativado sem tocar em
+    banco, SMTP ou comprador: é a prova de que a cadeia nasce
+    desligada e a publicação não a ativa sem a palavra do Raul.
+    """
+    if not POS_VENDA_ATIVO:
+        return {"enviados": {}, "suprimidos": {"desativado": 1},
+                "erros": 0}
+    import cadeia_pos_venda
+    if agora is None:
+        from zoneinfo import ZoneInfo
+        agora = datetime.now(ZoneInfo("America/Sao_Paulo"))
+    return cadeia_pos_venda.varrer(
+        agora, _enviar_email_relacionamento, _LinksPosVenda(),
+        teto_diario=POS_VENDA_TETO_DIARIO)
+
+
+def _worker_pos_venda(parar):
+    """Varredura diária em thread própria (1x por dia civil, BRT).
+
+    A varredura é idempotente e deduplicada no banco: rodar de
+    novo no mesmo dia (restart) não manda nada duas vezes.
+    """
+    from zoneinfo import ZoneInfo
+    ultimo_dia = None
+    while not parar.is_set():
+        try:
+            agora = datetime.now(ZoneInfo("America/Sao_Paulo"))
+            if ultimo_dia != agora.date():
+                ultimo_dia = agora.date()
+                _rodar_varredura_pos_venda(agora)
+        except Exception as exc:
+            print(f"AVISO worker pós-venda: {type(exc).__name__}")
+        parar.wait(3600)
+
+
+def _url_pacote_do_codigo(codigo, idioma):
+    plano = fundacao_store.plano_por_codigo_hash(
+        hashlib.sha256((codigo or "").encode("utf-8")).hexdigest())
+    if not plano:
+        return None
+    token = _token_pacote_pos_venda(plano["id"], idioma)
+    if not token:
+        return None
+    return f"https://raulromao.com.br/arquivos/{token}"
+
+
+@app.get("/pv/{token}")
+def redirect_pos_venda(token: str):
+    """Medição por clique do pós-venda: registra e redireciona.
+
+    O destino é resolvido no servidor a partir de uma chave
+    fechada (gerador/arquivos/whatsapp/novo_ciclo) — nunca é
+    redirect aberto para URL vinda do token.
+    """
+    partes = _conferir_pos_venda(token, "pv")
+    if not partes or len(partes) != 5:
+        raise HTTPException(
+            status_code=404,
+            detail="Link inválido ou expirado.")
+    _prefixo, codigo, contato, destino, _expira = partes
+    codigos_store.registrar_evento_pos_venda(
+        codigo, contato, destino,
+        datetime.now().astimezone().isoformat(timespec="seconds"))
+    venda = codigos_store.buscar_venda_por_codigo(codigo) or {}
+    idioma = (venda.get("idioma") or "pt").lower()
+    if destino == "gerador":
+        url = ("https://raulromao.com.br/en" if idioma == "en"
+               else _URL_GERADOR)
+    elif destino == "novo_ciclo":
+        url = ("https://raulromao.com.br/en" if idioma == "en"
+               else "https://raulromao.com.br/venda")
+    elif destino == "whatsapp":
+        texto = (
+            "Hi Raul! I raced with my plan and want to hear about "
+            "the ongoing online coaching."
+            if idioma == "en" else
+            "Oi, Raul! Corri minha prova com a planilha e quero "
+            "saber da assessoria online recorrente.")
+        url = (f"https://wa.me/{_WHATSAPP_SUPORTE}"
+               f"?text={_urlquote(texto)}")
+    elif destino == "arquivos":
+        url = (_url_pacote_do_codigo(codigo, idioma)
+               or _URL_GERADOR)
+    else:
+        raise HTTPException(
+            status_code=404, detail="Link inválido ou expirado.")
+    return _RedirectResponse(url, status_code=302)
+
+
+@app.get("/pv/descadastrar/{token}")
+def descadastrar_pos_venda(token: str):
+    """Descadastro em 1 clique dos contatos de relacionamento.
+
+    Só mexe na flag de relacionamento: os e-mails transacionais
+    (código e PDF) não são marketing e não são afetados.
+    """
+    partes = _conferir_pos_venda(token, "desc")
+    if not partes or len(partes) != 3:
+        raise HTTPException(
+            status_code=404,
+            detail="Link inválido ou expirado.")
+    codigo = partes[1]
+    codigos_store.definir_opt_out_relacionamento(codigo)
+    venda = codigos_store.buscar_venda_por_codigo(codigo) or {}
+    if (venda.get("idioma") or "pt").lower() == "en":
+        titulo, corpo = (
+            "You are unsubscribed",
+            "You will no longer receive the follow-up emails "
+            "(activation, setup, race week, post-race and next "
+            "steps). Your plan, your files and the delivery "
+            "emails (code and PDF) are not affected.")
+    else:
+        titulo, corpo = (
+            "Descadastro feito",
+            "Você não recebe mais os e-mails de acompanhamento "
+            "(ativação, setup, semana da prova, pós-prova e "
+            "próximo passo). Sua planilha, seus arquivos e os "
+            "e-mails de entrega (código e PDF) não são afetados.")
+    return Response(
+        content=("<html><body style=\"margin:0;background:#f7f8fa;"
+                 "font-family:Arial,sans-serif;color:#223\">"
+                 "<div style=\"max-width:600px;margin:40px auto;"
+                 "background:#fff;border-radius:16px;"
+                 "padding:32px\">"
+                 f"<h1>{titulo}</h1><p>{corpo}</p>"
+                 "<p>Raul Romão Assessoria Esportiva</p>"
+                 "</div></body></html>"),
+        media_type="text/html; charset=utf-8")
+
+
+# --- E-3: pacote completo regenerado do plano gravado ----------------
+
+def _pacote_plano_salvo(plano, idioma="pt"):
+    """Os 4 arquivos do comprador, regenerados do plano GRAVADO.
+
+    Nenhum blob é salvo: PDF pela recuperação (o mesmo do
+    re-download), ICS/FIT/COROS pelo mesmo `_treinos_do_plano`
+    das rotas /exportar/*, a partir da ficha e das semanas
+    salvas na geração. Devolve dict de bytes/str.
+    """
+    from types import SimpleNamespace
+    ficha_salva = _json_seguro(plano.get("ficha_json")) or {}
+    dados = _json_seguro(plano.get("plano_json")) or {}
+    data_prova = datetime.strptime(
+        ficha_salva["data_prova"], "%Y-%m-%d").date()
+    semanas = dados.get("semanas") or []
+    semanas_totais = int(dados.get("semanas_totais")
+                         or len(semanas) or 1)
+    segunda_prova = data_prova - timedelta(days=data_prova.weekday())
+    inicio_ciclo = segunda_prova - timedelta(weeks=semanas_totais - 1)
+    plano_dict = {
+        "zonas": dados.get("zonas") or {},
+        "data_prova": data_prova,
+        "inicio_ciclo": inicio_ciclo,
+        "fim_exibicao": (inicio_ciclo
+                         + timedelta(weeks=len(semanas))
+                         - timedelta(days=1)),
+        "data_novo_ciclo": data_prova - timedelta(
+            weeks=MAX_SEMANAS_EXIBIDAS),
+        "semanas_totais": semanas_totais,
+        "aviso_ciclo_longo": semanas_totais > MAX_SEMANAS_EXIBIDAS,
+        "dados_pdf": semanas,
+    }
+    ficha = SimpleNamespace(
+        nome=ficha_salva.get("nome") or plano.get("nome") or "Aluno",
+        tempo_atual=ficha_salva.get("tempo_atual") or "0:30:00",
+        distancia=ficha_salva.get("distancia") or "10 km",
+        horario_treino=ficha_salva.get("horario_treino") or "06:00",
+    )
+    treinos = _treinos_do_plano(ficha, plano_dict, idioma)
+    _h, _m = ficha.horario_treino.split(":")
+    from datetime import time as _time
+    if idioma == "en":
+        ics = gerar_ics(
+            treinos, hora_inicio=_time(int(_h), int(_m)),
+            nome_calendario="Running Plan — Raul Romão",
+            prodid="-//Raul Romao//Running Plan//EN")
+    else:
+        ics = gerar_ics(treinos, hora_inicio=_time(int(_h), int(_m)))
+    return {
+        "pdf": _pdf_recuperacao(plano),
+        "ics": ics,
+        "garmin_zip": _zip_garmin_de_treinos(
+            treinos, plano_dict, idioma),
+        "coros": _folha_coros_de_treinos(
+            treinos, plano_dict, idioma),
+    }
+
+
+@app.get("/arquivos/{token}")
+def pagina_pacote_pos_venda(token: str):
+    """Página do pacote E-3: os 4 downloads do plano gravado."""
+    partes = _conferir_pos_venda(token, "pacote")
+    if not partes or len(partes) != 4:
+        raise HTTPException(
+            status_code=404,
+            detail="Link inválido ou expirado.")
+    plano = fundacao_store.admin_plano(int(partes[1]))
+    if not plano:
+        raise HTTPException(
+            status_code=404,
+            detail="Link inválido ou expirado.")
+    idioma = partes[2] if partes[2] in ("pt", "en") else "pt"
+    ficha = _json_seguro(plano.get("ficha_json")) or {}
+    nome = (ficha.get("nome") or plano.get("nome") or "").split()
+    primeiro = nome[0] if nome else ""
+    if idioma == "en":
+        titulo = "Your plan files"
+        intro = (f"Hi, {primeiro} — everything from your saved "
+                 "plan, regenerated on download:")
+        rotulos = [("pdf", "Plan PDF"),
+                   ("calendario.ics", "Cycle calendar (.ics)"),
+                   ("garmin.zip", "Garmin files (.FIT, .zip)"),
+                   ("coros.txt", "COROS guided sheet (.txt)")]
+    else:
+        titulo = "Arquivos da sua planilha"
+        intro = (f"Olá, {primeiro} — tudo do seu plano salvo, "
+                 "regenerado na hora do download:")
+        rotulos = [("pdf", "PDF da planilha"),
+                   ("calendario.ics", "Calendário do ciclo (.ics)"),
+                   ("garmin.zip", "Arquivos Garmin (.FIT, .zip)"),
+                   ("coros.txt", "Folha guiada COROS (.txt)")]
+    itens = "".join(
+        f'<p><a href="/arquivos/{token}/{arq}" '
+        'style="display:block;text-align:center;'
+        'background:#0b6fa4;color:#fff;padding:14px;'
+        'border-radius:999px;text-decoration:none;'
+        f'font-weight:bold">{rotulo}</a></p>'
+        for arq, rotulo in rotulos)
+    return Response(
+        content=("<html><body style=\"margin:0;background:#f7f8fa;"
+                 "font-family:Arial,sans-serif;color:#223\">"
+                 "<div style=\"max-width:600px;margin:40px auto;"
+                 "background:#fff;border-radius:16px;"
+                 "padding:32px\">"
+                 f"<h1>{titulo}</h1><p>{intro}</p>{itens}"
+                 "<p>Raul Romão Assessoria Esportiva</p>"
+                 "</div></body></html>"),
+        media_type="text/html; charset=utf-8")
+
+
+@app.get("/arquivos/{token}/{arquivo}")
+def baixar_pacote_pos_venda(token: str, arquivo: str):
+    """Download de um arquivo do pacote E-3 (regenerado na hora)."""
+    partes = _conferir_pos_venda(token, "pacote")
+    if not partes or len(partes) != 4:
+        raise HTTPException(
+            status_code=404,
+            detail="Link inválido ou expirado.")
+    plano = fundacao_store.admin_plano(int(partes[1]))
+    if not plano:
+        raise HTTPException(
+            status_code=404,
+            detail="Link inválido ou expirado.")
+    idioma = partes[2] if partes[2] in ("pt", "en") else "pt"
+    ficha = _json_seguro(plano.get("ficha_json")) or {}
+    nome_seguro = _nome_arquivo_seguro(
+        ficha.get("nome") or plano.get("nome") or "Aluno")
+    pacote = _pacote_plano_salvo(plano, idioma)
+    if arquivo == "pdf":
+        nome_arq = (f"Personalized_Running_Plan_{nome_seguro}.pdf"
+                    if idioma == "en" else
+                    f"Planilha_RaulRomao_{nome_seguro}.pdf")
+        return Response(
+            content=pacote["pdf"], media_type="application/pdf",
+            headers={"Content-Disposition":
+                     f'attachment; filename="{nome_arq}"'})
+    if arquivo == "calendario.ics":
+        nome_arq = (f"Personalized_Running_Plan_{nome_seguro}.ics"
+                    if idioma == "en" else
+                    f"Planilha_RaulRomao_{nome_seguro}.ics")
+        return Response(
+            content=pacote["ics"],
+            media_type="text/calendar; charset=utf-8",
+            headers={"Content-Disposition":
+                     f'attachment; filename="{nome_arq}"'})
+    if arquivo == "garmin.zip":
+        nome_arq = (f"Personalized_Running_Plan_Garmin_"
+                    f"{nome_seguro}.zip" if idioma == "en" else
+                    f"Planilha_Garmin_{nome_seguro}.zip")
+        return Response(
+            content=pacote["garmin_zip"],
+            media_type="application/zip",
+            headers={"Content-Disposition":
+                     f'attachment; filename="{nome_arq}"'})
+    if arquivo == "coros.txt":
+        nome_arq = (f"Personalized_Running_Plan_COROS_"
+                    f"{nome_seguro}.txt" if idioma == "en" else
+                    f"Planilha_COROS_{nome_seguro}.txt")
+        return Response(
+            content=pacote["coros"].encode("utf-8"),
+            media_type="text/plain; charset=utf-8",
+            headers={"Content-Disposition":
+                     f'attachment; filename="{nome_arq}"'})
+    raise HTTPException(status_code=404, detail="Arquivo não encontrado.")
+
+
 def enviar_pdf_por_email(email, nome, distancia, data_prova, pdf_bytes,
                          ics_bytes=None, link_redownload=None,
                          atualizada=False, idioma="pt"):
@@ -5657,6 +6078,7 @@ def _corpo_email_texto(nome, codigo, ebook_url):
         f"Olá, {nome}," if nome else "Olá,",
         "",
         "Sua compra da Planilha Personalizada de Corrida de Rua — Raul Romão Assessoria Esportiva foi confirmada.",
+        "A Hotmart também te manda um e-mail confirmando o pagamento — é a mesma compra. O que vale para gerar a sua planilha é o código deste e-mail, logo abaixo.",
         "Aqui está o seu código de acesso único:",
         "",
         f"    {codigo}",
@@ -5665,10 +6087,8 @@ def _corpo_email_texto(nome, codigo, ebook_url):
         f"1. Abra {_URL_GERADOR}",
         "2. Informe o código acima e responda às 4 etapas (acesso, prova, momento e sua semana).",
         "3. Confira o resumo, clique em gerar e baixe sua planilha em PDF.",
-        "   Depois de gerar, você também recebe o PDF e o calendário",
-        "   do ciclo neste e-mail, como cópia de segurança.",
         "4. Na mesma tela, baixe também o calendário do ciclo (.ics), os arquivos Garmin (.FIT) e a folha guiada COROS, se quiser.",
-        "   Depois de gerar, o PDF e o calendário também chegam neste e-mail; se cair em spam/promoções, marque como não é spam.",
+        "   Depois de gerar, o PDF e o calendário do ciclo também chegam neste e-mail, como cópia de segurança; se cair em spam/promoções, marque como não é spam.",
         "",
         "Atenção: o código é de uso único. Se errar algum dado, você tem",
         "30 minutos após a primeira geração para gerar o PDF de novo com",
@@ -5715,16 +6135,17 @@ def _corpo_email_html(nome, codigo, ebook_url):
 <div style="background:#0b2a4a;color:#fff;padding:24px 32px"><strong style="font-size:24px">RAUL ROMÃO</strong><br><span style="color:#00b0f8;font-size:13px">ASSESSORIA ESPORTIVA · CORRIDA · CREF 12582-G/GO</span></div>
 <div style="padding:28px 32px">
 <p>Olá, {nome_seguro} — sua planilha está a um passo.</p>
-<p>Sua compra da <strong>Planilha Personalizada de Corrida de Rua — Raul Romão Assessoria Esportiva</strong> foi confirmada.
-Aqui está o seu código de acesso único:</p>
+<p>Sua compra da <strong>Planilha Personalizada de Corrida de Rua — Raul Romão Assessoria Esportiva</strong> foi confirmada.</p>
+<p>A Hotmart também te manda um e-mail confirmando o pagamento — é a mesma compra. O que vale para gerar a sua planilha é o código deste e-mail, logo abaixo.</p>
+<p>Aqui está o seu código de acesso único:</p>
 <p style="font-size: 22px; font-weight: bold; letter-spacing: 1px;">{codigo_seguro}</p>
 <p><a href="{_URL_GERADOR}" style="display:block;text-align:center;background:#0b6fa4;color:#fff;padding:14px;border-radius:999px;text-decoration:none;font-weight:bold">Gerar minha planilha</a></p>
 <p><strong>Como usar:</strong></p>
 <ol>
 <li>Abra <a href="{_URL_GERADOR}">{_URL_GERADOR}</a></li>
 <li>Informe o código acima e responda às 4 etapas (acesso, prova, momento e sua semana).</li>
-<li>Confira o resumo, clique em gerar e baixe sua planilha em PDF. Depois de gerar, você também recebe o PDF e o calendário do ciclo neste e-mail, como cópia de segurança.</li>
-<li>Na mesma tela, baixe também o calendário do ciclo (.ics), os arquivos Garmin (.FIT) e a folha guiada COROS, se quiser. Depois de gerar, o PDF e o calendário também chegam neste e-mail; se cair em spam/promoções, marque como não é spam.</li>
+<li>Confira o resumo, clique em gerar e baixe sua planilha em PDF.</li>
+<li>Na mesma tela, baixe também o calendário do ciclo (.ics), os arquivos Garmin (.FIT) e a folha guiada COROS, se quiser. Depois de gerar, o PDF e o calendário do ciclo também chegam neste e-mail, como cópia de segurança; se cair em spam/promoções, marque como não é spam.</li>
 </ol>
 <p><strong>Atenção:</strong> o código é de uso único. Se errar algum dado, você tem
 <strong>30 minutos</strong> após a primeira geração para gerar o PDF de novo com
@@ -9274,16 +9695,11 @@ def exportar_calendario_en(dados: FichaAlunoEN):
     return _exportar_calendario(_ficha_pt_da_en(dados), "en")
 
 
-def _exportar_garmin(ficha, idioma="pt"):
-    """Um .FIT de treino por sessão + instruções USB (NewFiles).
-
-    Limite honesto (também no LEIA-ME/README): o Garmin Connect não
-    importa treino planejado por arquivo; o caminho é copiar via USB
-    para GARMIN/NewFiles. Compatibilidade varia por modelo/firmware
-    e o arquivo não foi testado em relógio físico — conferir os
-    passos no relógio antes de correr.
+def _zip_garmin_de_treinos(treinos, plano, idioma="pt"):
+    """O .zip Garmin (README + um .FIT por sessão) a partir dos
+    treinos já montados. Fonte única do pacote: as rotas
+    /exportar/* e o pacote E-3 do plano gravado passam por aqui.
     """
-    _plano, treinos = _plano_para_exportacao(ficha, idioma)
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
         if idioma == "en":
@@ -9303,11 +9719,11 @@ def _exportar_garmin(ficha, idioma="pt"):
                 "purchase WhatsApp.\n"
                 + (f"\nCYCLE LONGER THAN 24 WEEKS: these files cover "
                    f"the first 24 weeks, through "
-                   f"{_plano['fim_exibicao'].strftime('%m/%d/%Y')}, "
+                   f"{plano['fim_exibicao'].strftime('%m/%d/%Y')}, "
                    f"without taper/race week. From "
-                   f"{_plano['data_novo_ciclo'].strftime('%m/%d/%Y')} "
+                   f"{plano['data_novo_ciclo'].strftime('%m/%d/%Y')} "
                    "generate the final cycle with a new code.\n"
-                   if _plano.get("aviso_ciclo_longo") else "")))
+                   if plano.get("aviso_ciclo_longo") else "")))
         else:
             z.writestr("LEIA-ME-GARMIN.txt", (
                 "GARMIN — treinos da sua planilha (arquivos .FIT)\n\n"
@@ -9324,23 +9740,37 @@ def _exportar_garmin(ficha, idioma="pt"):
                 "avise o Raul pelo WhatsApp da compra.\n"
                 + (f"\nCICLO MAIOR QUE 24 SEMANAS: estes arquivos cobrem "
                    f"as 24 primeiras semanas, até "
-                   f"{_plano['fim_exibicao'].strftime('%d/%m/%Y')}, sem "
+                   f"{plano['fim_exibicao'].strftime('%d/%m/%Y')}, sem "
                    f"polimento/prova. A partir de "
-                   f"{_plano['data_novo_ciclo'].strftime('%d/%m/%Y')} gere "
+                   f"{plano['data_novo_ciclo'].strftime('%d/%m/%Y')} gere "
                    "o ciclo final com um novo código.\n"
-                   if _plano.get("aviso_ciclo_longo") else "")))
+                   if plano.get("aviso_ciclo_longo") else "")))
         for tr in treinos:
             m_tit = re.match(r"(?:Semana|Week) (\d+) · (\S+) —", tr.titulo)
             sufixo = (f"S{m_tit.group(1)}_{_nome_arquivo_seguro(m_tit.group(2))}"
                       if m_tit else "treino")
             nome = f"{tr.data.isoformat()}_{sufixo}.fit"
             z.writestr(nome, gerar_fit_garmin(tr))
+    return buffer.getvalue()
+
+
+def _exportar_garmin(ficha, idioma="pt"):
+    """Um .FIT de treino por sessão + instruções USB (NewFiles).
+
+    Limite honesto (também no LEIA-ME/README): o Garmin Connect não
+    importa treino planejado por arquivo; o caminho é copiar via USB
+    para GARMIN/NewFiles. Compatibilidade varia por modelo/firmware
+    e o arquivo não foi testado em relógio físico — conferir os
+    passos no relógio antes de correr.
+    """
+    _plano, treinos = _plano_para_exportacao(ficha, idioma)
     arquivo = (f"Personalized_Running_Plan_Garmin_"
                f"{_nome_arquivo_seguro(ficha.nome)}.zip"
                if idioma == "en" else
                f"Planilha_Garmin_{_nome_arquivo_seguro(ficha.nome)}.zip")
     return Response(
-        content=buffer.getvalue(), media_type="application/zip",
+        content=_zip_garmin_de_treinos(treinos, _plano, idioma),
+        media_type="application/zip",
         headers={"Content-Disposition":
                  f'attachment; filename="{arquivo}"'})
 
@@ -9356,14 +9786,11 @@ def exportar_garmin_en(dados: FichaAlunoEN):
     return _exportar_garmin(_ficha_pt_da_en(dados), "en")
 
 
-def _exportar_coros(ficha, idioma="pt"):
-    """Folha guiada COROS (montagem no app/Training Hub).
+def _folha_coros_de_treinos(treinos, plano, idioma="pt"):
+    """A folha guiada COROS (texto) a partir dos treinos montados.
 
-    A COROS não documenta importação de arquivo de treino planejado;
-    prometer arquivo seria falso. A folha traz ordem, duração e pace
-    de cada passo para montar e sincronizar.
+    Fonte única: rotas /exportar/* e o pacote E-3 passam por aqui.
     """
-    _plano, treinos = _plano_para_exportacao(ficha, idioma)
     if idioma == "en":
         partes = [
             "COROS — build sheet for your plan (Raul Romão)",
@@ -9373,13 +9800,13 @@ def _exportar_coros(ficha, idioma="pt"):
             "before the session. Check the steps on the watch.",
             "",
         ]
-        if _plano.get("aviso_ciclo_longo"):
+        if plano.get("aviso_ciclo_longo"):
             partes += [
                 f"CYCLE LONGER THAN 24 WEEKS: this sheet covers the "
                 f"first 24 weeks, through "
-                f"{_plano['fim_exibicao'].strftime('%m/%d/%Y')}, "
+                f"{plano['fim_exibicao'].strftime('%m/%d/%Y')}, "
                 f"without taper/race week. From "
-                f"{_plano['data_novo_ciclo'].strftime('%m/%d/%Y')} "
+                f"{plano['data_novo_ciclo'].strftime('%m/%d/%Y')} "
                 "generate the final cycle with a new code.",
                 "",
             ]
@@ -9392,13 +9819,13 @@ def _exportar_coros(ficha, idioma="pt"):
             "Confira os passos no relógio.",
             "",
         ]
-        if _plano.get("aviso_ciclo_longo"):
+        if plano.get("aviso_ciclo_longo"):
             partes += [
                 f"CICLO MAIOR QUE 24 SEMANAS: esta folha cobre as 24 "
                 f"primeiras semanas, até "
-                f"{_plano['fim_exibicao'].strftime('%d/%m/%Y')}, sem "
+                f"{plano['fim_exibicao'].strftime('%d/%m/%Y')}, sem "
                 f"polimento/prova. A partir de "
-                f"{_plano['data_novo_ciclo'].strftime('%d/%m/%Y')} gere o "
+                f"{plano['data_novo_ciclo'].strftime('%d/%m/%Y')} gere o "
                 "ciclo final com um novo código.",
                 "",
             ]
@@ -9406,12 +9833,24 @@ def _exportar_coros(ficha, idioma="pt"):
         partes.append(f"=== {tr.titulo} ===")
         partes.append(folha_coros(tr, idioma))
         partes.append("")
+    return "\n".join(partes)
+
+
+def _exportar_coros(ficha, idioma="pt"):
+    """Folha guiada COROS (montagem no app/Training Hub).
+
+    A COROS não documenta importação de arquivo de treino planejado;
+    prometer arquivo seria falso. A folha traz ordem, duração e pace
+    de cada passo para montar e sincronizar.
+    """
+    _plano, treinos = _plano_para_exportacao(ficha, idioma)
     arquivo = (f"Personalized_Running_Plan_COROS_"
                f"{_nome_arquivo_seguro(ficha.nome)}.txt"
                if idioma == "en" else
                f"Planilha_COROS_{_nome_arquivo_seguro(ficha.nome)}.txt")
     return Response(
-        content="\n".join(partes).encode("utf-8"),
+        content=_folha_coros_de_treinos(
+            treinos, _plano, idioma).encode("utf-8"),
         media_type="text/plain; charset=utf-8",
         headers={"Content-Disposition":
                  f'attachment; filename="{arquivo}"'})

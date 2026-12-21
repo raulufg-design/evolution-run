@@ -362,6 +362,22 @@ def admin_planos(busca="", limite=100):
     return _linhas_desc("planos_gerados", colunas, limite)
 
 
+def plano_por_codigo_hash(codigo_hash):
+    """O plano gerado mais recente de um código (pelo hash dele).
+
+    Bloco 3 (pós-venda): a cadeia lê daqui a data da prova e a
+    distância REAIS do comprador, e o E-3 regenera os arquivos
+    deste plano gravado. O código em si nunca é salvo — só o hash.
+    """
+    linhas = _linhas_desc(
+        "planos_gerados",
+        "id, criado_em, funil_id, nome, ficha_json, plano_json,"
+        " versao_motor, codigo_hash",
+        1, f"WHERE codigo_hash = {_ph()}", ((codigo_hash or "").strip(),),
+    )
+    return linhas[0] if linhas else None
+
+
 def admin_plano(plano_id):
     linhas = _linhas_desc(
         "planos_gerados",

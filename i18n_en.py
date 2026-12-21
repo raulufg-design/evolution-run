@@ -1212,6 +1212,9 @@ def build_code_email_en(name: str, code: str,
         f"Hi, {name or 'runner'},\n\n"
         "Your purchase of the Personalized Running Plan — Raul Romão "
         "Running Coaching is confirmed.\n"
+        "Hotmart also sends you an email confirming the payment — "
+        "it is the same purchase. The code that generates your "
+        "plan is the one in this email, below.\n"
         "Here is your one-time access code:\n\n"
         f"    {code}\n\n"
         "How to use it:\n"
@@ -1260,8 +1263,11 @@ def build_code_email_en(name: str, code: str,
         '<div style="padding:28px 32px">'
         f"<p>Hi, {name or 'runner'} — your plan is one step away.</p>"
         "<p>Your purchase of the <strong>Personalized Running Plan "
-        "— Raul Romão Running Coaching</strong> is confirmed. Here "
-        "is your one-time access code:</p>"
+        "— Raul Romão Running Coaching</strong> is confirmed.</p>"
+        "<p>Hotmart also sends you an email confirming the "
+        "payment — it is the same purchase. The code that "
+        "generates your plan is the one in this email, below.</p>"
+        "<p>Here is your one-time access code:</p>"
         f'<p style="font-size:22px;font-weight:bold;'
         f'letter-spacing:1px">{code}</p>'
         f'<p><a href="{_GENERATOR_EN}" style="display:block;'
@@ -1277,9 +1283,8 @@ def build_code_email_en(name: str, code: str,
         "the cycle calendar in this email, as a backup copy.</li>"
         "<li>On the same screen, also download the cycle calendar "
         "(.ics), the Garmin files (.FIT) and the guided COROS sheet, "
-        "if you want. After generating, the PDF and the calendar "
-        "also arrive in this email; if it lands in spam/promotions, "
-        "mark it as not spam.</li></ol>"
+        "if you want. If it lands in spam/promotions, mark it as "
+        "not spam.</li></ol>"
         "<p><strong>Important:</strong> the code is one-time use. "
         "If you mistype anything, you have <strong>30 minutes</"
         "strong> after the first generation to generate the PDF "
