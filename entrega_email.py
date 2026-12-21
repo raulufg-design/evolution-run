@@ -111,8 +111,19 @@ FALLBACK_EBOOK = ("Bônus: o link do e-book Guia do Corredor está "
                   "— seu bônus está garantido.")
 
 # --- Link do e-book assinado com expiração (sem serviço pago) ---------
+# Bloco 4 (A-SEG1 v3): a família de segredos fecha. ASSINAR usa só o
+# segredo próprio EBOOK_LINK_SECRET — sem ele, nenhum token novo é
+# emitido (antes caía para o ADMIN_TOKEN, a senha do painel).
+# VERIFICAR aceita o próprio e, na janela de migração, o legado
+# (ADMIN_TOKEN): os links já enviados não morrem na troca de chave.
+# Dívida D-B4-1: remover a verificação legada 90 dias após a
+# publicação do Bloco 4 (quando o último token legado expira).
 def _chave():
-    v = os.environ.get("EBOOK_LINK_SECRET") or os.environ.get("ADMIN_TOKEN", "")
+    v = os.environ.get("EBOOK_LINK_SECRET", "")
+    return hashlib.sha256(("ebook:" + v).encode()).digest() if v else None
+
+def _chave_legada():
+    v = os.environ.get("ADMIN_TOKEN", "")
     return hashlib.sha256(("ebook:" + v).encode()).digest() if v else None
 
 def token_ebook(dias=30, agora=None):
@@ -124,14 +135,16 @@ def token_ebook(dias=30, agora=None):
     return f"{expira}.{sig}"
 
 def token_ebook_valido(token, agora=None):
-    chave = _chave()
     partes = (token or "").split(".")
-    if chave is None or len(partes) != 2:
+    if len(partes) != 2:
         return False
-    esperado = hmac.new(chave, partes[0].encode(), hashlib.sha256).hexdigest()[:32]
-    if not hmac.compare_digest(partes[1], esperado):
-        return False
-    try:
-        return int(partes[0]) >= int(time.time() if agora is None else agora)
-    except ValueError:
-        return False
+    for chave in (_chave(), _chave_legada()):
+        if chave is None:
+            continue
+        esperado = hmac.new(chave, partes[0].encode(), hashlib.sha256).hexdigest()[:32]
+        if hmac.compare_digest(partes[1], esperado):
+            try:
+                return int(partes[0]) >= int(time.time() if agora is None else agora)
+            except ValueError:
+                return False
+    return False

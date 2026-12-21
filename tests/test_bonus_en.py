@@ -11,6 +11,12 @@ client = TestClient(main.app, raise_server_exceptions=False)
 
 def _preparar(monkeypatch):
     monkeypatch.setenv("ADMIN_TOKEN", "segredo-de-teste")
+    # Bloco 4 (A-SEG1 v3): assinar link de e-book exige o segredo
+    # próprio EBOOK_LINK_SECRET — o fallback para o ADMIN_TOKEN
+    # foi removido de propósito (a família de segredos fecha).
+    # A verificação de tokens legados segue coberta na bateria do
+    # Bloco 4 (test_bloco4_bastidor.py).
+    monkeypatch.setenv("EBOOK_LINK_SECRET", "segredo-de-teste")
     monkeypatch.delenv("EBOOK_URL_EN", raising=False)
     monkeypatch.delenv("EN_ENABLED", raising=False)
 

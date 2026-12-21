@@ -21,13 +21,21 @@ NS = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9",
 
 ROTAS_PUBLICAS = {"/", "/venda", "/en", "/quiz", "/en/quiz",
                   "/calculadora", "/en/calculator", "/comparativo",
-                  "/exemplo", "/en/example"}
+                  "/exemplo", "/en/example",
+                  # Bloco 4: páginas legais PT×EN entram no conjunto
+                  # público — sitemap e heads atualizados juntos.
+                  "/privacidade", "/en/privacy", "/termos",
+                  "/en/terms"}
 
 # pagina servida -> arquivo (para conferir o <head>)
 PAGINA_ARQUIVO = {"/": "index.html", "/venda": "venda.html",
                   "/en": "en.html", "/en/quiz": "quiz-en.html",
                   "/calculadora": "calculadora.html",
-                  "/en/calculator": "calculadora-en.html"}
+                  "/en/calculator": "calculadora-en.html",
+                  "/privacidade": "privacidade.html",
+                  "/en/privacy": "privacy-en.html",
+                  "/termos": "termos.html",
+                  "/en/terms": "terms-en.html"}
 
 
 def _sitemap():

@@ -25,6 +25,18 @@ services:
         sync: false
       - key: ADMIN_TOKEN
         sync: false
+      # Bloco 4 (A-SEG1 v3): segredos próprios, um por função.
+      # Criar no painel do Render ANTES do deploy do Bloco 4:
+      # MONITOR_TOKEN (monitoramento, só header), REDOWNLOAD_SECRET
+      # (links de re-download e pós-venda) e EBOOK_LINK_SECRET
+      # (link do e-book). Sem eles, links novos dessas duas rotas
+      # pausam; o monitoramento segue pela ponte do header admin.
+      - key: MONITOR_TOKEN
+        sync: false
+      - key: REDOWNLOAD_SECRET
+        sync: false
+      - key: EBOOK_LINK_SECRET
+        sync: false
       - key: EMAIL_REMETENTE
         sync: false
       - key: GMAIL_APP_PASSWORD

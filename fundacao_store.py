@@ -111,6 +111,42 @@ def _schema():
             atualizado_em {ts}
         )
         """,
+        # Bloco 4 (A-SEG2): trilha de ações do painel — quem fez o
+        # quê, quando. Acessos já vivem em admin_acessos; ações que
+        # alteram estado (metas, reenvios, códigos, anúncios) vivem
+        # aqui, para o painel responder "último reenvio: quando?".
+        f"""
+        CREATE TABLE IF NOT EXISTS admin_acoes (
+            {id_col},
+            criado_em {ts},
+            email TEXT NOT NULL DEFAULT '',
+            acao TEXT NOT NULL DEFAULT '',
+            alvo TEXT NOT NULL DEFAULT '',
+            detalhe TEXT NOT NULL DEFAULT ''
+        )
+        """,
+        # Bloco 4 (A-OP3): seção Anúncios lê de fonte atualizável e
+        # datada (antes: números digitados à mão no código).
+        f"""
+        CREATE TABLE IF NOT EXISTS anuncios_admin (
+            chave TEXT PRIMARY KEY,
+            valor TEXT NOT NULL DEFAULT '',
+            atualizado_em {ts}
+        )
+        """,
+        # Bloco 4 (G-1): violações de invariante do motor gravadas
+        # para o painel enxergar — antes eram só um print no stdout.
+        # Sem dado pessoal: distância, contagem e as descrições das
+        # violações (semana/percentual), como o log já fazia.
+        f"""
+        CREATE TABLE IF NOT EXISTS invariantes_violacoes (
+            {id_col},
+            criado_em {ts},
+            distancia TEXT NOT NULL DEFAULT '',
+            quantidade INTEGER NOT NULL DEFAULT 0,
+            violacoes_json TEXT NOT NULL DEFAULT '[]'
+        )
+        """,
     ]
 
 
@@ -119,15 +155,29 @@ def _garantir_schema(conn):
         for ddl in _schema():
             cur.execute(ddl)
         # Migração aditiva: bancos antigos ganham os hashes (C1).
+        # Pela via imune à corrida de primeiro acesso (G-3/Bloco 4).
         existentes = _cs._colunas_tabela(conn, "planos_gerados")
         for nome in ("codigo_hash", "ficha_hash"):
-            if nome not in existentes:
-                cur.execute(
-                    f"ALTER TABLE planos_gerados ADD COLUMN {nome}"
-                    " TEXT NOT NULL DEFAULT ''")
+            _cs._adicionar_coluna(
+                cur, conn, "planos_gerados", nome,
+                "TEXT NOT NULL DEFAULT ''", existentes)
         cur.execute(
             "CREATE INDEX IF NOT EXISTS idx_planos_codigo_hash"
             " ON planos_gerados (codigo_hash)")
+        # Bloco 4 (A-OP1): o painel passa a gravar o dinheiro —
+        # valor, moeda, comissão de afiliado e afiliado de cada
+        # desfecho, extraídos do webhook. Migração aditiva: o
+        # histórico anterior fica com NULL/vazio (nunca inventado).
+        reais = ("DOUBLE PRECISION" if _cs._usar_postgres()
+                 else "REAL")
+        existentes_d = _cs._colunas_tabela(conn, "desfechos")
+        for nome, tipo in (("valor", reais), ("moeda", "TEXT"),
+                           ("comissao_afiliado", reais),
+                           ("afiliado", "TEXT")):
+            definicao = tipo + (" NOT NULL DEFAULT ''"
+                                if tipo == "TEXT" else "")
+            _cs._adicionar_coluna(cur, conn, "desfechos", nome,
+                                  definicao, existentes_d)
 
 
 def _json(dados):
@@ -239,12 +289,18 @@ def registrar_evento(funil_id, evento, origem="", dados=None, utms=None):
 
 
 def registrar_desfecho(provedor, transacao, evento, status="",
-                       email="", nome="", produto="", dados=None):
+                       email="", nome="", produto="", dados=None,
+                       valor=None, moeda="", comissao_afiliado=None,
+                       afiliado=""):
     """Registra desfecho de venda (compra, reembolso, cancelamento...).
 
     Idempotente: reentrega do mesmo provedor+transação+evento não
     duplica (ON CONFLICT DO NOTHING / INSERT OR IGNORE). Devolve
     True se inseriu agora, False se já existia.
+
+    Bloco 4 (A-OP1): valor/moeda/comissão/afiliado extraídos do
+    webhook são gravados em colunas próprias. None/vazio quando o
+    provedor não entrega o campo — nunca número inventado.
     """
     transacao = (transacao or "").strip()
     evento = (evento or "").strip()
@@ -261,9 +317,11 @@ def registrar_desfecho(provedor, transacao, evento, status="",
             cur.execute(
                 f"{verbo} desfechos"
                 f" (criado_em, provedor, transacao, evento, status,"
-                f"  email, nome, produto, dados_json)"
+                f"  email, nome, produto, dados_json, valor, moeda,"
+                f"  comissao_afiliado, afiliado)"
                 f" VALUES ({_cs._agora_sql()}, {_ph()}, {_ph()}, {_ph()}, {_ph()},"
-                f" {_ph()}, {_ph()}, {_ph()}, {_ph()}){conflito}",
+                f" {_ph()}, {_ph()}, {_ph()}, {_ph()}, {_ph()}, {_ph()},"
+                f" {_ph()}, {_ph()}){conflito}",
                 (
                     (provedor or "").strip(),
                     transacao,
@@ -273,6 +331,10 @@ def registrar_desfecho(provedor, transacao, evento, status="",
                     (nome or "").strip(),
                     (produto or "").strip(),
                     _json(dados),
+                    valor,
+                    (moeda or "").strip().upper(),
+                    comissao_afiliado,
+                    (afiliado or "").strip(),
                 ),
             )
             return cur.rowcount == 1
@@ -408,9 +470,257 @@ def admin_desfechos(limite=50):
     return _linhas_desc(
         "desfechos",
         "id, criado_em, provedor, transacao, evento, status, email,"
-        " nome, produto",
+        " nome, produto, valor, moeda, comissao_afiliado, afiliado",
         limite,
     )
+
+
+# --- Bloco 4: dinheiro gravado (A-OP1) ---------------------------------
+
+def admin_financeiro():
+    """Receita gravada dos webhooks, separada por moeda (nunca somada).
+
+    Só vendas aprovadas (PURCHASE_APPROVED / PAYMENT_RECEIVED /
+    PAYMENT_CONFIRMED) com valor gravado contam. Mês atual × mês
+    anterior, no fuso de Brasília (o criado_em é UTC; o painel já
+    exibe tudo em horário de Brasília). Histórico anterior ao Bloco
+    4 não tem valor no banco: fica fora, declarado no painel.
+    """
+    from datetime import datetime, timedelta, timezone
+
+    fuso = timezone(timedelta(hours=-3))
+    agora = datetime.now(fuso)
+    mes_atual = (agora.year, agora.month)
+    ano_ant, mes_ant = (agora.year - 1, 12) if agora.month == 1 \
+        else (agora.year, agora.month - 1)
+    meses = {mes_atual: "atual", (ano_ant, mes_ant): "anterior"}
+    saida = {}
+    for moeda in ("BRL", "USD"):
+        saida[moeda] = {
+            "atual": 0.0, "anterior": 0.0, "vendas_atual": 0,
+            "vendas_anterior": 0, "comissao_atual": 0.0,
+            "comissao_anterior": 0.0,
+        }
+
+    def _quando(valor):
+        if valor is None:
+            return None
+        if isinstance(valor, str):
+            try:
+                valor = datetime.fromisoformat(
+                    valor.replace("Z", "+00:00"))
+            except ValueError:
+                return None
+        if valor.tzinfo is None:
+            valor = valor.replace(tzinfo=timezone.utc)
+        return valor.astimezone(fuso)
+
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            cur.execute(
+                "SELECT criado_em, evento, valor, moeda,"
+                " comissao_afiliado FROM desfechos")
+            for criado_em, evento, valor, moeda, comissao \
+                    in cur.fetchall():
+                ev = (evento or "").upper()
+                if ev not in ("PURCHASE_APPROVED", "PAYMENT_RECEIVED",
+                              "PAYMENT_CONFIRMED"):
+                    continue
+                if valor is None:
+                    continue
+                moeda = (moeda or "").upper()
+                if moeda not in saida:
+                    continue
+                quando = _quando(criado_em)
+                if quando is None:
+                    continue
+                rotulo = meses.get((quando.year, quando.month))
+                if rotulo is None:
+                    continue
+                saida[moeda][rotulo] += float(valor)
+                saida[moeda][f"vendas_{rotulo}"] += 1
+                if comissao is not None:
+                    saida[moeda][f"comissao_{rotulo}"] += float(comissao)
+    return saida
+
+
+def admin_vendas_por_afiliado(limite=20):
+    """Vendas aprovadas agrupadas por afiliado gravado (A-OP1)."""
+    linhas = {}
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            cur.execute(
+                "SELECT afiliado, moeda, valor, comissao_afiliado"
+                " FROM desfechos WHERE evento IN"
+                " ('PURCHASE_APPROVED', 'PAYMENT_RECEIVED',"
+                "  'PAYMENT_CONFIRMED') AND afiliado <> ''")
+            for afiliado, moeda, valor, comissao in cur.fetchall():
+                chave = (afiliado, (moeda or "").upper())
+                item = linhas.setdefault(
+                    chave, {"afiliado": afiliado,
+                            "moeda": chave[1], "vendas": 0,
+                            "valor": 0.0, "comissao": 0.0})
+                item["vendas"] += 1
+                if valor is not None:
+                    item["valor"] += float(valor)
+                if comissao is not None:
+                    item["comissao"] += float(comissao)
+    ordenadas = sorted(linhas.values(),
+                       key=lambda i: (-i["vendas"], i["afiliado"]))
+    return ordenadas[:limite]
+
+
+# --- Bloco 4: trilha de ações do painel (A-SEG2) ------------------------
+
+def registrar_acao_admin(email, acao, alvo="", detalhe=""):
+    """Grava uma ação que alterou estado no painel (quem/o quê/quando)."""
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            cur.execute(
+                f"INSERT INTO admin_acoes"
+                f" (criado_em, email, acao, alvo, detalhe)"
+                f" VALUES ({_cs._agora_sql()}, {_ph()}, {_ph()},"
+                f" {_ph()}, {_ph()})",
+                ((email or "").strip(), (acao or "").strip(),
+                 (alvo or "").strip(), (detalhe or "").strip()),
+            )
+    return True
+
+
+def admin_acoes(limite=20):
+    return _linhas_desc(
+        "admin_acoes", "id, criado_em, email, acao, alvo, detalhe",
+        limite)
+
+
+def ultimo_reenvio_codigo(transacao):
+    """Quando foi o último reenvio manual do código desta venda."""
+    linhas = _linhas_desc(
+        "admin_acoes", "id, criado_em, email, acao, alvo, detalhe",
+        1, f"WHERE acao = {_ph()} AND alvo = {_ph()}",
+        ("reenvio_codigo", (transacao or "").strip()))
+    return linhas[0]["criado_em"] if linhas else None
+
+
+# --- Bloco 4: anúncios atualizáveis (A-OP3) ------------------------------
+
+# Registro inicial = os números manuais que o painel exibia até o
+# Bloco 4, com a data real deles. Não é frescor: é a migração
+# honesta do que existia, agora datado e editável.
+_ANUNCIOS_MIGRACAO = {
+    "gasto": "R$ 19,19",
+    "cliques": "34",
+    "leads": "0",
+    "referencia": "até 11/12/2026",
+    "nota": "desde 09/12, campanha Quiz (Lead); 30 dos cliques eram"
+            " Audience Network, excluída em 11/12",
+}
+
+
+def admin_anuncios():
+    """Valores da seção Anúncios; sem registro, devolve a migração."""
+    valores = dict(_ANUNCIOS_MIGRACAO)
+    atualizado_em = None
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            cur.execute(
+                "SELECT chave, valor, atualizado_em FROM anuncios_admin")
+            for chave, valor, quando in cur.fetchall():
+                if chave in valores:
+                    valores[chave] = valor
+                    if quando is not None:
+                        atualizado_em = quando
+    valores["atualizado_em"] = atualizado_em
+    return valores
+
+
+def salvar_anuncios(valores):
+    """Salva os campos conhecidos da seção Anúncios (texto, datado)."""
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            for chave in _ANUNCIOS_MIGRACAO:
+                if chave not in valores:
+                    continue
+                texto = str(valores[chave] or "").strip()[:200]
+                if _cs._usar_postgres():
+                    cur.execute(
+                        "INSERT INTO anuncios_admin"
+                        " (chave, valor, atualizado_em) VALUES"
+                        f" ({_ph()}, {_ph()}, {_cs._agora_sql()})"
+                        " ON CONFLICT (chave) DO UPDATE SET"
+                        " valor = EXCLUDED.valor,"
+                        " atualizado_em = EXCLUDED.atualizado_em",
+                        (chave, texto))
+                else:
+                    cur.execute(
+                        "INSERT OR REPLACE INTO anuncios_admin"
+                        " (chave, valor, atualizado_em) VALUES"
+                        f" ({_ph()}, {_ph()}, {_cs._agora_sql()})",
+                        (chave, texto))
+    return True
+
+
+# --- Bloco 4: invariantes visíveis (G-1) ---------------------------------
+
+def registrar_violacoes_invariantes(distancia, violacoes):
+    """Grava uma ocorrência de violação de invariante do motor.
+
+    Sem dado pessoal: distância, contagem e as descrições das
+    violações (semana/percentual), como o print de log já fazia.
+    """
+    violacoes = [str(v) for v in (violacoes or [])]
+    if not violacoes:
+        return False
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            cur.execute(
+                f"INSERT INTO invariantes_violacoes"
+                f" (criado_em, distancia, quantidade, violacoes_json)"
+                f" VALUES ({_cs._agora_sql()}, {_ph()}, {_ph()}, {_ph()})",
+                ((distancia or "").strip(), len(violacoes),
+                 _json(violacoes)),
+            )
+    return True
+
+
+def admin_violacoes_invariantes(limite=20):
+    return _linhas_desc(
+        "invariantes_violacoes",
+        "id, criado_em, distancia, quantidade, violacoes_json",
+        limite)
+
+
+def contar_violacoes_invariantes(dias=30):
+    """Ocorrências (não violações individuais) nos últimos N dias."""
+    from datetime import datetime, timedelta, timezone
+
+    corte = datetime.now(timezone.utc) - timedelta(days=dias)
+    total = 0
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            cur.execute("SELECT criado_em FROM invariantes_violacoes")
+            for (criado_em,) in cur.fetchall():
+                if criado_em is None:
+                    continue
+                valor = criado_em
+                if isinstance(valor, str):
+                    try:
+                        valor = datetime.fromisoformat(
+                            valor.replace("Z", "+00:00"))
+                    except ValueError:
+                        continue
+                if valor.tzinfo is None:
+                    valor = valor.replace(tzinfo=timezone.utc)
+                if valor >= corte:
+                    total += 1
+    return total
 
 
 def admin_resumo():

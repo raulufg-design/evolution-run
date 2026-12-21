@@ -303,15 +303,31 @@ def test_admin_codigos_sem_token_401(cliente):
 
 
 def test_admin_codigos_com_token(cliente, monkeypatch):
+    # Bloco 4 (A-SEG1 v3): o monitoramento mudou de contrato —
+    # token em QUERY STRING não é mais aceito em nenhum caso
+    # (vazava em log/histórico); vale só header, com segredo
+    # próprio MONITOR_TOKEN. Ponte: enquanto MONITOR_TOKEN não
+    # existe, o header X-Admin-Token com ADMIN_TOKEN ainda vale;
+    # criada a variável, só o MONITOR_TOKEN passa.
     monkeypatch.setenv("ADMIN_TOKEN", "tok-admin-teste")
+    monkeypatch.delenv("MONITOR_TOKEN", raising=False)
     assert cliente.get("/admin/codigos_disponiveis?token=errado").status_code == 401
     r = cliente.get("/admin/codigos_disponiveis?token=tok-admin-teste")
-    assert r.status_code == 200
-    assert r.json() == {"status": "ok", "codigos_disponiveis": 2}
+    assert r.status_code == 401
     r = cliente.get(
         "/admin/codigos_disponiveis", headers={"X-Admin-Token": "tok-admin-teste"}
     )
     assert r.status_code == 200
+    assert r.json() == {"status": "ok", "codigos_disponiveis": 2}
+    monkeypatch.setenv("MONITOR_TOKEN", "tok-monitor-teste")
+    r = cliente.get(
+        "/admin/codigos_disponiveis", headers={"X-Monitor-Token": "tok-monitor-teste"}
+    )
+    assert r.status_code == 200
+    r = cliente.get(
+        "/admin/codigos_disponiveis", headers={"X-Admin-Token": "tok-admin-teste"}
+    )
+    assert r.status_code == 401
 
 
 # --- B3: docs desligados ---------------------------------------------------------

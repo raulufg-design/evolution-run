@@ -71,6 +71,16 @@ def test_reenvio_sem_config_email_orienta_download(monkeypatch):
                        data={"email": "ana@exemplo.com"},
                        follow_redirects=False)
     assert resp.status_code == 403  # sem token CSRF, não reenvia
+    # Bloco 4 (PRG-1): o POST não responde mais a página (200) —
+    # redireciona 303 para o detalhe, que mostra o aviso pelo
+    # parâmetro ?aviso=falha. O destino final, seguido, é o mesmo
+    # feedback de antes.
+    resp = client.post(f"/admin/plano/{plano_id}/reenviar",
+                       data={"email": "ana@exemplo.com", "csrf": csrf},
+                       follow_redirects=False)
+    assert resp.status_code == 303
+    assert resp.headers["location"] == \
+        f"/admin/plano/{plano_id}?aviso=falha"
     resp = client.post(f"/admin/plano/{plano_id}/reenviar",
                        data={"email": "ana@exemplo.com", "csrf": csrf})
     assert resp.status_code == 200

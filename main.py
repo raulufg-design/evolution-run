@@ -11,6 +11,7 @@ from collections import deque
 from contextlib import asynccontextmanager
 from datetime import datetime, date, timedelta
 from email.message import EmailMessage
+import csv
 import hashlib
 from cerebro_software import (
     snapshot_plano as _snapshot_plano,
@@ -40,6 +41,7 @@ from exportacao_ciclo import (Passo, Treino, folha_coros,
 from codigos_store import contar_disponiveis, popular_se_vazio, reservar_codigo
 from codigos_store import (
     buscar_venda_por_transacao,
+    inserir_codigos,
     listar_envios_pendentes,
     marcar_email_enviado,
     marcar_email_pendente,
@@ -370,16 +372,30 @@ async def _erro_http_amigavel(request: Request, exc):
 
 
 @app.get("/admin/codigos_disponiveis")
-def codigos_disponiveis_admin(request: Request, token: str = ""):
+def codigos_disponiveis_admin(request: Request):
     """Contagem de códigos para monitoramento, protegida por token.
 
-    Token no query (?token=...) ou no header X-Admin-Token, comparado
-    com ADMIN_TOKEN (comparação em tempo constante). Sem ADMIN_TOKEN
-    configurado, rejeita tudo com 401.
+    Bloco 4 (A-SEG1 v3): segredo próprio MONITOR_TOKEN e SOMENTE
+    header — token em query string (?token=...) não é mais aceito
+    (query vaza em log de proxy, histórico e print). Ponte de
+    migração: enquanto MONITOR_TOKEN não existir no ambiente, o
+    header X-Admin-Token com ADMIN_TOKEN continua aceito; criada a
+    variável, o ADMIN_TOKEN para de funcionar aqui automaticamente
+    e a família de segredos fecha (senha do painel não é mais
+    credencial de monitoramento em nenhum caminho).
     """
-    recebido = token or request.headers.get("x-admin-token") or ""
-    if not _token_confere(recebido, os.environ.get("ADMIN_TOKEN", "")):
-        raise HTTPException(status_code=401, detail="Token inválido.")
+    monitor = os.environ.get("MONITOR_TOKEN", "")
+    if monitor:
+        recebido = request.headers.get("x-monitor-token") or ""
+        if not _token_confere(recebido, monitor):
+            raise HTTPException(status_code=401,
+                                detail="Token inválido.")
+    else:
+        recebido = request.headers.get("x-admin-token") or ""
+        if not _token_confere(recebido,
+                               os.environ.get("ADMIN_TOKEN", "")):
+            raise HTTPException(status_code=401,
+                                detail="Token inválido.")
     return {"status": "ok", "codigos_disponiveis": contar_disponiveis()}
 
 
@@ -522,6 +538,8 @@ _ICONES = {
     "grafico": "<path d='M4 20V10M10 20V4M16 20v-7M22 20H2'/>",
     "metas": "<circle cx='12' cy='12' r='9'/><circle cx='12' cy='12' r='5'/><circle cx='12' cy='12' r='1.4' fill='currentColor'/>",
     "evolucao": "<path d='M3 17l6-6 4 4 8-8'/><path d='M15 7h6v6'/>",
+    "posvenda": "<rect x='3' y='5' width='18' height='14' rx='2'/><path d='M3 7l9 6 9-6'/>",
+    "alertas": "<path d='M12 3 2.5 20h19L12 3z'/><path d='M12 10v4M12 17.2v.3'/>",
     "visao2": "",
 }
 
@@ -536,7 +554,7 @@ def _icone(nome, tamanho=18):
     )
 
 
-def _grafico_barras(titulo, serie, chave, cor="#00aeef"):
+def _grafico_barras(titulo, serie, chave, cor="#0b6fa4"):
     """Gráfico de barras SVG com dados reais por dia (sem biblioteca)."""
     valores = [int(d.get(chave) or 0) for d in serie]
     total = sum(valores)
@@ -558,14 +576,14 @@ def _grafico_barras(titulo, serie, chave, cor="#00aeef"):
         if i % 5 == 0 or i == n - 1:
             barras.append(
                 f"<text x='{x + w / 2:.1f}' y='{base_y + 16}' "
-                f"text-anchor='middle' font-size='10' fill='#5b6b7a'>"
+                f"text-anchor='middle' font-size='10' fill='#5b6b7d'>"
                 f"{rotulo}</text>"
             )
         if v and v == pico:
             barras.append(
                 f"<text x='{x + w / 2:.1f}' y='{base_y - h - 5:.1f}' "
                 f"text-anchor='middle' font-size='11' font-weight='700' "
-                f"fill='#0b3556'>{v}</text>"
+                f"fill='#0b2a4a'>{v}</text>"
             )
     nota = (f"{total} no período" if total else
             "Nada registrado ainda neste período. O gráfico enche "
@@ -578,6 +596,62 @@ def _grafico_barras(titulo, serie, chave, cor="#00aeef"):
         f"<line x1='0' y1='{base_y}' x2='{largura}' y2='{base_y}' "
         "stroke='#dde3e8' stroke-width='1'/>"
         + "".join(barras) + "</svg></div>"
+    )
+
+
+def _grafico_duas_series(titulo, serie, chave_a, rotulo_a, cor_a,
+                         chave_b, rotulo_b, cor_b):
+    """Gráfico SVG server-side de DUAS séries diárias (Bloco 4, PV-1).
+
+    Barras lado a lado por dia, escala pela maior das duas séries,
+    legenda em texto com amostras de cor (nunca só a cor distingue).
+    Mesmo espírito do _grafico_barras: sem JS, sem biblioteca.
+    """
+    largura, altura, base = 660, 190, 158
+    maximo = max(
+        [int(d.get(chave_a, 0) or 0) for d in serie]
+        + [int(d.get(chave_b, 0) or 0) for d in serie] + [1])
+    total_a = sum(int(d.get(chave_a, 0) or 0) for d in serie)
+    total_b = sum(int(d.get(chave_b, 0) or 0) for d in serie)
+    n = max(len(serie), 1)
+    passo = (largura - 16) / n
+    largura_barra = max(3.0, passo / 2 - 1.5)
+    barras = []
+    for i, dia in enumerate(serie):
+        x = 8 + i * passo
+        for desloc, chave, cor in ((0, chave_a, cor_a),
+                                   (passo / 2, chave_b, cor_b)):
+            v = int(dia.get(chave, 0) or 0)
+            if v <= 0:
+                continue
+            h = max(3.0, (v / maximo) * (base - 34))
+            barras.append(
+                f"<rect x='{x + desloc:.1f}' y='{base - h:.1f}' "
+                f"width='{largura_barra:.1f}' height='{h:.1f}' rx='2' "
+                f"fill='{cor}'><title>{html.escape(str(dia.get('rotulo', '')))}"
+                f" — {v}</title></rect>")
+            barras.append(
+                f"<text x='{x + desloc + largura_barra / 2:.1f}' "
+                f"y='{base - h - 4:.1f}' text-anchor='middle' "
+                f"font-size='10' fill='#0b2a4a'>{v}</text>")
+    rotulos = "".join(
+        f"<text x='{8 + i * passo + passo / 2:.1f}' y='{base + 16}' "
+        f"text-anchor='middle' font-size='9' fill='#5b6b7d'>"
+        f"{html.escape(str(d.get('rotulo', '')))}</text>"
+        for i, d in enumerate(serie) if i % 5 == 0 or i == len(serie) - 1)
+    return (
+        "<div class='grafico'><div class='grafico-topo'>"
+        f"<strong>{html.escape(titulo)}</strong>"
+        f"<span>total no período: {total_a} × {total_b}</span></div>"
+        f"<div class='legenda'><span><i style='background:{cor_a}'></i>"
+        f"{html.escape(rotulo_a)}</span>"
+        f"<span><i style='background:{cor_b}'></i>"
+        f"{html.escape(rotulo_b)}</span></div>"
+        f"<svg viewBox='0 0 {largura} {altura}' role='img' "
+        f"aria-label='{html.escape(titulo)}'>"
+        f"<line x1='8' y1='{base}' x2='{largura - 8}' y2='{base}' "
+        "stroke='#dde3e8'/>"
+        + "".join(barras) + rotulos + "</svg></div>"
     )
 
 
@@ -608,6 +682,13 @@ def _admin_papel(request: Request):
     bruto = request.cookies.get(_ADMIN_COOKIE, "")
     partes = bruto.split("|")
     return partes[1] if len(partes) == 4 else ""
+
+
+def _admin_email(request: Request):
+    """E-mail do administrador da sessão (para a trilha de ações)."""
+    bruto = request.cookies.get(_ADMIN_COOKIE, "")
+    partes = bruto.split("|")
+    return partes[0] if len(partes) == 4 else ""
 
 
 def _meta_barra(rotulo, icone, atual, meta):
@@ -720,6 +801,8 @@ def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False):
                  ("codigos", "Códigos"),
                  ("vendas", "Vendas"), ("funil", "Funil"),
                  ("planilhas", "Planilhas"), ("leads", "Leads"),
+                 ("posvenda", "Pós-venda"),
+                 ("alertas", "Alertas do motor"),
                  ("anuncios", "Anúncios"), ("parceiros", "Parceiros"),
                  ("links", "Links")]
         menu = (
@@ -756,28 +839,31 @@ def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False):
         "<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width, initial-scale=1'>"
         f"<title>{html.escape(titulo)} — Painel Raul Romão</title>"
+        # Bloco 4 (PV-1): Inter auto-hospedada também no painel,
+        # pela mesma rota do Bloco 1 — nenhum host externo novo.
+        "<link rel='stylesheet' href='/inter.css'>"
         "<style>"
         "*{box-sizing:border-box}"
         "body{font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;margin:0;line-height:1.5;letter-spacing:-.01em;"
-        "background:#f4f6f8;color:#17202a}"
+        "background:#f4f6f8;color:#16202b}"
         "main{width:100%;padding:20px clamp(12px,3vw,36px) 56px}"
         "h1{font-size:clamp(22px,4vw,34px);margin:8px 0 4px}"
         "h2{font-size:20px;margin:36px 0 10px;scroll-margin-top:80px}"
-        ".sub{color:#5b6b7a;margin:0 0 16px}"
+        ".sub{color:#5b6b7d;margin:0 0 16px}"
         "nav{position:sticky;top:0;background:#fff;"
         "border-bottom:1px solid #dde3e8;"
         "padding:10px clamp(12px,3vw,36px);display:flex;gap:8px;"
         "flex-wrap:wrap;z-index:5}"
-        "nav a{background:#eef3f7;color:#0b4f7c;text-decoration:none;"
+        "nav a{background:#eef3f7;color:#0b2a4a;text-decoration:none;"
         "font-weight:600;padding:8px 12px;border-radius:999px;font-size:14px}"
         ".cards{display:grid;grid-template-columns:"
         "repeat(auto-fit,minmax(170px,1fr));gap:12px}"
         ".card{background:#fff;border:1px solid #dde3e8;border-radius:16px;transition:transform .15s ease,box-shadow .15s ease;"
         "padding:16px;box-shadow:0 1px 4px rgba(20,40,60,.06)}"
-        ".card .rot{color:#5b6b7a;font-size:13px;font-weight:600;"
+        ".card .rot{color:#5b6b7d;font-size:13px;font-weight:600;"
         "text-transform:uppercase;letter-spacing:.04em}"
         ".card .num{font-size:34px;font-weight:800;margin:4px 0}"
-        ".card .det{color:#5b6b7a;font-size:13px}"
+        ".card .det{color:#5b6b7d;font-size:13px}"
         ".alerta{background:#fff3cd;border:1px solid #e6c65c;"
         "border-radius:14px;padding:14px 16px;margin:12px 0}"
         ".ok{background:#e7f6ec;border:1px solid #9fd3ae;"
@@ -786,56 +872,56 @@ def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False):
         "table{width:100%;border-collapse:collapse;background:#fff;margin:8px 0}"
         "th,td{border-bottom:1px solid #e3e8ec;padding:9px 10px;"
         "text-align:left;font-size:14px;vertical-align:top;white-space:nowrap}"
-        "th{background:#123a56;color:#fff}"
+        "th{background:#0b2a4a;color:#fff}"
         "input,button{font-size:16px;padding:10px 12px;border-radius:10px;"
         "border:1px solid #c4ced6}"
-        "button{background:#0b6e4f;color:#fff;border:0;font-weight:700}"
+        "button{background:#0b6fa4;color:#fff;border:0;font-weight:700}"
         "pre{background:#fff;border:1px solid #dde3e8;border-radius:12px;"
         "padding:14px;overflow:auto;white-space:pre-wrap;word-break:break-word}"
-        "a{color:#0b5cad}"
+        "a{color:#0b6fa4}"
         ".links{display:grid;grid-template-columns:"
         "repeat(auto-fit,minmax(210px,1fr));gap:12px}"
         ".links a{display:block;background:#fff;border:1px solid #dde3e8;"
         "border-radius:14px;padding:14px;text-decoration:none;"
-        "color:#17202a;font-weight:700}"
-        ".links a span{display:block;color:#5b6b7a;font-weight:400;"
+        "color:#16202b;font-weight:700}"
+        ".links a span{display:block;color:#5b6b7d;font-weight:400;"
         "font-size:13px;margin-top:3px}"
-        ".topo{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:#fff;border-bottom:3px solid #00aeef;padding:12px clamp(12px,3vw,36px)}.topo img{height:44px;width:auto}.topo .quem{margin-left:auto;display:flex;align-items:center;gap:10px;background:#eef7fc;border:1px solid #bfe6f8;border-radius:999px;padding:6px 8px 6px 16px;font-weight:700;color:#0b3556}.topo select{border:0;background:#00aeef;color:#fff;font-weight:700;border-radius:999px;padding:8px 12px;font-size:14px}nav a{border:1px solid #dde3e8}nav a:hover{background:#e3f4fd}.n-sair{background:#123a56;color:#fff}h2{display:flex;align-items:center;gap:10px}h2::before{content:'';width:6px;height:26px;border-radius:3px;background:#00aeef}.card{border-top:3px solid #00aeef}.login{display:grid;grid-template-columns:minmax(340px,1fr) .95fr;gap:0;border-radius:22px;overflow:hidden;background:#06283f;border:1px solid #0b4f7c;box-shadow:0 12px 36px rgba(11,53,86,.14);min-height:min(74vh,660px)}.login-foto{position:relative;min-height:420px;background:#dcebf3}.login-foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 32%}.login-foto .selo{position:absolute;left:18px;bottom:18px;background:rgba(255,255,255,.94);border-radius:14px;padding:10px 16px;font-weight:800;color:#0b3556}.login-foto .selo span{display:block;font-weight:600;color:#5b6b7a;font-size:13px}.login-form{padding:clamp(24px,4vw,48px);display:flex;flex-direction:column;justify-content:center;background:linear-gradient(160deg,#06283f 0%,#0b3d63 55%,#0b4f7c 100%);color:#fff}.login-form .sub{color:#cfe9f7}.login-form h1{color:#fff}.login-form .logo{height:56px;width:auto;align-self:flex-start;margin-bottom:18px}.login-form h1{margin:0 0 6px}.login-form label{font-weight:700;color:#fff;display:block;margin:14px 0 6px}.login-form input{width:100%;padding:14px;background:#fff;color:#17202a;border:1px solid #7fc7ea}.campo-senha{position:relative}.campo-senha input{padding-right:92px}.campo-senha .olho{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:auto;margin:0;padding:8px 10px;background:transparent;color:#0b4f7c;font-size:13px}.login-form .seguro{display:flex;gap:8px;align-items:center;color:#9fd8f5;font-size:13px;margin-top:18px}.login-form .olho:hover{background:#e3f4fd}.login-form button{width:100%;padding:15px;margin-top:16px;background:#00aeef;font-size:17px;border-radius:12px;cursor:pointer}.login-form button:hover{background:#0095d1}.aviso{background:#fde8e8;border:1px solid #f2b8b8;color:#8a1f1f;border-radius:12px;padding:12px 14px;font-weight:600}.card:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(11,53,86,.10)}nav a:focus-visible,.login-form button:focus-visible,.login-form input:focus-visible{outline:3px solid rgba(0,174,239,.45);outline-offset:2px}@media(max-width:820px){.login{grid-template-columns:1fr}.login-foto{min-height:360px;order:-1}.login-foto img{object-position:50% 22%}.topo .quem{margin-left:0}}"
+        ".topo{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:#fff;border-bottom:3px solid #00b0f8;padding:12px clamp(12px,3vw,36px)}.topo img{height:44px;width:auto}.topo .quem{margin-left:auto;display:flex;align-items:center;gap:10px;background:#eaf4f9;border:1px solid #dde3e8;border-radius:999px;padding:6px 8px 6px 16px;font-weight:700;color:#0b2a4a}.topo select{border:0;background:#0b6fa4;color:#fff;font-weight:700;border-radius:999px;padding:8px 12px;font-size:14px}nav a{border:1px solid #dde3e8}nav a:hover{background:#eaf4f9}.n-sair{background:#0b2a4a;color:#fff}h2{display:flex;align-items:center;gap:10px}h2::before{content:'';width:6px;height:26px;border-radius:3px;background:#00b0f8}.card{border-top:3px solid #00b0f8}.login{display:grid;grid-template-columns:minmax(340px,1fr) .95fr;gap:0;border-radius:22px;overflow:hidden;background:#06283f;border:1px solid #0b2a4a;box-shadow:0 12px 36px rgba(11,53,86,.14);min-height:min(74vh,660px)}.login-foto{position:relative;min-height:420px;background:#eaf4f9}.login-foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 32%}.login-foto .selo{position:absolute;left:18px;bottom:18px;background:rgba(255,255,255,.94);border-radius:14px;padding:10px 16px;font-weight:800;color:#0b2a4a}.login-foto .selo span{display:block;font-weight:600;color:#5b6b7d;font-size:13px}.login-form{padding:clamp(24px,4vw,48px);display:flex;flex-direction:column;justify-content:center;background:linear-gradient(160deg,#06283f 0%,#0b3d63 55%,#0b2a4a 100%);color:#fff}.login-form .sub{color:#cfe9f7}.login-form h1{color:#fff}.login-form .logo{height:56px;width:auto;align-self:flex-start;margin-bottom:18px}.login-form h1{margin:0 0 6px}.login-form label{font-weight:700;color:#fff;display:block;margin:14px 0 6px}.login-form input{width:100%;padding:14px;background:#fff;color:#16202b;border:1px solid #9fd8f5}.campo-senha{position:relative}.campo-senha input{padding-right:92px}.campo-senha .olho{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:auto;margin:0;padding:8px 10px;background:transparent;color:#0b2a4a;font-size:13px}.login-form .seguro{display:flex;gap:8px;align-items:center;color:#9fd8f5;font-size:13px;margin-top:18px}.login-form .olho:hover{background:#eaf4f9}.login-form button{width:100%;padding:15px;margin-top:16px;background:#0b6fa4;font-size:17px;border-radius:12px;cursor:pointer}.login-form button:hover{background:#095983}.aviso{background:#fde8e8;border:1px solid #f2b8b8;color:#8a1f1f;border-radius:12px;padding:12px 14px;font-weight:600}.card:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(11,53,86,.10)}nav a:focus-visible,.login-form button:focus-visible,.login-form input:focus-visible{outline:3px solid #0b6fa4;outline-offset:2px}@media(max-width:820px){.login{grid-template-columns:1fr}.login-foto{min-height:360px;order:-1}.login-foto img{object-position:50% 22%}.topo .quem{margin-left:0}}"
         ".graficos{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin:10px 0}"
         ".grafico{background:#fff;border:1px solid #dde3e8;border-radius:16px;padding:16px;box-shadow:0 1px 4px rgba(20,40,60,.06);margin:10px 0}"
         ".grafico svg{width:100%;height:auto;display:block}"
         ".grafico-topo{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}"
-        ".grafico-topo span{color:#5b6b7a;font-size:13px}"
+        ".grafico-topo span{color:#5b6b7d;font-size:13px}"
         ".funil-linha{display:grid;grid-template-columns:minmax(130px,190px) 1fr auto;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid #eef2f5}"
         ".funil-nome{font-weight:600}.funil-trilho{background:#e8eff5;border-radius:999px;height:16px;overflow:hidden}"
-        ".funil-barra{display:block;height:100%;background:linear-gradient(90deg,#0b4f7c,#00aeef);border-radius:999px}"
-        ".funil-conv{color:#5b6b7a;font-size:13px;grid-column:2}"
+        ".funil-barra{display:block;height:100%;background:linear-gradient(90deg,#0b2a4a,#00b0f8);border-radius:999px}"
+        ".funil-conv{color:#5b6b7d;font-size:13px;grid-column:2}"
         "nav a{display:inline-flex;align-items:center;gap:7px}"
-        "h2 .ico{color:#0b6ea8}h3{display:flex;align-items:center;gap:8px}"
+        "h2 .ico{color:#0b6fa4}h3{display:flex;align-items:center;gap:8px}"
         ".metas{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:10px 0}"
-        ".meta{background:#fff;border:1px solid #dde3e8;border-top:3px solid #0b6ea8;border-radius:16px;padding:16px;box-shadow:0 1px 4px rgba(20,40,60,.06)}"
+        ".meta{background:#fff;border:1px solid #dde3e8;border-top:3px solid #0b6fa4;border-radius:16px;padding:16px;box-shadow:0 1px 4px rgba(20,40,60,.06)}"
         ".meta-topo{display:flex;justify-content:space-between;align-items:center;gap:10px}"
-        ".meta-topo span{display:inline-flex;align-items:center;gap:8px}.meta-topo .ico{color:#0b6ea8}"
+        ".meta-topo span{display:inline-flex;align-items:center;gap:8px}.meta-topo .ico{color:#0b6fa4}"
         ".meta-trilho{background:#e8eff5;border-radius:999px;height:18px;overflow:hidden;margin:12px 0 8px}"
-        ".meta-barra{height:100%;background:linear-gradient(90deg,#0b4f7c,#00aeef);border-radius:999px;min-width:0;transition:width .4s ease}"
+        ".meta-barra{height:100%;background:linear-gradient(90deg,#0b2a4a,#00b0f8);border-radius:999px;min-width:0;transition:width .4s ease}"
         ".meta-barra.batida{background:linear-gradient(90deg,#0e7c6b,#14a085)}"
-        ".meta-det{color:#5b6b7a;font-size:13px}.meta-falta{color:#5b6b7a;font-size:13px;font-weight:600}"
+        ".meta-det{color:#5b6b7d;font-size:13px}.meta-falta{color:#5b6b7d;font-size:13px;font-weight:600}"
         ".selo-batida{background:#e3f4ef;color:#0a5c4f;font-weight:800;font-size:13px;padding:4px 10px;border-radius:999px}"
         ".metas-form{display:flex;gap:12px;flex-wrap:wrap;align-items:end;background:#fff;border:1px solid #dde3e8;border-radius:16px;padding:16px;margin:10px 0}"
-        ".metas-form label{font-weight:700;font-size:14px;display:block;margin-bottom:5px;color:#0b3556}"
-        ".metas-form input{width:130px}.metas-form button{background:#0b6ea8;cursor:pointer}"
-        ".metas-form button:hover{background:#0b4f7c}"
+        ".metas-form label{font-weight:700;font-size:14px;display:block;margin-bottom:5px;color:#0b2a4a}"
+        ".metas-form input{width:130px}.metas-form button{background:#0b6fa4;cursor:pointer}"
+        ".metas-form button:hover{background:#095983}"
         "@media(max-width:640px){.funil-linha{grid-template-columns:1fr auto}.funil-trilho{grid-column:1/-1;order:3}.funil-conv{grid-column:1/-1}}"
         ".layout{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}"
         ".lateral{background:linear-gradient(180deg,#06283f,#0b3d63);color:#fff;padding:18px 14px;display:flex;flex-direction:column;gap:14px;position:sticky;top:0;height:100vh;overflow:auto}"
         ".lateral .topo{background:transparent;border:0;padding:0;flex-direction:column;align-items:flex-start;gap:10px}"
         ".lateral .topo img{height:48px}.lateral .quem{margin:0;background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.25);color:#fff}"
         ".busca-global{display:flex;gap:6px}.busca-global input{min-width:0;flex:1;padding:9px 10px;font-size:14px}"
-        ".busca-global button{background:#00aeef;padding:9px 12px;font-size:14px;cursor:pointer}"
+        ".busca-global button{background:#0b6fa4;padding:9px 12px;font-size:14px;cursor:pointer}"
         ".lateral nav{position:static;background:transparent;border:0;padding:0;display:flex;flex-direction:column;gap:4px;flex-wrap:nowrap}"
         ".lateral nav a{background:transparent;color:#d8ecf7;border:0;border-radius:12px;padding:11px 12px;display:flex;align-items:center;gap:10px}"
         ".lateral nav a:hover{background:rgba(255,255,255,.12)}"
-        ".lateral nav a.ativa{background:#00aeef;color:#fff}"
+        ".lateral nav a.ativa{background:#0b6fa4;color:#fff}"
         ".lateral nav .n-sair{margin-top:auto;background:rgba(255,255,255,.10);color:#fff}"
         ".aba{display:none}.aba.aberta{display:block}"
         ".perfil-mobile{display:none}"
@@ -843,10 +929,17 @@ def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False):
         ".lateral nav{flex:1}"
         ".atencao{background:#fff8e6;border:1px solid #e6c65c;border-left:6px solid #d9a400;border-radius:16px;padding:16px;margin:12px 0}"
         ".atencao ul{margin:8px 0 0;padding-left:20px}.atencao li{margin:5px 0}"
-        ".acoes a,.acoes button{display:inline-block;margin:2px 4px 2px 0;padding:7px 11px;border-radius:999px;background:#0b6ea8;color:#fff;text-decoration:none;font-weight:700;font-size:13px;border:0;cursor:pointer}"
+        ".acoes a,.acoes button{display:inline-block;margin:2px 4px 2px 0;padding:7px 11px;border-radius:999px;background:#0b6fa4;color:#fff;text-decoration:none;font-weight:700;font-size:13px;border:0;cursor:pointer}"
         ".acoes form{display:inline}.acoes input{padding:7px 9px;font-size:13px;width:190px}"
-        "@media(max-width:860px){html,body{overflow-x:hidden;max-width:100%}.layout{grid-template-columns:minmax(0,1fr)}.lateral{position:sticky;top:0;height:auto;z-index:9;padding:10px 12px;overflow:visible}.lateral .topo{flex-direction:row;align-items:center;justify-content:space-between}.lateral .topo img{height:34px}.lateral .quem{display:none}.perfil-mobile{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:16px;padding:10px 12px;cursor:pointer}.perfil-avatar{flex:0 0 42px;width:42px;height:42px;border-radius:50%;background:#00aeef;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800}.perfil-texto{display:flex;flex-direction:column;min-width:0;flex:1}.perfil-texto strong{font-size:16px}.perfil-texto span{font-size:13px;color:#cfe9f7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.perfil-seta{font-size:24px;line-height:1;transition:transform .2s ease}.lateral.menu-aberto .perfil-seta{transform:rotate(180deg)}.opcoes{display:none}.lateral.menu-aberto .opcoes{display:flex}.lateral nav{flex-direction:column;overflow:visible}.lateral nav a{white-space:normal;padding:12px;width:100%}.lateral nav .n-sair{margin-top:6px}.busca-global{width:100%}main{min-width:0;max-width:100vw;padding:16px 12px 44px}.cards,.graficos,.metas,.links{grid-template-columns:minmax(0,1fr)}.grafico,.card,.meta{min-width:0}.rolagem{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}table{min-width:560px}img,svg{max-width:100%}input,button,select{max-width:100%}.metas-form input{width:100%}.acoes input{width:100%;margin-bottom:6px}}"
+        "@media(max-width:860px){html,body{overflow-x:hidden;max-width:100%}.layout{grid-template-columns:minmax(0,1fr)}.lateral{position:sticky;top:0;height:auto;z-index:9;padding:10px 12px;overflow:visible}.lateral .topo{flex-direction:row;align-items:center;justify-content:space-between}.lateral .topo img{height:34px}.lateral .quem{display:none}.perfil-mobile{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:16px;padding:10px 12px;cursor:pointer}.perfil-avatar{flex:0 0 42px;width:42px;height:42px;border-radius:50%;background:#0b6fa4;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800}.perfil-texto{display:flex;flex-direction:column;min-width:0;flex:1}.perfil-texto strong{font-size:16px}.perfil-texto span{font-size:13px;color:#cfe9f7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.perfil-seta{font-size:24px;line-height:1;transition:transform .2s ease}.lateral.menu-aberto .perfil-seta{transform:rotate(180deg)}.opcoes{display:none}.lateral.menu-aberto .opcoes{display:flex}.lateral nav{flex-direction:column;overflow:visible}.lateral nav a{white-space:normal;padding:12px;width:100%}.lateral nav .n-sair{margin-top:6px}.busca-global{width:100%}main{min-width:0;max-width:100vw;padding:16px 12px 44px}.cards,.graficos,.metas,.links{grid-template-columns:minmax(0,1fr)}.grafico,.card,.meta{min-width:0}.rolagem{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}table{min-width:560px}img,svg{max-width:100%}input,button,select{max-width:100%}.metas-form input{width:100%}.acoes input{width:100%;margin-bottom:6px}}"
         "@media(min-width:1024px){body{font-size:clamp(16px,1.05vw,21px)}.layout{grid-template-columns:clamp(248px,15vw,340px) minmax(0,1fr)}main{padding:28px clamp(24px,3vw,64px) 72px}h2{font-size:clamp(20px,1.4vw,28px)}.card .num{font-size:clamp(34px,2.4vw,48px)}th,td{font-size:clamp(14px,.95vw,18px);padding:12px 14px}}"
+        ".legenda{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:#5b6b7d;margin:2px 0 6px}"
+        ".legenda i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}"
+        # Bloco 4 (PV-1 v3): quem pede menos movimento não recebe
+        # transição, animação nem elevação de cartão no painel.
+        "@media (prefers-reduced-motion: reduce){"
+        "*,*::before,*::after{transition:none!important;animation:none!important}"
+        ".card:hover{transform:none}}"
         "</style></head><body>"
         + ("<div class='layout'>" + menu if nav else "")
         + "<main>"
@@ -899,8 +992,12 @@ def _admin_login(erro=""):
           "var v=i.type==='password';i.type=v?'text':'password';"
           "this.textContent=v?'Ocultar':'Mostrar'\">Mostrar</button></div>"
           "<button type='submit'>Entrar</button></form>"
+          # Bloco 4 (PV-1 v3): microcopy honesta — a sessão NÃO
+          # morre no servidor ao sair (o cookie é apagado neste
+          # navegador) e expira sozinha em até 12 horas.
           "<p class='seguro'>🔒 Acesso somente para pessoas autorizadas. "
-          "Ao sair, a sessão é encerrada neste navegador.</p>"
+          "Sair apaga o cookie deste navegador; mesmo sem sair, a "
+          "sessão expira sozinha em até 12 horas.</p>"
         "</div>"
         "<div class='login-foto'>"
         "<img src='/admin/foto-corrida.jpg' "
@@ -998,10 +1095,21 @@ def admin_painel(request: Request, q: str = ""):
         if "planilha" in nome:
             return "BR · R$ 97 · 9177196"
         return _esc(d.get("produto") or "sem produto")
+    def _fmt_dinheiro(valor, moeda):
+        if valor is None:
+            return "—"
+        simbolo = {"BRL": "R$", "USD": "US$"}.get(
+            (moeda or "").upper(), (moeda or "").upper())
+        return (f"{simbolo} {float(valor):,.2f}"
+                .replace(",", "v").replace(".", ",").replace("v", "."))
     linhas_desfechos = [[
         _esc(d.get("criado_em")), _rotulo_produto(d),
         _esc(d.get("evento")), _esc(d.get("status")), _esc(d.get("nome")),
         _esc(d.get("email")), _esc(d.get("transacao")),
+        # Bloco 4 (A-OP1): valor e afiliado gravados do webhook;
+        # "—" no histórico anterior, que não tem valor no banco.
+        _esc(_fmt_dinheiro(d.get("valor"), d.get("moeda"))),
+        _esc(d.get("afiliado") or "—"),
     ] for d in desfechos]
 
     if cod["alerta"]:
@@ -1069,15 +1177,15 @@ def admin_painel(request: Request, q: str = ""):
         "Passe o mouse ou toque numa barra para ver o número do dia.</p>"
         "<div class='graficos'>"
         + _grafico_barras("Vendas BR aprovadas por dia", serie,
-                          "vendas_pt", "#0b6ea8")
+                          "vendas_pt", "#0b6fa4")
         + _grafico_barras("Vendas EN aprovadas por dia", serie,
-                          "vendas_en", "#f5a623")
+                          "vendas_en", "#00b0f8")
         + _grafico_barras("Leads do quiz por dia", serie, "leads",
-                          "#00aeef")
+                          "#095983")
         + _grafico_barras("Planilhas geradas por dia", serie, "planos",
-                          "#123a56")
+                          "#0b2a4a")
         + _grafico_barras("Eventos do funil por dia", serie, "eventos",
-                          "#5b8db8")
+                          "#5b6b7d")
         + "</div>"
     )
     metas = fundacao_store.admin_metas()
@@ -1166,6 +1274,17 @@ def admin_painel(request: Request, q: str = ""):
         atencoes.append(
             f"{resumo['reembolsos']} reembolso(s) registrado(s). "
             "<a href='#vendas'>Conferir</a>")
+    # Bloco 4 (G-1): violação de invariante do motor aparece aqui,
+    # não só no log do servidor.
+    try:
+        viol_30d = fundacao_store.contar_violacoes_invariantes(30)
+    except Exception:
+        viol_30d = 0
+    if viol_30d:
+        atencoes.append(
+            f"{viol_30d} ocorrência(s) de violação de invariante do "
+            "motor nos últimos 30 dias. "
+            "<a href='#alertas'>Ver alertas do motor</a>")
     if atencoes:
         atencao_html = (
             "<div class='atencao'><strong>⚠ Precisa de atenção</strong>"
@@ -1185,11 +1304,19 @@ def admin_painel(request: Request, q: str = ""):
     if pendentes:
         linhas_pend = []
         for v in pendentes:
+            # Bloco 4 (A-SEG2 v3): quando foi o último reenvio
+            # manual desta venda, pela trilha de ações do painel.
+            try:
+                ultimo = fundacao_store.ultimo_reenvio_codigo(
+                    str(v.get("transacao") or ""))
+            except Exception:
+                ultimo = None
             linhas_pend.append([
                 _esc(v.get("criado_em")), _esc(v.get("nome")),
                 _esc(v.get("email")), _esc(v.get("transacao")),
                 _esc(v.get("email_tentativas") or 0),
                 _esc(v.get("email_proxima_tentativa") or "agora"),
+                _esc(ultimo if ultimo else "nunca"),
                 "<form method='post' action='/admin/venda/"
                 + _urlquote(str(v.get("transacao") or ""), safe="")
                 + "/reenviar'>" + _admin_campo_csrf(request)
@@ -1201,7 +1328,8 @@ def admin_painel(request: Request, q: str = ""):
             "ainda não saiu. O reenvio automático tenta de novo com "
             "espera crescente; aqui dá para forçar agora.</div>"
             + _tabela(["Quando", "Nome", "E-mail", "Transação",
-                       "Tentativas", "Próxima tentativa", "Ação"],
+                       "Tentativas", "Próxima tentativa",
+                       "Último reenvio", "Ação"],
                       linhas_pend))
     else:
         secao_pendentes = ""
@@ -1220,18 +1348,218 @@ def admin_painel(request: Request, q: str = ""):
         "5 falhas seguidas bloqueiam o login por 15 minutos, dobrando "
         "a cada novo bloqueio.</p>"
         + _tabela(["Quando", "E-mail", "Resultado", "IP"], linhas_acessos))
+    # Bloco 4 (A-SEG2): trilha das ações que alteram estado.
+    try:
+        acoes = fundacao_store.admin_acoes(15)
+    except Exception:
+        acoes = []
+    linhas_acoes = [[
+        _esc(a.get("criado_em")), _esc(a.get("email")),
+        _esc(a.get("acao")), _esc(a.get("alvo")),
+        _esc(a.get("detalhe")),
+    ] for a in acoes]
+    secao_acoes = (
+        "<h3>Ações recentes do painel</h3>"
+        "<p class='sub'>Quem fez o quê no painel: metas salvas, "
+        "reenvios, lotes de códigos gerados e anúncios atualizados "
+        "ficam registrados aqui.</p>"
+        + _tabela(["Quando", "Quem", "Ação", "Alvo", "Detalhe"],
+                  linhas_acoes))
+    # Bloco 4 (PV-1): a tela que faltava — estatísticas da cadeia
+    # de pós-venda do Bloco 3 (a medição existia; a tela, não).
+    try:
+        pv = codigos_store.estatisticas_pos_venda()
+    except Exception:
+        pv = {"enviados": {}, "cliques": {}, "opt_outs": 0}
+    pv_enviados = pv.get("enviados") or {}
+    pv_cliques = pv.get("cliques") or {}
+    _pv_rotulos = {
+        "ativacao": "Ativação (D+2 a D+7)",
+        "setup": "Setup (D+7 a D+21)",
+        "semana_prova": "Semana da prova (D−7 a D−5)",
+        "pos_prova": "Pós-prova (D+1 a D+3)",
+        "ponte": "Ponte (D+7 a D+10)",
+    }
+    linhas_pv_env = [[
+        _esc(_pv_rotulos.get(c, c)), _esc(n),
+    ] for c, n in sorted(pv_enviados.items())]
+    linhas_pv_cliques = []
+    for chave, n in sorted(pv_cliques.items()):
+        contato, _, destino = str(chave).partition(":")
+        linhas_pv_cliques.append([
+            _esc(_pv_rotulos.get(contato, contato)),
+            _esc(destino), _esc(n)])
+    secao_posvenda = (
+        "<h2 id='posvenda'>" + _icone("posvenda", 22)
+        + "Pós-venda (cadeia de relacionamento)</h2>"
+        "<p class='sub'>Contatos enviados e cliques medidos pelo "
+        "redirecionador próprio (sem pixel de abertura). A cadeia "
+        "está <strong>"
+        + ("ATIVA" if POS_VENDA_ATIVO else "DESLIGADA")
+        + "</strong> neste processo desde o deploy; foi ligada em "
+        "21/12/2026. Os números crescem conforme os contatos são "
+        "enviados e clicados — tela nova do Bloco 4 para a medição "
+        "que o Bloco 3 criou.</p>"
+        "<div class='cards'>"
+        + _card("Contatos enviados", sum(pv_enviados.values()),
+                "soma dos 5 contatos da cadeia")
+        + _card("Cliques medidos", sum(pv_cliques.values()),
+                "pelos links /pv/ dos e-mails")
+        + _card("Opt-outs", pv.get("opt_outs", 0),
+                "quem pediu para não receber mais")
+        + "</div>"
+        "<h3>Enviados por contato</h3>"
+        + _tabela(["Contato", "Enviados"], linhas_pv_env)
+        + "<h3>Cliques por contato × destino</h3>"
+        + _tabela(["Contato", "Destino", "Cliques"], linhas_pv_cliques))
+    # Bloco 4 (G-1): violações de invariante do motor, visíveis.
+    try:
+        violacoes_lista = fundacao_store.admin_violacoes_invariantes(20)
+    except Exception:
+        violacoes_lista = []
+    linhas_viol = []
+    for v in violacoes_lista:
+        try:
+            textos = _json.loads(v.get("violacoes_json") or "[]")
+        except (ValueError, TypeError):
+            textos = []
+        linhas_viol.append([
+            _esc(v.get("criado_em")), _esc(v.get("distancia")),
+            _esc(v.get("quantidade")),
+            _esc(" · ".join(str(t) for t in textos)[:400]),
+        ])
+    secao_alertas = (
+        "<h2 id='alertas'>" + _icone("alertas", 22)
+        + "Alertas do motor</h2>"
+        "<p class='sub'>Violações de invariante detectadas na "
+        "geração, gravadas desde o Bloco 4 (antes eram só um print "
+        "no log do servidor, que ninguém lê). A geração NÃO é "
+        "bloqueada: falso positivo não pode travar quem pagou — "
+        "mas a violação nunca mais passa em silêncio.</p>"
+        + _tabela(["Quando", "Distância", "Violações", "Detalhe"],
+                  linhas_viol))
+    # Bloco 4 (A-OP3): Anúncios lê de fonte atualizável e datada.
+    try:
+        anuncios = fundacao_store.admin_anuncios()
+    except Exception:
+        anuncios = dict(fundacao_store._ANUNCIOS_MIGRACAO,
+                        atualizado_em=None)
+    _anun_quando = (
+        f"Registro do painel atualizado em "
+        f"{_esc(anuncios.get('atualizado_em'))}."
+        if anuncios.get("atualizado_em") else
+        "Estes são os últimos números conhecidos, migrados do "
+        "registro manual — atualize no formulário abaixo depois de "
+        "conferir o Gerenciador.")
+    secao_anuncios = (
+        "<h2 id='anuncios'>" + _icone("anuncios", 22)
+        + "Anúncios Meta</h2>"
+        "<p class='sub'>Sem integração ao vivo: os números abaixo "
+        "são os últimos registrados neste painel, sempre com a data "
+        "da referência. O dado de agora está no Gerenciador de "
+        "Anúncios (link na seção Links). " + _anun_quando + "</p>"
+        "<div class='cards'>"
+        + _card(f"Gasto ({anuncios.get('referencia', '')})",
+                anuncios.get("gasto", ""),
+                anuncios.get("nota", ""))
+        + _card(f"Cliques ({anuncios.get('referencia', '')})",
+                anuncios.get("cliques", ""), "")
+        + _card("Leads do anúncio", anuncios.get("leads", ""),
+                f"referência: {anuncios.get('referencia', '')}")
+        + "</div>"
+        "<form class='metas-form' method='post' action='/admin/anuncios'>"
+        + _admin_campo_csrf(request)
+        + "<div><label for='anun-gasto'>Gasto (texto)</label>"
+        f"<input id='anun-gasto' name='gasto' "
+        f"value='{_esc(anuncios.get('gasto', ''))}'></div>"
+        "<div><label for='anun-cliques'>Cliques</label>"
+        f"<input id='anun-cliques' name='cliques' "
+        f"value='{_esc(anuncios.get('cliques', ''))}'></div>"
+        "<div><label for='anun-leads'>Leads</label>"
+        f"<input id='anun-leads' name='leads' "
+        f"value='{_esc(anuncios.get('leads', ''))}'></div>"
+        "<div><label for='anun-ref'>Referência (até quando)</label>"
+        f"<input id='anun-ref' name='referencia' "
+        f"value='{_esc(anuncios.get('referencia', ''))}'></div>"
+        "<div><label for='anun-nota'>Nota</label>"
+        f"<input id='anun-nota' name='nota' "
+        f"value='{_esc(anuncios.get('nota', ''))}'></div>"
+        "<button type='submit'>Atualizar anúncios</button>"
+        "</form>")
+    # Bloco 4 (A-OP1): vendas por afiliado, gravadas do webhook.
+    try:
+        por_afiliado = fundacao_store.admin_vendas_por_afiliado()
+    except Exception:
+        por_afiliado = []
+    linhas_afiliados = [[
+        _esc(a.get("afiliado")), _esc(a.get("vendas")),
+        _esc(_fmt_dinheiro(a.get("valor"), a.get("moeda"))),
+        _esc(_fmt_dinheiro(a.get("comissao"), a.get("moeda"))),
+    ] for a in por_afiliado]
+    secao_parceiros = (
+        "<h2 id='parceiros'>" + _icone("parceiros", 22)
+        + "Parceiros e afiliados</h2>"
+        "<p class='sub'>BR: Corridas da Bahia respondeu em 11/12/2026; "
+        "afiliados Hotmart: comissão de 30% decidida em 17/12/2026, "
+        "em vigor a partir de 20/12/2026 (40% até lá) nos dois "
+        "produtos. EN (9306927): afiliados com "
+        "aprovação manual e link de recrutamento pronto, ainda sem "
+        "divulgação. Desde o Bloco 4, venda por parceiro grava "
+        "afiliado e comissão no banco (tabela abaixo); vendas "
+        "anteriores a este bloco não têm o dado aqui — ficam na "
+        "Hotmart.</p>"
+        "<h3>Vendas por afiliado (gravadas)</h3>"
+        + _tabela(["Afiliado", "Vendas", "Valor", "Comissão"],
+                  linhas_afiliados))
 
-    corpo = (
-        "<p class='sub'>Tudo do negócio num lugar só. Números lidos do "
-        f"banco em {agora.strftime('%d/%m/%Y às %H:%M')} (horário de "
-        "Brasília). Somente leitura: nada aqui apaga ou edita. "
-        "Recarregue a página para atualizar.</p>"
+    # Bloco 4 (PV-1 + A-OP1): abertura em 10 segundos — comando,
+    # dinheiro, tendência. Cartões financeiros com o valor GRAVADO
+    # dos webhooks (mês atual × anterior, por moeda, nunca somados).
+    try:
+        fin = fundacao_store.admin_financeiro()
+    except Exception:
+        fin = {}
+    def _cartao_fin(moeda, rotulo):
+        d = fin.get(moeda) or {}
+        return _card(
+            rotulo,
+            _fmt_dinheiro(d.get("atual", 0.0), moeda),
+            f"{d.get('vendas_atual', 0)} venda(s) no mês · "
+            f"mês anterior: "
+            f"{_fmt_dinheiro(d.get('anterior', 0.0), moeda)} "
+            f"({d.get('vendas_anterior', 0)} venda(s)) · "
+            f"comissão de afiliados no mês: "
+            f"{_fmt_dinheiro(d.get('comissao_atual', 0.0), moeda)}")
+    secao_comando = (
+        "<h2 id='visao'>" + _icone("visao", 22)
+        + "Centro de comando</h2>"
         + atencao_html
         + secao_pendentes
         + (f"<div class='ok'><strong>Busca por “{_esc(q)}”:</strong> "
            "planilhas, leads e vendas filtrados por esse termo. "
            "<a href='/admin'>Limpar busca</a></div>" if q else "")
-        + "<h2 id='visao'>" + _icone("visao", 22) + "Visão geral</h2><div class='cards'>"
+        + "<h3>Dinheiro do mês (gravado dos webhooks)</h3>"
+        "<div class='cards'>"
+        + _cartao_fin("BRL", "Receita BR no mês")
+        + _cartao_fin("USD", "Receita EN no mês")
+        + "</div>"
+        "<p class='sub'>Valores gravados do webhook a partir do "
+        "Bloco 4; vendas anteriores não têm valor no banco (ficam "
+        "no extrato da Hotmart). R$ e US$ nunca são somados.</p>"
+        + _grafico_duas_series(
+            "Vendas × leads por dia (últimos 30 dias)", serie,
+            "vendas", "Vendas aprovadas", "#0b6fa4",
+            "leads", "Leads do quiz", "#095983")
+    )
+
+    corpo = (
+        "<p class='sub'>Tudo do negócio num lugar só. Números lidos do "
+        f"banco em {agora.strftime('%d/%m/%Y às %H:%M')} (horário de "
+        "Brasília). As ações do painel (metas, reenvios, códigos e "
+        "anúncios) ficam registradas na trilha de ações. "
+        "Recarregue a página para atualizar.</p>"
+        + secao_comando
+        + "<h3>Visão geral</h3><div class='cards'>"
         + _card("Vendas BR · R$ 97", resumo["compras_pt"],
                 f"{cod['vendas_7d_pt']} nos últimos 7 dias · 9177196",
                 "c-amarelo")
@@ -1267,14 +1595,29 @@ def admin_painel(request: Request, q: str = ""):
         + "</div>"
         "<p class='sub'>Por segurança, a lista de códigos nunca aparece "
         "neste painel, só os números.</p>"
+        # Bloco 4 (A-OP2): códigos nascem no painel.
+        "<form class='metas-form' method='post' "
+        "action='/admin/codigos/gerar'>"
+        + _admin_campo_csrf(request)
+        + "<div><label for='qtd-codigos'>Gerar códigos novos</label>"
+        "<input id='qtd-codigos' type='number' name='quantidade' "
+        "min='1' max='1000' value='100'></div>"
+        "<div><label for='conf-codigos'>Confirmo a geração</label>"
+        "<input id='conf-codigos' type='checkbox' name='confirmo' "
+        "value='sim' required></div>"
+        "<button type='submit'>Gerar lote</button>"
+        "<span class='sub'>Os códigos gerados não são exibidos: "
+        "entram no estoque e só a contagem aparece. A geração fica "
+        "na trilha de ações.</span></form>"
 
         "<h2 id='vendas'>" + _icone("vendas", 22) + "Vendas e desfechos</h2>"
         "<p class='sub'>Fonte: webhooks da Hotmart e do Asaas salvos no "
-        "banco, separados por produto/idioma. Atenção: valor, moeda, "
-        "imposto, comissão e afiliado ainda NÃO são gravados no banco "
-        "— extrato financeiro completo fica no painel da Hotmart "
-        "(link na seção Links). Nunca somar R$ com US$ sem câmbio "
-        "rotulado.</p>"
+        "banco, separados por produto/idioma. Desde o Bloco 4, valor, "
+        "moeda, comissão e afiliado SÃO gravados do webhook (colunas "
+        "Valor e Afiliado abaixo); o histórico anterior não tem valor "
+        "no banco — extrato completo dele fica no painel da Hotmart "
+        "(link na seção Links). Imposto segue só na Hotmart. Nunca "
+        "somar R$ com US$ sem câmbio rotulado.</p>"
         "<div class='cards'>"
         + _card("Vendas BR registradas", cod["vendas_pt"],
                 f"{cod['vendas_7d_pt']} nos últimos 7 dias · R$ 97")
@@ -1290,7 +1633,7 @@ def admin_painel(request: Request, q: str = ""):
         + "</div>"
         + _tabela(
             ["Quando", "Produto", "Evento", "Status", "Nome", "E-mail",
-             "Transação"],
+             "Transação", "Valor", "Afiliado"],
             linhas_desfechos,
         )
 
@@ -1337,6 +1680,9 @@ def admin_painel(request: Request, q: str = ""):
         f"<input name='q' value='{_esc(q)}' "
         "placeholder='Buscar por nome ou e-mail'>"
         " <button type='submit'>Buscar</button></form>"
+        # Bloco 4 (A-OP4): exportação CSV das planilhas.
+        "<p class='acoes'><a href='/admin/exportar/planilhas.csv'>"
+        "Exportar planilhas (CSV)</a></p>"
         + _tabela(
             ["Quando", "Nome", "E-mail", "Objetivo", "Nível", "Semanas",
              "Motor", "Ações"],
@@ -1344,33 +1690,19 @@ def admin_painel(request: Request, q: str = ""):
         )
 
         + "<h2 id='leads'>" + _icone("leads", 22) + "Leads do quiz</h2>"
+        # Bloco 4 (A-OP4): exportação CSV dos leads.
+        "<p class='acoes'><a href='/admin/exportar/leads.csv'>"
+        "Exportar leads (CSV)</a></p>"
         + _tabela(["Quando", "Nome", "E-mail", "WhatsApp", "Origem"],
                   linhas_leads)
 
-        + "<h2 id='anuncios'>" + _icone("anuncios", 22) + "Anúncios Meta</h2>"
-        "<p class='sub'>Sem integração ao vivo ainda: abaixo, o último "
-        "número conhecido, rotulado com a data. O dado de agora está no "
-        "Gerenciador de Anúncios (link na seção Links).</p>"
-        "<div class='cards'>"
-        + _card("Gasto até 11/12/2026", "R$ 19,19",
-                "desde 09/12, campanha Quiz (Lead)")
-        + _card("Cliques até 11/12/2026", "34",
-                "30 eram Audience Network, excluída em 11/12")
-        + _card("Leads do anúncio", "0",
-                "até 11/12/2026; voo até 14/12, R$ 10/dia")
-        + "</div>"
-
-        + "<h2 id='parceiros'>" + _icone("parceiros", 22) + "Parceiros e afiliados</h2>"
-        "<p class='sub'>BR: Corridas da Bahia respondeu em 11/12/2026; "
-        "afiliados Hotmart: comissão de 30% decidida em 17/12/2026, "
-        "em vigor a partir de 20/12/2026 (40% até lá) nos dois "
-        "produtos. EN (9306927): afiliados com "
-        "aprovação manual e link de recrutamento pronto, ainda sem "
-        "divulgação. Venda por "
-        "parceiro aparece em Vendas e desfechos, mas afiliado/comissão "
-        "ainda não são gravados no banco; detalhe fica na Hotmart.</p>"
+        + secao_posvenda
+        + secao_alertas
+        + secao_anuncios
+        + secao_parceiros
 
         + secao_acessos
+        + secao_acoes
         + "<h2 id='links'>" + _icone("links", 22) + "Links operacionais</h2>"
         + links_html
         + "<p class='sub'>Os demais links importantes ficam no espaço "
@@ -1397,7 +1729,139 @@ async def admin_metas_salvar(request: Request):
     valores = {chave: (campos.get(chave) or [""])[0]
                for chave in fundacao_store.METAS_CHAVES}
     fundacao_store.salvar_metas(valores)
+    _fundacao_segura(
+        "ação admin", fundacao_store.registrar_acao_admin,
+        _admin_email(request), "salvar_metas", "metas",
+        ", ".join(f"{k}={v}" for k, v in valores.items()))
     return _RedirectResponse("/admin#metas", status_code=303)
+
+
+@app.post("/admin/codigos/gerar")
+async def admin_codigos_gerar(request: Request):
+    """Bloco 4 (A-OP2): gera um lote de códigos direto no painel.
+
+    Administrador + CSRF + confirmação explícita. Os códigos NÃO
+    são exibidos (a regra do painel é só contagem); a geração fica
+    na trilha de ações. PRG: responde 303 para a seção de códigos.
+    """
+    if not _admin_autenticado(request) or \
+            _admin_papel(request) != "administrador":
+        resposta = _admin_login(
+            "Entre como administrador para gerar códigos.")
+        resposta.status_code = 401
+        return resposta
+    corpo_req = (await request.body()).decode("utf-8", "ignore")
+    campos = _parse_qs(corpo_req)
+    if not _admin_csrf_valido(request, campos):
+        resposta = _admin_login("Sessão expirada. Entre de novo.")
+        resposta.status_code = 403
+        return resposta
+    if (campos.get("confirmo") or [""])[0] != "sim":
+        raise HTTPException(
+            status_code=400,
+            detail="Confirme a geração do lote para continuar.")
+    try:
+        quantidade = int((campos.get("quantidade") or ["0"])[0])
+    except ValueError:
+        quantidade = 0
+    if not 1 <= quantidade <= 1000:
+        raise HTTPException(
+            status_code=400,
+            detail="Quantidade fora do intervalo (1 a 1000).")
+    from gerar_codigos import gerar_codigo
+    novos = [gerar_codigo() for _ in range(quantidade)]
+    inseridos = await run_in_threadpool(inserir_codigos, novos)
+    _fundacao_segura(
+        "ação admin", fundacao_store.registrar_acao_admin,
+        _admin_email(request), "gerar_codigos", "codigos",
+        f"{inseridos} código(s) novo(s) no estoque")
+    return _RedirectResponse("/admin#codigos", status_code=303)
+
+
+@app.post("/admin/anuncios")
+async def admin_anuncios_salvar(request: Request):
+    """Bloco 4 (A-OP3): atualiza os números exibidos em Anúncios.
+
+    Administrador + CSRF; os valores são texto livre datado (a
+    referência diz até quando valem). PRG: 303 para a seção.
+    """
+    if not _admin_autenticado(request) or \
+            _admin_papel(request) != "administrador":
+        resposta = _admin_login(
+            "Entre como administrador para atualizar os anúncios.")
+        resposta.status_code = 401
+        return resposta
+    corpo_req = (await request.body()).decode("utf-8", "ignore")
+    campos = _parse_qs(corpo_req)
+    if not _admin_csrf_valido(request, campos):
+        resposta = _admin_login("Sessão expirada. Entre de novo.")
+        resposta.status_code = 403
+        return resposta
+    valores = {chave: (campos.get(chave) or [""])[0]
+               for chave in ("gasto", "cliques", "leads",
+                             "referencia", "nota")}
+    fundacao_store.salvar_anuncios(valores)
+    _fundacao_segura(
+        "ação admin", fundacao_store.registrar_acao_admin,
+        _admin_email(request), "salvar_anuncios", "anuncios",
+        f"referência: {valores.get('referencia', '')}")
+    return _RedirectResponse("/admin#anuncios", status_code=303)
+
+
+def _resposta_csv(nome_arquivo, cabecalho, linhas):
+    buf = io.StringIO()
+    escritor = csv.writer(buf)
+    escritor.writerow(cabecalho)
+    escritor.writerows(linhas)
+    return Response(
+        content="﻿" + buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition":
+                 f'attachment; filename="{nome_arquivo}"',
+                 "Cache-Control": "no-store"})
+
+
+@app.get("/admin/exportar/leads.csv")
+def admin_exportar_leads(request: Request):
+    """Bloco 4 (A-OP4): CSV dos leads do quiz, atrás do login."""
+    if not _admin_autenticado(request):
+        resposta = _admin_login()
+        resposta.status_code = 401
+        return resposta
+    leads = fundacao_store.admin_leads(500)
+    linhas = [[l.get("criado_em") or "", l.get("nome") or "",
+               l.get("email") or "", l.get("whatsapp") or "",
+               l.get("origem") or "", l.get("funil_id") or ""]
+              for l in leads]
+    return _resposta_csv(
+        "leads.csv",
+        ["criado_em", "nome", "email", "whatsapp", "origem",
+         "funil_id"], linhas)
+
+
+@app.get("/admin/exportar/planilhas.csv")
+def admin_exportar_planilhas(request: Request):
+    """Bloco 4 (A-OP4): CSV das planilhas geradas, atrás do login."""
+    if not _admin_autenticado(request):
+        resposta = _admin_login()
+        resposta.status_code = 401
+        return resposta
+    planos = fundacao_store.admin_planos("", 500)
+    linhas = []
+    for pl in planos:
+        ficha = _json_seguro(pl.get("ficha_json"))
+        plano = _json_seguro(pl.get("plano_json"))
+        semanas = (plano.get("semanas_totais")
+                   or len(plano.get("semanas") or []))
+        linhas.append([
+            pl.get("criado_em") or "", pl.get("nome") or "",
+            ficha.get("email") or "", ficha.get("distancia") or "",
+            ficha.get("experiencia") or "", semanas,
+            pl.get("versao_motor") or ""])
+    return _resposta_csv(
+        "planilhas.csv",
+        ["criado_em", "nome", "email", "distancia", "experiencia",
+         "semanas", "versao_motor"], linhas)
 
 
 @app.post("/admin/entrar")
@@ -1461,12 +1925,15 @@ async def admin_venda_reenviar(request: Request, transacao: str,
     background.add_task(
         _entregar_codigo, venda.get("email") or "", venda.get("nome") or "",
         venda.get("codigo") or "", transacao, True)
-    return _admin_pagina(
-        "Reenvio do código",
-        "<div class='ok'><strong>Reenvio iniciado</strong> para "
-        f"{_esc(venda.get('email'))}. Recarregue o painel em instantes "
-        "para conferir se a pendência saiu.</div>"
-        "<p><a href='/admin'>Voltar ao painel</a></p>")
+    # Bloco 4 (A-SEG2): o reenvio entra na trilha de ações — é ele
+    # que alimenta a coluna "Último reenvio" das pendências.
+    _fundacao_segura(
+        "ação admin", fundacao_store.registrar_acao_admin,
+        _admin_email(request), "reenvio_codigo", transacao,
+        f"para {venda.get('email') or ''}")
+    # Bloco 4 (PRG-1): POST não responde página — redireciona
+    # (303) para a seção de vendas; F5 não reenvia o e-mail.
+    return _RedirectResponse("/admin#vendas", status_code=303)
 
 
 @app.api_route("/admin/sair", methods=["GET", "POST"])
@@ -1486,8 +1953,22 @@ def admin_plano_detalhe(request: Request, plano_id: int):
     ficha = _json_seguro(plano.get("ficha_json"))
     dados = _json_seguro(plano.get("plano_json"))
     email_ficha = _esc(ficha.get("email") or "")
+    # Bloco 4 (PRG-1): o aviso do reenvio chega pelo ?aviso= do
+    # redirect 303 — o feedback não se perde com o PRG.
+    aviso_q = request.query_params.get("aviso") or ""
+    aviso_html = {
+        "ok": ("<div class='ok'><strong>Planilha reenviada</strong> "
+               "para o e-mail informado.</div>"),
+        "falha": ("<div class='alerta'><strong>Não consegui enviar "
+                  "agora</strong> (e-mail de envio não configurado ou "
+                  "falha no servidor). Baixe o PDF pelo botão abaixo "
+                  "e envie manualmente.</div>"),
+        "invalido": ("<p class='aviso'>E-mail inválido no reenvio. "
+                     "Confira e tente de novo.</p>"),
+    }.get(aviso_q, "")
     corpo = (
-        "<p><a href='/admin#planilhas'>← Voltar às planilhas</a></p>"
+        aviso_html
+        + "<p><a href='/admin#planilhas'>← Voltar às planilhas</a></p>"
         "<div class='acoes'>"
         f"<a href='/admin/plano/{plano_id}/pdf'>Baixar PDF da planilha</a>"
         "</div>"
@@ -1697,27 +2178,23 @@ async def admin_plano_reenviar(request: Request, plano_id: int):
         resposta.status_code = 403
         return resposta
     email = (campos.get("email") or [""])[0].strip()
+    # Bloco 4 (PRG-1, o segundo POST que respondia 200): nenhum
+    # POST do painel devolve página — os três desfechos viram 303
+    # para o detalhe, que mostra o aviso pelo parâmetro ?aviso=.
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
-        return _admin_pagina(
-            "Reenvio da planilha",
-            "<p class='aviso'>E-mail inválido. Confira e tente de "
-            f"novo.</p><p><a href='/admin/plano/{plano_id}'>"
-            "Voltar ao detalhe</a></p>")
+        return _RedirectResponse(
+            f"/admin/plano/{plano_id}?aviso=invalido",
+            status_code=303)
     enviado = await run_in_threadpool(
         _enviar_pdf_recuperacao, plano, email, plano_id)
-    if enviado:
-        aviso = ("<div class='ok'><strong>Planilha reenviada</strong> "
-                 f"para {_esc(email)}.</div>")
-    else:
-        aviso = ("<div class='alerta'><strong>Não consegui enviar "
-                 "agora</strong> (e-mail de envio não configurado ou "
-                 "falha no servidor). Baixe o PDF pelo botão do "
-                 "detalhe e envie manualmente.</div>")
-    return _admin_pagina(
-        "Reenvio da planilha",
-        aviso + f"<p><a href='/admin/plano/{plano_id}'>"
-        "Voltar ao detalhe</a> · <a href='/admin#planilhas'>"
-        "Voltar às planilhas</a></p>")
+    _fundacao_segura(
+        "ação admin", fundacao_store.registrar_acao_admin,
+        _admin_email(request), "reenvio_planilha", str(plano_id),
+        f"para {email} · {'enviado' if enviado else 'falhou'}")
+    return _RedirectResponse(
+        f"/admin/plano/{plano_id}?aviso="
+        f"{'ok' if enviado else 'falha'}",
+        status_code=303)
 
 
 # ==========================================
@@ -2136,6 +2613,32 @@ def pagina_en():
 def pagina_quiz_en():
     _en_ou_404()
     return FileResponse("quiz-en.html", headers=_SEM_CACHE_HTML)
+
+
+# Bloco 4: páginas legais completas PT×EN (privacidade e termos).
+# Redação factual do que o sistema faz, candidata à palavra do
+# Raul — os resumos que já existiam nos rodapés viram o resumo
+# destas páginas, ligadas daqui.
+@app.get("/privacidade")
+def pagina_privacidade():
+    return FileResponse("privacidade.html", headers=_SEM_CACHE_HTML)
+
+
+@app.get("/termos")
+def pagina_termos():
+    return FileResponse("termos.html", headers=_SEM_CACHE_HTML)
+
+
+@app.get("/en/privacy")
+def pagina_privacidade_en():
+    _en_ou_404()
+    return FileResponse("privacy-en.html", headers=_SEM_CACHE_HTML)
+
+
+@app.get("/en/terms")
+def pagina_termos_en():
+    _en_ou_404()
+    return FileResponse("terms-en.html", headers=_SEM_CACHE_HTML)
 
 
 @app.get("/en/calculator")
@@ -5492,15 +5995,33 @@ def _assunto_pdf(distancia, data_prova, atualizada=False):
 
 
 # A10: link de re-download assinado (30 dias), sem provedor pago.
-# A chave vem do ambiente; sem nenhuma, o e-mail sai só com anexo.
+# Bloco 4 (A-SEG1 v3): ASSINAR usa só o segredo próprio
+# REDOWNLOAD_SECRET — sem ele, nenhum link novo é emitido (o e-mail
+# sai só com anexo, como já previsto). Antes a assinatura caía para
+# ADMIN_TOKEN (a senha do painel) ou até para a senha de app do
+# Gmail. VERIFICAR aceita a chave própria e, na janela de migração,
+# as derivadas legadas: os links já emitidos (re-download 30 dias;
+# pós-venda até 90) não morrem na troca. Dívida D-B4-1: remover a
+# verificação legada 90 dias após a publicação do Bloco 4.
 def _chave_redownload():
-    for nome in ("REDOWNLOAD_SECRET", "ADMIN_TOKEN",
-                 "GMAIL_APP_PASSWORD"):
+    valor = os.environ.get("REDOWNLOAD_SECRET", "").strip()
+    if valor:
+        return hashlib.sha256(
+            ("redownload:" + valor).encode("utf-8")).digest()
+    return None
+
+
+def _chaves_redownload_verificacao():
+    chaves = []
+    propria = _chave_redownload()
+    if propria:
+        chaves.append(propria)
+    for nome in ("ADMIN_TOKEN", "GMAIL_APP_PASSWORD"):
         valor = os.environ.get(nome, "").strip()
         if valor:
-            return hashlib.sha256(
-                ("redownload:" + valor).encode("utf-8")).digest()
-    return None
+            chaves.append(hashlib.sha256(
+                ("redownload:" + valor).encode("utf-8")).digest())
+    return chaves
 
 
 def _token_redownload(plano_id, dias=30):
@@ -5515,21 +6036,21 @@ def _token_redownload(plano_id, dias=30):
 
 
 def _plano_id_do_token(token):
-    chave = _chave_redownload()
     partes = (token or "").strip().split(".")
-    if chave is None or len(partes) != 3:
+    if len(partes) != 3:
         return None
     base = f"{partes[0]}.{partes[1]}"
-    esperado = hmac.new(chave, base.encode("utf-8"),
-                        hashlib.sha256).hexdigest()[:32]
-    if not hmac.compare_digest(partes[2], esperado):
-        return None
-    try:
-        if int(partes[1]) < int(time.time()):
-            return None
-        return int(partes[0])
-    except ValueError:
-        return None
+    for chave in _chaves_redownload_verificacao():
+        esperado = hmac.new(chave, base.encode("utf-8"),
+                            hashlib.sha256).hexdigest()[:32]
+        if hmac.compare_digest(partes[2], esperado):
+            try:
+                if int(partes[1]) < int(time.time()):
+                    return None
+                return int(partes[0])
+            except ValueError:
+                return None
+    return None
 
 
 @app.get("/re-download/{token}")
@@ -5571,14 +6092,23 @@ def _assinar_pos_venda(base):
 
 
 def _conferir_pos_venda(token, prefixo):
-    """Devolve as partes da base se assinatura e validade batem."""
-    chave = _chave_redownload()
-    if chave is None or not token or "." not in token:
+    """Devolve as partes da base se assinatura e validade batem.
+
+    Bloco 4: verifica contra a chave própria e as legadas (ponte
+    D-B4-1) — link de pós-venda já enviado não morre na troca de
+    segredo; link novo só nasce da chave própria (_assinar_*).
+    """
+    if not token or "." not in token:
         return None
     base, sig = token.rsplit(".", 1)
-    esperado = hmac.new(chave, base.encode("utf-8"),
-                        hashlib.sha256).hexdigest()[:32]
-    if not hmac.compare_digest(sig, esperado):
+    confere = False
+    for chave in _chaves_redownload_verificacao():
+        esperado = hmac.new(chave, base.encode("utf-8"),
+                            hashlib.sha256).hexdigest()[:32]
+        if hmac.compare_digest(sig, esperado):
+            confere = True
+            break
+    if not confere:
         return None
     partes = base.split("|")
     if not partes or partes[0] != prefixo:
@@ -6642,18 +7172,88 @@ def _extrair_comprador_hotmart(payload):
 
 
 def _registrar_desfecho_seguro(provedor, transacao, evento, status="",
-                               email="", nome="", produto="", dados=None):
+                               email="", nome="", produto="", dados=None,
+                               valor=None, moeda="",
+                               comissao_afiliado=None, afiliado=""):
     """Fase 0: desfecho do webhook (compra/reembolso/cancelamento).
 
     Nunca bloqueia o webhook: falha de salvamento vira aviso no log.
     Só metadados mínimos entram em `dados` — nunca o payload inteiro,
-    nunca código de acesso.
+    nunca código de acesso. Bloco 4 (A-OP1): valor/moeda/comissão/
+    afiliado vão em colunas próprias, extraídos por
+    _financeiro_hotmart/_financeiro_asaas; campo que o provedor não
+    entrega fica None/vazio — nunca número inventado.
     """
     _fundacao_segura(
         "desfecho", fundacao_store.registrar_desfecho,
         provedor, str(transacao or ""), str(evento or ""), str(status or ""),
         email or "", nome or "", produto or "", dados or {},
+        valor=valor, moeda=moeda or "",
+        comissao_afiliado=comissao_afiliado, afiliado=afiliado or "",
     )
+
+
+def _numero(valor):
+    """Float de um campo de webhook (aceita número ou texto), ou None."""
+    if isinstance(valor, bool) or valor is None:
+        return None
+    if isinstance(valor, (int, float)):
+        return float(valor)
+    try:
+        return float(str(valor).replace(",", "."))
+    except (TypeError, ValueError):
+        return None
+
+
+def _financeiro_hotmart(payload):
+    """(valor, moeda, comissao_afiliado, afiliado) do payload Hotmart.
+
+    Formato documentado do webhook 2.0: purchase.price.value /
+    price.currency_value; data.commissions[] com source
+    (PRODUCER/AFFILIATE/COPRODUCER) — a comissão do afiliado é a
+    soma das entradas AFFILIATE; data.affiliates[] traz nome/e-mail
+    do afiliado. Campo ausente devolve None/"" (nunca inventa).
+    """
+    data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
+    purchase = data.get("purchase") if isinstance(data.get("purchase"), dict) else {}
+    price = purchase.get("price") if isinstance(purchase.get("price"), dict) else {}
+    valor = _numero(price.get("value"))
+    moeda = str(price.get("currency_value")
+                or price.get("currency_code") or "").strip().upper()
+    comissao = None
+    comissoes = data.get("commissions")
+    if isinstance(comissoes, list):
+        soma = 0.0
+        achou = False
+        for item in comissoes:
+            if not isinstance(item, dict):
+                continue
+            if str(item.get("source") or "").strip().upper() != "AFFILIATE":
+                continue
+            v = _numero(item.get("value"))
+            if v is not None:
+                soma += v
+                achou = True
+        if achou:
+            comissao = soma
+    afiliado = ""
+    afiliados = data.get("affiliates")
+    if isinstance(afiliados, list) and afiliados \
+            and isinstance(afiliados[0], dict):
+        afiliado = str(afiliados[0].get("name")
+                       or afiliados[0].get("email") or "").strip()
+    return valor, moeda, comissao, afiliado
+
+
+def _financeiro_asaas(payload):
+    """(valor, moeda, comissao, afiliado) do payload Asaas.
+
+    O Asaas entrega payment.value (BRL); comissão de afiliado e
+    afiliado não existem neste provedor aqui — ficam None/"".
+    """
+    payment = payload.get("payment") if isinstance(payload.get("payment"), dict) else {}
+    valor = _numero(payment.get("value"))
+    return valor, ("BRL" if valor is not None else ""), None, ""
 
 
 def _idioma_da_compra(payload, produto):
@@ -6683,12 +7283,15 @@ def _processar_webhook_hotmart(payload):
     product = data.get("product") if isinstance(data.get("product"), dict) else {}
     produto = product.get("name") or purchase.get("product_name") or ""
     evento_hotmart = str(payload.get("event") or data.get("event") or "").strip()
+    _fin = _financeiro_hotmart(payload)
     _registrar_desfecho_seguro(
         "hotmart", transacao,
         evento_hotmart or ("PURCHASE_APPROVED" if _eh_compra_aprovada_hotmart(payload) else "EVENTO_SEM_NOME"),
         purchase.get("status") or data.get("status") or "",
         email, nome, produto,
         {"utms": _utms_limpos(purchase.get("tracking") if isinstance(purchase.get("tracking"), dict) else {})},
+        valor=_fin[0], moeda=_fin[1], comissao_afiliado=_fin[2],
+        afiliado=_fin[3],
     )
     if _revogar_se_reembolso(
             "hotmart", evento_hotmart,
@@ -6776,9 +7379,12 @@ def _processar_webhook_asaas(payload):
         email = str(referencia)
     nome = payment.get("customer") or ""
     produto = payment.get("description") or ""
+    _fin = _financeiro_asaas(payload)
     _registrar_desfecho_seguro(
         "asaas", transacao, evento or "EVENTO_SEM_NOME",
         payment.get("status") or "", email, nome, produto, {},
+        valor=_fin[0], moeda=_fin[1], comissao_afiliado=_fin[2],
+        afiliado=_fin[3],
     )
     if _revogar_se_reembolso(
             "asaas", evento, payment.get("status") or "", transacao):
@@ -8209,13 +8815,19 @@ def _montar_dados_plano(ficha, cod_validado):
 
 def _violacoes_com_alerta(plano, ficha):
     """Invariantes calculadas nunca são descartadas em silêncio:
-    violação gera ALERTA em log (sem dado pessoal) para o monitor
-    noturno/admin enxergar; não bloqueia a geração do comprador
-    por risco de falso positivo travar quem pagou."""
+    violação gera ALERTA em log (sem dado pessoal) e, desde o
+    Bloco 4 (G-1), é GRAVADA para o painel enxergar na seção
+    "Alertas do motor" — antes era só um print no stdout, que o
+    painel não lê. Não bloqueia a geração do comprador por risco
+    de falso positivo travar quem pagou; a gravação roda pela via
+    segura da fundação (falha dela também nunca bloqueia)."""
     violacoes = _verificar_invariantes(plano, ficha)
     if violacoes:
         print(f"ALERTA INVARIANTES n={len(violacoes)} "
               f"distancia={ficha.distancia}")
+        _fundacao_segura(
+            "invariantes", fundacao_store.registrar_violacoes_invariantes,
+            getattr(ficha, "distancia", ""), violacoes)
     return violacoes
 
 

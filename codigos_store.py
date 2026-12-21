@@ -164,6 +164,34 @@ def _colunas_vendas(conn):
     return _colunas_tabela(conn, "vendas")
 
 
+def _adicionar_coluna(cur, conn, tabela, nome, definicao, existentes):
+    """ALTER aditivo imune à corrida de primeiro acesso (G-3/Bloco 4).
+
+    O padrão antigo (checar _colunas_tabela e então ALTER) tem uma
+    janela: duas conexões de primeiro acesso veem a coluna faltando
+    e as duas tentam criar — a perdedora recebia "duplicate column
+    name" e a requisição caía (reproduzido no experimento de carga
+    do Bloco 4: 8/30 gerações simultâneas num banco novo). Postgres
+    resolve no próprio comando (IF NOT EXISTS); no SQLite, o erro
+    de duplicada é absorvido quando a coluna existe na re-checagem
+    — qualquer outro erro continua sendo erro.
+    """
+    if nome in existentes:
+        return
+    if _usar_postgres():
+        cur.execute(
+            f"ALTER TABLE {tabela} ADD COLUMN IF NOT EXISTS"
+            f" {nome} {definicao}")
+        return
+    try:
+        cur.execute(
+            f"ALTER TABLE {tabela} ADD COLUMN {nome} {definicao}")
+    except Exception:
+        if nome in _colunas_tabela(conn, tabela):
+            return
+        raise
+
+
 def _migrar_colunas_envio(conn):
     """Migrações aditivas e idempotentes (auditoria 13/12).
 
@@ -200,9 +228,8 @@ def _migrar_colunas_envio(conn):
         for tabela, colunas in desejadas.items():
             existentes = _colunas_tabela(conn, tabela)
             for nome, definicao in colunas.items():
-                if nome not in existentes:
-                    cur.execute(
-                        f"ALTER TABLE {tabela} ADD COLUMN {nome} {definicao}")
+                _adicionar_coluna(cur, conn, tabela, nome, definicao,
+                                  existentes)
         try:
             cur.execute("SAVEPOINT idx_transacao")
             cur.execute(

@@ -201,6 +201,12 @@ def smtp_falso(monkeypatch):
     monkeypatch.setattr("smtplib.SMTP", _SMTPFalso)
     monkeypatch.setenv("EMAIL_REMETENTE", "loja@teste.com")
     monkeypatch.setenv("GMAIL_APP_PASSWORD", "senha-app-teste-16")
+    # Bloco 4 (A-SEG1 v3): o link de re-download do e-mail híbrido
+    # só nasce com o segredo próprio REDOWNLOAD_SECRET — o fallback
+    # para ADMIN_TOKEN/GMAIL_APP_PASSWORD foi removido de
+    # propósito. A fixture declara o segredo, como a produção fará
+    # pelo checklist de publicação do bloco.
+    monkeypatch.setenv("REDOWNLOAD_SECRET", "segredo-redownload-teste")
     return _SMTPFalso
 
 

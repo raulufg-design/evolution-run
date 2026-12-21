@@ -85,4 +85,37 @@
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
+  <!-- Paginas legais PT x EN (Bloco 4) -->
+  <url>
+    <loc>https://raulromao.com.br/privacidade</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://raulromao.com.br/privacidade"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://raulromao.com.br/en/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://raulromao.com.br/privacidade"/>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://raulromao.com.br/en/privacy</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://raulromao.com.br/privacidade"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://raulromao.com.br/en/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://raulromao.com.br/privacidade"/>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://raulromao.com.br/termos</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://raulromao.com.br/termos"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://raulromao.com.br/en/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://raulromao.com.br/termos"/>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://raulromao.com.br/en/terms</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://raulromao.com.br/termos"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://raulromao.com.br/en/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://raulromao.com.br/termos"/>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
 </urlset>

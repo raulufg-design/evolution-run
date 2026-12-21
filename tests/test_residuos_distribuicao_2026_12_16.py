@@ -12,7 +12,31 @@
 import inspect
 from datetime import date, timedelta
 
+import pytest
+
 import main
+
+# Bloco 4 (F6): data de referência CONGELADA nos dois lados — a
+# régua do Item 4 (test_fase1_lote3_cirurgico_l7). Antes, _ficha
+# ancorava a prova em "hoje + 15 semanas" e o teste
+# test_sem_paradoxo_dos_dias_matriz falhava ou passava conforme o
+# dia da semana em que a suíte rodava (falha nomeada, sensível a
+# data). 2026-12-18 foi uma sexta-feira; a âncora (domingo +
+# 15 semanas) cai em 04/04/2027, mesma geometria da original.
+_HOJE_CONGELADO = date(2026, 12, 18)
+
+
+class _DataCongelada(date):
+    @classmethod
+    def today(cls):
+        return cls(_HOJE_CONGELADO.year, _HOJE_CONGELADO.month,
+                   _HOJE_CONGELADO.day)
+
+
+@pytest.fixture(autouse=True)
+def _congelar_data(monkeypatch):
+    monkeypatch.setattr(main, "date", _DataCongelada)
+    yield
 
 DIAS = {
     3: ["Terça", "Quinta", "Domingo"],
@@ -40,7 +64,8 @@ PERF = {"iniciante": ("Iniciante", "menos_6m", "nao", "ate_5km", 0),
 
 
 def _ficha(dist, perfil, dias):
-    domingo = date.today() + timedelta(days=(6 - date.today().weekday()) % 7 + 7 * 15)
+    domingo = _HOJE_CONGELADO + timedelta(
+        days=(6 - _HOJE_CONGELADO.weekday()) % 7 + 7 * 15)
     exp, anos, forca, maior, idx = PERF[perfil]
     t = TEMPOS[dist]
     return main.FichaAluno(
@@ -55,6 +80,16 @@ def _ficha(dist, perfil, dias):
 
 def _dados(dist, perfil, dias):
     return main._montar_dados_plano(_ficha(dist, perfil, dias), "TESTE-RESIDUO")
+
+
+def test_data_de_referencia_congelada_nos_dois_lados():
+    """A trava do congelamento: a ficha nasce da data congelada E
+    o relógio do motor (main.date) está congelado durante o teste
+    — se um dos lados voltar a depender do relógio real, a matriz
+    volta a derivar com o dia da semana."""
+    assert main.date.today() == _HOJE_CONGELADO
+    ficha = _ficha("21 km", "intermediario", 4)
+    assert ficha.data_prova == "2027-04-04"
 
 
 def _vol(dia_treinos, dia):
