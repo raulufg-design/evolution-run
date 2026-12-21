@@ -363,6 +363,22 @@ const QUESTIONS=[
  {id:'time',type:'time',title:'What is your most recent time over a distance you have already run?'}
 ];
 const answers={};let idx=0;
+// Instrumentation (Item 1 + B3, 2026-12-21): quiz completion is ONE
+// fact measured on TWO channels at the same moment — the site's own
+// /eventos channel (quiz_concluido) and Meta (QuizConcluido, custom).
+// One firing per completion per channel: the concluidoEN guard is set
+// here and reset at the start of each submit() (a redone quiz is a
+// new completion). Any channel failure is swallowed — it can never
+// break the quiz. (Meta's Lead is not fired on this surface: the EN
+// quiz has no contact capture; in PT it fires on confirmed capture.)
+let concluidoEN=false;
+function registrarConclusaoEN(data){
+ if(concluidoEN)return;concluidoEN=true;
+ const arq=(data&&data.arquetipo)?String(data.arquetipo):'';
+ const dadosEv={idioma:'en'};if(arq)dadosEv.arquetipo=arq;
+ try{fetch('/eventos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({funil_id:'en-'+Date.now(),evento:'quiz_concluido',origem:'venda_en',dados:dadosEv,utms:{}})}).catch(function(){});}catch(e){}
+ try{if(window.fbq)fbq('trackCustom','QuizConcluido',{content_name:'EN Quiz'+(arq?' — Archetype '+arq:''),content_category:arq});}catch(e){}
+}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function show(i){
@@ -434,6 +450,7 @@ function showTime(q,box){
  paint();
 }
 async function submit(){
+ concluidoEN=false;
  $('q-title').textContent='Building your week…';
  $('q-opts').innerHTML='<p>Crossing distance, level, routine and progression.</p>';
  $('q-error').hidden=true;
@@ -447,7 +464,7 @@ async function submit(){
   const r=await fetch('/en/sample',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   const data=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error(data.detail||'Please check your answers and try again.');
-  renderResult(data);
+  renderResult(data);registrarConclusaoEN(data);
  }catch(e){
   $('q-title').textContent='We could not build your sample right now.';
   $('q-opts').innerHTML='';

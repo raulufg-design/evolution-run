@@ -372,6 +372,9 @@ details.acordeao>summary .seta{transition:transform .2s ease}
             // "Ainda sem prova": 10 km é só referência interna da
             // amostra; o chip de objetivo não aparece no resultado.
             var semProvaQE = false;
+            // Instrumentação (Item 1 + B3): guarda da conclusão — um
+            // disparo por conclusão em cada canal (registrarConclusaoQE).
+            var concluidoQE = false;
 
             var secao = document.getElementById('quiz-embutido');
             if (!secao) return;
@@ -415,6 +418,8 @@ details.acordeao>summary .seta{transition:transform .2s ease}
                 } catch (e) {}
             }
             function blocoLeadQE(d) {
+                // B3: guarda do Lead — um disparo por captura confirmada.
+                var leadDisparadoQE = false;
                 var wrap = document.createElement('div');
                 wrap.className = 'mt-6 rounded-xl border border-slate-300 bg-slate-50 px-4 py-4';
                 var t = document.createElement('p');
@@ -460,6 +465,15 @@ details.acordeao>summary .seta{transition:transform .2s ease}
                             consentimento: true }) })
                     .then(function (r) { if (!r.ok) return r.json().then(function (j) { throw new Error((j && j.detail) || 'erro'); }); return r.json(); })
                     .then(function () {
+                        // B3 (21/12/2026): o Lead da Meta nasce AQUI — na
+                        // captura de contato CONFIRMADA (o servidor acabou
+                        // de gravar o lead), uma única vez. Antes ele
+                        // disparava na conclusão do quiz e media o fato
+                        // errado (contava conclusão como se fosse contato).
+                        if (!leadDisparadoQE) {
+                            leadDisparadoQE = true;
+                            pixelQE('Lead', { content_name: 'Quiz Embutido — Contato salvo', content_category: d.arquetipo });
+                        }
                         wrap.innerHTML = '<p class="text-sm text-emerald-800 font-semibold">Contato salvo. Obrigado! Se quiser, é só seguir para o ciclo completo abaixo.</p>';
                     })
                     .catch(function (e) {
@@ -694,7 +708,25 @@ details.acordeao>summary .seta{transition:transform .2s ease}
                 }
             }
 
+            // Instrumentação (Item 1 + B3, 21/12/2026): a conclusão do
+            // quiz é UM fato medido em DOIS canais, no mesmo momento —
+            // canal próprio (quiz_concluido) e Meta (QuizConcluido,
+            // custom). Um disparo por conclusão em cada canal: a guarda
+            // concluidoQE liga aqui e desliga no início de cada
+            // gerarAmostraQE (refazer = nova conclusão). Falha de
+            // qualquer canal nunca quebra o quiz — eventoQE e pixelQE
+            // engolem qualquer erro por construção. O Lead da Meta NÃO
+            // mora aqui: ele nasce na captura de contato confirmada
+            // (blocoLeadQE), que é o fato que ele mede.
+            function registrarConclusaoQE(d) {
+                if (concluidoQE) return;
+                concluidoQE = true;
+                eventoQE('quiz_concluido', { arquetipo: d.arquetipo });
+                pixelQE('QuizConcluido', { content_name: 'Quiz Embutido — Arquétipo ' + d.arquetipo, content_category: d.arquetipo }, true);
+            }
+
             function gerarAmostraQE() {
+                concluidoQE = false;
                 mostrarQE(elCarregando);
                 // C-1 (Bloco 1, pacote v3): as respostas do quiz viram
                 // rascunho local (7 dias) para pre-preencher a geracao —
@@ -713,6 +745,7 @@ details.acordeao>summary .seta{transition:transform .2s ease}
                     return resp.json();
                 }).then(function (dados) {
                     montarResultadoQE(dados);
+                    registrarConclusaoQE(dados);
                     // A7: mini-calculadora nasce com o ritmo informado.
                     try {
                         if (respostasQE.tempo_recente && respostasQE.tempo_distancia
@@ -1003,7 +1036,6 @@ details.acordeao>summary .seta{transition:transform .2s ease}
                 elResultado.appendChild(blocoLeadQE(d));
 
                 mostrarQE(elResultado);
-                pixelQE('Lead', { content_name: 'Quiz Embutido — Arquétipo ' + d.arquetipo, content_category: d.arquetipo });
                 secao.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }
 
