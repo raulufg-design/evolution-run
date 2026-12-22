@@ -134,17 +134,28 @@ def token_ebook(dias=30, agora=None):
     sig = hmac.new(chave, str(expira).encode(), hashlib.sha256).hexdigest()[:32]
     return f"{expira}.{sig}"
 
-def token_ebook_valido(token, agora=None):
+def token_ebook_origem(token, agora=None):
+    """Lote Correções Potencialização (I-5): devolve QUAL chave
+    conferiu o token — 'propria' (EBOOK_LINK_SECRET) ou 'legada'
+    (ponte ADMIN_TOKEN, dívida D-B4-1) — ou None se inválido/
+    expirado. É o instrumento de contagem das pontes; o
+    comportamento de aceitação é o mesmo de token_ebook_valido."""
     partes = (token or "").split(".")
     if len(partes) != 2:
-        return False
-    for chave in (_chave(), _chave_legada()):
+        return None
+    for chave, origem in ((_chave(), "propria"),
+                          (_chave_legada(), "legada")):
         if chave is None:
             continue
         esperado = hmac.new(chave, partes[0].encode(), hashlib.sha256).hexdigest()[:32]
         if hmac.compare_digest(partes[1], esperado):
             try:
-                return int(partes[0]) >= int(time.time() if agora is None else agora)
+                valido = int(partes[0]) >= int(
+                    time.time() if agora is None else agora)
             except ValueError:
-                return False
-    return False
+                return None
+            return origem if valido else None
+    return None
+
+def token_ebook_valido(token, agora=None):
+    return token_ebook_origem(token, agora=agora) is not None

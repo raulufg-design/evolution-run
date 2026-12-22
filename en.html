@@ -371,12 +371,27 @@ const answers={};let idx=0;
 // new completion). Any channel failure is swallowed — it can never
 // break the quiz. (Meta's Lead is not fired on this surface: the EN
 // quiz has no contact capture; in PT it fires on confirmed capture.)
+// C-3 (Lote Correções Potencialização): 1 funil_id por VISITANTE,
+// persistido na sessão (sessionStorage) — espelho do funilIdQE do
+// PT. Antes, cada evento gerava 'en-'+Date.now() e o funil EN nunca
+// encadeava (iniciado/concluído/amostra/checkout do mesmo visitante
+// caíam em ids diferentes). Fallback em memória se o
+// sessionStorage falhar (modo privado).
+let _funilIdEN=null;
+function funilIdEN(){
+ if(_funilIdEN)return _funilIdEN;
+ try{const s=sessionStorage.getItem('funil_id_en');if(s){_funilIdEN=s;return s;}}catch(e){}
+ const novo='en-'+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36);
+ _funilIdEN=novo;
+ try{sessionStorage.setItem('funil_id_en',novo);}catch(e){}
+ return novo;
+}
 let concluidoEN=false;
 function registrarConclusaoEN(data){
  if(concluidoEN)return;concluidoEN=true;
  const arq=(data&&data.arquetipo)?String(data.arquetipo):'';
  const dadosEv={idioma:'en'};if(arq)dadosEv.arquetipo=arq;
- try{fetch('/eventos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({funil_id:'en-'+Date.now(),evento:'quiz_concluido',origem:'venda_en',dados:dadosEv,utms:{}})}).catch(function(){});}catch(e){}
+ try{fetch('/eventos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({funil_id:funilIdEN(),evento:'quiz_concluido',origem:'venda_en',dados:dadosEv,utms:{}})}).catch(function(){});}catch(e){}
  try{if(window.fbq)fbq('trackCustom','QuizConcluido',{content_name:'EN Quiz'+(arq?' — Archetype '+arq:''),content_category:arq});}catch(e){}
 }
 const $=id=>document.getElementById(id);
@@ -583,7 +598,7 @@ show(0);
 })();
 </script>
 <script>
-(function(){var enviado=false;function ev(nome){fetch('/eventos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({funil_id:'en-'+Date.now(),evento:nome,origem:'venda_en',dados:{idioma:'en'},utms:{}})}).catch(function(){});}
+(function(){var enviado=false;function ev(nome){fetch('/eventos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({funil_id:funilIdEN(),evento:nome,origem:'venda_en',dados:{idioma:'en'},utms:{}})}).catch(function(){});}
 document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.href.indexOf('pay.hotmart.com/D109028906H')>-1){ev('checkout_clicado');if(window.fbq)fbq('track','InitiateCheckout',{value:39.00,currency:'USD'});}if(!enviado){enviado=true;ev('quiz_iniciado');}});})();
 </script>
 

@@ -155,6 +155,13 @@ _GLOSSARY = [
      "to fit your session time cap"),
     ("Se quiser o longo completo do ciclo, aumente o tempo máximo do dia do longo, adicione um dia de treino ou aceite uma preparação mais conservadora.",
      "If you want the full long run of this cycle, raise the maximum time on your long day, add a training day, or accept a more conservative build."),
+    # C-1a (Lote Correções Potencialização): a divulgação do corte
+    # de volume do teto de tempo, em fragmentos ao redor dos números.
+    ("O teto também reduziu o volume total exibido:",
+     "The cap also reduced the total displayed volume:"),
+    ("planejados,", "planned,"),
+    ("entregues — cerca de", "delivered — about"),
+    ("a menos.", "less."),
     # (o "1 km" desta frase ja virou "0.62 mi" pela regex de km que
     # roda antes do glossario; a chave casa com o texto convertido)
     ("Tempo máximo por sessão muito curto: mesmo no mínimo seguro de 0.62 mi por dia, alguma sessão passa do seu teto — essas sessões saíram no mínimo seguro, acima do teto pedido. Aumente o tempo máximo por sessão para o plano caber inteiro no seu tempo.",

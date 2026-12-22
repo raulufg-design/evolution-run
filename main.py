@@ -1168,6 +1168,30 @@ def admin_painel(request: Request, q: str = ""):
         f"<a href='{url}' target='_blank' rel='noopener'>{_esc(t)}"
         f"<span>{_esc(d)}</span></a>" for t, url, d in links
     ) + "</div>"
+    # I-5 (Lote Correções Potencialização): o uso das pontes legadas
+    # (D-B4-1) aparece aqui, na seção de Links — quantas conferências
+    # de token usaram a chave própria × a legada, total e 30 dias.
+    # É a leitura que sustenta (ou derruba) a remoção em 21/03/2027.
+    try:
+        _pontes = fundacao_store.resumo_uso_pontes()
+    except Exception:
+        _pontes = {}
+    def _uso_ponte(superficie, tipo):
+        item = _pontes.get((superficie, tipo), {})
+        return (item.get("total", 0), item.get("ultimos_30d", 0))
+    _rd_p, _rd_p30 = _uso_ponte("redownload", "propria")
+    _rd_l, _rd_l30 = _uso_ponte("redownload", "legada")
+    _eb_p, _eb_p30 = _uso_ponte("ebook", "propria")
+    _eb_l, _eb_l30 = _uso_ponte("ebook", "legada")
+    links_html += (
+        "<p class='sub'>Pontes legadas (D-B4-1, remoção prevista "
+        "para 21/03/2027): re-download — chave própria "
+        f"{_rd_p} uso(s) ({_rd_p30} em 30 dias) · chave legada "
+        f"{_rd_l} uso(s) ({_rd_l30} em 30 dias); e-book — chave "
+        f"própria {_eb_p} uso(s) ({_eb_p30} em 30 dias) · chave "
+        f"legada {_eb_l} uso(s) ({_eb_l30} em 30 dias). Uso legado "
+        "zerado por 30 dias seguidos é o sinal de que a remoção é "
+        "segura.</p>")
 
     serie = fundacao_store.admin_series(30)
     graficos = (
@@ -1251,6 +1275,7 @@ def admin_painel(request: Request, q: str = ""):
     )
     funil_visual = _grafico_funil([
         ("Quiz iniciado", ev("quiz_iniciado")),
+        ("Quiz concluído", ev("quiz_concluido")),
         ("Amostra gerada", ev("amostra_gerada")),
         ("Contato deixado", ev("lead_capturado")),
         ("Clique no checkout", ev("checkout_clicado")),
@@ -1643,6 +1668,8 @@ def admin_painel(request: Request, q: str = ""):
         "<div class='cards'>"
         + _card("Quiz iniciado", ev("quiz_iniciado"),
                 f"{ev7('quiz_iniciado')} nos últimos 7 dias")
+        + _card("Quiz concluído", ev("quiz_concluido"),
+                f"{ev7('quiz_concluido')} nos últimos 7 dias")
         + _card("Amostra gerada", ev("amostra_gerada"),
                 f"{ev7('amostra_gerada')} nos últimos 7 dias")
         + _card("Contato deixado", ev("lead_capturado"),
@@ -1661,6 +1688,7 @@ def admin_painel(request: Request, q: str = ""):
               str(ev(chave))]
              for rotulo, chave in (
                  ("Quiz iniciado", "quiz_iniciado"),
+                 ("Quiz concluído", "quiz_concluido"),
                  ("Amostra gerada", "amostra_gerada"),
                  ("Contato deixado", "lead_capturado"),
                  ("Clique no checkout", "checkout_clicado"),
@@ -2742,11 +2770,13 @@ async def amostra_en(request: Request):
         "&utm_content=" + str(dados.get("funil_id") or "en-sem-funil")[:64])
     resultado["checkout_status"] = "hotmart_en_active"
     resultado.pop("whatsapp_url", None)
-    _fundacao_segura(
-        "evento amostra en", fundacao_store.registrar_evento,
-        str(dados.get("funil_id") or "en-sem-funil")[:64],
-        "amostra_gerada", "quiz_en",
-        {"idioma": "en", "goal": str(dados.get("goal") or "")}, {})
+    # Lote Correções Potencialização (C-4/R-2): o evento
+    # amostra_gerada NÃO é registrado aqui — gerar_amostra já o
+    # grava uma vez via _registrar_evento_amostra (com o funil_id
+    # resolvido pela sessão), e este handler gravava uma SEGUNDA
+    # vez com o id cru (ou "en-sem-funil"), duplicando toda amostra
+    # EN no funil e no painel. Fica só o registro do gerador
+    # compartilhado, como no PT.
     return resultado
 
 
@@ -3726,16 +3756,13 @@ def avisos_do_plano(ficha, semanas_totais=None):
             f"Retorno de pausa: o treino longo fica limitado a "
             f"{TETO_LONGAO_PAUSA_KM[dist]} km neste ciclo, com rampa "
             "gradual de volume, para não transformar o retorno em salto.")
-    n_dias = len(getattr(ficha, "dias_treino", []) or [])
-    if n_dias and dist in TETO_LONGAO_KM and volume:
-        capacidade = capacidade_semana_coerente(n_dias, dist)
-        pico_estimado = round(volume * 1.6)
-        if pico_estimado > capacidade:
-            avisos.append(
-                f"Volume alto para {n_dias} dias/semana: pico limitado a "
-                f"~{capacidade} km/semana para não virar dois longões seguidos. "
-                "Um dia a mais distribuiria melhor."
-            )
+    # Lote Correções Potencialização (C-1c): o aviso de capacidade
+    # NÃO nasce mais aqui. Ele citava a capacidade estimada ANTES do
+    # plano existir (~117 km/sem no caso P4 da auditoria) quando o
+    # pico exibido real era 92 — o teto nunca se aplicava e o número
+    # não era conferido contra nada entregue. O aviso agora nasce em
+    # _montar_dados_plano, DEPOIS da montagem, só quando o pico
+    # exibido encosta na capacidade, citando o pico exibido.
     perfil = calcular_perfil_corredor(ficha)
     if perfil["perfil"] == "experiente" and getattr(ficha, "fortalecimento", None) in (None, "nao"):
         avisos.append("Sem fortalecimento declarado: inclua força 1-2x/semana, longe do dia de qualidade.")
@@ -6054,16 +6081,29 @@ def _chave_redownload():
 
 
 def _chaves_redownload_verificacao():
+    """Chaves de verificação COM ORIGEM (I-5): pares (chave, tipo),
+    tipo 'propria' (REDOWNLOAD_SECRET) ou 'legada' (pontes
+    ADMIN_TOKEN/GMAIL_APP_PASSWORD da dívida D-B4-1). A origem é o
+    que o contador de pontes registra a cada conferência."""
     chaves = []
     propria = _chave_redownload()
     if propria:
-        chaves.append(propria)
+        chaves.append((propria, "propria"))
     for nome in ("ADMIN_TOKEN", "GMAIL_APP_PASSWORD"):
         valor = os.environ.get(nome, "").strip()
         if valor:
-            chaves.append(hashlib.sha256(
-                ("redownload:" + valor).encode("utf-8")).digest())
+            chaves.append((hashlib.sha256(
+                ("redownload:" + valor).encode("utf-8")).digest(),
+                "legada"))
     return chaves
+
+
+def _registrar_uso_ponte_seguro(superficie, tipo):
+    """I-5: grava o uso da ponte pela via que nunca bloqueia —
+    falha de registro jamais derruba a conferência do token."""
+    _fundacao_segura("uso ponte " + superficie,
+                     fundacao_store.registrar_uso_ponte,
+                     superficie, tipo)
 
 
 def _token_redownload(plano_id, dias=30):
@@ -6082,13 +6122,14 @@ def _plano_id_do_token(token):
     if len(partes) != 3:
         return None
     base = f"{partes[0]}.{partes[1]}"
-    for chave in _chaves_redownload_verificacao():
+    for chave, origem in _chaves_redownload_verificacao():
         esperado = hmac.new(chave, base.encode("utf-8"),
                             hashlib.sha256).hexdigest()[:32]
         if hmac.compare_digest(partes[2], esperado):
             try:
                 if int(partes[1]) < int(time.time()):
                     return None
+                _registrar_uso_ponte_seguro("redownload", origem)
                 return int(partes[0])
             except ValueError:
                 return None
@@ -6144,11 +6185,14 @@ def _conferir_pos_venda(token, prefixo):
         return None
     base, sig = token.rsplit(".", 1)
     confere = False
-    for chave in _chaves_redownload_verificacao():
+    for chave, origem in _chaves_redownload_verificacao():
         esperado = hmac.new(chave, base.encode("utf-8"),
                             hashlib.sha256).hexdigest()[:32]
         if hmac.compare_digest(sig, esperado):
             confere = True
+            # I-5: a conferência de pós-venda usa a mesma família de
+            # chaves do re-download — conta na mesma superfície.
+            _registrar_uso_ponte_seguro("redownload", origem)
             break
     if not confere:
         return None
@@ -6952,7 +6996,12 @@ def bonus_ebook(t: str = "", lang: str = "pt"):
     domínio, sem URL externa. Token vencido/adulterado recebe
     410 com orientação de suporte, no idioma do link.
     """
-    from entrega_email import token_ebook_valido
+    from entrega_email import token_ebook_origem, token_ebook_valido
+    # I-5: registra qual chave conferiu (própria × legada) sem mudar
+    # a aceitação — o contador é o instrumento da dívida D-B4-1.
+    _origem_ebook = token_ebook_origem(t)
+    if _origem_ebook:
+        _registrar_uso_ponte_seguro("ebook", _origem_ebook)
     if lang == "en":
         if not token_ebook_valido(t):
             raise HTTPException(
@@ -7910,16 +7959,24 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None,
     base_inicial = perfil_nome_chave == "base" and sem <= 4 and not semana_prova
     iniciante_absoluto = (getattr(ficha, "anos_corrida", None) == "comecando"
                           and getattr(ficha, "fortalecimento", None) in (None, "nao"))
-    if semana_prova or "Polimento" in fase:
+    # Lote Correções Potencialização (C-2, decisão de Raul em
+    # 21/12: SUPRIMIR): com o protocolo de dor ativo, o alvo de
+    # qualidade é ZERO em qualquer semana — a dor vem PRIMEIRO na
+    # cascata. Antes ela vinha depois de prova/descarga, e a semana
+    # de descarga do caso P7 entregava Fartlek em Z4 enquanto o
+    # protocolo impresso prometia "sem tiro e sem strides enquanto
+    # houver dor". Sem dor, a ordem e os valores são exatamente os
+    # de antes (byte a byte).
+    if dor:
+        # Trava global de dor (auditoria Gemini 16/12): enquanto
+        # houver dor, sem progressivo, strides, limiar ou qualquer
+        # qualidade — só leve. Planilha não trata dor.
+        alvo_q = 0.0
+    elif semana_prova or "Polimento" in fase:
         alvo_q = 0.08
     elif descarga:
         alvo_q = 0.08
     elif base_inicial:
-        alvo_q = 0.0
-    elif dor:
-        # Trava global de dor (auditoria Gemini 16/12): enquanto
-        # houver dor, sem progressivo, strides, limiar ou qualquer
-        # qualidade — só leve. Planilha não trata dor.
         alvo_q = 0.0
     elif perfil_nome_chave == "base":
         alvo_q = 0.12 if "Base" in fase else 0.15
@@ -8282,15 +8339,23 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None,
             faltam = dias_semana_ordem[dia_prova] - dias_semana_ordem[dia]
             if faltam == 0:
                 dist_txt = ficha.distancia.replace(" km", "km")
+                # C-2 (SUPRIMIR): com dor ativa, o aquecimento da
+                # prova também sai SEM strides — o protocolo promete
+                # "sem strides enquanto houver dor" e a entrega
+                # cumpre, inclusive no dia da prova. Sem dor, o texto
+                # é byte a byte o de antes.
+                _aq_prova = (
+                    f"Dia da prova ({ficha.distancia}): aquecimento leve de 10–15 min "
+                    f"({p_Z1})"
+                    + ("" if dor else " + strides curtos")
+                    + f"; largue no ritmo-alvo ({p_Alvo}) "
+                    "sem forçar o primeiro terço. A distância da prova não entra "
+                    "no volume de treino da semana."
+                )
                 tabela.append({
                     "Dia": dia,
                     "Treino": f"{dist_txt} — PROVA",
-                    "Estrutura": (
-                        f"Dia da prova ({ficha.distancia}): aquecimento leve de 10–15 min "
-                        f"({p_Z1}) + strides curtos; largue no ritmo-alvo ({p_Alvo}) "
-                        "sem forçar o primeiro terço. A distância da prova não entra "
-                        "no volume de treino da semana."
-                    ),
+                    "Estrutura": _aq_prova,
                 })
                 continue
             if faltam < 0:
@@ -8668,7 +8733,16 @@ def _montar_dados_plano(ficha, cod_validado):
     # grave, o volume inicial parte da âncora conservadora e o
     # aviso vai impresso; dado coerente não muda em nada.
     plausibilidade = avaliar_plausibilidade(ficha, semanas_totais)
-    if plausibilidade["nivel"] == "inconsistente":
+    # Lote Correções Potencialização (C-1b): o aviso da âncora só é
+    # impresso quando a âncora foi APLICADA de fato. Antes ele saía
+    # com qualquer nível "inconsistente" — no caso P1 da auditoria
+    # (achado meta_prazo, fator 1,0, aplicada=False) o plano afirmava
+    # uma âncora que nunca existiu e duplicava o aviso correto da
+    # meta. Sem âncora aplicada, os achados vivem na tela de
+    # conferência pré-geração (resumo da plausibilidade), não no
+    # documento entregue.
+    if plausibilidade["nivel"] == "inconsistente" \
+            and plausibilidade["ancora"]["aplicada"]:
         avisos.append(
             "Dados declarados com inconsistência entre si: o ciclo "
             "partiu de uma âncora conservadora de volume "
@@ -8741,6 +8815,14 @@ def _montar_dados_plano(ficha, cod_validado):
     }
     _pico_exibido_pre_polimento = 0
     _polimento_comecou = False
+    # Lote Correções Potencialização (C-1): totais planejado ×
+    # exibido e pico exibido das semanas de treino (a da prova fica
+    # fora — o volume dela é fantasma redistribuído). Alimentam os
+    # avisos pós-montagem, cujos números passam a ser conferidos
+    # contra o plano entregue (trava de classe aviso × entrega).
+    _vol_planejado_total = 0
+    _vol_exibido_total = 0
+    _pico_exibido_cap = 0
     for info_sem in semanas_planejadas[:ciclo_exibicao]:
         info_sem = dict(info_sem)
         # Maior sessao ja alcancada (inicial declarada ou exibida
@@ -8813,6 +8895,13 @@ def _montar_dados_plano(ficha, cod_validado):
         if not _eh_polimento:
             _pico_exibido_pre_polimento = max(
                 _pico_exibido_pre_polimento, volume_semana)
+        if not info_sem.get("semana_prova"):
+            # C-1: info_sem["volume"] neste ponto é o planejado que
+            # entrou na montagem final da semana (V2/V3 já
+            # ajustaram); volume_semana é o exibido dela.
+            _vol_planejado_total += info_sem["volume"]
+            _vol_exibido_total += volume_semana
+            _pico_exibido_cap = max(_pico_exibido_cap, volume_semana)
         _exibido_anterior = volume_semana
         _vols_exibidos = []
         for _tr in tabela:
@@ -8842,10 +8931,26 @@ def _montar_dados_plano(ficha, cod_validado):
                     _tr["Estrutura"] = str(_tr["Estrutura"]) + _estimulo_subida
                     _limites["estimulo_subida_semanas"] += 1
                     break
+    # C-1: os totais conferíveis do plano exibido ficam no dict
+    # estruturado (PDF/teste/harness leem sem parsear texto).
+    _limites["volume_planejado_total"] = _vol_planejado_total
+    _limites["volume_exibido_total"] = _vol_exibido_total
+    _limites["reducao_volume_pct"] = (
+        round(100 * (1 - _vol_exibido_total / _vol_planejado_total))
+        if _vol_planejado_total else 0)
+    _limites["pico_exibido"] = _pico_exibido_cap
     if _tem_teto_tempo:
         for _sem in dados_pdf:
+            # C-1a: a semana da prova fica FORA do máximo — a linha
+            # do dia do longo nela é a própria prova (21 km no caso
+            # P8), e era ela que o aviso citava como "longo
+            # limitado", quando o maior longo de treino exibido era
+            # 7 km. O número do aviso é o maior longo DE TREINO.
+            if "Prova" in _sem["fase"]:
+                continue
             for _tr in _sem["treinos"]:
-                if _tr.get("Dia") == ficha.dia_longo:
+                if _tr.get("Dia") == ficha.dia_longo \
+                        and "PROVA" not in str(_tr.get("Treino", "")):
                     _km_l = _parse_km_treino(_tr)
                     if _km_l:
                         _limites["longo_max_km"] = max(
@@ -8859,14 +8964,45 @@ def _montar_dados_plano(ficha, cod_validado):
                 "tempo máximo por sessão para o plano caber "
                 "inteiro no seu tempo.")
         elif _limites["longo_limitado"]:
+            # C-1a (segunda metade): quando o teto cortou semanas e
+            # o volume total exibido caiu de forma material (>=3%),
+            # o aviso DIZ isso, com os dois totais e o percentual —
+            # antes o corte de ~27% do volume (P8) passava em
+            # silêncio e o aviso descrevia outro plano.
+            _txt_vol = ""
+            if _limites["semanas_ajustadas"] > 0 \
+                    and _vol_planejado_total \
+                    and _vol_exibido_total <= 0.97 * _vol_planejado_total:
+                _txt_vol = (
+                    " O teto também reduziu o volume total exibido: "
+                    f"{fmt_km(_vol_planejado_total)} km planejados, "
+                    f"{fmt_km(_vol_exibido_total)} km entregues "
+                    f"— cerca de {_limites['reducao_volume_pct']}% "
+                    "a menos.")
             avisos.append(
                 "Tempo máximo por sessão aplicado: o treino "
                 f"longo foi limitado a cerca de "
                 f"{fmt_km(_limites['longo_max_km'])} km para "
-                "caber no seu teto de tempo. Se quiser o longo "
-                "completo do ciclo, aumente o tempo máximo do "
-                "dia do longo, adicione um dia de treino ou "
-                "aceite uma preparação mais conservadora.")
+                "caber no seu teto de tempo." + _txt_vol + " Se "
+                "quiser o longo completo do ciclo, aumente o tempo "
+                "máximo do dia do longo, adicione um dia de treino "
+                "ou aceite uma preparação mais conservadora.")
+    # C-1c: aviso de capacidade pós-montagem (nasceu em
+    # avisos_do_plano com estimativa pré-plano; ver o comentário
+    # lá). Só entra quando o pico EXIBIDO encosta na capacidade do
+    # formato (>=97%) — e cita o pico exibido, conferível no plano.
+    _n_dias_cap = len(getattr(ficha, "dias_treino", []) or [])
+    if _n_dias_cap and ficha.distancia in TETO_LONGAO_KM \
+            and ficha.volume_semanal:
+        _capacidade = capacidade_semana_coerente(
+            _n_dias_cap, ficha.distancia)
+        if round(ficha.volume_semanal * 1.6) > _capacidade \
+                and _pico_exibido_cap >= 0.97 * _capacidade:
+            avisos.append(
+                f"Volume alto para {_n_dias_cap} dias/semana: pico "
+                f"limitado a ~{fmt_km(_pico_exibido_cap)} km/semana "
+                "para não virar dois longões seguidos. Um dia a "
+                "mais distribuiria melhor.")
     segunda_prova = data_prova - timedelta(days=data_prova.weekday())
     inicio_ciclo = segunda_prova - timedelta(weeks=semanas_totais - 1)
     fim_exibicao = inicio_ciclo + timedelta(weeks=ciclo_exibicao) - timedelta(days=1)

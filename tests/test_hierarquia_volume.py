@@ -93,5 +93,13 @@ def test_aviso_capacidade_volume_alto_poucos_dias():
         anos_correndo = 5
         lesoes = "nenhuma"
     avisos = main.avisos_do_plano(Ficha(), semanas_totais=16)
-    assert any("Volume alto para 5 dias" in a for a in avisos), avisos
+    # Lote Correções Potencialização (C-1c): avisos_do_plano NÃO
+    # emite mais o aviso de capacidade — ele citava a capacidade
+    # estimada ANTES do plano existir (caso P4 da auditoria: citava
+    # ~117 com pico exibido de 92). O aviso agora nasce em
+    # _montar_dados_plano, depois da montagem, só quando o pico
+    # exibido encosta na capacidade, citando o pico exibido —
+    # travado em tests/test_lote_correcoes_potencializacao.py
+    # (test_c1c_*). A função de capacidade em si não mudou.
+    assert not any("Volume alto para" in a for a in avisos), avisos
     assert main.capacidade_semana_coerente(5, "21 km") == 87

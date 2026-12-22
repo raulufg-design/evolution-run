@@ -147,6 +147,21 @@ def _schema():
             violacoes_json TEXT NOT NULL DEFAULT '[]'
         )
         """,
+        # Lote Correções Potencialização (I-5): uso das pontes
+        # legadas de chave (D-B4-1). Cada conferência de token de
+        # re-download/e-book grava QUAL chave conferiu — a própria
+        # (segredo atual) ou a legada (derivada) — sem nenhum valor
+        # de chave ou token: só superfície, tipo e quando. É o
+        # instrumento que dirá em 21/03/2027 se a remoção das pontes
+        # se sustenta (uso legado zerado) ou não.
+        f"""
+        CREATE TABLE IF NOT EXISTS pontes_uso (
+            {id_col},
+            criado_em {ts},
+            superficie TEXT NOT NULL DEFAULT '',
+            tipo TEXT NOT NULL DEFAULT ''
+        )
+        """,
     ]
 
 
@@ -721,6 +736,55 @@ def contar_violacoes_invariantes(dias=30):
                 if valor >= corte:
                     total += 1
     return total
+
+
+# --- Lote Correções Potencialização: pontes legadas (I-5) ----------------
+
+def registrar_uso_ponte(superficie, tipo):
+    """Registra que uma conferência de token usou a chave própria
+    ou a legada. Sem valor de chave/token — só superfície
+    ('redownload'/'ebook'), tipo ('propria'/'legada') e quando.
+    Chamado pela via que nunca bloqueia (_fundacao_segura)."""
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            cur.execute(
+                f"INSERT INTO pontes_uso (criado_em, superficie, tipo)"
+                f" VALUES ({_cs._agora_sql()}, {_ph()}, {_ph()})",
+                ((superficie or "").strip(), (tipo or "").strip()),
+            )
+    return True
+
+
+def resumo_uso_pontes():
+    """Contagens por superfície × tipo: total e últimos 30 dias."""
+    from datetime import datetime, timedelta, timezone
+
+    corte = datetime.now(timezone.utc) - timedelta(days=30)
+    resumo = {}
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            cur.execute(
+                "SELECT superficie, tipo, criado_em FROM pontes_uso")
+            for superficie, tipo, criado_em in cur.fetchall():
+                chave = (superficie or "?", tipo or "?")
+                item = resumo.setdefault(
+                    chave, {"total": 0, "ultimos_30d": 0})
+                item["total"] += 1
+                valor = criado_em
+                if isinstance(valor, str):
+                    try:
+                        valor = datetime.fromisoformat(
+                            valor.replace("Z", "+00:00"))
+                    except ValueError:
+                        valor = None
+                if valor is not None:
+                    if valor.tzinfo is None:
+                        valor = valor.replace(tzinfo=timezone.utc)
+                    if valor >= corte:
+                        item["ultimos_30d"] += 1
+    return resumo
 
 
 def admin_resumo():
