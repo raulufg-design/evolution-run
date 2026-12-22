@@ -91,43 +91,50 @@ def _rodar(distancia, idx, perfil, dias, semanas, idade=35,
 
 
 def main_harness():
-    # Congela o relógio do motor também: os dois lados da régua.
+    # Congela o relógio do motor também: os dois lados da régua —
+    # e RESTAURA ao sair (try/finally): quem chama o harness em
+    # processo (a suíte) não pode herdar o relógio congelado
+    # (causa A do CI vermelho de 22/12: 6 testes contaminados na
+    # corrida de processo único do pytest).
+    _date_original = main.date
     main.date = _DataCongelada
-    violacoes, planos = [], 0
-    for distancia in ["5 km", "10 km", "15 km", "21 km", "42 km"]:
-        for idx, perfil in enumerate(PERFIS):
-            for dias in DIAS:
-                for semanas in _janelas(distancia):
-                    violacoes += _rodar(distancia, idx, perfil,
-                                        dias, semanas)
-                    planos += 1
-    # Mesma grade, outro eixo de perfil: 52 anos, regularidade
-    # "metade", sem fortalecimento (+150).
-    for distancia in ["5 km", "10 km", "15 km", "21 km", "42 km"]:
-        for idx, perfil in enumerate(PERFIS):
-            for dias in DIAS:
-                for semanas in _janelas(distancia):
-                    violacoes += _rodar(
-                        distancia, idx, perfil, dias, semanas,
-                        idade=52, regularidade="metade",
-                        fortalecimento="nao")
-                    planos += 1
-    # Fatia L6/L7: terreno montanhoso + tetos de tempo ligados (+12).
-    for distancia in ["10 km", "21 km", "42 km"]:
-        for idx, perfil in enumerate(PERFIS[:2]):
-            for dias in DIAS[:2]:
-                for semanas in _janelas(distancia)[:1]:
-                    violacoes += _rodar(
-                        distancia, idx, perfil, dias, semanas,
-                        terreno="montanhoso",
-                        tempo_max_sessao_min=90,
-                        tempo_max_longo_min=150)
-                    planos += 1
-    print(f"harness: {planos} planos, {len(violacoes)} violações")
-    for v in violacoes[:20]:
-        print("VIOLAÇÃO:", v)
-    return 1 if violacoes else 0
-
+    try:
+        violacoes, planos = [], 0
+        for distancia in ["5 km", "10 km", "15 km", "21 km", "42 km"]:
+            for idx, perfil in enumerate(PERFIS):
+                for dias in DIAS:
+                    for semanas in _janelas(distancia):
+                        violacoes += _rodar(distancia, idx, perfil,
+                                            dias, semanas)
+                        planos += 1
+        # Mesma grade, outro eixo de perfil: 52 anos, regularidade
+        # "metade", sem fortalecimento (+150).
+        for distancia in ["5 km", "10 km", "15 km", "21 km", "42 km"]:
+            for idx, perfil in enumerate(PERFIS):
+                for dias in DIAS:
+                    for semanas in _janelas(distancia):
+                        violacoes += _rodar(
+                            distancia, idx, perfil, dias, semanas,
+                            idade=52, regularidade="metade",
+                            fortalecimento="nao")
+                        planos += 1
+        # Fatia L6/L7: terreno montanhoso + tetos de tempo ligados (+12).
+        for distancia in ["10 km", "21 km", "42 km"]:
+            for idx, perfil in enumerate(PERFIS[:2]):
+                for dias in DIAS[:2]:
+                    for semanas in _janelas(distancia)[:1]:
+                        violacoes += _rodar(
+                            distancia, idx, perfil, dias, semanas,
+                            terreno="montanhoso",
+                            tempo_max_sessao_min=90,
+                            tempo_max_longo_min=150)
+                        planos += 1
+        print(f"harness: {planos} planos, {len(violacoes)} violações")
+        for v in violacoes[:20]:
+            print("VIOLAÇÃO:", v)
+        return 1 if violacoes else 0
+    finally:
+        main.date = _date_original
 
 if __name__ == "__main__":
     sys.exit(main_harness())
