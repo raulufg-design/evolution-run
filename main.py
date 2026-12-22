@@ -1161,7 +1161,7 @@ def admin_painel(request: Request, q: str = ""):
          "Campanha Quiz (Lead)"),
         ("Instagram", "https://www.instagram.com/raulromao.personal/",
          "@raulromao.personal"),
-        ("Site (início)", "https://raulromao.com.br/",
+        ("Site (início)", "https://raulromao.com.br/gerar",
          "Gerador da planilha"),
     ]
     links_html = "<div class='links'>" + "".join(

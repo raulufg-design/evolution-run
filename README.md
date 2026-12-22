@@ -216,7 +216,7 @@ reserva original sem gastar outro código.
 **Entrega do código por e-mail:** após reservar o código, o webhook
 envia o código ao comprador por Gmail SMTP (TLS 587, `main.py:
 enviar_codigo_por_email`). O e-mail traz o código em destaque, o link
-do gerador (`https://raulromao.com.br/`), as instruções
+do gerador (`https://raulromao.com.br/gerar`), as instruções
 (código de uso único, janela de 30 min para corrigir erro de
 digitação, garantia de 15 dias, suporte no WhatsApp) e, quando
 `EBOOK_URL` está definida, o link do e-book "Guia do Corredor". Se o
