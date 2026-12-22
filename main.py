@@ -2884,6 +2884,21 @@ def pagina_comparativo():
     return FileResponse("comparativo.html", headers=_SEM_CACHE_HTML)
 
 
+@app.get("/base-cientifica")
+def pagina_base_cientifica():
+    """Hub de referências científicas (lote SEO técnico, 22/12/2026):
+    a base do motor + o conteúdo publicado com a fonte + o banco de
+    temas em estudo, gerado por gerar_base_cientifica.py."""
+    return FileResponse("base-cientifica.html", headers=_SEM_CACHE_HTML)
+
+
+@app.get("/en/scientific-basis")
+def pagina_scientific_basis_en():
+    """EN mirror of /base-cientifica (same reference set, parity)."""
+    _en_ou_404()
+    return FileResponse("scientific-basis-en.html", headers=_SEM_CACHE_HTML)
+
+
 @app.get("/calculadora")
 def pagina_calculadora():
     """Calculadora pública pace <-> km/h (isca gratuita, sem cadastro)."""

@@ -25,7 +25,10 @@ ROTAS_PUBLICAS = {"/", "/venda", "/en", "/quiz", "/en/quiz",
                   # Bloco 4: páginas legais PT×EN entram no conjunto
                   # público — sitemap e heads atualizados juntos.
                   "/privacidade", "/en/privacy", "/termos",
-                  "/en/terms"}
+                  "/en/terms",
+                  # Lote SEO técnico (22/12/2026): hub Base científica
+                  # PT×EN entra no conjunto público, idem.
+                  "/base-cientifica", "/en/scientific-basis"}
 
 # pagina servida -> arquivo (para conferir o <head>)
 PAGINA_ARQUIVO = {"/": "vertente.html", "/venda": "venda.html",
@@ -35,7 +38,9 @@ PAGINA_ARQUIVO = {"/": "vertente.html", "/venda": "venda.html",
                   "/privacidade": "privacidade.html",
                   "/en/privacy": "privacy-en.html",
                   "/termos": "termos.html",
-                  "/en/terms": "terms-en.html"}
+                  "/en/terms": "terms-en.html",
+                  "/base-cientifica": "base-cientifica.html",
+                  "/en/scientific-basis": "scientific-basis-en.html"}
 
 
 def _sitemap():
