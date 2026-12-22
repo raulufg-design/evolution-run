@@ -37,6 +37,17 @@ services:
         sync: false
       - key: EBOOK_LINK_SECRET
         sync: false
+      # Pacote Painel (L-B/K2): as duas flags de negócio passam a
+      # ser DECLARADAS no blueprint. Elas existiam só como variáveis
+      # digitadas no painel do Render — recriar o serviço pelo
+      # blueprint as apagaria em silêncio (a cadeia de pós-venda
+      # desligaria e o e-mail da amostra pararia, sem erro).
+      # sync: false = o VALOR continua só no painel do Render,
+      # nunca neste arquivo; ligar/desligar segue ato de deploy.
+      - key: POS_VENDA_ATIVO
+        sync: false
+      - key: LEAD_AMOSTRA_EMAIL_ATIVO
+        sync: false
       - key: EMAIL_REMETENTE
         sync: false
       - key: GMAIL_APP_PASSWORD

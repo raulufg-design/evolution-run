@@ -17,7 +17,11 @@ def test_login_email_senha_e_logout(monkeypatch):
     r = c.post("/admin/entrar", data={"email": " RAUL.UFG@gmail.com ", "senha": "senha-teste-email"})
     assert r.status_code == 200
     assert "Visão geral" in r.text and ">Sair<" in r.text
-    r = c.post("/admin/sair")
+    # Pacote Painel (L-A/S5): sair é POST com CSRF — o formulário
+    # do menu carrega o token; sem ele, o POST é recusado (403).
+    import re
+    csrf = re.search(r"name='csrf' value='([0-9a-f]+)'", r.text).group(1)
+    r = c.post("/admin/sair", data={"csrf": csrf})
     assert "E-mail" in r.text and "Visão geral" not in r.text
 
 def test_papeis_desenhados():

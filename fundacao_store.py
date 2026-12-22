@@ -465,10 +465,14 @@ def admin_plano(plano_id):
 
 
 def admin_leads(limite=50):
+    # Pacote Painel (L-C): consentimento entra na leitura — o CSV de
+    # leads passa a exibir UTMs e consentimento (capturados desde a
+    # fundação, invisíveis até aqui). A tabela do painel não muda.
     return _linhas_desc(
         "leads",
         "id, criado_em, funil_id, nome, email, whatsapp, origem,"
-        " respostas_json, utms_json",
+        " respostas_json, utms_json, consentimento,"
+        " consentimento_texto, consentimento_em",
         limite,
     )
 
@@ -801,6 +805,10 @@ def admin_resumo():
         "reembolsos_pt": 0, "reembolsos_en": 0,
         "eventos_pt": {}, "eventos_en": {},
         "eventos_7d_pt": {}, "eventos_7d_en": {},
+        # Pacote Painel (L-C/V1): funis DISTINTOS por evento — a
+        # exibição do funil conta visitantes (um funil_id uma vez
+        # por etapa), não linhas brutas de eventos_funil.
+        "funis_por_tipo": {}, "funis_pt": {}, "funis_en": {},
     }
 
     def _idioma_evento(origem, dados_json):
@@ -840,15 +848,34 @@ def admin_resumo():
                     quando = _quando(criado_em)
                     if quando and quando >= agora - timedelta(days=7):
                         resumo[f"{chave}_7d"] += 1
-            cur.execute("SELECT evento, criado_em, origem, dados_json"
-                        " FROM eventos_funil")
-            for evento, criado_em, origem, dados_json in cur.fetchall():
+            cur.execute("SELECT evento, criado_em, origem, dados_json,"
+                        " funil_id FROM eventos_funil")
+            _funis_vistos = {}
+            for evento, criado_em, origem, dados_json, funil_id \
+                    in cur.fetchall():
                 evento = evento or "(sem nome)"
                 resumo["eventos_por_tipo"][evento] = (
                     resumo["eventos_por_tipo"].get(evento, 0) + 1)
                 idioma = _idioma_evento(origem, dados_json)
                 chave = f"eventos_{idioma}"
                 resumo[chave][evento] = resumo[chave].get(evento, 0) + 1
+                # L-C/V1: funil distinto — o mesmo funil_id conta
+                # UMA vez por evento (e por idioma), por mais linhas
+                # que tenha gravado. Linha sem funil_id não atribui.
+                fid = (funil_id or "").strip()
+                if fid:
+                    vistos = _funis_vistos.setdefault(evento, set())
+                    if fid not in vistos:
+                        vistos.add(fid)
+                        resumo["funis_por_tipo"][evento] = (
+                            resumo["funis_por_tipo"].get(evento, 0) + 1)
+                    vistos_idioma = _funis_vistos.setdefault(
+                        f"{idioma}:{evento}", set())
+                    if fid not in vistos_idioma:
+                        vistos_idioma.add(fid)
+                        chave_f = f"funis_{idioma}"
+                        resumo[chave_f][evento] = (
+                            resumo[chave_f].get(evento, 0) + 1)
                 quando = _quando(criado_em)
                 if quando and quando >= agora - timedelta(days=7):
                     resumo["eventos_7d_por_tipo"][evento] = (

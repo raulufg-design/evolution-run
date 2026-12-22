@@ -30,6 +30,7 @@ import smtplib
 import threading
 import zipfile
 import time
+import unicodedata
 import matplotlib
 matplotlib.use('Agg') # Trava o gráfico para não abrir telas no servidor
 import matplotlib.pyplot as plt
@@ -540,6 +541,7 @@ _ICONES = {
     "evolucao": "<path d='M3 17l6-6 4 4 8-8'/><path d='M15 7h6v6'/>",
     "posvenda": "<rect x='3' y='5' width='18' height='14' rx='2'/><path d='M3 7l9 6 9-6'/>",
     "alertas": "<path d='M12 3 2.5 20h19L12 3z'/><path d='M12 10v4M12 17.2v.3'/>",
+    "acessos": "<circle cx='8' cy='15.5' r='4'/><path d='M11 12.5 20 3.5M15.5 6l3 3M18 3l2.5 2.5'/>",
     "visao2": "",
 }
 
@@ -656,26 +658,67 @@ def _grafico_duas_series(titulo, serie, chave_a, rotulo_a, cor_a,
 
 
 def _grafico_funil(etapas):
-    """Barras horizontais do funil: etapa, total e conversão da anterior."""
-    maior = max([v for _, v in etapas] + [1])
+    """Barras horizontais do funil por FUNIS DISTINTOS (L-C/V1).
+
+    Cada etapa é (nome, funis_distintos, eventos_brutos): a barra e
+    o número contam visitantes (um funil uma vez por etapa) e a
+    conversão contra a etapa anterior tem TETO de 100% — quando os
+    funis distintos da etapa superam os da anterior (funis fora da
+    ordem linear do quiz), o teto é dito na linha, nunca escondido.
+    Os eventos brutos continuam visíveis, rotulados como eventos:
+    servem para volume, não para conversão. Antes deste lote a
+    conversão saía dos totais brutos e imprimiu 585,4% ao vivo.
+    """
+    maior = max([d for _, d, _ in etapas] + [1])
     linhas = []
     anterior = None
-    for nome, valor in etapas:
-        pct = valor / maior * 100
+    for nome, distintos, brutos in etapas:
+        pct = distintos / maior * 100
         conv = ""
         if anterior:
-            conv = f" · {valor / anterior * 100:.0f}% da etapa anterior"
+            bruto_pct = distintos / anterior * 100
+            if bruto_pct > 100:
+                conv = (f" · 100% da etapa anterior (teto — sem teto "
+                        f"seriam {bruto_pct:.0f}%: há funis fora da "
+                        "ordem linear do funil)")
+            else:
+                conv = f" · {bruto_pct:.0f}% da etapa anterior"
+        if brutos != distintos:
+            conv += f" · {brutos} eventos no total"
         linhas.append(
             "<div class='funil-linha'>"
             f"<span class='funil-nome'>{_esc(nome)}</span>"
             "<span class='funil-trilho'>"
             f"<span class='funil-barra' style='width:{max(pct, 1.5):.1f}%'>"
             "</span></span>"
-            f"<strong>{valor}</strong><span class='funil-conv'>"
+            f"<strong>{distintos}</strong><span class='funil-conv'>"
             f"{_esc(conv)}</span></div>"
         )
-        anterior = valor
-    return "<div class='grafico'>" + "".join(linhas) + "</div>"
+        anterior = distintos
+    return (
+        "<div class='grafico'>" + "".join(linhas)
+        + "<p class='sub'>Contagem por funis distintos: cada "
+        "visitante conta uma vez por etapa. Os eventos brutos "
+        "(com repetições) aparecem rotulados como eventos — servem "
+        "para volume, não para conversão.</p></div>")
+
+
+def _sem_acento(texto):
+    """Minúsculas sem acento (L-A/U6): a busca do painel compara os
+    dois lados normalizados — 'Raul Romao' encontra 'Raul Romão'."""
+    decomposto = unicodedata.normalize("NFKD", str(texto or ""))
+    return "".join(c for c in decomposto
+                   if not unicodedata.combining(c)).lower()
+
+
+def _marcador_secao_falha():
+    """L-A/U5: seção cuja consulta falhou aparece MARCADA — nunca
+    some em silêncio fingindo zero."""
+    return (
+        "<div class='alerta' role='alert'><strong>Não foi possível "
+        "carregar esta seção agora.</strong> O restante do painel "
+        "segue funcionando — recarregue a página para tentar de "
+        "novo.</div>")
 
 
 def _admin_papel(request: Request):
@@ -793,7 +836,8 @@ _ADMIN_ABAS_JS = """<script>
 })();
 </script>"""
 
-def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False):
+def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False,
+                  csrf_html=""):
     menu = ""
     if nav:
         itens = [("visao", "Visão geral"), ("evolucao", "Evolução"),
@@ -804,6 +848,9 @@ def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False):
                  ("posvenda", "Pós-venda"),
                  ("alertas", "Alertas do motor"),
                  ("anuncios", "Anúncios"), ("parceiros", "Parceiros"),
+                 # L-A/U7: a trilha de ações ganha lugar no menu —
+                 # a aba 'acessos' existia sem link que a abrisse.
+                 ("acessos", "Acessos e ações"),
                  ("links", "Links")]
         menu = (
             "<aside class='lateral'>"
@@ -831,8 +878,15 @@ def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False):
                 f"aria-label='{t}' title='{t}'>"
                 f"{_icone(a)}<span>{t}</span></a>"
                 for a, t in itens
-            ) + f"<a class='n-sair' href='/admin/sair' aria-label='Sair' "
-                f"title='Sair'>{_icone('sair')}<span>Sair</span></a></nav>"
+            ) + (
+                # L-A/S5: sair é POST com CSRF — um link GET
+                # malicioso não desloga mais o administrador.
+                "<form class='sair-form' method='post' "
+                "action='/admin/sair'>" + csrf_html
+                + "<button class='n-sair' type='submit' "
+                "aria-label='Sair' title='Sair'>"
+                + _icone('sair') + "<span>Sair</span></button></form>")
+                + "</nav>"
             "</div></aside>"
         )
     return _HTMLResponse(
@@ -923,6 +977,9 @@ def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False):
         ".lateral nav a:hover{background:rgba(255,255,255,.12)}"
         ".lateral nav a.ativa{background:#0b6fa4;color:#fff}"
         ".lateral nav .n-sair{margin-top:auto;background:rgba(255,255,255,.10);color:#fff}"
+        ".lateral nav .sair-form{margin-top:auto}"
+        ".lateral nav .sair-form .n-sair{margin-top:0;width:100%;border:0;border-radius:12px;padding:11px 12px;display:flex;align-items:center;gap:10px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-align:left}"
+        ".lateral nav .sair-form .n-sair:hover{background:rgba(255,255,255,.12)}"
         ".aba{display:none}.aba.aberta{display:block}"
         ".perfil-mobile{display:none}"
         ".opcoes{display:flex;flex-direction:column;gap:14px;flex:1;min-height:0}"
@@ -1020,19 +1077,23 @@ def _json_seguro(texto):
         return {}
 
 
-def _tabela(cabecalhos, linhas):
+def _tabela(cabecalhos, linhas, texto_vazio=None):
     th = "".join(f"<th scope='col'>{_esc(c)}</th>" for c in cabecalhos)
     trs = []
     for linha in linhas:
         tds = "".join(f"<td>{celula}</td>" for celula in linha)
         trs.append(f"<tr>{tds}</tr>")
     if not trs:
-        trs.append(f"<tr><td colspan='{len(cabecalhos)}'>Nada registrado ainda.</td></tr>")
+        # L-A/U6: "nada encontrado para '…'" (busca sem resultado) é
+        # frase DIFERENTE de "nada registrado" (banco vazio) — quem
+        # busca precisa saber que a busca rodou e não achou.
+        trs.append(f"<tr><td colspan='{len(cabecalhos)}'>"
+                   f"{texto_vazio or 'Nada registrado ainda.'}</td></tr>")
     return ("<div class='rolagem'><table><tr>" + th + "</tr>" + "".join(trs) + "</table></div>")
 
 
 @app.get("/admin")
-def admin_painel(request: Request, q: str = ""):
+def admin_painel(request: Request, q: str = "", aviso: str = ""):
     if not _admin_autenticado(request):
         return _admin_login()
     from datetime import datetime, timezone, timedelta
@@ -1049,7 +1110,30 @@ def admin_painel(request: Request, q: str = ""):
     def ev7(nome):
         return eventos7.get(nome, 0)
 
-    planos = fundacao_store.admin_planos(q, 100)
+    # L-A/U6: busca insensível a acento dos DOIS lados. Planilhas:
+    # mantém o alcance da busca SQL com o termo cru e soma o filtro
+    # normalizado em Python sobre as 500 mais recentes (o SQL não
+    # dobra acento de forma portátil); leads e desfechos já filtravam
+    # em Python e ganham a mesma normalização.
+    termo = _sem_acento((q or "").strip())
+
+    def _bate(*valores):
+        return not termo or any(termo in _sem_acento(v)
+                                for v in valores)
+
+    if termo:
+        _por_id = {}
+        for pl in fundacao_store.admin_planos(q, 100):
+            _por_id[pl["id"]] = pl
+        for pl in fundacao_store.admin_planos("", 500):
+            _ficha_pl = _json_seguro(pl.get("ficha_json"))
+            if _bate(pl.get("nome"), _ficha_pl.get("nome"),
+                     _ficha_pl.get("email"), pl.get("funil_id")):
+                _por_id.setdefault(pl["id"], pl)
+        planos = [_por_id[i]
+                  for i in sorted(_por_id, reverse=True)][:100]
+    else:
+        planos = fundacao_store.admin_planos("", 100)
     linhas_planos = []
     for pl in planos:
         ficha = _json_seguro(pl.get("ficha_json"))
@@ -1069,13 +1153,10 @@ def admin_painel(request: Request, q: str = ""):
             f"<a href='/admin/plano/{int(pl['id'])}/pdf'>Baixar PDF</a>"
             "</span>",
         ])
-    termo = (q or "").strip().lower()
-    def _bate(*valores):
-        return not termo or any(termo in str(v or "").lower()
-                                for v in valores)
-    leads = [l for l in fundacao_store.admin_leads(200)
-             if _bate(l.get("nome"), l.get("email"),
-                      l.get("whatsapp"))][:50]
+    leads_filtrados = [l for l in fundacao_store.admin_leads(200)
+                       if _bate(l.get("nome"), l.get("email"),
+                                l.get("whatsapp"))]
+    leads = leads_filtrados[:50]
     linhas_leads = [[
         _esc(l.get("criado_em")), _esc(l.get("nome")), _esc(l.get("email")),
         _esc(l.get("whatsapp")), _esc(l.get("origem")),
@@ -1085,9 +1166,11 @@ def admin_painel(request: Request, q: str = ""):
         _esc(e.get("criado_em")), _esc(e.get("evento")),
         _esc(e.get("origem")), _esc(e.get("funil_id")),
     ] for e in eventos_lista]
-    desfechos = [d for d in fundacao_store.admin_desfechos(200)
-                 if _bate(d.get("nome"), d.get("email"),
-                          d.get("transacao"), d.get("evento"))][:50]
+    desfechos_filtrados = [
+        d for d in fundacao_store.admin_desfechos(200)
+        if _bate(d.get("nome"), d.get("email"),
+                 d.get("transacao"), d.get("evento"))]
+    desfechos = desfechos_filtrados[:50]
     def _rotulo_produto(d):
         nome = (d.get("produto") or "").lower()
         if "personalized running plan" in nome:
@@ -1111,6 +1194,42 @@ def admin_painel(request: Request, q: str = ""):
         _esc(_fmt_dinheiro(d.get("valor"), d.get("moeda"))),
         _esc(d.get("afiliado") or "—"),
     ] for d in desfechos]
+
+    # L-A/U6: a faixa da busca diz QUANTOS resultados houve em cada
+    # área — e aparece também na aba Planilhas, que é a que abre
+    # quando há busca (antes a faixa morava só na Visão geral e quem
+    # buscava não via retorno nenhum).
+    if termo:
+        faixa_busca = (
+            f"<div class='ok'><strong>Busca por “{_esc(q)}”:</strong> "
+            f"{len(planos)} planilha(s), {len(leads_filtrados)} "
+            f"lead(s) e {len(desfechos_filtrados)} venda(s)/"
+            "desfecho(s) — planilhas, leads e vendas filtrados por "
+            "esse termo. <a href='/admin'>Limpar busca</a></div>")
+        texto_vazio_busca = f"Nada encontrado para “{_esc(q)}”."
+    else:
+        faixa_busca = ""
+        texto_vazio_busca = None
+
+    # L-A/U4: o feedback das ações do painel (PRG) chega pelo
+    # ?aviso= e aparece como faixa no topo da seção de destino — o
+    # padrão que o reenvio de PDF já usava no detalhe da planilha.
+    _avisos_secao = {
+        "metas": "Metas salvas — as barras e projeções desta seção "
+                 "já refletem os novos valores.",
+        "codigos": "Lote de códigos gerado — a contagem do estoque "
+                   "desta seção já inclui os novos códigos.",
+        "anuncios": "Números de anúncios atualizados.",
+        "reenvio": "Reenvio do código solicitado — o envio roda em "
+                   "segundo plano; a venda sai das pendências "
+                   "quando a entrega confirmar.",
+    }
+
+    def _faixa_aviso(codigo):
+        if (aviso or "").strip() != codigo:
+            return ""
+        return ("<div class='ok'><strong>✓</strong> "
+                f"{_esc(_avisos_secao[codigo])}</div>")
 
     if cod["alerta"]:
         aviso_codigos = (
@@ -1273,13 +1392,24 @@ def admin_painel(request: Request, q: str = ""):
         + proj_codigos
         + "</div>"
     )
+    # L-C/V1: o funil exibido conta FUNIS DISTINTOS por etapa; os
+    # eventos brutos seguem visíveis nos detalhes, rotulados.
+    funis = resumo.get("funis_por_tipo") or {}
+    funis_pt = resumo.get("funis_pt") or {}
+    funis_en = resumo.get("funis_en") or {}
+
+    def fv(nome):
+        return funis.get(nome, 0)
+
     funil_visual = _grafico_funil([
-        ("Quiz iniciado", ev("quiz_iniciado")),
-        ("Quiz concluído", ev("quiz_concluido")),
-        ("Amostra gerada", ev("amostra_gerada")),
-        ("Contato deixado", ev("lead_capturado")),
-        ("Clique no checkout", ev("checkout_clicado")),
-        ("Planilha gerada", ev("planilha_gerada")),
+        ("Quiz iniciado", fv("quiz_iniciado"), ev("quiz_iniciado")),
+        ("Quiz concluído", fv("quiz_concluido"), ev("quiz_concluido")),
+        ("Amostra gerada", fv("amostra_gerada"), ev("amostra_gerada")),
+        ("Contato deixado", fv("lead_capturado"), ev("lead_capturado")),
+        ("Clique no checkout", fv("checkout_clicado"),
+         ev("checkout_clicado")),
+        ("Planilha gerada", fv("planilha_gerada"),
+         ev("planilha_gerada")),
     ])
 
     atencoes = []
@@ -1324,8 +1454,10 @@ def admin_painel(request: Request, q: str = ""):
     # C2: pendência de e-mail destacada, com reenvio manual imediato.
     try:
         pendentes = listar_envios_pendentes()
+        falha_pendentes = False
     except Exception:
         pendentes = []
+        falha_pendentes = True
     if pendentes:
         linhas_pend = []
         for v in pendentes:
@@ -1357,27 +1489,35 @@ def admin_painel(request: Request, q: str = ""):
                        "Último reenvio", "Ação"],
                       linhas_pend))
     else:
-        secao_pendentes = ""
+        # L-A/U5: consulta que falhou não finge "sem pendências".
+        secao_pendentes = (_marcador_secao_falha()
+                           if falha_pendentes else "")
     # A9: últimos acessos ao painel.
     try:
         acessos = fundacao_store.admin_acessos(10)
+        falha_acessos = False
     except Exception:
         acessos = []
+        falha_acessos = True
     linhas_acessos = [[
         _esc(a.get("criado_em")), _esc(a.get("email")),
         "entrou" if a.get("sucesso") else "falhou", _esc(a.get("ip")),
     ] for a in acessos]
     secao_acessos = (
-        "<h2 id='acessos'>Acessos ao painel</h2>"
+        "<h2 id='acessos'>" + _icone("acessos", 22)
+        + "Acessos ao painel</h2>"
         "<p class='sub'>Últimas tentativas de login (sucesso e falha). "
         "5 falhas seguidas bloqueiam o login por 15 minutos, dobrando "
         "a cada novo bloqueio.</p>"
-        + _tabela(["Quando", "E-mail", "Resultado", "IP"], linhas_acessos))
+        + _tabela(["Quando", "E-mail", "Resultado", "IP"], linhas_acessos)
+        + (_marcador_secao_falha() if falha_acessos else ""))
     # Bloco 4 (A-SEG2): trilha das ações que alteram estado.
     try:
         acoes = fundacao_store.admin_acoes(15)
+        falha_acoes = False
     except Exception:
         acoes = []
+        falha_acoes = True
     linhas_acoes = [[
         _esc(a.get("criado_em")), _esc(a.get("email")),
         _esc(a.get("acao")), _esc(a.get("alvo")),
@@ -1389,13 +1529,16 @@ def admin_painel(request: Request, q: str = ""):
         "reenvios, lotes de códigos gerados e anúncios atualizados "
         "ficam registrados aqui.</p>"
         + _tabela(["Quando", "Quem", "Ação", "Alvo", "Detalhe"],
-                  linhas_acoes))
+                  linhas_acoes)
+        + (_marcador_secao_falha() if falha_acoes else ""))
     # Bloco 4 (PV-1): a tela que faltava — estatísticas da cadeia
     # de pós-venda do Bloco 3 (a medição existia; a tela, não).
     try:
         pv = codigos_store.estatisticas_pos_venda()
+        falha_pv = False
     except Exception:
         pv = {"enviados": {}, "cliques": {}, "opt_outs": 0}
+        falha_pv = True
     pv_enviados = pv.get("enviados") or {}
     pv_cliques = pv.get("cliques") or {}
     _pv_rotulos = {
@@ -1436,12 +1579,15 @@ def admin_painel(request: Request, q: str = ""):
         "<h3>Enviados por contato</h3>"
         + _tabela(["Contato", "Enviados"], linhas_pv_env)
         + "<h3>Cliques por contato × destino</h3>"
-        + _tabela(["Contato", "Destino", "Cliques"], linhas_pv_cliques))
+        + _tabela(["Contato", "Destino", "Cliques"], linhas_pv_cliques)
+        + (_marcador_secao_falha() if falha_pv else ""))
     # Bloco 4 (G-1): violações de invariante do motor, visíveis.
     try:
         violacoes_lista = fundacao_store.admin_violacoes_invariantes(20)
+        falha_viol = False
     except Exception:
         violacoes_lista = []
+        falha_viol = True
     linhas_viol = []
     for v in violacoes_lista:
         try:
@@ -1462,13 +1608,16 @@ def admin_painel(request: Request, q: str = ""):
         "bloqueada: falso positivo não pode travar quem pagou — "
         "mas a violação nunca mais passa em silêncio.</p>"
         + _tabela(["Quando", "Distância", "Violações", "Detalhe"],
-                  linhas_viol))
+                  linhas_viol)
+        + (_marcador_secao_falha() if falha_viol else ""))
     # Bloco 4 (A-OP3): Anúncios lê de fonte atualizável e datada.
     try:
         anuncios = fundacao_store.admin_anuncios()
+        falha_anuncios = False
     except Exception:
         anuncios = dict(fundacao_store._ANUNCIOS_MIGRACAO,
                         atualizado_em=None)
+        falha_anuncios = True
     _anun_quando = (
         f"Registro do painel atualizado em "
         f"{_esc(anuncios.get('atualizado_em'))}."
@@ -1510,12 +1659,17 @@ def admin_painel(request: Request, q: str = ""):
         f"<input id='anun-nota' name='nota' "
         f"value='{_esc(anuncios.get('nota', ''))}'></div>"
         "<button type='submit'>Atualizar anúncios</button>"
-        "</form>")
+        "</form>"
+        # L-A/U5: se a leitura falhou, os números acima são a
+        # migração conhecida — a seção diz isso em vez de fingir.
+        + (_marcador_secao_falha() if falha_anuncios else ""))
     # Bloco 4 (A-OP1): vendas por afiliado, gravadas do webhook.
     try:
         por_afiliado = fundacao_store.admin_vendas_por_afiliado()
+        falha_afiliados = False
     except Exception:
         por_afiliado = []
+        falha_afiliados = True
     linhas_afiliados = [[
         _esc(a.get("afiliado")), _esc(a.get("vendas")),
         _esc(_fmt_dinheiro(a.get("valor"), a.get("moeda"))),
@@ -1535,15 +1689,18 @@ def admin_painel(request: Request, q: str = ""):
         "Hotmart.</p>"
         "<h3>Vendas por afiliado (gravadas)</h3>"
         + _tabela(["Afiliado", "Vendas", "Valor", "Comissão"],
-                  linhas_afiliados))
+                  linhas_afiliados)
+        + (_marcador_secao_falha() if falha_afiliados else ""))
 
     # Bloco 4 (PV-1 + A-OP1): abertura em 10 segundos — comando,
     # dinheiro, tendência. Cartões financeiros com o valor GRAVADO
     # dos webhooks (mês atual × anterior, por moeda, nunca somados).
     try:
         fin = fundacao_store.admin_financeiro()
+        falha_fin = False
     except Exception:
         fin = {}
+        falha_fin = True
     def _cartao_fin(moeda, rotulo):
         d = fin.get(moeda) or {}
         return _card(
@@ -1560,9 +1717,7 @@ def admin_painel(request: Request, q: str = ""):
         + "Centro de comando</h2>"
         + atencao_html
         + secao_pendentes
-        + (f"<div class='ok'><strong>Busca por “{_esc(q)}”:</strong> "
-           "planilhas, leads e vendas filtrados por esse termo. "
-           "<a href='/admin'>Limpar busca</a></div>" if q else "")
+        + faixa_busca
         + "<h3>Dinheiro do mês (gravado dos webhooks)</h3>"
         "<div class='cards'>"
         + _cartao_fin("BRL", "Receita BR no mês")
@@ -1571,6 +1726,7 @@ def admin_painel(request: Request, q: str = ""):
         "<p class='sub'>Valores gravados do webhook a partir do "
         "Bloco 4; vendas anteriores não têm valor no banco (ficam "
         "no extrato da Hotmart). R$ e US$ nunca são somados.</p>"
+        + (_marcador_secao_falha() if falha_fin else "")
         + _grafico_duas_series(
             "Vendas × leads por dia (últimos 30 dias)", serie,
             "vendas", "Vendas aprovadas", "#0b6fa4",
@@ -1603,8 +1759,10 @@ def admin_painel(request: Request, q: str = ""):
                 "código vendido ainda não enviado", "c-roxo")
         + "</div>"
         + graficos
-        + secao_metas
+        + secao_metas.replace(
+            "</h2>", "</h2>" + _faixa_aviso("metas"), 1)
         + "<h2 id='codigos'>" + _icone("codigos", 22) + "Controle de códigos</h2>"
+        + _faixa_aviso("codigos")
         + aviso_codigos
         + "<div class='cards'>"
         + _card("Válidos restantes", cod["disponiveis"], "prontos para vender")
@@ -1636,7 +1794,8 @@ def admin_painel(request: Request, q: str = ""):
         "na trilha de ações.</span></form>"
 
         "<h2 id='vendas'>" + _icone("vendas", 22) + "Vendas e desfechos</h2>"
-        "<p class='sub'>Fonte: webhooks da Hotmart e do Asaas salvos no "
+        + _faixa_aviso("reenvio")
+        + "<p class='sub'>Fonte: webhooks da Hotmart e do Asaas salvos no "
         "banco, separados por produto/idioma. Desde o Bloco 4, valor, "
         "moeda, comissão e afiliado SÃO gravados do webhook (colunas "
         "Valor e Afiliado abaixo); o histórico anterior não tem valor "
@@ -1659,39 +1818,54 @@ def admin_painel(request: Request, q: str = ""):
         + _tabela(
             ["Quando", "Produto", "Evento", "Status", "Nome", "E-mail",
              "Transação", "Valor", "Afiliado"],
-            linhas_desfechos,
+            linhas_desfechos, texto_vazio=texto_vazio_busca,
         )
 
         + "<h2 id='funil'>" + _icone("funil", 22) + "Funil</h2>"
-        "<p class='sub'>Do clique à planilha, contado pelos eventos "
-        "salvos no banco (total e últimos 7 dias).</p>"
+        "<p class='sub'>Do clique à planilha. Cartões, gráfico e "
+        "tabela contam FUNIS DISTINTOS (cada visitante uma vez por "
+        "etapa); os eventos brutos — com repetições — aparecem no "
+        "detalhe de cada cartão, rotulados como eventos.</p>"
         "<div class='cards'>"
-        + _card("Quiz iniciado", ev("quiz_iniciado"),
+        + _card("Quiz iniciado", fv("quiz_iniciado"),
+                f"{ev('quiz_iniciado')} eventos no total · "
                 f"{ev7('quiz_iniciado')} nos últimos 7 dias")
-        + _card("Quiz concluído", ev("quiz_concluido"),
+        + _card("Quiz concluído", fv("quiz_concluido"),
+                f"{ev('quiz_concluido')} eventos no total · "
                 f"{ev7('quiz_concluido')} nos últimos 7 dias")
-        + _card("Amostra gerada", ev("amostra_gerada"),
+        + _card("Amostra gerada", fv("amostra_gerada"),
+                f"{ev('amostra_gerada')} eventos no total · "
                 f"{ev7('amostra_gerada')} nos últimos 7 dias")
-        + _card("Contato deixado", ev("lead_capturado"),
+        + _card("Contato deixado", fv("lead_capturado"),
+                f"{ev('lead_capturado')} eventos no total · "
                 f"{ev7('lead_capturado')} nos últimos 7 dias")
-        + _card("Clique no checkout", ev("checkout_clicado"),
+        + _card("Clique no checkout", fv("checkout_clicado"),
+                f"{ev('checkout_clicado')} eventos no total · "
                 f"{ev7('checkout_clicado')} nos últimos 7 dias")
-        + _card("Planilha gerada", ev("planilha_gerada"),
+        # L-C/C4: o whatsapp_clicado era capturado e não aparecia
+        # em nenhum cartão — é o contato direto, fora da ordem
+        # linear do funil (não entra no gráfico de conversão).
+        + _card("Clique no WhatsApp", fv("whatsapp_clicado"),
+                f"{ev('whatsapp_clicado')} eventos no total · "
+                f"{ev7('whatsapp_clicado')} nos últimos 7 dias")
+        + _card("Planilha gerada", fv("planilha_gerada"),
+                f"{ev('planilha_gerada')} eventos no total · "
                 f"{ev7('planilha_gerada')} nos últimos 7 dias")
         + "</div>"
         + funil_visual
-        + "<h3>Funil por idioma (total)</h3>"
+        + "<h3>Funil por idioma (funis distintos, total)</h3>"
         + _tabela(
             ["Etapa", "Português (BR)", "English (EN)", "Total"],
-            [[rotulo, str(resumo["eventos_pt"].get(chave, 0)),
-              str(resumo["eventos_en"].get(chave, 0)),
-              str(ev(chave))]
+            [[rotulo, str(funis_pt.get(chave, 0)),
+              str(funis_en.get(chave, 0)),
+              str(fv(chave))]
              for rotulo, chave in (
                  ("Quiz iniciado", "quiz_iniciado"),
                  ("Quiz concluído", "quiz_concluido"),
                  ("Amostra gerada", "amostra_gerada"),
                  ("Contato deixado", "lead_capturado"),
                  ("Clique no checkout", "checkout_clicado"),
+                 ("Clique no WhatsApp", "whatsapp_clicado"),
                  ("Planilha gerada", "planilha_gerada"))])
         + "<p class='sub'>Eventos EN só contam a partir da "
           "instrumentação em inglês; antes disso, zero aqui é ausência "
@@ -1708,13 +1882,16 @@ def admin_painel(request: Request, q: str = ""):
         f"<input name='q' value='{_esc(q)}' "
         "placeholder='Buscar por nome ou e-mail'>"
         " <button type='submit'>Buscar</button></form>"
+        # L-A/U6: a aba que abre com a busca mostra a própria faixa
+        # de resultado (antes ela morava só na Visão geral).
+        + faixa_busca
         # Bloco 4 (A-OP4): exportação CSV das planilhas.
-        "<p class='acoes'><a href='/admin/exportar/planilhas.csv'>"
+        + "<p class='acoes'><a href='/admin/exportar/planilhas.csv'>"
         "Exportar planilhas (CSV)</a></p>"
         + _tabela(
             ["Quando", "Nome", "E-mail", "Objetivo", "Nível", "Semanas",
              "Motor", "Ações"],
-            linhas_planos,
+            linhas_planos, texto_vazio=texto_vazio_busca,
         )
 
         + "<h2 id='leads'>" + _icone("leads", 22) + "Leads do quiz</h2>"
@@ -1722,11 +1899,12 @@ def admin_painel(request: Request, q: str = ""):
         "<p class='acoes'><a href='/admin/exportar/leads.csv'>"
         "Exportar leads (CSV)</a></p>"
         + _tabela(["Quando", "Nome", "E-mail", "WhatsApp", "Origem"],
-                  linhas_leads)
+                  linhas_leads, texto_vazio=texto_vazio_busca)
 
         + secao_posvenda
         + secao_alertas
-        + secao_anuncios
+        + secao_anuncios.replace(
+            "</h2>", "</h2>" + _faixa_aviso("anuncios"), 1)
         + secao_parceiros
 
         + secao_acessos
@@ -1736,7 +1914,8 @@ def admin_painel(request: Request, q: str = ""):
         + "<p class='sub'>Os demais links importantes ficam no espaço "
           "Links Importantes do Muse.</p>"
     )
-    return _admin_pagina("Painel do Raul", corpo, nav=True)
+    return _admin_pagina("Painel do Raul", corpo, nav=True,
+                         csrf_html=_admin_campo_csrf(request))
 
 
 @app.post("/admin/metas")
@@ -1761,7 +1940,9 @@ async def admin_metas_salvar(request: Request):
         "ação admin", fundacao_store.registrar_acao_admin,
         _admin_email(request), "salvar_metas", "metas",
         ", ".join(f"{k}={v}" for k, v in valores.items()))
-    return _RedirectResponse("/admin#metas", status_code=303)
+    # L-A/U4: o PRG leva o ?aviso= — a seção de destino confirma.
+    return _RedirectResponse("/admin?aviso=metas#metas",
+                             status_code=303)
 
 
 @app.post("/admin/codigos/gerar")
@@ -1803,7 +1984,9 @@ async def admin_codigos_gerar(request: Request):
         "ação admin", fundacao_store.registrar_acao_admin,
         _admin_email(request), "gerar_codigos", "codigos",
         f"{inseridos} código(s) novo(s) no estoque")
-    return _RedirectResponse("/admin#codigos", status_code=303)
+    # L-A/U4: idem metas — confirmação visível na seção de destino.
+    return _RedirectResponse("/admin?aviso=codigos#codigos",
+                             status_code=303)
 
 
 @app.post("/admin/anuncios")
@@ -1833,7 +2016,8 @@ async def admin_anuncios_salvar(request: Request):
         "ação admin", fundacao_store.registrar_acao_admin,
         _admin_email(request), "salvar_anuncios", "anuncios",
         f"referência: {valores.get('referencia', '')}")
-    return _RedirectResponse("/admin#anuncios", status_code=303)
+    return _RedirectResponse("/admin?aviso=anuncios#anuncios",
+                             status_code=303)
 
 
 def _resposta_csv(nome_arquivo, cabecalho, linhas):
@@ -1851,20 +2035,46 @@ def _resposta_csv(nome_arquivo, cabecalho, linhas):
 
 @app.get("/admin/exportar/leads.csv")
 def admin_exportar_leads(request: Request):
-    """Bloco 4 (A-OP4): CSV dos leads do quiz, atrás do login."""
+    """Bloco 4 (A-OP4): CSV dos leads do quiz, atrás do login.
+
+    Pacote Painel: S1 — a exportação entra na trilha de ações
+    (quem, quando, quantas linhas), como todas as outras ações;
+    L-C — UTMs e consentimento, capturados desde a fundação,
+    ganham coluna (eram invisíveis em tela e em CSV).
+    """
     if not _admin_autenticado(request):
         resposta = _admin_login()
         resposta.status_code = 401
         return resposta
     leads = fundacao_store.admin_leads(500)
-    linhas = [[l.get("criado_em") or "", l.get("nome") or "",
-               l.get("email") or "", l.get("whatsapp") or "",
-               l.get("origem") or "", l.get("funil_id") or ""]
-              for l in leads]
+    linhas = []
+    for l in leads:
+        utms = l.get("utms_json")
+        if not isinstance(utms, dict):
+            utms = _json_seguro(utms)
+        linhas.append([
+            l.get("criado_em") or "", l.get("nome") or "",
+            l.get("email") or "", l.get("whatsapp") or "",
+            l.get("origem") or "", l.get("funil_id") or "",
+            "sim" if l.get("consentimento") else "não",
+            l.get("consentimento_em") or "",
+            utms.get("utm_source") or "",
+            utms.get("utm_medium") or "",
+            utms.get("utm_campaign") or "",
+            utms.get("utm_content") or "",
+            utms.get("utm_term") or "",
+            l.get("consentimento_texto") or "",
+        ])
+    _fundacao_segura(
+        "ação admin", fundacao_store.registrar_acao_admin,
+        _admin_email(request), "exportar_csv", "leads.csv",
+        f"{len(linhas)} linha(s) exportada(s)")
     return _resposta_csv(
         "leads.csv",
         ["criado_em", "nome", "email", "whatsapp", "origem",
-         "funil_id"], linhas)
+         "funil_id", "consentimento", "consentimento_em",
+         "utm_source", "utm_medium", "utm_campaign", "utm_content",
+         "utm_term", "consentimento_texto"], linhas)
 
 
 @app.get("/admin/exportar/planilhas.csv")
@@ -1886,6 +2096,11 @@ def admin_exportar_planilhas(request: Request):
             ficha.get("email") or "", ficha.get("distancia") or "",
             ficha.get("experiencia") or "", semanas,
             pl.get("versao_motor") or ""])
+    # Pacote Painel (S1): a exportação entra na trilha de ações.
+    _fundacao_segura(
+        "ação admin", fundacao_store.registrar_acao_admin,
+        _admin_email(request), "exportar_csv", "planilhas.csv",
+        f"{len(linhas)} linha(s) exportada(s)")
     return _resposta_csv(
         "planilhas.csv",
         ["criado_em", "nome", "email", "distancia", "experiencia",
@@ -1961,11 +2176,28 @@ async def admin_venda_reenviar(request: Request, transacao: str,
         f"para {venda.get('email') or ''}")
     # Bloco 4 (PRG-1): POST não responde página — redireciona
     # (303) para a seção de vendas; F5 não reenvia o e-mail.
-    return _RedirectResponse("/admin#vendas", status_code=303)
+    # Pacote Painel (L-A/U4): o destino ganha o ?aviso= — antes o
+    # reenvio voltava sem mensagem nenhuma e o operador só sabia
+    # pelo efeito indireto na tabela de pendências.
+    return _RedirectResponse("/admin?aviso=reenvio#vendas",
+                             status_code=303)
 
 
-@app.api_route("/admin/sair", methods=["GET", "POST"])
-def admin_sair():
+@app.post("/admin/sair")
+async def admin_sair(request: Request):
+    """L-A/S5: sair é POST com CSRF, como toda ação do painel.
+
+    Antes, GET sem token bastava: um link malicioso em navegação
+    de topo podia deslogar o administrador. GET agora é 405 e um
+    POST sem CSRF é 403 SEM encerrar a sessão.
+    """
+    if _admin_autenticado(request):
+        corpo_req = (await request.body()).decode("utf-8", "ignore")
+        if not _admin_csrf_valido(request, _parse_qs(corpo_req)):
+            resposta = _admin_login(
+                "Sessão expirada. Entre de novo.")
+            resposta.status_code = 403
+            return resposta
     resposta = _RedirectResponse("/admin", status_code=303)
     resposta.delete_cookie(_ADMIN_COOKIE, path="/admin")
     return resposta

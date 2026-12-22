@@ -211,7 +211,9 @@ def test_prg_reenvio_venda_303_trilha_e_ultimo_reenvio(monkeypatch):
     resp = client.post("/admin/venda/tx-b4-pend/reenviar",
                        data={"csrf": csrf}, follow_redirects=False)
     assert resp.status_code == 303
-    assert resp.headers["location"] == "/admin#vendas"
+    # Pacote Painel (L-A/U4): o PRG ganhou o ?aviso= — o destino
+    # confirma o reenvio em vez de voltar em silêncio.
+    assert resp.headers["location"] == "/admin?aviso=reenvio#vendas"
     acoes = [a for a in fs.admin_acoes(10)
              if a["acao"] == "reenvio_codigo"]
     assert acoes and acoes[0]["alvo"] == "tx-b4-pend"
