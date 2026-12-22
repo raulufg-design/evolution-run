@@ -124,9 +124,10 @@ details.acordeao>summary .seta{transition:transform .2s ease}
  <header class="grid md:grid-cols-2 gap-8 items-center">
   <div>
    <p class="text-xs font-bold tracking-widest uppercase text-[#0b6fa4] mb-3">5 km • 10 km • 15 km • 21 km • 42 km</p>
-   <h1 id="hero-titulo" class="text-4xl sm:text-5xl font-extrabold tracking-tight text-[#0b2a4a] mb-4">Veja sua semana 1 de treino, <span class="text-[#0b6fa4]">grátis e com seus ritmos</span></h1>
-   <p class="text-slate-600 text-base sm:text-lg mb-4">9 perguntas rápidas, cerca de 1 minuto. Para 5, 10, 15, 21 ou 42 km.</p>
-   <p class="flex flex-wrap gap-2 mb-6" aria-label="Preço, garantia e registro profissional"><span class="bg-[#0b2a4a] text-white text-sm font-bold rounded-full px-3 py-1.5">R$ 97 no Pix ou 12x de R$ 10,03</span><span class="bg-white border border-[#0b6fa4] text-[#0b6fa4] text-sm font-bold rounded-full px-3 py-1.5">Garantia de 15 dias</span><span class="bg-white border border-slate-300 text-slate-600 text-sm font-semibold rounded-full px-3 py-1.5">CREF 12582-G/GO</span></p>
+   <h1 id="hero-titulo" class="text-4xl sm:text-5xl font-extrabold tracking-tight text-[#0b2a4a] mb-4">Qual prova você quer correr?</h1>
+   <p class="text-slate-600 text-base sm:text-lg mb-4"><strong>9 perguntas rápidas</strong> sobre sua prova, seu nível, seus dias de treino e seu ritmo — e você vê a <strong>Semana 1 montada para você</strong>.</p>
+   <p class="text-sm text-slate-600 font-semibold mb-4">Método baseado em literatura científica · Prof. de Educação Física CREF 12582-G/GO · Plano completo com 15 dias de garantia</p>
+   <a href="https://pay.hotmart.com/K108837364X?checkoutMode=10&utm_source=site&utm_medium=venda&utm_campaign=compra_direta" class="inline-block mb-5 text-sm font-semibold text-[#0b6fa4] underline underline-offset-4">Prefere ir direto ao plano completo? <strong>R$ 97 ou 12× R$ 10,03</strong> — ver o que ele inclui</a>
    <div id="inicio-quiz" class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 sm:p-5 scroll-mt-24">
     <p class="font-extrabold text-[#0b2a4a] text-lg mb-1">Qual é a sua prova?</p>
     <p class="text-xs text-slate-500 mb-3">Toque numa distância para começar · Pergunta 1 de 9</p>
@@ -140,7 +141,6 @@ details.acordeao>summary .seta{transition:transform .2s ease}
     </div>
     <p class="text-xs text-slate-500 mt-3">Amostra real gerada com seus dados — não é ilustração. Você decide depois de ver.</p>
    </div>
-   <a href="https://pay.hotmart.com/K108837364X?checkoutMode=10&utm_source=site&utm_medium=venda&utm_campaign=compra_direta" class="inline-block mt-3 mr-4 text-sm font-semibold text-[#0b6fa4] underline underline-offset-4">Já decidiu? Comprar direto — R$ 97 no Pix ou 12x de R$ 10,03 (total R$ 120,36)</a>
    <a href="https://wa.me/5562981045600?text=Oi%2C%20Raul!%20Vim%20pelo%20site%20e%20fiquei%20com%20uma%20d%C3%BAvida%20sobre%20a%20Planilha%20Personalizada." target="_blank" rel="noopener" class="inline-block mt-3 text-sm text-slate-500 underline underline-offset-4 hover:text-emerald-700">ou tirar uma dúvida no WhatsApp</a>
   </div>
   <figure class="relative">
@@ -151,11 +151,11 @@ details.acordeao>summary .seta{transition:transform .2s ease}
 
  <section id="quiz-embutido" class="card p-6 sm:p-8 scroll-mt-24">
   <div id="qe-inicial">
-   <p class="text-slate-600 text-sm sm:text-base">Comece tocando na sua distância no topo desta página — leva cerca de 1 minuto, sem cadastro e sem cartão. <a href="#inicio-quiz" class="font-bold text-[#0b6fa4] underline underline-offset-4">Começar pela distância ↑</a></p>
+   <p class="text-slate-600 text-sm sm:text-base">Comece tocando na sua distância no topo desta página — sem cadastro e sem cartão. <a href="#inicio-quiz" class="font-bold text-[#0b6fa4] underline underline-offset-4">Começar pela distância ↑</a></p>
   </div>
   <div id="qe-pergunta" class="hidden">
    <div class="mb-5">
-    <div class="flex justify-between text-[11px] text-slate-500 mb-1.5"><span id="qe-progresso-texto">Pergunta 1 de 9</span><span>menos de 1 min</span></div>
+    <div class="flex justify-between text-[11px] text-slate-500 mb-1.5"><span id="qe-progresso-texto">Pergunta 1 de 9</span></div>
     <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden"><div id="qe-barra" class="barra-progresso h-full bg-[#0b6fa4]" style="width:0%"></div></div>
    </div>
    <h3 id="qe-titulo" class="text-lg sm:text-xl font-bold text-slate-900 mb-4"></h3>
@@ -508,6 +508,12 @@ details.acordeao>summary .seta{transition:transform .2s ease}
                 elProgressoTexto.textContent = 'Pergunta ' + (i + 1) + ' de ' + PERGUNTAS_QE.length;
                 elTitulo.textContent = p.titulo;
                 elOpcoes.innerHTML = '';
+                if (i === 1) {
+                    var ep3 = document.createElement('p');
+                    ep3.className = 'text-sm text-slate-600';
+                    ep3.innerHTML = 'Sua prova já está marcada — <strong>faltam 8 respostas rápidas</strong>.';
+                    elOpcoes.appendChild(ep3);
+                }
                 if (p.tipo === 'tempo') {
                     montarPerguntaTempoQE();
                 } else if (p.tipo === 'dias') {
@@ -1119,13 +1125,6 @@ details.acordeao>summary .seta{transition:transform .2s ease}
     };
     render(330);
 })();
-</script>
-<script>
-// Headline por distância vinda do anúncio (?dist=5|10|21|42): a página
-// continua a promessa do anúncio em vez de reiniciar a conversa.
-(function(){try{var d=new URLSearchParams(location.search).get('dist');
-var nomes={'5':'5 km','10':'10 km','15':'15 km','21':'meia maratona (21 km)','42':'maratona (42 km)'};
-if(nomes[d]){document.getElementById('hero-titulo').innerHTML='Veja sua semana 1 para '+nomes[d]+', <span class="text-[#0b6fa4]">grátis e com seus ritmos</span>';}}catch(e){}})();
 </script>
 </body>
 </html>

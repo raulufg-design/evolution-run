@@ -193,8 +193,8 @@ def test_iniciante_sem_z5_z6_no_especifico():
 def test_entrada_quiz_pela_distancia():
     html = (RAIZ / "venda.html").read_text(encoding="utf-8")
     assert "Semana 1 grátis · sem cadastro · sem cartão" in html
-    assert "Veja sua semana 1 de treino" in html
-    assert "9 perguntas rápidas, cerca de 1 minuto" in html
+    assert "Qual prova você quer correr?" in html
+    assert "9 perguntas rápidas" in html and "Semana 1 montada para você" in html
     assert "Qual é a sua prova?" in html
     assert "Ainda sem prova" in html
     assert 'id="qe-comecar"' not in html

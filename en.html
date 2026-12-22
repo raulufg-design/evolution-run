@@ -85,13 +85,13 @@ table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px s
 <div class="hero">
 <p><b>5K (3.11 mi) · 10K (6.21 mi) · 15K (9.32 mi) · Half Marathon (13.11 mi) · Marathon (26.22 mi)</b></p>
 <h1>See your Week 1 of training, free and at your paces</h1>
-<p class="sub">9 quick questions, about 1 minute. For a 5K, 10K, 15K, half marathon or marathon.
+<p class="sub">9 quick questions. For a 5K, 10K, 15K, half marathon or marathon.
 Miles first, Pace min/mi and Speed mph labeled.</p>
 <div class="badges"><span class="badge">US$39 one-time</span><span class="badge">No subscription</span>
 <span class="badge">15-day money-back guarantee</span><span class="badge">CREF 12582-G/GO</span><span class="badge">18+ only</span></div>
 
 <div class="quiz" id="quiz">
- <p class="small" id="q-progress">Question 1 of 9 · under 1 min</p>
+ <p class="small" id="q-progress">Question 1 of 9</p>
  <div class="bar"><i id="q-bar" style="width:11%"></i></div>
  <button type="button" class="back" id="q-back">← Back</button>
  <h2 id="q-title">What is your race?</h2>
@@ -398,7 +398,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function show(i){
  idx=i;const q=QUESTIONS[i];
- $('q-progress').textContent='Question '+(i+1)+' of '+QUESTIONS.length+' · under 1 min';
+ $('q-progress').textContent='Question '+(i+1)+' of '+QUESTIONS.length;
  $('q-bar').style.width=((i+1)/QUESTIONS.length*100)+'%';
  $('q-title').textContent=q.title;$('q-back').style.visibility=i?'visible':'hidden';
  $('q-error').hidden=true;$('q-result').innerHTML='';

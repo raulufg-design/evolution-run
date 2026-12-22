@@ -345,7 +345,7 @@ def test_venda_contem_quiz_embutido(client):
     html = client.get("/venda").text
     assert 'id="quiz-embutido"' in html
     assert 'class="qe-distancia' in html  # entrada pela distância
-    assert "Veja sua semana 1 de treino" in html
+    assert "Qual prova você quer correr?" in html
     # O JS da seção chama o endpoint da amostra
     assert "fetch('/amostra'" in html
     # Eventos de Pixel do funil embutido
