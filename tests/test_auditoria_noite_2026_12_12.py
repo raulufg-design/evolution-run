@@ -157,7 +157,7 @@ def test_regras_dias_qualidade_todas_as_combinacoes():
 
 
 def test_geracao_aceita_7_dias_e_campos_de_lastro(client):
-    html = client.get("/").text
+    html = client.get("/gerar").text
     for trecho in ("Ainda não comprei", "/venda#quiz-embutido",
                    'id="maior_distancia"', 'id="regularidade"',
                    "5 a 7 dias/semana"):

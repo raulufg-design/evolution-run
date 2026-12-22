@@ -1,7 +1,7 @@
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 def test_v3_padrao_admin_escala_proporcional():
-    for nome in ("venda.html","index.html"):
+    for nome in ("venda.html","gerar.html"):
         html=(ROOT/nome).read_text(encoding="utf-8")
         assert "@media(min-width:1024px)" in html
         assert "body .max-w-6xl{max-width:none;width:100%" in html, nome

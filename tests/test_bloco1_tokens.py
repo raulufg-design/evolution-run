@@ -21,7 +21,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PAGINAS = ["venda.html", "index.html", "en.html", "quiz-en.html",
+PAGINAS = ["venda.html", "gerar.html", "vertente.html", "en.html", "quiz-en.html",
            "calculadora.html", "calculadora-en.html", "comparativo.html",
            # Bloco 4: páginas legais PT×EN entram no mesmo registro.
            "privacidade.html", "termos.html", "privacy-en.html",
@@ -158,7 +158,7 @@ def test_ctas_e_focos_no_token_de_acao():
     en = (ROOT / "en.html").read_text(encoding="utf-8")
     assert "background:#0b6fa4;color:#fff" in en  # .cta EN
     for nome in ["en.html", "quiz-en.html", "calculadora-en.html",
-                 "venda.html", "index.html", "calculadora.html"]:
+                 "venda.html", "gerar.html", "vertente.html", "calculadora.html"]:
         s = (ROOT / nome).read_text(encoding="utf-8")
         assert "outline:3px solid #00b0f8" not in s, \
             f"{nome}: foco ainda na marca (2,45:1)"

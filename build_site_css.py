@@ -1,14 +1,15 @@
 """F1 (Fase 3, 2026-12-19): compila o CSS da vitrine PT, sem runtime de CDN.
 
-Uso (sempre que venda.html ou index.html mudarem):
+Uso (sempre que venda.html, gerar.html ou vertente.html mudarem):
 
     python3 build_site_css.py
 
 O que faz:
   1. roda o Tailwind CLI (npx tailwindcss) sobre site.src.css -> site.css
-     minificado, com content = venda.html + index.html (tailwind.config.js);
+     minificado, com content = venda.html + gerar.html + vertente.html
+     (tailwind.config.js);
   2. calcula o sha256 curto do site.css gerado;
-  3. regrava o ?v=<hash> nos <link href="/site.css?v=..."> das duas paginas
+  3. regrava o ?v=<hash> nos <link href="/site.css?v=..."> das tres paginas
      (cache-busting: CSS novo nunca serve com nome velho).
 
 Pre-requisito (uma vez por maquina): npm install  (le package.json).
@@ -22,7 +23,7 @@ import sys
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent
-PAGINAS = ["venda.html", "index.html"]
+PAGINAS = ["venda.html", "gerar.html", "vertente.html"]
 PADRAO_LINK = re.compile(r'href="/site\.css\?v=[0-9a-f]*"')
 
 

@@ -43,7 +43,7 @@ def test_venda_conta_regra_28_30():
         assert trecho in venda, trecho
 
 def test_geracao_conta_regra_28_30():
-    index = (RAIZ / "index.html").read_text(encoding="utf-8")
+    index = (RAIZ / "gerar.html").read_text(encoding="utf-8")
     assert "28–30 km de longo" in index
     assert "abaixo de 35 km/semana" in index
 

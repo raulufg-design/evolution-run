@@ -268,7 +268,7 @@ def test_paginas_distancias_janela_e_defaults():
     assert "Janela de correção de 30 minutos" in venda
     assert "O mesmo código gera de novo por 30 minutos, sem custo" in venda
 
-    index = (RAIZ / "index.html").read_text(encoding="utf-8")
+    index = (RAIZ / "gerar.html").read_text(encoding="utf-8")
     # Nenhum default empurrando perfil: selected só em placeholder
     # vazio, nenhum dia pré-marcado, volume sem valor pronto.
     for m in re.finditer(r'<option value="([^"]*)" selected>', index):

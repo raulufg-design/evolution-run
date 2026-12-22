@@ -4,5 +4,6 @@ Disallow: /admin
 Disallow: /admin/
 Disallow: /re-download/
 Disallow: /bonus/
+Disallow: /gerar
 
 Sitemap: https://raulromao.com.br/sitemap.xml

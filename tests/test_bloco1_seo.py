@@ -28,7 +28,7 @@ ROTAS_PUBLICAS = {"/", "/venda", "/en", "/quiz", "/en/quiz",
                   "/en/terms"}
 
 # pagina servida -> arquivo (para conferir o <head>)
-PAGINA_ARQUIVO = {"/": "index.html", "/venda": "venda.html",
+PAGINA_ARQUIVO = {"/": "vertente.html", "/venda": "venda.html",
                   "/en": "en.html", "/en/quiz": "quiz-en.html",
                   "/calculadora": "calculadora.html",
                   "/en/calculator": "calculadora-en.html",

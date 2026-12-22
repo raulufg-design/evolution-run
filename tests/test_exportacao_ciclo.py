@@ -172,7 +172,7 @@ def test_amostra_gratis_sem_download_completo(cliente):
 
 
 def test_pagina_pos_compra_tem_downloads_sem_reteste(cliente):
-    html = cliente.get("/").text
+    html = cliente.get("/gerar").text
     for trecho in ('id="pos-geracao"', "/exportar/calendario.ics",
                    "/exportar/garmin.zip", "/exportar/coros.txt",
                    "GARMIN/NewFiles",

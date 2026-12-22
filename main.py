@@ -2275,6 +2275,12 @@ _EVENTOS_FUNIL = {
     "quiz_iniciado", "quiz_concluido", "amostra_gerada",
     "lead_capturado", "checkout_clicado", "whatsapp_clicado",
     "planilha_gerada",
+    # Vertente de Serviços (21/12/2026): funil próprio da casa,
+    # sempre com origem "servicos" — sem colidir com os eventos
+    # do funil da Planilha (checkout_clicado e whatsapp_clicado
+    # são reusados, separados pela origem).
+    "servicos_quiz_clique", "servicos_venda_clique",
+    "servicos_objetivo", "servicos_configurador",
 }
 
 
@@ -2394,7 +2400,21 @@ _SEM_CACHE_HTML = {"Cache-Control": "no-cache, must-revalidate"}
 
 @app.get("/")
 def carregar_site():
-    return FileResponse("index.html", headers=_SEM_CACHE_HTML)
+    # Vertente de Serviços (prévia de implementação, 21/12/2026):
+    # a raiz vira a CASA (site principal) e o gerador pós-compra
+    # migra para /gerar (alternativa A do P8 — ver desenho da
+    # vertente). E-mails antigos que apontam para a raiz encontram
+    # o acesso "Já comprei — gerar minha planilha" no bloco S7 da
+    # casa, a um clique do gerador.
+    return FileResponse("vertente.html", headers=_SEM_CACHE_HTML)
+
+
+@app.get("/gerar")
+def carregar_gerador():
+    # Página de geração pós-compra (a antiga raiz, conteúdo
+    # idêntico): formulário em 4 etapas, rascunho e downloads.
+    # Ferramenta pós-compra: fora do sitemap e do índice (robots).
+    return FileResponse("gerar.html", headers=_SEM_CACHE_HTML)
 
 
 @app.get("/sitemap.xml")
@@ -2521,6 +2541,29 @@ def miniatura_produto(request: Request):
     return FileResponse(_garantir_arquivo_b64(nome),
                         media_type="image/jpeg")
 
+
+@app.get("/logo-vertente.png")
+def logo_vertente():
+    """Logo branca oficial da vertente (cabeçalho/bloco do Ciclo/
+    rodapé da casa). B64 no repo, padrão _garantir_arquivo_b64."""
+    return FileResponse(_garantir_arquivo_b64("logo-vertente.png"),
+                        media_type="image/png")
+
+
+@app.get("/foto-heroi.jpg")
+def foto_heroi():
+    """Foto oficial do herói da vertente: corpo inteiro com a
+    medalha da maratona de São Paulo (PB 2:56:12)."""
+    return FileResponse(_garantir_arquivo_b64("foto-heroi.jpg"),
+                        media_type="image/jpeg")
+
+
+@app.get("/foto-bio.jpg")
+def foto_bio():
+    """Foto oficial da bio da vertente: medalha dos 42 km de perto."""
+    return FileResponse(_garantir_arquivo_b64("foto-bio.jpg"),
+                        media_type="image/jpeg")
+
 @app.get("/inter.css")
 def css_inter():
     """B-DS3 (Bloco 1, pacote v3): @font-face da Inter auto-hospedada
@@ -2537,8 +2580,9 @@ def css_vitrine():
     """F1 (Fase 3, 2026-12-19): CSS compilado local da vitrine PT.
 
     Gerado por build_site_css.py (Tailwind CLI sobre venda.html +
-    index.html); as paginas referenciam /site.css?v=<hash do arquivo>,
-    entao o cache de 1 dia nunca serve CSS velho com nome novo.
+    gerar.html + vertente.html); as paginas referenciam
+    /site.css?v=<hash do arquivo>, entao o cache de 1 dia nunca
+    serve CSS velho com nome novo.
     """
     return FileResponse(
         "site.css", media_type="text/css",
@@ -6016,7 +6060,7 @@ async def _payload_json(request: Request):
 # a venda fica marcada como envio pendente e o webhook continua
 # devolvendo 200: o código já está reservado e nada se perde.
 
-_URL_GERADOR = "https://raulromao.com.br/"
+_URL_GERADOR = "https://raulromao.com.br/gerar"
 _FALLBACK_EBOOK = ("o link do e-book Guia do Corredor está temporariamente "
                    "indisponível neste e-mail. Chame no WhatsApp de suporte "
                    "que enviamos o arquivo para você — seu bônus está garantido.")

@@ -31,7 +31,7 @@ P_Z6 = "04:09 a 04:19/km · 13,9–14,5 km/h"
 # --- 1) Sem LAMOVH/mestrado/laboratório -------------------------------
 
 def test_sem_mencao_lamovh_mestrado_laboratorio():
-    for nome in ("venda.html", "index.html", "calculadora.html",
+    for nome in ("venda.html", "gerar.html", "calculadora.html",
                  "comparativo.html", "main.py"):
         texto = (RAIZ / nome).read_text(encoding="utf-8").lower()
         for proibido in ("lamovh", "mestrado", "laboratório",

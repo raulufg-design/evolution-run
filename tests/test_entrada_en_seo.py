@@ -2,7 +2,7 @@
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PAGES = {
- "index.html": ("/", "/", "/en"),
+ "gerar.html": ("/gerar", "/gerar", "/en"),
  "venda.html": ("/venda", "/venda", "/en"),
  "en.html": ("/en", "/venda", "/en"),
  "quiz-en.html": ("/en/quiz", "/venda", "/en/quiz"),
@@ -12,7 +12,7 @@ PAGES = {
 def html(name): return (ROOT/name).read_text(encoding="utf-8")
 
 def test_banner_so_navegador_ingles_sem_redirect_forcado():
-    for name in ("index.html", "venda.html", "calculadora.html"):
+    for name in ("gerar.html", "venda.html", "calculadora.html"):
         s = html(name)
         assert 'id="en-banner"' in s and "English version available" in s
         assert "navigator.languages" in s and 'first.indexOf("en")===0' in s
@@ -32,7 +32,7 @@ def test_seletor_pt_en_equivalente_e_atual():
 # vitrine) e o par do quiz EN e /quiz (nao /venda). O seletor de
 # idioma (PAGES acima) continua apontando para as paginas-irma.
 PAGES_SEO = {
- "index.html": ("/", "/", None),
+ "gerar.html": ("/gerar", "/gerar", None),
  "venda.html": ("/venda", "/venda", "/en"),
  "en.html": ("/en", "/venda", "/en"),
  "quiz-en.html": ("/en/quiz", "/quiz", "/en/quiz"),

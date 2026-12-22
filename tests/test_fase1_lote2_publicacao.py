@@ -1,5 +1,5 @@
 """Fase 1, Lote 2 — publicação (17/12): campos L6/L7 ligados
-SOMENTE no formulário de geração pós-compra (PT index.html e
+SOMENTE no formulário de geração pós-compra (PT gerar.html e
 EN en.html), quiz/amostra sem os campos, submissão chega ao
 motor e submissão sem campos = legado idêntico.
 """
@@ -19,7 +19,7 @@ def _ler(nome):
 
 
 def test_formulario_pos_compra_pt_expoe_campos_lote2():
-    html = _ler("index.html")
+    html = _ler("gerar.html")
     for marcador in ('id="terreno"', 'id="tempo_max_sessao_min"',
                      'id="tempo_max_longo_min"',
                      "terreno:$('terreno')",

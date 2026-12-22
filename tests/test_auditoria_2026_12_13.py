@@ -321,7 +321,7 @@ def test_a15_retencao_expurgos_e_rascunho():
     planos = fs.listar_planos_gerados()
     assert planos[0]["nome"] == "[expurgado]"
     assert planos[0]["ficha_json"] == "{}"
-    index = (RAIZ / "index.html").read_text(encoding="utf-8")
+    index = (RAIZ / "gerar.html").read_text(encoding="utf-8")
     assert "RASCUNHO_VALIDADE_MS" in index
     assert "btn-limpar-rascunho" in index
     assert "aria-pressed" in index
@@ -382,6 +382,6 @@ def test_acessibilidade_pontual():
     venda = (RAIZ / "venda.html").read_text(encoding="utf-8")
     assert "aria-pressed" in venda
     assert "text-slate-400" not in venda
-    index = (RAIZ / "index.html").read_text(encoding="utf-8")
+    index = (RAIZ / "gerar.html").read_text(encoding="utf-8")
     assert 'class="sr-only"' in index  # dias alcançáveis por teclado
     assert "focus-visible" in index

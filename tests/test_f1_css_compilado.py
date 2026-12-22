@@ -6,7 +6,7 @@ compilado para /site.css por build_site_css.py e Inter variavel
 auto-hospedada em /fonts/. Esta trava impede a regressao:
 
   1. nenhum host de CDN de estilo/fonte volta a venda.html,
-     index.html ou a CSP do main.py;
+     gerar.html/vertente.html ou a CSP do main.py;
   2. toda classe usada nas duas paginas (atributo class= e literais
      de className no JS inline, com concatenacoes unidas) tem regra
      no site.css compilado ou no <style> proprio da pagina — classe
@@ -28,7 +28,7 @@ from fastapi.testclient import TestClient
 import main
 
 RAIZ = Path(__file__).resolve().parent.parent
-PAGINAS = ["venda.html", "index.html"]
+PAGINAS = ["venda.html", "gerar.html", "vertente.html"]
 HOSTS_PROIBIDOS = ["cdn.tailwindcss.com", "fonts.googleapis.com",
                    "fonts.gstatic.com"]
 

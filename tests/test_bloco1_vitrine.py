@@ -72,7 +72,7 @@ def test_amostra_en_checkout_com_utm(client):
 # ---------- C-1 / C-2 ----------
 def test_c1_mecanismo_presente_pt_en():
     venda = (ROOT / "venda.html").read_text(encoding="utf-8")
-    indice = (ROOT / "index.html").read_text(encoding="utf-8")
+    indice = (ROOT / "gerar.html").read_text(encoding="utf-8")
     en = (ROOT / "en.html").read_text(encoding="utf-8")
     quiz_en = (ROOT / "quiz-en.html").read_text(encoding="utf-8")
     # quiz grava o rascunho (os dois idiomas)

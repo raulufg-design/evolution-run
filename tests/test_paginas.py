@@ -87,7 +87,7 @@ def test_venda_sem_prova_social_inventada(client):
 
 
 def test_gerar_planilha_quatro_etapas(client):
-    html = client.get("/").text
+    html = client.get("/gerar").text
     for trecho in ("Etapa 1 de 4", "Seu acesso", "Sua prova", "Seu momento",
                    "Sua semana", "Antes de gerar, confira",
                    "Conferi, gerar minha planilha", "/validar_codigo",

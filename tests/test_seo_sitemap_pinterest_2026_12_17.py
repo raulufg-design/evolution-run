@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 META = '<meta name="p:domain_verify" content="adee75091bc0eada94bb5f7cdc221477"/>'
-PAGINAS = ["index.html", "venda.html", "en.html", "quiz-en.html",
+PAGINAS = ["gerar.html", "vertente.html", "venda.html", "en.html", "quiz-en.html",
            "calculadora.html", "calculadora-en.html", "comparativo.html"]
 
 
