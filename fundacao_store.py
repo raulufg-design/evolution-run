@@ -23,6 +23,7 @@ falha de salvamento NUNCA bloqueia a entrega ao aluno/comprador.
 """
 
 import json
+import random
 import time
 
 import codigos_store as _cs
@@ -30,6 +31,51 @@ import codigos_store as _cs
 # Versão do motor registrada em cada plano gerado. Suba a cada
 # mudança de prescrição, para saber qual motor gerou qual plano.
 VERSAO_MOTOR = "motor-2026-12-13-auditoria"
+
+
+# --- Retentativa de deadlock (micro-lote 23/12/2026) -----------------------
+# Diagnóstico (diagnostico-leads-503-2026-12-23): toda escrita da
+# fundação roda a bateria de DDL de _garantir_schema (Share locks em
+# todas as tabelas) antes do DML; duas escritas concorrentes invertem
+# a ordem e o Postgres mata uma com DeadlockDetected (40P01). Sem
+# retentativa, o deadlock transitório virava perda definitiva — o
+# salvar_lead mostrou (HTTP 503 no aceite do Item 6, 23/12 16:46:14);
+# os outros escritores perdiam em silêncio via _fundacao_segura.
+# Correção: retentar SÓ deadlock/serialização (sqlstate 40P01/40001),
+# 3 tentativas no total, espera curta e crescente com jitter. Qualquer
+# outro erro sobe na hora, sem máscara. Cada tentativa abre uma
+# transação nova (o corpo _…_uma_vez usa `with _cs._banco()`), e os
+# escritores são idempotentes (dedupe/ON CONFLICT), então retentar
+# nunca duplica linha. A cura estrutural (schema uma vez por processo
+# no boot) é lote próprio futuro; este retry segue útil depois dela.
+_SQLSTATES_RETENTAVEIS = ("40P01", "40001")
+_TENTATIVAS_DEADLOCK = 3
+_ATRASOS_DEADLOCK = (0.15, 0.40)  # antes da 2ª e da 3ª tentativa
+
+
+def _eh_retentavel(exc):
+    return getattr(exc, "sqlstate", None) in _SQLSTATES_RETENTAVEIS
+
+
+def _com_retentativa_deadlock(rotulo, operacao):
+    """Roda `operacao` retentando só em deadlock/serialização.
+
+    Imprime um AVISO por retentativa — a frequência do deadlock fica
+    visível no log em vez de invisível. Esgotadas as tentativas,
+    relança a exceção original (o comportamento de erro de hoje).
+    """
+    tentativa = 1
+    while True:
+        try:
+            return operacao()
+        except Exception as exc:
+            if not _eh_retentavel(exc) or tentativa >= _TENTATIVAS_DEADLOCK:
+                raise
+            atraso = _ATRASOS_DEADLOCK[tentativa - 1]
+            atraso *= 1 + random.uniform(-0.3, 0.3)
+            print(f"AVISO deadlock ao {rotulo} (tentativa {tentativa})")
+            time.sleep(atraso)
+            tentativa += 1
 
 
 def _schema():
@@ -227,7 +273,17 @@ def salvar_plano_gerado(ficha, plano, funil_id="", versao_motor=None,
 
     `ficha` e `plano` são dicts já sanitizados por quem chama
     (o código de acesso nunca entra aqui). Devolve o id da linha.
+    Retenta em deadlock (micro-lote 23/12/2026).
     """
+    return _com_retentativa_deadlock(
+        "salvar plano gerado",
+        lambda: _salvar_plano_gerado_uma_vez(
+            ficha, plano, funil_id, versao_motor, codigo_hash, ficha_hash),
+    )
+
+
+def _salvar_plano_gerado_uma_vez(ficha, plano, funil_id="", versao_motor=None,
+                                codigo_hash="", ficha_hash=""):
     ficha = dict(ficha or {})
     ficha.pop("codigo_acesso", None)  # cinto e suspensório
     with _cs._banco() as conn:
@@ -264,9 +320,21 @@ def salvar_lead(nome, email, whatsapp, origem, respostas, utms,
     sem consentimento — LGPD). Um mesmo funil_id pode atualizar o
     contato se a pessoa enviar de novo: apaga o anterior do mesmo
     funil e insere o novo, para não duplicar a mesma pessoa.
+    Retenta em deadlock (micro-lote 23/12/2026): foi a vítima do
+    503 de 23/12 16:46:14; idempotente pelo dedupe por funil_id.
     """
     if not consentimento:
         return None
+    return _com_retentativa_deadlock(
+        "salvar lead",
+        lambda: _salvar_lead_uma_vez(
+            nome, email, whatsapp, origem, respostas, utms,
+            consentimento, consentimento_texto, funil_id),
+    )
+
+
+def _salvar_lead_uma_vez(nome, email, whatsapp, origem, respostas, utms,
+                         consentimento, consentimento_texto, funil_id=""):
     funil_id = (funil_id or "").strip()
     with _cs._banco() as conn:
         _garantir_schema(conn)
@@ -302,7 +370,20 @@ def salvar_lead(nome, email, whatsapp, origem, respostas, utms,
 
 
 def registrar_evento(funil_id, evento, origem="", dados=None, utms=None):
-    """Registra um evento do funil ligado pelo funil_id."""
+    """Registra um evento do funil ligado pelo funil_id.
+
+    Retenta em deadlock (micro-lote 23/12/2026) — antes a perda era
+    silenciosa via _fundacao_segura.
+    """
+    return _com_retentativa_deadlock(
+        "registrar evento",
+        lambda: _registrar_evento_uma_vez(
+            funil_id, evento, origem, dados, utms),
+    )
+
+
+def _registrar_evento_uma_vez(funil_id, evento, origem="", dados=None,
+                              utms=None):
     with _cs._banco() as conn:
         _garantir_schema(conn)
         with _cs._cursor(conn) as cur:
@@ -334,11 +415,26 @@ def registrar_desfecho(provedor, transacao, evento, status="",
     Bloco 4 (A-OP1): valor/moeda/comissão/afiliado extraídos do
     webhook são gravados em colunas próprias. None/vazio quando o
     provedor não entrega o campo — nunca número inventado.
+
+    Retenta em deadlock (micro-lote 23/12/2026) — antes a perda era
+    silenciosa via _fundacao_segura; idempotente pelo ON CONFLICT.
     """
     transacao = (transacao or "").strip()
     evento = (evento or "").strip()
     if not transacao or not evento:
         return False
+    return _com_retentativa_deadlock(
+        "registrar desfecho",
+        lambda: _registrar_desfecho_uma_vez(
+            provedor, transacao, evento, status, email, nome, produto,
+            dados, valor, moeda, comissao_afiliado, afiliado),
+    )
+
+
+def _registrar_desfecho_uma_vez(provedor, transacao, evento, status="",
+                                email="", nome="", produto="", dados=None,
+                                valor=None, moeda="", comissao_afiliado=None,
+                                afiliado=""):
     conflito = (
         " ON CONFLICT (provedor, transacao, evento) DO NOTHING"
         if _cs._usar_postgres() else ""
