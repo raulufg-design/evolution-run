@@ -736,6 +736,11 @@ _GLOSSARY = [
      "jogging or walking back between them"),
     ("voltando", "jogging back"),
     ("dentro da zona", "within the zone"),
+    # O7 (Bateria nº 4, 22/12/2026): fragmento da redação variante
+    # da micro-dose ("..., terminando no teto da zona") — sem esta
+    # entrada a governança rejeita a candidata por resíduo "teto"
+    # e a frase vaza em PT para a entrega EN.
+    ("terminando no teto da zona", "finishing at the top of the zone"),
     ("da zona", "of the zone"),
     ("zona", "zone"),
     # Bloco 2 (F2 ampliado): fragmentos de descanso que sobrevivem

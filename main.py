@@ -5282,6 +5282,86 @@ def _escolher_ponderado(pool, dist_nome, rng, objetivo=None):
         k=1)[0]
 
 
+_RE_MODERADO_GENERICO_O7 = re.compile(
+    r"Moderado: ([\d,]+)km contínuos em Z3 (\(.+?km/h\))")
+
+
+def _o7_aplicar_semana(tabela, sem, rng):
+    """O7 (Bateria nº 4, 22/12/2026): rotação da REDAÇÃO da forma
+    genérica de micro-dose, aplicada sobre a tabela FINAL da semana
+    (é na reescrita de dose do dia — _estimulo_no_dia — que as
+    formas variadas do banco colapsam para esta forma única).
+
+    Medido em escala (baterias nº 3 e nº 4): o resíduo de repetição
+    de qualidade em 3+ semanas seguidas é 100% a forma colapsada
+    "Moderado: Xkm contínuos em Z3" com dose de qualidade ≤ 1,5 km
+    em sessão total ≤ 5 km — em dia de 2–5 km, aquecimento +
+    desaquecimento deixam ≤1,5 km e o conjunto de formas
+    entregáveis naquela dose tem tamanho 1, então variar a DOSE é
+    impossível sem desonestidade. O O7 varia só a redação da
+    execução (contínuo × progressivo dentro da mesma zona Z3),
+    alternando SEMANA a semana quando a forma genérica se repete
+    em semanas seguidas: dose, zona, volume e pace NÃO mudam, e um
+    plano sem repetição seguida sai byte a byte igual ao de antes.
+
+    A decisão é POR SEMANA (não por linha): com 2 sessões moderadas
+    na mesma semana, a segunda não pode "roubar" a alternância da
+    primeira (medido na re-medição da bateria nº 4). E é idempotente
+    por semana: remontagens da mesma semana (V2/V3) reaplicam a
+    decisão gravada em vez de avançar o estado de novo. O estado
+    mora no rng do plano (como os históricos do Bloco 5), nunca em
+    variável global.
+    """
+    if rng is None:
+        return
+
+    def _eh_micro(tr):
+        if "Moderado" not in (tr.get("Estrutura") or ""):
+            return None
+        m = _RE_MODERADO_GENERICO_O7.search(tr["Estrutura"])
+        if not m:
+            return None
+        try:
+            dose = float(m.group(1).replace(",", "."))
+            km = float((tr.get("Treino") or "").replace("km", "")
+                       .strip().replace(",", "."))
+        except ValueError:
+            return None
+        return m if (dose <= 1.5 and km <= 5.0) else None
+
+    alvos = [(tr, _eh_micro(tr)) for tr in tabela]
+    alvos = [(tr, m) for tr, m in alvos if m is not None]
+    if not alvos:
+        return
+    decisoes = getattr(rng, "_o7_decisoes_semana", None)
+    if decisoes is None:
+        decisoes = {}
+        try:
+            rng._o7_decisoes_semana = decisoes
+        except Exception:
+            decisoes = {}
+    if sem in decisoes:
+        forma = decisoes[sem]
+    else:
+        ultima_sem = getattr(rng, "_o7_ultima_sem_generico", None)
+        ultima_forma = getattr(rng, "_o7_ultima_forma", "A")
+        forma = "B" if (ultima_sem is not None and sem == ultima_sem + 1
+                        and ultima_forma == "A") else "A"
+        decisoes[sem] = forma
+        try:
+            rng._o7_ultima_sem_generico = sem
+            rng._o7_ultima_forma = forma
+        except Exception:
+            pass
+    if forma == "A":
+        return
+    for tr, m in alvos:
+        novo = (f"Moderado progressivo: {m.group(1)}km dentro da zona "
+                f"Z3 {m.group(2)}, terminando no teto da zona")
+        tr["Estrutura"] = (tr["Estrutura"][:m.start()] + novo
+                           + tr["Estrutura"][m.end():])
+
+
 def escolher_estimulos_qualidade(sem, fase, dist_nome, experiencia, p_Z2, p_Z3, p_Z4, p_Z5, p_Z6, rng=None, max_dist_parte_primario=None, max_dist_parte_secundario=None, volume_semana=None, perfil=None, descarga=False, unico=False, conservador=False, registrar_historico=True):
     """Estímulos de qualidade da semana.
 
@@ -8908,6 +8988,9 @@ def montar_tabela_semana_detalhada(info_sem, ficha, zonas, rng=None,
     for _tr in tabela:
         _tr["Estrutura"] = aplicar_descanso_proporcional(
             _tr["Estrutura"], perfil_info["perfil"], dor)
+    # O7: rotação da redação da micro-dose sobre a forma entregue
+    # (decisão por semana, idempotente em remontagem).
+    _o7_aplicar_semana(tabela, sem, rng)
     return tabela, volume_treino, resumo_8020
 
 
