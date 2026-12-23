@@ -2545,6 +2545,19 @@ _CONSENTIMENTO_TEXTO = (
     "momento pelo WhatsApp de suporte."
 )
 
+# Item 5 do Pacote de Marketing v2 (prévia 23/12/2026): o lead EN
+# marcava a caixinha em inglês e o banco gravava o consentimento em
+# português (provado em teste local). Tradução fiel do texto gravado
+# acima, usada quando a origem é uma superfície EN (item 5-B/B2);
+# o PT segue com _CONSENTIMENTO_TEXTO, sem mudar uma letra.
+LEAD_CONSENTIMENTO_TEXTO_EN = (
+    "I authorize Raul Romão Assessoria Esportiva to use my name, "
+    "email and/or WhatsApp to contact me about my sample and the "
+    "Personalized Running Plan. I can request deletion of my data "
+    "at any time through the support WhatsApp."
+)
+_ORIGENS_EN = {"quiz_en", "venda_en"}
+
 # LEAD-1 (Bloco 1, pacote v3) — amostra por e-mail ao lead do quiz.
 # O mecanismo esta construido, mas o ENVIO nasce DESATIVADO: so liga
 # com a variavel de ambiente LEAD_AMOSTRA_EMAIL_ATIVO=1 E a aprovacao
@@ -2678,11 +2691,14 @@ def capturar_lead(lead: LeadQuiz):
         for k, v in (lead.respostas or {}).items()
         if isinstance(k, str) and len(k) <= 40
     }
+    texto_consentimento = (
+        LEAD_CONSENTIMENTO_TEXTO_EN if lead.origem in _ORIGENS_EN
+        else _CONSENTIMENTO_TEXTO)
     try:
         lead_id = fundacao_store.salvar_lead(
             lead.nome, lead.email, lead.whatsapp, lead.origem,
             respostas, _utms_limpos(lead.utms), True,
-            _CONSENTIMENTO_TEXTO, funil_id,
+            texto_consentimento, funil_id,
         )
     except Exception as exc:
         print(f"ERRO ao salvar lead: {type(exc).__name__}")
@@ -3028,9 +3044,21 @@ def pagina_en():
 
 
 @app.get("/en/quiz")
-def pagina_quiz_en():
+def pagina_quiz_en(request: Request):
+    # Item 5/C7 (prévia 23/12/2026): caminho único, espelho do /quiz
+    # PT — existiam duas superfícies de quiz EN vivas com o mesmo
+    # QUESTIONS duplicado em dois arquivos (en.html e quiz-en.html)
+    # e elas já divergiam no resultado ("Week 1 Challenge" x
+    # "Week 1 sample"). O /en/quiz leva ao quiz embutido do /en,
+    # preservando a query (UTMs) para a medição não quebrar. O
+    # arquivo quiz-en.html fica no repo como legado sem rota.
     _en_ou_404()
-    return FileResponse("quiz-en.html", headers=_SEM_CACHE_HTML)
+    destino = "/en"
+    if request.url.query:
+        destino += "?" + request.url.query
+    destino += "#quiz"
+    return _RedirectResponse(destino, status_code=307,
+                             headers=_SEM_CACHE_HTML)
 
 
 # Bloco 4: páginas legais completas PT×EN (privacidade e termos).
@@ -3124,6 +3152,11 @@ async def amostra_en(request: Request):
             # visitante (checkout saía com utm_content=en-sem-funil).
             funil_id=_funil_id_valido(dados.get("funil_id")),
             idioma="en",
+            # Item 5/A3 (23/12/2026): as UTMs do visitante EN chegam
+            # no corpo e entram no modelo — sem isto o evento
+            # amostra_gerada EN nascia sempre sem origem de campanha
+            # (o cliente nem enviava e o handler nem repassava).
+            utms=_utms_limpos(dados.get("utms") or {}),
         )
     except (KeyError, TypeError, ValueError):
         raise HTTPException(
@@ -3166,7 +3199,14 @@ async def amostra_en(request: Request):
         "&utm_source=site&utm_medium=venda&utm_campaign=quiz_embutido"
         "&utm_content=" + str(resultado.get("funil_id") or "en-sem-funil")[:64])
     resultado["checkout_status"] = "hotmart_en_active"
-    resultado.pop("whatsapp_url", None)
+    # Item 5/B3 (23/12/2026): o motor monta a whatsapp_url com a
+    # mensagem em PT; a amostra EN removia a URL e o resultado EN
+    # perdia o botão de dúvida que o PT tem. Agora ela substitui a
+    # URL pela mesma conversa com a mensagem em inglês.
+    resultado["whatsapp_url"] = (
+        "https://wa.me/5562981045600?text=" + _urlquote(
+            "Hi, Raul! I took the quiz on the Personalized Running "
+            "Plan page, saw my sample week and I have a question."))
     # Lote Correções Potencialização (C-4/R-2): o evento
     # amostra_gerada NÃO é registrado aqui — gerar_amostra já o
     # grava uma vez via _registrar_evento_amostra (com o funil_id
@@ -7604,6 +7644,13 @@ def _lead1_talvez_enviar_amostra(lead, lead_id):
     faz nada. Ligada: gera a amostra das respostas do quiz e envia uma
     unica vez ao e-mail do lead, registrando o evento. Qualquer falha
     e silenciosa para o visitante (a captura do lead ja aconteceu)."""
+    # Item 5 (23/12/2026): o e-mail da amostra do LEAD-1 é PT e o
+    # desenho EN promete contato humano ("I'll get in touch"), não
+    # envio — lead EN nunca entra neste gancho (sem a guarda, ele
+    # tentava gerar a amostra PT das respostas EN e registrava
+    # lead_amostra_email_falhou para cada lead EN de e-mail).
+    if (lead.origem or "") in _ORIGENS_EN:
+        return
     if not LEAD1_ENVIO_ATIVO:
         return
     email = (lead.email or "").strip()

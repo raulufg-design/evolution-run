@@ -54,7 +54,14 @@ def test_amostra_en_classificada_en_no_painel(client):
 
 
 def test_quiz_iniciado_en_so_dentro_do_quiz():
-    for arquivo in ("en.html", "quiz-en.html"):
-        html = (RAIZ / arquivo).read_text(encoding="utf-8")
-        # o ouvinte global precisa exigir clique dentro de #quiz
-        assert "closest('#quiz')" in html, arquivo
+    # Item 5/A4 (23/12/2026) supersede o mecanismo desta trava: o
+    # quiz_iniciado EN não dispara mais em clique (nem dentro de
+    # #quiz — a trava F-3 só limitava o clique à caixa) e sim na
+    # PRIMEIRA RESPOSTA, via marcarInicioEN, uma única vez; e o
+    # quiz-en.html deixou de ser servido (C7: /en/quiz redireciona
+    # para a superfície única do en.html). O espírito da trava —
+    # nenhum disparo fora do início real do quiz — segue, com o
+    # mecanismo novo verificado aqui e nas travas do Item 5.
+    html = (RAIZ / "en.html").read_text(encoding="utf-8")
+    assert "marcarInicioEN" in html
+    assert "enviado=true" not in html.replace(" ", "")

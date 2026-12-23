@@ -163,13 +163,28 @@ def test_en_conclusao_dois_canais_uma_vez(arquivo, origem):
         "registrarConclusaoEN(data)")
 
 
-@pytest.mark.parametrize("arquivo", ["en.html", "quiz-en.html"])
-def test_en_sem_lead_e_initiatecheckout_usd_intacto(arquivo):
-    html = _html(arquivo)
-    # O quiz EN não tem captura de contato nem dispara Lead — o B3
-    # corrige o Lead onde ele existe (PT); aqui a trava impede a
-    # semântica errada de nascer no EN.
+def test_en_sem_lead_e_initiatecheckout_usd_intacto():
+    # quiz-en.html (legado sem rota desde o Item 5/C7): segue sem
+    # captura e sem Lead, intocado.
+    html = _html("quiz-en.html")
     assert "'Lead'" not in html
+    assert "InitiateCheckout" in html
+    assert "39.00" in html and "USD" in html
+
+
+def test_en_lead_so_na_captura_do_bloco_item5():
+    # Item 5-B (23/12/2026): o EN GANHA captura de contato (o bloco
+    # F3 EN) — e o Lead nasce exatamente onde o B3 manda: na captura
+    # confirmada, dentro da função do bloco, uma única vez; nunca
+    # na conclusão do quiz. A trava antiga ("sem Lead no EN")
+    # guardava um EN sem captura; o fato mudou pelo desenho do
+    # item 5 e a trava muda junto, sem afrouxar a semântica.
+    html = _html("en.html")
+    assert html.count("fbq('track','Lead'") == 1
+    bloco = _funcao(html, "ligarBlocoLeadEN")
+    assert "fbq('track','Lead'" in bloco
+    conclusao = _funcao(html, "registrarConclusaoEN")
+    assert "'Lead'" not in conclusao
     assert "InitiateCheckout" in html
     assert "39.00" in html and "USD" in html
 

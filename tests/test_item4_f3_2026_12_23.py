@@ -229,7 +229,18 @@ def test_venda_servida_com_f3(client):
 
 
 def test_en_sem_bloco_neste_item():
-    for nome in ("en.html", "quiz-en.html"):
-        html = _ler(nome)
-        assert "Não vai levar o ciclo agora" not in html
-        assert "/leads" not in html  # o bloco EN é do item 5-B
+    # Item 5-B (23/12/2026) é ESTE bloco chegando ao EN, como o
+    # relatório do Item 4 anunciava ("os textos EN entram com o
+    # item 5"): a trava cumpriu o papel dela no Item 4 — nada do
+    # F3 vazou para o EN antes da hora — e agora verifica o
+    # contrário com o mesmo espírito: o en.html tem o bloco EN do
+    # desenho (origem venda_en, textos da fonte) e NENHUM texto PT
+    # do F3 vazou para as superfícies EN; o quiz-en.html (legado
+    # sem rota desde o C7) segue sem bloco, intocado.
+    html = _ler("en.html")
+    assert "Não vai levar o ciclo agora" not in html
+    assert "Not taking the full cycle right now?" in html
+    assert "/leads" in html  # o bloco EN do item 5-B
+    html_quiz = _ler("quiz-en.html")
+    assert "Não vai levar o ciclo agora" not in html_quiz
+    assert "/leads" not in html_quiz

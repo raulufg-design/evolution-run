@@ -83,7 +83,27 @@ summary{font-weight:800;cursor:pointer}.cta{display:inline-block;background:#0b6
 footer a{color:#9fd8f5}input[type=text],input[type=number],input[type=date],input[type=time],select{width:100%;font-size:17px;padding:13px;border:2px solid #b9cddd;border-radius:12px;background:#fff;color:#12263a}.gen{background:#fff;border:1px solid #d8e4ee;border-radius:18px;padding:26px;max-width:920px;box-shadow:0 10px 30px rgba(11,42,74,.08)}.gen-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}.gen-days{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}.gen-days label{border:2px solid #cfe2ef;border-radius:12px;padding:12px 2px;text-align:center;cursor:pointer;background:#f4f9fd}.gen-days input{accent-color:#0b6fa4}.ok{background:#e7f8ee;border:1px solid #9fd8b4;color:#14532d;border-radius:12px;padding:14px 16px}
 label{font-weight:700;display:block;margin:14px 0 6px}.out{font-size:clamp(30px,6vw,48px);font-weight:900;color:#0b2a4a;margin:16px 0 4px}
 table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #e6eef5;text-align:left}
-@media(max-width:640px){.days{grid-template-columns:repeat(4,1fr)}main{padding:0 18px 44px}}
+.rc-rot{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#0b6fa4;margin:0 0 8px}
+.rc-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.rc-chip{background:#fff;border:1px solid #d8e4ee;color:#3d5a73;font-size:11px;font-weight:700;border-radius:999px;padding:4px 10px}
+.rc-chip.dark{background:#0b2a4a;color:#fff;border-color:#0b2a4a}
+.rc-box{background:#f4f9fd;border:1px solid #d8e4ee;border-radius:14px;padding:14px 16px;margin:12px 0}
+.rc-warn{background:#f6f9fc;border:1px solid #b9dcf2;color:#9a3412;border-radius:14px;padding:14px 16px;margin:12px 0}
+.rc-panel{background:#e3f2fb;border:1px solid #b9dcf2;border-radius:14px;padding:16px;margin:12px 0;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.rc-lab{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#5b748c;margin:0 0 4px}
+.rc-vdot{font-size:30px;font-weight:900;color:#0b2a4a;margin:0;line-height:1.1}
+.rc-nivel{font-size:20px;font-weight:900;color:#0b6fa4;margin:0;line-height:1.2}
+.rc-cab{font-weight:800;color:#0b2a4a;margin:16px 0 10px}
+.rc-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:12px 0}
+.rc-card{background:#fff;border:1px solid #d8e4ee;border-radius:14px;padding:14px 16px}
+.rc-card p{margin:0}.rc-card-t{font-weight:800;color:#0b2a4a;margin:0 0 6px}
+.rc-garantia{text-align:center;font-size:13px;color:#14532d}
+.rc-lead{background:#f4f9fd;border:1px solid #b9cddd;border-radius:14px;padding:18px;margin:18px 0}
+.rc-canal{border:2px solid #cfe2ef;background:#fff;border-radius:999px;padding:8px 18px;font-weight:800;cursor:pointer;color:#12263a;font-size:15px}
+.rc-canal.sel{background:#0b6fa4;border-color:#0b6fa4;color:#fff}
+.rc-consent{display:flex;gap:8px;font-weight:400;font-size:14px;color:#3d5a73;margin:12px 0}
+.rc-consent input{margin-top:3px}
+@media(max-width:640px){.days{grid-template-columns:repeat(4,1fr)}main{padding:0 18px 44px}.rc-panel{grid-template-columns:1fr 1fr}}
 </style><style id="entrada-en-css">
 .lang-switch{display:inline-flex;gap:.35rem;align-items:center;font-weight:800;font-size:.85rem;white-space:nowrap}
 .lang-switch a{color:#bae6fd;text-decoration:none;padding:.35rem .55rem;border:1px solid rgba(186,230,253,.55);border-radius:999px}
@@ -427,12 +447,33 @@ function funilIdEN(){
  try{sessionStorage.setItem('funil_id_en',novo);}catch(e){}
  return novo;
 }
+// Item 5/A3 (23/12/2026): UTMs reais da URL em todos os eventos EN
+// e no payload da amostra — espelho do utmsQE do PT. Antes era
+// `utms:{}` fixo: a origem de campanha do funil EN nunca era
+// registrada, nem no evento amostra_gerada do servidor.
+function utmsEN(){
+ const q=new URLSearchParams(location.search),u={};
+ ['utm_source','utm_medium','utm_campaign','utm_term','utm_content'].forEach(function(k){if(q.get(k))u[k]=q.get(k);});
+ return u;
+}
+// Item 5/A4 (23/12/2026): o início do quiz é a PRIMEIRA RESPOSTA
+// (responder a pergunta 1), uma única vez, nos dois canais —
+// evento interno quiz_iniciado + QuizStart no pixel, espelho do
+// início real do PT. Antes, qualquer clique dentro de #quiz
+// (inclusive em "Back") disparava o evento interno, e o pixel não
+// tinha QuizStart no EN.
+let iniciadoEN=false,semProvaEN=false;
+function marcarInicioEN(){
+ if(iniciadoEN)return;iniciadoEN=true;
+ try{fetch('/eventos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({funil_id:funilIdEN(),evento:'quiz_iniciado',origem:'venda_en',dados:{idioma:'en',objetivo:answers.goal||'',sem_prova:semProvaEN},utms:utmsEN()}),keepalive:true}).catch(function(){});}catch(e){}
+ try{if(window.fbq)fbq('trackCustom','QuizStart',{content_name:'EN Quiz'});}catch(e){}
+}
 let concluidoEN=false;
 function registrarConclusaoEN(data){
  if(concluidoEN)return;concluidoEN=true;
  const arq=(data&&data.arquetipo)?String(data.arquetipo):'';
  const dadosEv={idioma:'en'};if(arq)dadosEv.arquetipo=arq;
- try{fetch('/eventos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({funil_id:funilIdEN(),evento:'quiz_concluido',origem:'venda_en',dados:dadosEv,utms:{}})}).catch(function(){});}catch(e){}
+ try{fetch('/eventos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({funil_id:funilIdEN(),evento:'quiz_concluido',origem:'venda_en',dados:dadosEv,utms:utmsEN()})}).catch(function(){});}catch(e){}
  try{if(window.fbq)fbq('trackCustom','QuizConcluido',{content_name:'EN Quiz'+(arq?' — Archetype '+arq:''),content_category:arq});}catch(e){}
 }
 const $=id=>document.getElementById(id);
@@ -449,7 +490,7 @@ function show(i){
  box.className='opts';
  q.opts.forEach(([v,t])=>{
   const b=document.createElement('button');b.type='button';b.className='opt'+(answers[q.id]===v?' sel':'');b.textContent=t;
-  b.onclick=()=>{answers[q.id]=v;next();};box.appendChild(b);
+  b.onclick=()=>{answers[q.id]=v;if(idx===0){semProvaEN=(t==='No race yet');marcarInicioEN();}next();};box.appendChild(b);
  });
 }
 function next(){if(idx<QUESTIONS.length-1)show(idx+1);else submit();}
@@ -515,7 +556,7 @@ async function submit(){
  try{localStorage.setItem('quiz-draft-en',JSON.stringify(Object.assign({},answers,{saved_at:Date.now()})));}catch(e){}
  const payload={goal:answers.goal,level:answers.level,routine:answers.routine,days:answers.days||[],
   pain:answers.pain,age:answers.age,years:answers.years||null,strength:answers.strength||null,
-  time_distance:answers.time_distance||null,time_recent:answers.time_recent||null,funil_id:funilIdEN()};
+  time_distance:answers.time_distance||null,time_recent:answers.time_recent||null,funil_id:funilIdEN(),utms:utmsEN()};
  try{
   const r=await fetch('/en/sample',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   const data=await r.json().catch(()=>({}));
@@ -530,29 +571,163 @@ async function submit(){
  }
 }
 function renderResult(d){
+ // Item 5/C4 (23/12/2026): o resultado EN era um resumo do PT —
+ // o payload da amostra EN já carrega (localizado) tudo o que o
+ // resultado PT mostra; era a tela que não renderizava. Agora
+ // renderiza na mesma ordem e riqueza do PT: chips das respostas,
+ // perfil do corredor, painel VDOT/nível, ritmo-base, aviso de
+ // dor, Desafio, semana com 80/20, cartões, raio-X com fases,
+ // glossário, nota de valor, garantia dedicada, compartilhar,
+ // WhatsApp (B3) e, por último, o bloco de contato (5-B).
  $('q-progress').textContent='Your free Week 1 Challenge';
  $('q-bar').style.width='100%';
  $('q-title').textContent=(d.perfil_titulo||'Your profile')+' — Week 1 Challenge';
  $('q-opts').innerHTML='';
- const week=d.semana||{},panel=d.painel||{},xray=week.raio_x_ciclo||{};
+ const week=d.semana||{},panel=d.painel||{},xray=week.raio_x_ciclo||{},r8=week.resumo_8020||{};
  let h='';
+ h+='<p class="rc-rot">Your profile</p>';
+ const chips=[];
+ QUESTIONS.forEach(q=>{
+  if(!q.opts||!answers[q.id])return;
+  if(q.id==='goal'&&semProvaEN)return;
+  const op=q.opts.filter(o=>o[0]===answers[q.id])[0];
+  if(op)chips.push(op[1]);
+ });
+ if(chips.length||(answers.days||[]).length){
+  h+='<div class="rc-chips">'+chips.map(t=>'<span class="rc-chip">'+esc(t)+'</span>').join('')
+    +((answers.days||[]).length?'<span class="rc-chip dark">'+esc((answers.days||[]).join(' · '))+'</span>':'')+'</div>';
+ }
  if(d.perfil_descricao)h+='<p>'+esc(d.perfil_descricao)+'</p>';
- h+='<div class="badges"><span class="badge">VDOT '+esc(panel.vdot)+'</span>'
-   +'<span class="badge">Visible volume '+esc(week.volume_visible_mi)+' mi</span>'
-   +'<span class="badge">80/20: '+esc((week.resumo_8020||{}).leve_pct)+'% easy · '+esc((week.resumo_8020||{}).qualidade_pct)+'% quality</span></div>';
- h+='<p>The Week 1 Challenge is yours alone, at your pace: no group, no check-ins, no coaching — just your real first week.</p>';
+ const pc=d.perfil_corredor||{};
+ if(pc&&pc.perfil_nome){
+  h+='<p class="rc-box">Profile indicated by your background: '+esc(pc.perfil_nome)
+    +' · Methodology: '+esc(pc.metodologia||'')
+    +(pc.travas&&pc.travas.length?'. Tailored for you: '+pc.travas.map(esc).join('; ')+'.':'.')+'</p>';
+ }
+ (d.avisos||[]).forEach(a=>{h+='<p class="rc-warn">'+esc(a)+'</p>';});
+ if(panel&&panel.vdot!=null){
+  h+='<div class="rc-panel"><div><p class="rc-lab">Estimated VO2max (VDOT)</p>'
+    +'<p class="rc-vdot">'+esc(panel.vdot)+'</p>'
+    +'<p class="small">'+(panel.origem==='reported'?'calculated from the time you reported':'estimated from the level you declared')+'</p></div>'
+    +'<div><p class="rc-lab">Runner level</p>'
+    +'<p class="rc-nivel">'+esc(panel.nivel_corredor||'')+'</p>'
+    +'<p class="small">from the Daniels tables</p></div></div>';
+ }
+ if(d.ritmo_base&&d.ritmo_base.origem==='reported'){
+  h+='<p class="small">Paces calculated from your '+esc(d.ritmo_base.tempo)+' time over '+esc(d.ritmo_base.distancia)+'.</p>';
+ }
+ if(d.aviso_dor){
+  h+='<p class="rc-warn">You said you feel pain today: this sample already uses conservative progression. If the pain persists, see a doctor or physiotherapist — a plan does not treat pain.</p>';
+ }
+ h+='<p class="rc-box">The Week 1 Challenge is yours alone, at your pace: no group, no check-ins, no coaching — just your real first week.</p>';
+ const vis=(week.treinos||[]).filter(t=>t.visivel).length;
+ h+='<p class="rc-cab">Week '+esc(week.numero)+' — '+esc(week.fase)+' · '+vis+' sessions unlocked below ('+esc(week.volume_visible_mi)+' mi visible)</p>';
+ if(r8.leve_pct!=null){
+  h+='<p class="rc-box">Full-week balance: '+esc(r8.leve_pct)+'% easy / '+esc(r8.qualidade_pct)+'% quality.</p>';
+ }
  (week.treinos||[]).forEach(t=>{
   if(t.visivel)h+='<div class="workout"><strong>'+esc(t.dia)+' · '+esc(t.treino)+'</strong>\n'+esc(t.estrutura||'')+'</div>';
   else h+='<div class="workout locked"><strong>'+esc(t.dia)+'</strong> 🔒 Unlocked in the complete cycle</div>';
  });
- if(xray.semanas_totais)h+='<p><strong>Cycle X-ray:</strong> '+esc(xray.semanas_totais)+' weeks · peak '+esc(xray.volume_pico_mi)+' mi/week · long-run target '+esc(xray.longo_alvo_mi)+' mi.</p>';
- (d.avisos||[]).forEach(a=>{h+='<p class="err">'+esc(a)+'</p>';});
+ let cards='';
+ if(r8.modulo_forca&&r8.modulo_forca.texto)cards+='<div class="rc-card"><p class="rc-card-t">Strength in your week</p><p>'+esc(r8.modulo_forca.texto)+'</p></div>';
+ cards+='<div class="rc-card"><p class="rc-card-t">Perceived effort (RPE)</p><p>Easy means speaking full sentences (RPE 2–3/10); threshold means short sentences only (RPE 6–7/10). In heat or fatigue, feel beats the watch pace.</p></div>';
+ if(r8.combustivel_longo&&r8.combustivel_longo.texto)cards+='<div class="rc-card"><p class="rc-card-t">Long-run fuel</p><p>'+esc(r8.combustivel_longo.texto)+'</p></div>';
+ if(cards)h+='<div class="rc-cards">'+cards+'</div>';
+ if(xray.semanas_totais){
+  h+='<div class="rc-panel" style="display:block"><p class="rc-card-t">Cycle X-ray ('+esc(xray.semanas_totais)+' weeks · volume from '+esc(xray.volume_inicial_mi)+' mi up to a peak of '+esc(xray.volume_pico_mi)+' mi/week)</p>';
+  (xray.fases||[]).forEach(f=>{h+='<p>Weeks '+esc(f.semana_inicio)+'–'+esc(f.semana_fim)+': '+esc(f.fase)+' (up to '+esc(f.volume_max_mi)+' mi/week)</p>';});
+  const cm=xray.construcao_primeira_maratona;
+  if(cm){
+   h+='<p><strong>'+(cm.bloqueado
+     ?'Buildable long run in this design: about '+esc(xray.longo_alvo_mi)+' mi — below the 17.4–18.6 mi band of a first marathon.'
+     :'First-marathon build: the cycle climbs in gradual milestones up to a '+esc(xray.longo_alvo_mi)+' mi long run (floor of 17.4 mi), with the day before protected.')+'</strong></p>';
+   if(cm.aviso)h+='<p class="small">'+esc(cm.aviso)+'</p>';
+  }
+  h+='<p class="small">This is the map of the complete cycle: base, build, specific and taper at your distances and days — the workouts of the following weeks live in the paid cycle.</p></div>';
+ }
+ h+='<p class="small">In plain words: VDOT estimates your fitness from the time you reported; threshold is a strong, sustainable pace; Z3 is moderate; Daniels caps are per-zone dose limits so you do not overdo it.</p>';
+ h+='<p class="small">This is your real Week 1, generated just now by the engine from your answers. In the complete cycle, you receive every week up to your race — with each workout\'s paces, the progression and the deload weeks.</p>';
  h+='<p class="price">US$39 <span style="font-size:18px">one-time · no subscription</span></p>'
-   +'<p>15-day money-back guarantee · 18+ only · complete cycle in PDF, calendar and watch files, plus The Runner\'s Guide bonus. US$39 + applicable taxes.</p>';
+   +'<p>18+ only · complete cycle in PDF, calendar and watch files, plus The Runner\'s Guide bonus. US$39 + applicable taxes.</p>';
  if(d.checkout_url)h+='<p><a class="cta" href="'+esc(d.checkout_url)+'">Get my complete cycle</a></p>';
  else h+='<p class="small">Your sample above is real, generated from your answers.</p>';
- h+='<p><button type="button" class="back" onclick="show(0)">← Start over</button></p>';
+ h+='<p class="rc-garantia">🛡️ Unconditional 15-day money-back guarantee through Hotmart: if it is not for you, ask for a refund within the window. One-time payment, no subscription.</p>';
+ h+='<p><a class="cta ghost" target="_blank" rel="noopener" href="https://wa.me/?text='
+   +encodeURIComponent('I just saw my free Week 1 of training, at my paces: https://raulromao.com.br/en')
+   +'">Share my Week 1 on WhatsApp</a></p>';
+ if(d.whatsapp_url)h+='<p><a class="cta ghost" target="_blank" rel="noopener" href="'+esc(d.whatsapp_url)+'">Ask a question on WhatsApp first</a></p>';
+ h+='<p><button type="button" class="back" onclick="iniciadoEN=false;show(0)">← Start over</button></p>';
+ // Item 5-B (B1/B2): bloco de contato EN do F3 — textos palavra
+ // por palavra da fonte (lote-04, §1 EN), mesma posição do PT
+ // (depois dos CTAs), 1 canal, 1 campo, nome fora. O Lead da Meta
+ // dispara na captura confirmada (B3 herdado), como no PT.
+ h+='<div class="rc-lead" id="f3en">'
+   +'<p class="rc-card-t">Not taking the full cycle right now?</p>'
+   +'<p class="small">Leave <strong>one</strong> way to reach you and I\'ll get in touch about the next steps of your cycle. Your Week 1 is right above — it\'s yours, with or without contact.</p>'
+   +'<div style="display:flex;gap:8px;margin:10px 0">'
+   +'<button type="button" class="rc-canal sel" id="f3en-canal-email" aria-pressed="true">Email</button>'
+   +'<button type="button" class="rc-canal" id="f3en-canal-whats" aria-pressed="false">WhatsApp</button></div>'
+   +'<label for="f3en-campo" id="f3en-rotulo" style="margin:6px 0">Your email</label>'
+   +'<input type="email" id="f3en-campo" placeholder="you@email.com" autocomplete="email">'
+   +'<p class="small">Only to talk about the next steps of your cycle. No spam.</p>'
+   +'<label class="rc-consent"><input type="checkbox" id="f3en-consent"><span>You can reach out to me about my sample and the Personalized Running Plan.</span></label>'
+   +'<p class="err" id="f3en-msg" hidden></p>'
+   +'<p><button type="button" class="cta" id="f3en-btn">Get my next steps</button></p>'
+   +'</div>';
  $('q-result').innerHTML=h;
+ ligarBlocoLeadEN(d);
+}
+function ligarBlocoLeadEN(d){
+ const box=$('f3en');if(!box)return;
+ let canal='email',leadDisparado=false;
+ const campo=$('f3en-campo'),rotulo=$('f3en-rotulo'),msg=$('f3en-msg'),btn=$('f3en-btn');
+ const bE=$('f3en-canal-email'),bW=$('f3en-canal-whats');
+ const CANAIS={
+  email:{rotulo:'Your email',placeholder:'you@email.com',tipo:'email',auto:'email'},
+  whatsapp:{rotulo:'Your WhatsApp (with area code)',placeholder:'+1 (___) ___-____',tipo:'tel',auto:'tel'}
+ };
+ function aplicar(c){
+  canal=c;const cfg=CANAIS[c];
+  rotulo.textContent=cfg.rotulo;campo.type=cfg.tipo;campo.placeholder=cfg.placeholder;
+  campo.autocomplete=cfg.auto;campo.setAttribute('aria-label',cfg.rotulo);campo.value='';
+  bE.className='rc-canal'+(c==='email'?' sel':'');bW.className='rc-canal'+(c==='whatsapp'?' sel':'');
+  bE.setAttribute('aria-pressed',c==='email');bW.setAttribute('aria-pressed',c==='whatsapp');
+ }
+ bE.addEventListener('click',function(){aplicar('email');});
+ bW.addEventListener('click',function(){aplicar('whatsapp');});
+ aplicar('email');
+ // As mensagens do validador são PT; o bloco as reconhece pelo
+ // início (fragmentos sem resíduo PT visível) e mostra a tradução.
+ function traduzErroLeadEN(m){
+  if(!m)return null;
+  if(m.indexOf('E-mail inv')===0)return 'Invalid email.';
+  if(m.indexOf('WhatsApp inv')===0)return 'Invalid WhatsApp. Please use area code + number.';
+  if(m.indexOf('Informe')===0)return 'Enter an email or a WhatsApp number.';
+  if(m.indexOf('Para salvar')===0)return 'To save your contact, please confirm the authorization above.';
+  return null;
+ }
+ btn.addEventListener('click',async function(){
+  msg.hidden=true;
+  if(!$('f3en-consent').checked){
+   msg.textContent='To save your contact, please confirm the authorization above.';msg.hidden=false;return;
+  }
+  btn.disabled=true;btn.textContent='Saving…';
+  try{
+   const r=await fetch('/leads',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({funil_id:funilIdEN(),nome:'',
+     email:canal==='email'?campo.value:'',
+     whatsapp:canal==='whatsapp'?campo.value:'',
+     origem:'venda_en',respostas:answers,utms:utmsEN(),consentimento:true})});
+   if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.detail||'erro');}
+   if(!leadDisparado){leadDisparado=true;try{if(window.fbq)fbq('track','Lead',{content_name:'EN Quiz — Contact saved',content_category:(d&&d.arquetipo)||''});}catch(e){}}
+   box.innerHTML="<p style='color:#14532d;font-weight:700;margin:0'>Contact saved ✓ I'll be in touch about the next steps of your cycle.</p>";
+  }catch(e){
+   btn.disabled=false;btn.textContent='Get my next steps';
+   msg.textContent=traduzErroLeadEN(e.message)||"I couldn't save it just now. Try again — your Week 1 is still right above.";
+   msg.hidden=false;
+  }
+ });
 }
 $('q-back').onclick=()=>{if(idx>0)show(idx-1);};
 show(0);
@@ -640,8 +815,8 @@ show(0);
 })();
 </script>
 <script>
-(function(){var enviado=false;function ev(nome){fetch('/eventos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({funil_id:funilIdEN(),evento:nome,origem:'venda_en',dados:{idioma:'en'},utms:{}})}).catch(function(){});}
-document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.href.indexOf('pay.hotmart.com/D109028906H')>-1){ev('checkout_clicado');if(window.fbq)fbq('track','InitiateCheckout',{value:39.00,currency:'USD'});}if(!enviado&&e.target.closest('#quiz')){enviado=true;ev('quiz_iniciado');}});})();
+(function(){function ev(nome){fetch('/eventos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({funil_id:funilIdEN(),evento:nome,origem:'venda_en',dados:{idioma:'en'},utms:utmsEN()})}).catch(function(){});}
+document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.href.indexOf('pay.hotmart.com/D109028906H')>-1){ev('checkout_clicado');if(window.fbq)fbq('track','InitiateCheckout',{value:39.00,currency:'USD'});}});})();
 </script>
 
 <script>
