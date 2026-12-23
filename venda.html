@@ -29,6 +29,11 @@
 ]}
 </script>
 
+    <!-- Lote MC-A (23/12/2026): a foto do herói é o LCP mobile da /venda.
+         Preload da variante AVIF (a que o <picture> escolhe nos navegadores
+         atuais) com prioridade alta: a descoberta sai do corpo parseado e a
+         carga começa junto do CSS, sem esperar o parser chegar na <figure>. -->
+    <link rel="preload" as="image" type="image/avif" href="/admin/foto-corrida.avif" fetchpriority="high">
     <link rel="stylesheet" href="/site.css?v=822f3799f8de">
     <!-- Meta Pixel Code -->
     <script>
@@ -154,7 +159,7 @@ details.acordeao>summary .seta{transition:transform .2s ease}
    <a href="https://wa.me/5562981045600?text=Oi%2C%20Raul!%20Vim%20pelo%20site%20e%20fiquei%20com%20uma%20d%C3%BAvida%20sobre%20a%20Planilha%20Personalizada." target="_blank" rel="noopener" class="inline-block mt-3 text-sm text-slate-500 underline underline-offset-4 hover:text-emerald-700">ou tirar uma dúvida no WhatsApp</a>
   </div>
   <figure class="relative">
-   <img fetchpriority="high" decoding="async" src="/admin/foto-corrida.jpg" width="1200" height="800" alt="Raul Romão correndo" class="w-full h-64 sm:h-[420px] object-cover object-top rounded-3xl shadow-xl" onerror="this.style.display='none'">
+   <picture class="block"><source srcset="/admin/foto-corrida.avif" type="image/avif"><source srcset="/admin/foto-corrida.webp" type="image/webp"><img fetchpriority="high" decoding="async" src="/admin/foto-corrida.jpg" width="1200" height="800" alt="Raul Romão correndo" class="w-full h-64 sm:h-[420px] object-cover object-top rounded-3xl shadow-xl" onerror="this.style.display='none'"></picture>
    <figcaption class="absolute bottom-4 left-4 bg-[#0b2a4a]/90 text-white text-xs font-semibold rounded-xl px-3 py-2">Maratona em 2:56:12 · CREF 12582-G/GO</figcaption>
   </figure>
  </header>

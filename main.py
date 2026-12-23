@@ -3064,6 +3064,26 @@ def miniatura_produto(request: Request):
                         media_type="image/jpeg")
 
 
+@app.get("/admin/foto-corrida.avif")
+@app.get("/admin/foto-corrida.webp")
+def admin_foto_corrida_moderna(request: Request):
+    """Versões AVIF/WebP da foto do herói da /venda (Lote MC-A, 23/12/2026).
+
+    A foto é o elemento LCP mobile da /venda: o JPEG de 204.220 B fazia a
+    fase de carga do LCP estourar em rede lenta simulada. Mesma foto,
+    mesmas dimensões (850x630), codificações modernas servidas via
+    <picture> na venda.html: AVIF 81.624 B (libaom crf30, PSNR 33,6 dB)
+    e WebP 126.636 B (q80, PSNR 34,8 dB); o JPEG original segue como
+    fallback e continua servindo o login do painel. B64 no repo, padrão
+    _garantir_arquivo_b64.
+    """
+    nome = ("foto-corrida.avif" if request.url.path.endswith(".avif")
+            else "foto-corrida.webp")
+    return FileResponse(_garantir_arquivo_b64(nome),
+                        media_type="image/avif" if nome.endswith(".avif")
+                        else "image/webp")
+
+
 @app.get("/logo-vertente.png")
 def logo_vertente():
     """Logo branca oficial da vertente (cabeçalho/bloco do Ciclo/
