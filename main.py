@@ -675,7 +675,17 @@ def _grafico_funil(etapas):
     for nome, distintos, brutos in etapas:
         pct = distintos / maior * 100
         conv = ""
-        if anterior:
+        if anterior is not None and not anterior:
+            # Avaliação 22/12 (P-2): etapa anterior ZERADA não é
+            # silêncio — sem base, não há conversão calculável, e a
+            # linha precisa DIZER isso (antes o `if anterior:`
+            # engolia o caso e a etapa seguinte parecia desconectada
+            # do funil, indistinguível de uma etapa sem conversão
+            # medida). O número continua sem ser inventado: nenhuma
+            # porcentagem nasce de uma divisão por zero.
+            conv = (" · sem base na etapa anterior (0): conversão "
+                    "não calculável a partir dela")
+        elif anterior:
             bruto_pct = distintos / anterior * 100
             if bruto_pct > 100:
                 conv = (f" · 100% da etapa anterior (teto — sem teto "
@@ -922,10 +932,22 @@ def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False,
         "border-radius:14px;padding:14px 16px;margin:12px 0}"
         ".ok{background:#e7f6ec;border:1px solid #9fd3ae;"
         "border-radius:14px;padding:14px 16px;margin:12px 0}"
-        ".rolagem{overflow-x:auto}"
+        # Avaliação 22/12 (P-1, rolagem horizontal em 1920px): a
+        # .rolagem ganha teto e piso de largura em TODAS as telas
+        # (antes max-width:100% só existia no recorte <=860px) e a
+        # célula de DADO volta a quebrar linha — com nowrap global,
+        # fonte escalando até 18px em >=1024px e o carimbo cru do
+        # banco (data+hora+microssegundos), a tabela de Vendas media
+        # ~1.815px contra ~1.517px úteis em 1920px e a última coluna
+        # (Ações) só aparecia rolando a caixa. Cabeçalho segue
+        # nowrap; token longo (e-mail, transação) quebra por
+        # overflow-wrap em vez de empurrar a tabela.
+        ".rolagem{overflow-x:auto;max-width:100%;min-width:0}"
         "table{width:100%;border-collapse:collapse;background:#fff;margin:8px 0}"
         "th,td{border-bottom:1px solid #e3e8ec;padding:9px 10px;"
-        "text-align:left;font-size:14px;vertical-align:top;white-space:nowrap}"
+        "text-align:left;font-size:14px;vertical-align:top}"
+        "th{white-space:nowrap}"
+        "td{white-space:normal;overflow-wrap:anywhere}"
         "th{background:#0b2a4a;color:#fff}"
         "input,button{font-size:16px;padding:10px 12px;border-radius:10px;"
         "border:1px solid #c4ced6}"
@@ -989,7 +1011,10 @@ def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False,
         ".acoes a,.acoes button{display:inline-block;margin:2px 4px 2px 0;padding:7px 11px;border-radius:999px;background:#0b6fa4;color:#fff;text-decoration:none;font-weight:700;font-size:13px;border:0;cursor:pointer}"
         ".acoes form{display:inline}.acoes input{padding:7px 9px;font-size:13px;width:190px}"
         "@media(max-width:860px){html,body{overflow-x:hidden;max-width:100%}.layout{grid-template-columns:minmax(0,1fr)}.lateral{position:sticky;top:0;height:auto;z-index:9;padding:10px 12px;overflow:visible}.lateral .topo{flex-direction:row;align-items:center;justify-content:space-between}.lateral .topo img{height:34px}.lateral .quem{display:none}.perfil-mobile{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:16px;padding:10px 12px;cursor:pointer}.perfil-avatar{flex:0 0 42px;width:42px;height:42px;border-radius:50%;background:#0b6fa4;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800}.perfil-texto{display:flex;flex-direction:column;min-width:0;flex:1}.perfil-texto strong{font-size:16px}.perfil-texto span{font-size:13px;color:#cfe9f7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.perfil-seta{font-size:24px;line-height:1;transition:transform .2s ease}.lateral.menu-aberto .perfil-seta{transform:rotate(180deg)}.opcoes{display:none}.lateral.menu-aberto .opcoes{display:flex}.lateral nav{flex-direction:column;overflow:visible}.lateral nav a{white-space:normal;padding:12px;width:100%}.lateral nav .n-sair{margin-top:6px}.busca-global{width:100%}main{min-width:0;max-width:100vw;padding:16px 12px 44px}.cards,.graficos,.metas,.links{grid-template-columns:minmax(0,1fr)}.grafico,.card,.meta{min-width:0}.rolagem{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}table{min-width:560px}img,svg{max-width:100%}input,button,select{max-width:100%}.metas-form input{width:100%}.acoes input{width:100%;margin-bottom:6px}}"
-        "@media(min-width:1024px){body{font-size:clamp(16px,1.05vw,21px)}.layout{grid-template-columns:clamp(248px,15vw,340px) minmax(0,1fr)}main{padding:28px clamp(24px,3vw,64px) 72px}h2{font-size:clamp(20px,1.4vw,28px)}.card .num{font-size:clamp(34px,2.4vw,48px)}th,td{font-size:clamp(14px,.95vw,18px);padding:12px 14px}}"
+        # P-1: em >=1024px a célula NÃO escala mais até 18px —
+        # era o multiplicador que fazia a tela maior gerar a tabela
+        # mais larga. Teto de 16px e respiro menor nas células.
+        "@media(min-width:1024px){body{font-size:clamp(16px,1.05vw,21px)}.layout{grid-template-columns:clamp(248px,15vw,340px) minmax(0,1fr)}main{padding:28px clamp(24px,3vw,64px) 72px}h2{font-size:clamp(20px,1.4vw,28px)}.card .num{font-size:clamp(34px,2.4vw,48px)}th,td{font-size:clamp(14px,.85vw,16px);padding:10px 12px}}"
         ".legenda{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:#5b6b7d;margin:2px 0 6px}"
         ".legenda i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}"
         # Bloco 4 (PV-1 v3): quem pede menos movimento não recebe

@@ -910,7 +910,7 @@ def admin_series(dias=30):
     from datetime import datetime, timedelta, timezone
 
     dias = max(7, min(int(dias or 30), 90))
-    hoje = datetime.now(timezone.utc).date()
+    hoje = datetime.now(timezone(timedelta(hours=-3))).date()
     base = {hoje - timedelta(days=i): {
         "dia": (hoje - timedelta(days=i)).isoformat(),
         "vendas": 0, "vendas_pt": 0, "vendas_en": 0,
@@ -918,6 +918,11 @@ def admin_series(dias=30):
     } for i in range(dias)}
 
     def _data(valor):
+        # Avaliação 22/12 (P-6): o dia é o de BRASÍLIA, como em
+        # admin_mes_atual e no cabeçalho do painel. Antes era o dia
+        # UTC do carimbo: registro das 21h–24h de Brasília caía no
+        # dia seguinte no gráfico da Evolução e o mesmo fato tinha
+        # dois dias diferentes em duas seções do painel.
         if valor is None:
             return None
         if isinstance(valor, str):
@@ -925,7 +930,10 @@ def admin_series(dias=30):
                 valor = datetime.fromisoformat(valor.replace("Z", "+00:00"))
             except ValueError:
                 return None
-        return valor.date()
+        if valor.tzinfo is None:
+            valor = valor.replace(tzinfo=timezone.utc)
+        return valor.astimezone(
+            timezone(timedelta(hours=-3))).date()
 
     with _cs._banco() as conn:
         _garantir_schema(conn)
