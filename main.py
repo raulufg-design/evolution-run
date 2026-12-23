@@ -5368,9 +5368,28 @@ def _o7_aplicar_semana(tabela, sem, rng):
     na mesma semana, a segunda não pode "roubar" a alternância da
     primeira (medido na re-medição da bateria nº 4). E é idempotente
     por semana: remontagens da mesma semana (V2/V3) reaplicam a
-    decisão gravada em vez de avançar o estado de novo. O estado
-    mora no rng do plano (como os históricos do Bloco 5), nunca em
-    variável global.
+    decisão gravada em vez de avançar o estado de novo.
+
+    ENDURECIMENTO (micro-lote companheiro do F-2, 23/12/2026 —
+    decisão (ii) do Raul): a alternância NÃO é mais uma máquina de
+    estados sequencial sobre o rng ("última semana/última forma" +
+    regra de adjacência de calendário). Aquela regra resetava a
+    cadeia para a forma A em qualquer semana sem a forma genérica
+    no meio: na ficha 210377 (semanas de micro-dose 1, 2, 3, 5, 6,
+    7 — a 4 não tem) as formas entregues saíam A, B, A, A, B, A e,
+    com 2 sessões na mesma semana partilhando a forma da semana, o
+    atleta recebia a MESMA sessão colapsada 3 vezes seguidas
+    (semanas 3, 5 e 5) — a monotonia que o O7 existe para quebrar,
+    exposta por qualquer troca de semente. Agora a forma é FUNÇÃO
+    PURA DA POSIÇÃO da semana entre as semanas de micro-dose do
+    plano: posição ímpar = A, par = B, registradas num registro
+    chaveado pelo número da semana (o mesmo padrão das variantes
+    de rodagem leve do Bloco 5/O3). Semana sem a forma genérica
+    APAGA o próprio registro (a última montagem da semana é a
+    entregue), lacuna de calendário não reseta nada, e remontagem
+    da mesma semana reaplica a decisão gravada sem tocar nas
+    outras. Sem variável global; sem depender da ordem de sorteio
+    do rng.
     """
     if rng is None:
         return
@@ -5389,10 +5408,6 @@ def _o7_aplicar_semana(tabela, sem, rng):
             return None
         return m if (dose <= 1.5 and km <= 5.0) else None
 
-    alvos = [(tr, _eh_micro(tr)) for tr in tabela]
-    alvos = [(tr, m) for tr, m in alvos if m is not None]
-    if not alvos:
-        return
     decisoes = getattr(rng, "_o7_decisoes_semana", None)
     if decisoes is None:
         decisoes = {}
@@ -5400,19 +5415,24 @@ def _o7_aplicar_semana(tabela, sem, rng):
             rng._o7_decisoes_semana = decisoes
         except Exception:
             decisoes = {}
+    alvos = [(tr, _eh_micro(tr)) for tr in tabela]
+    alvos = [(tr, m) for tr, m in alvos if m is not None]
+    if not alvos:
+        # A montagem entregue desta semana não tem a forma genérica:
+        # apaga o registro dela (remontagem V2/V3 pode ter trocado
+        # o sorteio) para a posição das próximas semanas contar só
+        # semanas de micro-dose entregues.
+        decisoes.pop(sem, None)
+        return
     if sem in decisoes:
         forma = decisoes[sem]
     else:
-        ultima_sem = getattr(rng, "_o7_ultima_sem_generico", None)
-        ultima_forma = getattr(rng, "_o7_ultima_forma", "A")
-        forma = "B" if (ultima_sem is not None and sem == ultima_sem + 1
-                        and ultima_forma == "A") else "A"
+        # Posição desta semana entre as semanas de micro-dose já
+        # registradas (1 = primeira): ímpar = A, par = B. Lacuna de
+        # calendário não entra na conta — só semanas com a forma.
+        posicao = 1 + sum(1 for s in decisoes if s < sem)
+        forma = "B" if posicao % 2 == 0 else "A"
         decisoes[sem] = forma
-        try:
-            rng._o7_ultima_sem_generico = sem
-            rng._o7_ultima_forma = forma
-        except Exception:
-            pass
     if forma == "A":
         return
     for tr, m in alvos:

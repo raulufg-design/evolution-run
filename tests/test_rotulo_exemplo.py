@@ -29,8 +29,14 @@ ROTULO_EN_RODAPE = "(marathon, beginner, 28 mi/week, 16 weeks)"
 # zonas e estrutura idênticos) e os dois PDFs foram regenerados
 # (gerar_exemplo_publico.py) na mesma troca — PT 934421f6->8b69336f,
 # EN de0e9491->ad3673f0. As miniaturas acompanham os .b64.
-SHA_PT = "8b69336f630ca80e52872f3bb4cebdabda83ee0842bfa86f332dd2ded865d63d"
-SHA_EN = "ad3673f05f57ee9ae00ddf00f6f9277b679b91b7ea5f34cba76eb5354092f8e7"
+# REGENERAÇÃO DO ENDURECIMENTO DO O7 (23/12/2026): a alternância da
+# micro-dose como função da posição trocou a redação de semanas do
+# caso canônico (só a forma contínuo × progressivo; volumes, zonas
+# e doses idênticos — A/B de 114 perfis no relatório) e os PDFs
+# foram regenerados de novo na mesma leva — PT 8b69336f->cc9f6132,
+# EN ad3673f0->e37da1cc.
+SHA_PT = "cc9f6132922c6f272b35f359cb9a8e50188764f08a2e1246126fffb99f73b805"
+SHA_EN = "e37da1cc5b15d78982c21765548c8aec66d79af9d23dc790e6d1b1869c1cae83"
 
 
 def _ler(nome):
