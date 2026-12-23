@@ -9,7 +9,7 @@ from typing import Literal
 from urllib.parse import quote as _urlquote
 from collections import deque
 from contextlib import asynccontextmanager
-from datetime import datetime, date, timedelta
+from datetime import datetime, date, timedelta, timezone
 from email.message import EmailMessage
 import csv
 import hashlib
@@ -831,6 +831,49 @@ def _projecao(rotulo, total_30d, unidade=""):
     return _card(rotulo, f"{estimado}{unidade}", detalhe)
 
 
+_FUSO_BRASILIA = timezone(timedelta(hours=-3))
+
+
+def _fmt_quando(valor):
+    """L-H/V11b: o carimbo do banco (UTC, com microssegundos no
+    Postgres) exibido como o painel promete — horário de Brasília,
+    sem microssegundos: "22/12/2026 22:30". Carimbo sem fuso é
+    tratado como UTC (mesmo critério de fundacao_store._no_mes e de
+    admin_series/P-6). Valor irreconhecível volta como veio: a tela
+    nunca quebra por causa de um carimbo estranho."""
+    if valor in (None, ""):
+        return ""
+    if isinstance(valor, datetime):
+        instante = valor
+    else:
+        try:
+            instante = datetime.fromisoformat(
+                str(valor).strip().replace("Z", "+00:00"))
+        except ValueError:
+            return str(valor)
+    if instante.tzinfo is None:
+        instante = instante.replace(tzinfo=timezone.utc)
+    return instante.astimezone(_FUSO_BRASILIA).strftime("%d/%m/%Y %H:%M")
+
+
+def _fmt_duracao_estoque(semanas):
+    """L-H/V7: duração estimada do estoque de códigos. Até ~52
+    semanas, em semanas (como sempre foi); acima disso, em anos —
+    "~1996 semanas" não se explica sozinho (~38 anos)."""
+    if semanas is None:
+        return None
+    if semanas <= 52:
+        return f"{semanas} semanas"
+    anos = semanas / 52
+    if anos >= 9.95:
+        texto_anos = f"{round(anos)}"
+    else:
+        texto_anos = (f"{anos:.1f}".replace(".", ",")
+                      .rstrip("0").rstrip(","))
+    return (f"{texto_anos} ano" if texto_anos == "1"
+            else f"{texto_anos} anos")
+
+
 
 _ADMIN_ABAS_JS = """<script>
 (function(){
@@ -912,9 +955,11 @@ def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False,
             "<aside class='lateral'>"
             "<header class='topo'><img src='/admin/logo-clara.png' "
             "alt='Raul Romão Assessoria Esportiva'>"
+            # L-H/V14: o seletor de administrador era decorativo
+            # (uma opção só, sem ação) — sai da tela; o nome segue
+            # visível como texto até existir um segundo humano.
             "<div class='quem'><span>Administrador</span>"
-            "<select aria-label='Selecionar administrador'>"
-            "<option selected>Raul Romão</option></select></div></header>"
+            "<strong>Raul Romão</strong></div></header>"
             "<button class='perfil-mobile' type='button' "
             "aria-expanded='false' aria-controls='painel-opcoes' "
             "aria-label='Abrir opções do painel'>"
@@ -1211,7 +1256,7 @@ def admin_painel(request: Request, q: str = "", aviso: str = ""):
         plano = _json_seguro(pl.get("plano_json"))
         semanas = plano.get("semanas_totais") or len(plano.get("semanas") or [])
         linhas_planos.append([
-            _esc(pl.get("criado_em")),
+            _esc(_fmt_quando(pl.get("criado_em"))),
             f"<a href='/admin/plano/{int(pl['id'])}'>"
             f"{_esc(pl.get('nome') or ficha.get('nome') or 'sem nome')}</a>",
             _esc(ficha.get("email") or ""),
@@ -1229,7 +1274,8 @@ def admin_painel(request: Request, q: str = "", aviso: str = ""):
                                 l.get("whatsapp"))]
     leads = leads_filtrados[:50]
     linhas_leads = [[
-        _esc(l.get("criado_em")), _esc(l.get("nome")), _esc(l.get("email")),
+        _esc(_fmt_quando(l.get("criado_em"))), _esc(l.get("nome")),
+        _esc(l.get("email")),
         _esc(l.get("whatsapp")), _esc(l.get("origem")),
         # L-I (Higiene de dados): exclusão de lead de TESTE, um por
         # vez, com confirmação explícita na própria linha e trilha
@@ -1243,7 +1289,7 @@ def admin_painel(request: Request, q: str = "", aviso: str = ""):
     ] for l in leads]
     eventos_lista = fundacao_store.admin_eventos(50)
     linhas_eventos = [[
-        _esc(e.get("criado_em")), _esc(e.get("evento")),
+        _esc(_fmt_quando(e.get("criado_em"))), _esc(e.get("evento")),
         _esc(e.get("origem")), _esc(e.get("funil_id")),
     ] for e in eventos_lista]
     desfechos_filtrados = [
@@ -1266,7 +1312,7 @@ def admin_painel(request: Request, q: str = "", aviso: str = ""):
         return (f"{simbolo} {float(valor):,.2f}"
                 .replace(",", "v").replace(".", ",").replace("v", "."))
     linhas_desfechos = [[
-        _esc(d.get("criado_em")), _rotulo_produto(d),
+        _esc(_fmt_quando(d.get("criado_em"))), _rotulo_produto(d),
         _esc(d.get("evento")), _esc(d.get("status")), _esc(d.get("nome")),
         _esc(d.get("email")), _esc(d.get("transacao")),
         # Bloco 4 (A-OP1): valor e afiliado gravados do webhook;
@@ -1319,7 +1365,8 @@ def admin_painel(request: Request, q: str = "", aviso: str = ""):
             "<div class='alerta'><strong>Atenção aos códigos:</strong> "
             f"restam {cod['disponiveis']} válidos"
             + (f", ritmo de {cod['ritmo_semana']}/semana"
-               f" (cerca de {cod['semanas_restantes']} semanas)"
+               f" (cerca de "
+               f"{_fmt_duracao_estoque(cod['semanas_restantes'])})"
                if cod["semanas_restantes"] is not None else "")
             + ". Hora de gerar novos códigos antes de acabar.</div>"
         )
@@ -1328,7 +1375,8 @@ def admin_painel(request: Request, q: str = "", aviso: str = ""):
             "<div class='ok'><strong>Códigos saudáveis:</strong> "
             f"{cod['disponiveis']} válidos restantes"
             + (f", ritmo de {cod['ritmo_semana']}/semana"
-               f" (cerca de {cod['semanas_restantes']} semanas)"
+               f" (cerca de "
+               f"{_fmt_duracao_estoque(cod['semanas_restantes'])})"
                if cod["semanas_restantes"] is not None
                else ", sem consumo nos últimos 30 dias")
             + ".</div>"
@@ -1422,7 +1470,7 @@ def admin_painel(request: Request, q: str = "", aviso: str = ""):
     if cod["semanas_restantes"] is not None:
         proj_codigos = _card(
             "Códigos: duração estimada",
-            f"~{cod['semanas_restantes']} semanas",
+            f"~{_fmt_duracao_estoque(cod['semanas_restantes'])}",
             f"base: {cod['disponiveis']} válidos e ritmo de "
             f"{cod['ritmo_semana']}/semana nos últimos 30 dias. "
             "Estimativa, não é promessa.")
@@ -1469,7 +1517,10 @@ def admin_painel(request: Request, q: str = "", aviso: str = ""):
         "<h3>" + _icone("evolucao", 19)
         + "Projeções para os próximos 30 dias (estimativa)</h3>"
         "<div class='cards'>"
-        + _projecao("Vendas projetadas", tot30["vendas"])
+        # L-H/P-7: tot30["vendas"] soma BR + EN (contagem) — o
+        # cartão é o único que mistura os dois mundos; o rótulo diz.
+        + _projecao("Vendas projetadas (BR + EN, em unidades)",
+                    tot30["vendas"])
         + _projecao("Leads projetados", tot30["leads"])
         + _projecao("Planilhas projetadas", tot30["planos"])
         + proj_codigos
@@ -1552,10 +1603,15 @@ def admin_painel(request: Request, q: str = "", aviso: str = ""):
             except Exception:
                 ultimo = None
             linhas_pend.append([
-                _esc(v.get("criado_em")), _esc(v.get("nome")),
+                _esc(_fmt_quando(v.get("criado_em"))),
+                _esc(v.get("nome")),
                 _esc(v.get("email")), _esc(v.get("transacao")),
                 _esc(v.get("email_tentativas") or 0),
-                _esc(v.get("email_proxima_tentativa") or "agora"),
+                # Micro-lote L-H (23/12/2026): "Próxima tentativa"
+                # em Brasília via _fmt_quando; vazio segue "agora"
+                # e valor estranho volta como veio (helper seguro).
+                _esc(_fmt_quando(v.get("email_proxima_tentativa"))
+                     or "agora"),
                 _esc(ultimo if ultimo else "nunca"),
                 "<form method='post' action='/admin/venda/"
                 + _urlquote(str(v.get("transacao") or ""), safe="")
@@ -1583,7 +1639,7 @@ def admin_painel(request: Request, q: str = "", aviso: str = ""):
         acessos = []
         falha_acessos = True
     linhas_acessos = [[
-        _esc(a.get("criado_em")), _esc(a.get("email")),
+        _esc(_fmt_quando(a.get("criado_em"))), _esc(a.get("email")),
         "entrou" if a.get("sucesso") else "falhou", _esc(a.get("ip")),
     ] for a in acessos]
     secao_acessos = (
@@ -1602,7 +1658,7 @@ def admin_painel(request: Request, q: str = "", aviso: str = ""):
         acoes = []
         falha_acoes = True
     linhas_acoes = [[
-        _esc(a.get("criado_em")), _esc(a.get("email")),
+        _esc(_fmt_quando(a.get("criado_em"))), _esc(a.get("email")),
         _esc(a.get("acao")), _esc(a.get("alvo")),
         _esc(a.get("detalhe")),
     ] for a in acoes]
@@ -1649,8 +1705,8 @@ def admin_painel(request: Request, q: str = "", aviso: str = ""):
         + ("ATIVA" if POS_VENDA_ATIVO else "DESLIGADA")
         + "</strong> neste processo desde o deploy; foi ligada em "
         "21/12/2026. Os números crescem conforme os contatos são "
-        "enviados e clicados — tela nova do Bloco 4 para a medição "
-        "que o Bloco 3 criou.</p>"
+        "enviados e clicados — medição que roda desde "
+        "21/12/2026.</p>"
         "<div class='cards'>"
         + _card("Contatos enviados", sum(pv_enviados.values()),
                 "soma dos 5 contatos da cadeia")
@@ -1678,7 +1734,8 @@ def admin_painel(request: Request, q: str = "", aviso: str = ""):
         except (ValueError, TypeError):
             textos = []
         linhas_viol.append([
-            _esc(v.get("criado_em")), _esc(v.get("distancia")),
+            _esc(_fmt_quando(v.get("criado_em"))),
+            _esc(v.get("distancia")),
             _esc(v.get("quantidade")),
             _esc(" · ".join(str(t) for t in textos)[:400]),
         ])
@@ -1686,7 +1743,7 @@ def admin_painel(request: Request, q: str = "", aviso: str = ""):
         "<h2 id='alertas'>" + _icone("alertas", 22)
         + "Alertas do motor</h2>"
         "<p class='sub'>Violações de invariante detectadas na "
-        "geração, gravadas desde o Bloco 4 (antes eram só um print "
+        "geração, gravadas desde 21/12/2026 (antes eram só um print "
         "no log do servidor, que ninguém lê). A geração NÃO é "
         "bloqueada: falso positivo não pode travar quem pagou — "
         "mas a violação nunca mais passa em silêncio.</p>"
@@ -1702,8 +1759,10 @@ def admin_painel(request: Request, q: str = "", aviso: str = ""):
                         atualizado_em=None)
         falha_anuncios = True
     _anun_quando = (
+        # Micro-lote L-H (23/12/2026): carimbo de Anúncios em
+        # Brasília via _fmt_quando, como o resto do painel.
         f"Registro do painel atualizado em "
-        f"{_esc(anuncios.get('atualizado_em'))}."
+        f"{_esc(_fmt_quando(anuncios.get('atualizado_em')))}."
         if anuncios.get("atualizado_em") else
         "Estes são os últimos números conhecidos, migrados do "
         "registro manual — atualize no formulário abaixo depois de "
@@ -1766,11 +1825,17 @@ def admin_painel(request: Request, q: str = "", aviso: str = ""):
         "em vigor a partir de 20/12/2026 (40% até lá) nos dois "
         "produtos. EN (9306927): afiliados com "
         "aprovação manual e link de recrutamento pronto, ainda sem "
-        "divulgação. Desde o Bloco 4, venda por parceiro grava "
+        "divulgação. Desde 21/12/2026, venda por parceiro grava "
         "afiliado e comissão no banco (tabela abaixo); vendas "
-        "anteriores a este bloco não têm o dado aqui — ficam na "
+        "anteriores a essa data não têm o dado aqui — ficam na "
         "Hotmart.</p>"
         "<h3>Vendas por afiliado (gravadas)</h3>"
+        # L-H/V2b: o corte da tabela se explica — sem a frase, o
+        # cartão de dinheiro (todas as vendas) e esta tabela (só
+        # com afiliado) pareciam se contradizer.
+        "<p class='sub'>Só vendas com afiliado atribuído entram "
+        "nesta tabela; a venda direta aparece nos cartões e na "
+        "seção de vendas, não aqui.</p>"
         + _tabela(["Afiliado", "Vendas", "Valor", "Comissão"],
                   linhas_afiliados)
         + (_marcador_secao_falha() if falha_afiliados else ""))
@@ -1806,8 +1871,8 @@ def admin_painel(request: Request, q: str = "", aviso: str = ""):
         + _cartao_fin("BRL", "Receita BR no mês")
         + _cartao_fin("USD", "Receita EN no mês")
         + "</div>"
-        "<p class='sub'>Valores gravados do webhook a partir do "
-        "Bloco 4; vendas anteriores não têm valor no banco (ficam "
+        "<p class='sub'>Valores gravados do webhook desde "
+        "21/12/2026; vendas anteriores não têm valor no banco (ficam "
         "no extrato da Hotmart). R$ e US$ nunca são somados.</p>"
         + (_marcador_secao_falha() if falha_fin else "")
         + _grafico_duas_series(
@@ -1879,8 +1944,9 @@ def admin_painel(request: Request, q: str = "", aviso: str = ""):
         "<h2 id='vendas'>" + _icone("vendas", 22) + "Vendas e desfechos</h2>"
         + _faixa_aviso("reenvio")
         + "<p class='sub'>Fonte: webhooks da Hotmart e do Asaas salvos no "
-        "banco, separados por produto/idioma. Desde o Bloco 4, valor, "
-        "moeda, comissão e afiliado SÃO gravados do webhook (colunas "
+        "banco, separados por produto/idioma. Desde 21/12/2026, "
+        "valor, moeda, comissão e afiliado SÃO gravados do webhook "
+        "(colunas "
         "Valor e Afiliado abaixo); o histórico anterior não tem valor "
         "no banco — extrato completo dele fica no painel da Hotmart "
         "(link na seção Links). Imposto segue só na Hotmart. Nunca "
@@ -2433,7 +2499,11 @@ def admin_plano_detalhe(request: Request, plano_id: int):
         + f"<input type='email' name='email' value='{email_ficha}' "
         "placeholder='e-mail do aluno' required> "
         "<button type='submit'>Reenviar PDF por e-mail</button></form>"
-        f"<p><strong>Gerada em:</strong> {_esc(plano.get('criado_em'))}<br>"
+        # Micro-lote L-H (23/12/2026): "Gerada em" da TELA do
+        # detalhe também em Brasília via _fmt_quando (o "Gerada
+        # em" do PDF de recuperação é documento, fora deste lote).
+        f"<p><strong>Gerada em:</strong> "
+        f"{_esc(_fmt_quando(plano.get('criado_em')))}<br>"
         f"<strong>Nome:</strong> {_esc(plano.get('nome'))}<br>"
         f"<strong>Versão do motor:</strong> {_esc(plano.get('versao_motor'))}<br>"
         f"<strong>Funil:</strong> {_esc(plano.get('funil_id'))}</p>"
