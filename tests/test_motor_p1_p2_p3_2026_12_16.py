@@ -194,7 +194,10 @@ def test_entrada_quiz_pela_distancia():
     html = (RAIZ / "venda.html").read_text(encoding="utf-8")
     assert "Semana 1 grátis · sem cadastro · sem cartão" in html
     assert "Qual prova você quer correr?" in html
-    assert "9 perguntas rápidas" in html and "Semana 1 montada para você" in html
+    # Pacote da Virada, Item 3 (prévia 23/12/2026): o sub do hero
+    # passou a nomear o Desafio Semana 1 (a semana segue "montada
+    # para você" na mesma frase).
+    assert "9 perguntas rápidas" in html and "Desafio Semana 1" in html
     assert "Qual é a sua prova?" in html
     assert "Ainda sem prova" in html
     assert 'id="qe-comecar"' not in html

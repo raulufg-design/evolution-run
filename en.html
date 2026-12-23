@@ -21,7 +21,7 @@
 {"@type":"Question","name":"Does it work for someone who is starting?","acceptedAnswer":{"@type":"Answer","text":"Yes. The step 1 sample adjusts the load to your experience: base first, quality in the right dose."}},
 {"@type":"Question","name":"What if I feel pain?","acceptedAnswer":{"@type":"Answer","text":"The plan uses conservative progression and pain locks, but a plan does not treat pain. Persistent pain calls for a doctor or physiotherapist. If you feel pain, stop and seek medical advice."}},
 {"@type":"Question","name":"My race is more than 24 weeks away. Then what?","acceptedAnswer":{"@type":"Answer","text":"Each code covers up to 24 weeks. Race farther away? Generate the final stretch later, with your times from then."}},
-{"@type":"Question","name":"Is there a subscription?","acceptedAnswer":{"@type":"Answer","text":"No. One-time payment of US$39 + applicable taxes, with a 15-day money-back guarantee."}}
+{"@type":"Question","name":"Is there a subscription?","acceptedAnswer":{"@type":"Answer","text":"No. US$39 flat (+ applicable taxes): no subscription, no hidden fees, no cost later — with an unconditional 15-day money-back guarantee."}}
 ]}
 ]}
 </script>
@@ -93,12 +93,12 @@ table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px s
 .en-banner.show{display:flex}.en-banner a{color:#0b6fa4}.en-banner button{background:transparent;border:0;font-size:1.25rem;cursor:pointer;color:#0b2a4a}
 </style>
 </head><body>
-<header><b>RAUL ROMÃO · RUNNING</b><nav class="lang-switch" aria-label="Language"><a href="/venda" hreflang="pt-BR" lang="pt-BR">PT</a><span aria-hidden="true">|</span><a href="/en" hreflang="en" lang="en" aria-current="true">EN</a></nav><span>Free Week 1 · no sign-up · no card</span></header>
+<header><b>RAUL ROMÃO · RUNNING</b><nav class="lang-switch" aria-label="Language"><a href="/venda" hreflang="pt-BR" lang="pt-BR">PT</a><span aria-hidden="true">|</span><a href="/en" hreflang="en" lang="en" aria-current="true">EN</a></nav><span>Free Week 1 Challenge · no sign-up · no card</span></header>
 <main>
 <div class="hero">
 <p><b>5K (3.11 mi) · 10K (6.21 mi) · 15K (9.32 mi) · Half Marathon (13.11 mi) · Marathon (26.22 mi)</b></p>
 <h1>See your Week 1 of training, free and at your paces</h1>
-<p class="sub">9 quick questions. For a 5K, 10K, 15K, half marathon or marathon.
+<p class="sub">9 quick questions — take the free Week 1 Challenge: your real first week, built from your answers. For a 5K, 10K, 15K, half marathon or marathon.
 Miles first, Pace min/mi and Speed mph labeled.</p>
 <div class="badges"><span class="badge">US$39 one-time</span><span class="badge">No subscription</span>
 <span class="badge">15-day money-back guarantee</span><span class="badge">CREF 12582-G/GO</span><span class="badge">18+ only</span></div>
@@ -113,14 +113,40 @@ Miles first, Pace min/mi and Speed mph labeled.</p>
  <div id="q-result" aria-live="polite"></div>
 </div>
 
-<p class="small">A real sample generated from your data — not an illustration. You decide after you see it.
+<p class="small">It is the Week 1 Challenge: a real sample generated from your data — not an illustration. Train the week, then decide.
 Already decided? <a href="https://pay.hotmart.com/D109028906H?off=v4tn6czs&checkoutMode=10&utm_source=site&utm_medium=venda&utm_campaign=compra_direta">Buy now — US$39 one-time + applicable taxes, 15-day money-back guarantee</a>.
 Email support in English: <a href="mailto:raul.ufg@gmail.com">raul.ufg@gmail.com</a> — replies within 1 business day, Mon–Fri, Brasília time (UTC−3). WhatsApp is also available.</p>
 <p class="small">Marathon in 2:56:12 · CREF 12582-G/GO</p>
 </div>
 
+<style>
+ .virada-moldura{max-width:340px;margin:0 auto}
+ .virada-video{display:block;width:100%;aspect-ratio:9/16;background:#0b2a4a;border-radius:20px}
+ .virada-fachada{position:relative;display:block;width:100%;padding:0;border:0;background:#0b2a4a;border-radius:20px;overflow:hidden;cursor:pointer;aspect-ratio:9/16}
+ .virada-fachada img{display:block;width:100%;height:100%;object-fit:cover}
+ .virada-play{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:72px;height:72px;border-radius:9999px;background:rgba(11,111,164,.93);color:#fff;font-size:28px;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+ .virada-tempo{position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.75);color:#fff;font-size:12px;font-weight:700;border-radius:8px;padding:2px 8px}
+</style>
+<section id="demo-produto"><h2>The product, demonstrating itself</h2>
+<p>30 seconds of the real screen: from the quiz to a built Week 1 — the same path you take in step 1. The screens in the video are in Portuguese; your plan is generated in English, in miles.</p>
+<div class="virada-moldura">
+<button type="button" class="virada-fachada" data-video-src="/anuncio-demo-v5.mp4" data-poster="/poster-demo-v5.jpg" aria-label="Watch the product demo (30 seconds, with sound)">
+<span class="virada-play" aria-hidden="true">▶</span>
+<span class="virada-tempo" aria-hidden="true">0:30</span>
+</button>
+</div>
+<p class="small">Video with sound, recorded from the real product. It only loads when you tap — the page stays light.</p></section>
+<script>
+(function(){
+ var b=document.querySelector('.virada-fachada');if(!b)return;
+ function porPoster(){if(b.dataset.posterPosto)return;b.dataset.posterPosto='1';var i=document.createElement('img');i.src=b.getAttribute('data-poster');i.alt='';i.decoding='async';b.insertBefore(i,b.firstChild);}
+ if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){porPoster();io.disconnect();}});},{rootMargin:'0px'});io.observe(b);}else{porPoster();}
+ b.addEventListener('click',function(){var v=document.createElement('video');v.src=b.getAttribute('data-video-src');v.controls=true;v.autoplay=true;v.playsInline=true;v.className='virada-video';v.setAttribute('aria-label',b.getAttribute('aria-label'));b.replaceWith(v);var t=v.play&&v.play();if(t&&t.catch)t.catch(function(){});});
+})();
+</script>
+
 <section><h2>One path, three steps</h2><div class="grid">
-<div class="card"><div class="num">1</div><h3>See your sample</h3><p>Your real Week 1, at your paces.</p></div>
+<div class="card"><div class="num">1</div><h3>Take the challenge</h3><p>Your real Week 1, at your paces — train it for real.</p></div>
 <div class="card"><div class="num">2</div><h3>Decide and receive your cycle</h3><p>One-time purchase, code by email and the complete PDF.</p></div>
 <div class="card"><div class="num">3</div><h3>Build toward race day</h3><p>Training load that builds gradually.</p></div>
 </div></section>
@@ -187,6 +213,7 @@ no weekly coaching. Compare with an app, online coaching and a free plan:</p>
 <section><h2>One payment. No subscription.</h2>
 <p class="price">US$39</p>
 <p>One-time payment of US$39 + applicable taxes where Hotmart collects them · unconditional 15-day money-back guarantee through Hotmart · 18+ only.</p>
+<p><strong>US$39 flat: no subscription, no hidden fees, no cost later.</strong></p>
 <p>Have not seen your sample yet? <a href="#quiz">Back to step 1 ↑</a></p>
 <p>Whoever saw Week 1 decides right there, in the result. If it is not for you, ask for a refund
 within the guarantee window.</p>
@@ -211,7 +238,7 @@ Persistent pain calls for a doctor or physiotherapist. If you feel pain, stop an
 <p>Each code covers up to 24 weeks. Race farther away? Generate the final stretch later,
 with your times from then.</p></details>
 <details><summary>Is there a subscription?</summary>
-<p>No. One-time payment of US$39 + applicable taxes, with a 15-day money-back guarantee.</p></details>
+<p>No. US$39 flat (+ applicable taxes): no subscription, no hidden fees, no cost later — with an unconditional 15-day money-back guarantee.</p></details>
 <p>Still have a question before deciding? Email support in English: <a href="mailto:raul.ufg@gmail.com">raul.ufg@gmail.com</a> — replies within 1 business day, Mon–Fri, Brasília time (UTC−3). WhatsApp is also available.</p>
 </section>
 
@@ -503,9 +530,9 @@ async function submit(){
  }
 }
 function renderResult(d){
- $('q-progress').textContent='Your free Week 1 sample';
+ $('q-progress').textContent='Your free Week 1 Challenge';
  $('q-bar').style.width='100%';
- $('q-title').textContent=(d.perfil_titulo||'Your profile')+' — Week 1';
+ $('q-title').textContent=(d.perfil_titulo||'Your profile')+' — Week 1 Challenge';
  $('q-opts').innerHTML='';
  const week=d.semana||{},panel=d.painel||{},xray=week.raio_x_ciclo||{};
  let h='';
@@ -513,6 +540,7 @@ function renderResult(d){
  h+='<div class="badges"><span class="badge">VDOT '+esc(panel.vdot)+'</span>'
    +'<span class="badge">Visible volume '+esc(week.volume_visible_mi)+' mi</span>'
    +'<span class="badge">80/20: '+esc((week.resumo_8020||{}).leve_pct)+'% easy · '+esc((week.resumo_8020||{}).qualidade_pct)+'% quality</span></div>';
+ h+='<p>The Week 1 Challenge is yours alone, at your pace: no group, no check-ins, no coaching — just your real first week.</p>';
  (week.treinos||[]).forEach(t=>{
   if(t.visivel)h+='<div class="workout"><strong>'+esc(t.dia)+' · '+esc(t.treino)+'</strong>\n'+esc(t.estrutura||'')+'</div>';
   else h+='<div class="workout locked"><strong>'+esc(t.dia)+'</strong> 🔒 Unlocked in the complete cycle</div>';

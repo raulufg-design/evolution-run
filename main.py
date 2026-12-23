@@ -2512,7 +2512,7 @@ LEAD1_CONSENTIMENTO_TEXTO = (
     "sobre a Planilha Personalizada. Posso pedir a exclusão dos meus "
     "dados a qualquer momento pelo WhatsApp de suporte."
 )
-LEAD1_ASSUNTO = "Sua amostra da semana 1 — Planilha Personalizada de Corrida"
+LEAD1_ASSUNTO = "Seu Desafio Semana 1 chegou — Planilha Personalizada de Corrida"
 
 # BLOCO 3 (Pacote v3) — pós-venda E-1 v2: a cadeia de 5 contatos
 # (cadeia_pos_venda.py) nasce DESATIVADA. Só roda com
@@ -2820,6 +2820,34 @@ def foto_bio():
     """Foto oficial da bio da vertente: medalha dos 42 km de perto."""
     return FileResponse(_garantir_arquivo_b64("foto-bio.jpg"),
                         media_type="image/jpeg")
+
+@app.get("/anuncio-demo-v5.mp4")
+def anuncio_demo_v5():
+    """Pacote da Virada (prévia 23/12/2026, publicado 23/12/2026):
+    vídeo do anúncio-demo v5 (o produto se demonstrando em tela,
+    30 s, com trilha), servido sob demanda — a /venda e a /en só o
+    referenciam atrás da fachada com poster, então o arquivo NÃO
+    entra no carregamento inicial. Decisão D1 do Raul (23/12/2026):
+    o arquivo SERVIDO no toque é o encode web 720p
+    (anuncio-demo-v5-web.mp4, 4.450.245 bytes, ~1,19 Mbps, H.264
+    CRF 26 + AAC 96k, faststart) — o master aprovado de 22.367.028
+    bytes (~5,96 Mbps) travava em rede lenta (0,6–0,7 s tocados em
+    6 s no perfil Slow 4G medido na prévia) e segue como
+    arquivo-mestre, intocado, fora do repo."""
+    return FileResponse(
+        "anuncio-demo-v5-web.mp4", media_type="video/mp4",
+        headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/poster-demo-v5.jpg")
+def poster_demo_v5():
+    """Poster do anúncio-demo v5: o quadro de 0,5 s do próprio vídeo
+    (a página no celular, do quiz à Semana 1), 720 px de largura —
+    é a imagem que a fachada mostra antes do toque."""
+    return FileResponse(
+        "poster-demo-v5.jpg", media_type="image/jpeg",
+        headers={"Cache-Control": "public, max-age=86400"})
+
 
 @app.get("/inter.css")
 def css_inter():
@@ -7202,9 +7230,10 @@ def _corpo_email_amostra_lead_texto(nome, amostra):
     linhas = [
         f"Olá, {primeiro}!",
         "",
-        "Você pediu sua amostra no quiz da Planilha Personalizada e ela "
-        "chegou: esta é a semana 1 do seu ciclo, montada das suas "
-        "respostas.",
+        "Você aceitou o Desafio Semana 1 no quiz da Planilha "
+        "Personalizada e ele chegou: esta é a primeira semana do seu "
+        "ciclo, montada das suas respostas — para treinar de verdade, "
+        "nos seus dias.",
         "",
         f"Seu perfil: {amostra.get('perfil_titulo', '')} — "
         f"{amostra.get('distancia', '')}",
@@ -7216,6 +7245,9 @@ def _corpo_email_amostra_lead_texto(nome, amostra):
             linhas.append(str(t["estrutura"]))
         linhas.append("")
     linhas += [
+        "O desafio é individual e no seu ritmo: sem grupo, sem "
+        "check-in e sem acompanhamento — a semana é sua.",
+        "",
         "As outras sessões da semana fazem parte do ciclo completo: "
         "progressão, semanas de recuperação e o longo construídos até "
         "a sua prova.",
@@ -7255,14 +7287,15 @@ def _corpo_email_amostra_lead_html(nome, amostra):
     checkout = html.escape(str(amostra.get("checkout_url") or
                                "https://raulromao.com.br/venda"))
     return f"""<html><body style="margin:0;background:#f7f8fa;font-family:Arial,sans-serif;color:#223">
-<div style="display:none">Sua semana 1 chegou: os treinos visíveis da sua amostra.</div>
+<div style="display:none">Seu Desafio Semana 1 chegou: os treinos visíveis da sua primeira semana.</div>
 <div style="max-width:600px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden">
 <div style="background:#0b2a4a;color:#fff;padding:24px 32px"><strong style="font-size:24px">RAUL ROMÃO</strong><br><span style="color:#00b0f8;font-size:13px">ASSESSORIA ESPORTIVA · CORRIDA · CREF 12582-G/GO</span></div>
 <div style="padding:28px 32px">
 <p>Olá, {primeiro}!</p>
-<p>Você pediu sua amostra no quiz da <strong>Planilha Personalizada de Corrida</strong> e ela chegou: esta é a <strong>semana 1</strong> do seu ciclo, montada das suas respostas.</p>
+<p>Você aceitou o <strong>Desafio Semana 1</strong> no quiz da <strong>Planilha Personalizada de Corrida</strong> e ele chegou: esta é a <strong>primeira semana</strong> do seu ciclo, montada das suas respostas — para treinar de verdade, nos seus dias.</p>
 <p><strong>Seu perfil:</strong> {html.escape(str(amostra.get('perfil_titulo', '')))} — {html.escape(str(amostra.get('distancia', '')))}</p>
 {treinos}
+<p>O desafio é individual e no seu ritmo: sem grupo, sem check-in e sem acompanhamento — a semana é sua.</p>
 <p>As outras sessões da semana fazem parte do ciclo completo: progressão, semanas de recuperação e o longo construídos até a sua prova.</p>
 <p><a href="{checkout}" style="display:block;text-align:center;background:#0b6fa4;color:#fff;padding:14px;border-radius:999px;text-decoration:none;font-weight:bold">Quero meu ciclo completo</a></p>
 <p>Dúvidas? Fale com a gente no WhatsApp:

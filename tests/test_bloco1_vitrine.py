@@ -143,5 +143,9 @@ def test_lead1_email_renderiza_amostra_real():
     assert visiveis
     for t in visiveis:
         assert t["dia"] in texto and t["dia"] in html
-    assert main.LEAD1_ASSUNTO.startswith("Sua amostra da semana 1")
+    # Pacote da Virada, Item 3 (prévia 23/12/2026): a amostra ganhou
+    # nome de vitrine — Desafio Semana 1 — e o assunto do LEAD-1
+    # acompanha. A entrega é a MESMA (a semana 1 real da amostra);
+    # o que esta asserção trava é o assunto identificar a entrega.
+    assert main.LEAD1_ASSUNTO.startswith("Seu Desafio Semana 1 chegou")
     assert "uma única" in main.LEAD1_CONSENTIMENTO_TEXTO

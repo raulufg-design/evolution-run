@@ -31,9 +31,14 @@ ROOT = Path(__file__).resolve().parents[1]
 _H1_NOVO = "Qual prova você quer correr?"
 _H1_ANTIGO = "Veja sua semana 1 de treino"
 _SUB_NOVO = (
+    # Pacote da Virada, Item 3 (prévia 23/12/2026): a segunda metade
+    # do sub foi reescrita para a roupagem do Desafio Semana 1 — a
+    # primeira metade (os temas das 9 perguntas) e a regra da
+    # DEC-OBS1 (nenhuma alegação de tempo) seguem intactas.
     "<strong>9 perguntas rápidas</strong> sobre sua prova, seu nível, "
-    "seus dias de treino e seu ritmo — e você vê a "
-    "<strong>Semana 1 montada para você</strong>."
+    "seus dias de treino e seu ritmo — e você entra no "
+    "<strong>Desafio Semana 1</strong>: a primeira semana do seu "
+    "ciclo, montada para você, para treinar de verdade."
 )
 _FAIXA = (
     "Método baseado em literatura científica · Prof. de Educação "
