@@ -168,7 +168,12 @@ def _limite_para(caminho):
 
 
 def _limpar_limites_taxa():
-    """Zera rate limiting e lockout do painel (usado nos testes)."""
+    """Zera rate limiting e o lockout EM MEMÓRIA (usado nos testes).
+
+    O lockout persistido (L-F/S2) NÃO é tocado aqui: mora no banco
+    (isolado por teste na suíte) e, em produção, só o sucesso de
+    login ou o fim do prazo o encerram — nunca uma chamada de código.
+    """
     with _TRAVA_TAXA:
         _REGISTROS_TAXA.clear()
     falhas = globals().get("_ADMIN_FALHAS")
@@ -495,17 +500,41 @@ def _admin_campo_csrf(request: Request):
 
 # A9 — lockout progressivo do login: 5 falhas seguidas (IP+e-mail)
 # bloqueiam por 15 min, dobrando a cada novo bloqueio. Sucesso zera.
+# L-F/S2 — a camada em memória segue como primeira linha, mas os
+# contadores também são persistidos POR E-MAIL na fundação
+# (fundacao_store.admin_bloqueios): sobrevivem a deploy/restart e
+# somam todos os IPs do mesmo e-mail. Antes (S2), todo restart
+# zerava a proteção e trocar de IP reiniciava a contagem. Falha da
+# fundação nunca derruba o login: sem ela, vale a memória.
 _ADMIN_FALHAS = {}
 _ADMIN_TRAVA = threading.Lock()
+
+
+def _admin_email_da_chave(chave):
+    return chave[1] if isinstance(chave, tuple) and len(chave) > 1 else ""
+
+
+def _admin_bloqueio_persistido(email):
+    """Lockout persistido do e-mail (dict ou None — None também se a
+    fundação falhar: nesse caso a camada em memória decide sozinha)."""
+    try:
+        return fundacao_store.admin_bloqueio(email)
+    except Exception as exc:
+        print(f"AVISO Fase 0 (lockout admin): {type(exc).__name__}")
+        return None
 
 
 def _admin_bloqueado(chave):
     with _ADMIN_TRAVA:
         reg = _ADMIN_FALHAS.get(chave)
-        return bool(reg and reg["bloqueado_ate"] > time.monotonic())
+        if reg and reg["bloqueado_ate"] > time.monotonic():
+            return True
+    reg = _admin_bloqueio_persistido(_admin_email_da_chave(chave))
+    return bool(reg and reg["bloqueado_ate"] > time.time())
 
 
 def _admin_registrar_falha(chave):
+    espera = 0
     with _ADMIN_TRAVA:
         reg = _ADMIN_FALHAS.setdefault(
             chave, {"falhas": 0, "bloqueios": 0, "bloqueado_ate": 0})
@@ -515,13 +544,30 @@ def _admin_registrar_falha(chave):
             espera = 900 * (2 ** (reg["bloqueios"] - 1))
             reg["bloqueado_ate"] = time.monotonic() + espera
             reg["falhas"] = 0
-            print(f"ALERTA painel: login bloqueado temporariamente "
-                  f"({espera // 60} min) apos falhas repetidas.")
+    email = _admin_email_da_chave(chave)
+    if email:
+        try:
+            reg = fundacao_store.admin_bloqueio_registrar_falha(email)
+            if reg and reg.get("novo_bloqueio"):
+                espera = max(
+                    espera,
+                    max(0, int(reg["bloqueado_ate"] - time.time())))
+        except Exception as exc:
+            print(f"AVISO Fase 0 (lockout admin): {type(exc).__name__}")
+    if espera:
+        print(f"ALERTA painel: login bloqueado temporariamente "
+              f"({espera // 60} min) apos falhas repetidas.")
 
 
 def _admin_registrar_sucesso(chave):
     with _ADMIN_TRAVA:
         _ADMIN_FALHAS.pop(chave, None)
+    email = _admin_email_da_chave(chave)
+    if email:
+        try:
+            fundacao_store.admin_bloqueio_limpar(email)
+        except Exception as exc:
+            print(f"AVISO Fase 0 (lockout admin): {type(exc).__name__}")
 
 
 # Ícones das seções: símbolo clicável na frente do nome (menu e títulos).

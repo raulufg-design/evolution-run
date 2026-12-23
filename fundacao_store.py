@@ -23,6 +23,7 @@ falha de salvamento NUNCA bloqueia a entrega ao aluno/comprador.
 """
 
 import json
+import time
 
 import codigos_store as _cs
 
@@ -160,6 +161,23 @@ def _schema():
             criado_em {ts},
             superficie TEXT NOT NULL DEFAULT '',
             tipo TEXT NOT NULL DEFAULT ''
+        )
+        """,
+        # L-F/S2 (auditoria do painel 21/12; Avaliação Completa
+        # 22/12, P-10): lockout do login do painel persistido POR
+        # E-MAIL. Antes os contadores viviam num dict em memória do
+        # main e zeravam a cada deploy/restart — e o teto era por
+        # (IP, e-mail), sem soma global. Aqui sobrevivem ao restart
+        # e somam todos os IPs do mesmo e-mail. bloqueado_ate é
+        # epoch (REAL) nos dois dialetos: comparação direta com
+        # time.time(), sem parse nem fuso.
+        f"""
+        CREATE TABLE IF NOT EXISTS admin_bloqueios (
+            email TEXT PRIMARY KEY,
+            falhas INTEGER NOT NULL DEFAULT 0,
+            bloqueios INTEGER NOT NULL DEFAULT 0,
+            bloqueado_ate REAL NOT NULL DEFAULT 0,
+            atualizado_em {ts}
         )
         """,
     ]
@@ -1092,6 +1110,100 @@ def registrar_acesso_admin(email, sucesso, ip=""):
 def admin_acessos(limite=20):
     return _linhas_desc(
         "admin_acessos", "id, criado_em, email, sucesso, ip", limite)
+
+
+# --- L-F/S2: lockout do painel persistido por e-mail -------------------
+# A política é a mesma do lockout em memória do main (A9): 5 falhas
+# seguidas → bloqueio de 15 min, dobrando a cada novo bloqueio
+# (900 * 2^(bloqueios-1)); sucesso apaga o registro. A camada em
+# memória segue como primeira linha (contagem exata sob a trava do
+# processo); esta é a que sobrevive a deploy/restart e soma os IPs.
+
+_LIMITE_FALHAS_ADMIN = 5
+_ESPERA_BASE_ADMIN = 900
+
+
+def _email_bloqueio(email):
+    return (email or "").strip().lower()[:120]
+
+
+def admin_bloqueio(email):
+    """Registro persistido do lockout do e-mail (dict ou None)."""
+    email = _email_bloqueio(email)
+    if not email:
+        return None
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            cur.execute(
+                f"SELECT falhas, bloqueios, bloqueado_ate"
+                f" FROM admin_bloqueios WHERE email = {_ph()}",
+                (email,))
+            linha = cur.fetchone()
+    if not linha:
+        return None
+    return {"falhas": int(linha[0]), "bloqueios": int(linha[1]),
+            "bloqueado_ate": float(linha[2])}
+
+
+def admin_bloqueio_registrar_falha(email, agora=None):
+    """Soma uma falha no contador persistido do e-mail.
+
+    Devolve o registro resultante; `novo_bloqueio` diz se ESTA
+    falha abriu um bloqueio (para quem chama alertar uma vez só).
+    """
+    email = _email_bloqueio(email)
+    if not email:
+        return None
+    agora = time.time() if agora is None else float(agora)
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            cur.execute(
+                f"SELECT falhas, bloqueios, bloqueado_ate"
+                f" FROM admin_bloqueios WHERE email = {_ph()}",
+                (email,))
+            linha = cur.fetchone()
+            falhas = (int(linha[0]) if linha else 0) + 1
+            bloqueios = int(linha[1]) if linha else 0
+            bloqueado_ate = float(linha[2]) if linha else 0.0
+            novo = False
+            if falhas >= _LIMITE_FALHAS_ADMIN:
+                bloqueios += 1
+                bloqueado_ate = agora + _ESPERA_BASE_ADMIN * (
+                    2 ** (bloqueios - 1))
+                falhas = 0
+                novo = True
+            if linha:
+                cur.execute(
+                    f"UPDATE admin_bloqueios SET falhas = {_ph()},"
+                    f" bloqueios = {_ph()}, bloqueado_ate = {_ph()},"
+                    f" atualizado_em = {_cs._agora_sql()}"
+                    f" WHERE email = {_ph()}",
+                    (falhas, bloqueios, bloqueado_ate, email))
+            else:
+                cur.execute(
+                    f"INSERT INTO admin_bloqueios"
+                    f" (email, falhas, bloqueios, bloqueado_ate,"
+                    f" atualizado_em) VALUES ({_ph()}, {_ph()},"
+                    f" {_ph()}, {_ph()}, {_cs._agora_sql()})",
+                    (email, falhas, bloqueios, bloqueado_ate))
+    return {"falhas": falhas, "bloqueios": bloqueios,
+            "bloqueado_ate": bloqueado_ate, "novo_bloqueio": novo}
+
+
+def admin_bloqueio_limpar(email):
+    """Sucesso de login: apaga o registro persistido do e-mail."""
+    email = _email_bloqueio(email)
+    if not email:
+        return False
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            cur.execute(
+                f"DELETE FROM admin_bloqueios WHERE email = {_ph()}",
+                (email,))
+    return True
 
 
 # --- Retenção / LGPD (A15) ---------------------------------------------------
