@@ -488,7 +488,7 @@ async function submit(){
  try{localStorage.setItem('quiz-draft-en',JSON.stringify(Object.assign({},answers,{saved_at:Date.now()})));}catch(e){}
  const payload={goal:answers.goal,level:answers.level,routine:answers.routine,days:answers.days||[],
   pain:answers.pain,age:answers.age,years:answers.years||null,strength:answers.strength||null,
-  time_distance:answers.time_distance||null,time_recent:answers.time_recent||null};
+  time_distance:answers.time_distance||null,time_recent:answers.time_recent||null,funil_id:funilIdEN()};
  try{
   const r=await fetch('/en/sample',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   const data=await r.json().catch(()=>({}));
@@ -613,7 +613,7 @@ show(0);
 </script>
 <script>
 (function(){var enviado=false;function ev(nome){fetch('/eventos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({funil_id:funilIdEN(),evento:nome,origem:'venda_en',dados:{idioma:'en'},utms:{}})}).catch(function(){});}
-document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.href.indexOf('pay.hotmart.com/D109028906H')>-1){ev('checkout_clicado');if(window.fbq)fbq('track','InitiateCheckout',{value:39.00,currency:'USD'});}if(!enviado){enviado=true;ev('quiz_iniciado');}});})();
+document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.href.indexOf('pay.hotmart.com/D109028906H')>-1){ev('checkout_clicado');if(window.fbq)fbq('track','InitiateCheckout',{value:39.00,currency:'USD'});}if(!enviado&&e.target.closest('#quiz')){enviado=true;ev('quiz_iniciado');}});})();
 </script>
 
 <script>

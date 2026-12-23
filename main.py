@@ -3018,6 +3018,13 @@ async def amostra_en(request: Request):
             fortalecimento=_EN_STRENGTH.get(dados.get("strength") or ""),
             tempo_distancia=_EN_GOAL.get(dados.get("time_distance") or ""),
             tempo_recente=dados.get("time_recent"),
+            # F-1 (Avaliação Funil 22/12): o funil do VISITANTE entra
+            # na amostra — sem isto gerar_amostra cunhava um UUID
+            # aleatório por amostra e o evento/checkout EN nunca
+            # encadeavam com quiz_iniciado/quiz_concluido do mesmo
+            # visitante (checkout saía com utm_content=en-sem-funil).
+            funil_id=_funil_id_valido(dados.get("funil_id")),
+            idioma="en",
         )
     except (KeyError, TypeError, ValueError):
         raise HTTPException(
@@ -3058,7 +3065,7 @@ async def amostra_en(request: Request):
     resultado["checkout_url"] = (
         "https://pay.hotmart.com/D109028906H?off=v4tn6czs&checkoutMode=10"
         "&utm_source=site&utm_medium=venda&utm_campaign=quiz_embutido"
-        "&utm_content=" + str(dados.get("funil_id") or "en-sem-funil")[:64])
+        "&utm_content=" + str(resultado.get("funil_id") or "en-sem-funil")[:64])
     resultado["checkout_status"] = "hotmart_en_active"
     resultado.pop("whatsapp_url", None)
     # Lote Correções Potencialização (C-4/R-2): o evento
@@ -11135,6 +11142,10 @@ class RespostasQuizCurto(BaseModel):
     tempo_recente: str | None = Field(default=None, max_length=10)
     # Fase 0: identificador do funil + UTMs (opcionais, não mudam a amostra)
     funil_id: str = Field(default="", max_length=64)
+    # Avaliação Funil 22/12 (F-1): idioma da superfície que pediu a
+    # amostra — só para o evento amostra_gerada ser classificado no
+    # idioma certo no painel; não muda treino, cache nem semente.
+    idioma: str = Field(default="pt", max_length=2)
     utms: dict = Field(default_factory=dict)
 
     @field_validator("idade_faixa")
@@ -11475,11 +11486,16 @@ def _semente_amostra(respostas: RespostasQuizCurto):
 
 
 def _registrar_evento_amostra(background, funil_id, arquetipo,
-                              distancia, nivel, utms):
+                              distancia, nivel, utms, idioma="pt"):
+    dados_evento = {"arquetipo": arquetipo, "distancia": distancia,
+                    "nivel": nivel}
+    if idioma == "en":
+        # F-1: sem este marcador, _idioma_evento classifica a amostra
+        # EN como PT (origem compartilhada "quiz_embutido").
+        dados_evento["idioma"] = "en"
     args = ("evento amostra", fundacao_store.registrar_evento,
             funil_id, "amostra_gerada", "quiz_embutido",
-            {"arquetipo": arquetipo, "distancia": distancia,
-             "nivel": nivel}, _utms_limpos(utms))
+            dados_evento, _utms_limpos(utms))
     if background is not None:
         background.add_task(_fundacao_segura, *args)
     else:  # chamada direta (testes): registra na hora
@@ -11548,7 +11564,8 @@ def gerar_amostra(respostas: RespostasQuizCurto,
             "&utm_content=" + funil_id)
         _registrar_evento_amostra(
             background, funil_id, dados["arquetipo"],
-            dados["distancia"], dados["nivel"], respostas.utms)
+            dados["distancia"], dados["nivel"], respostas.utms,
+            idioma=getattr(respostas, "idioma", "pt"))
         return dados
     ficha = mapear_quiz_para_ficha(respostas)
     zonas = _calcular_zonas_pace(ficha.tempo_atual, ficha.distancia, ficha.tempo_alvo)
@@ -11608,7 +11625,8 @@ def gerar_amostra(respostas: RespostasQuizCurto,
     # a amostra; falha continua silenciosa via _fundacao_segura).
     _registrar_evento_amostra(
         background, funil_id, arquetipo, ficha.distancia,
-        ficha.experiencia, respostas.utms)
+        ficha.experiencia, respostas.utms,
+        idioma=getattr(respostas, "idioma", "pt"))
     dados = {
         "funil_id": funil_id,
         "arquetipo": arquetipo,

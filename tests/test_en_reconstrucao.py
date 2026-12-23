@@ -81,10 +81,17 @@ def test_amostra_en_mesmo_motor(monkeypatch):
     dados = r.json()
     # MED-EN (Bloco 1, pacote v3): o checkout da amostra EN carrega as
     # UTMs do funil, espelhando o PT (antes era a URL crua).
+    # F-1 (Avaliação Funil 22/12) supersede o fallback "en-sem-funil":
+    # o utm_content passa a ser o funil_id que a amostra realmente usou
+    # (o do visitante, enviado pela página; sem ele, o cunhado pelo
+    # servidor em gerar_amostra — paridade com o PT, que nunca teve
+    # marcador "sem-funil": o checkout encadeia com o evento
+    # amostra_gerada em vez de sair órfão).
     assert dados["checkout_url"] == (
         "https://pay.hotmart.com/D109028906H?off=v4tn6czs&checkoutMode=10"
         "&utm_source=site&utm_medium=venda&utm_campaign=quiz_embutido"
-        "&utm_content=en-sem-funil")
+        "&utm_content=" + dados["funil_id"])
+    assert "en-sem-funil" not in dados["checkout_url"]
     assert dados["checkout_status"] == "hotmart_en_active"
     texto = json.dumps(dados, ensure_ascii=False)
     assert "min/km" not in texto
