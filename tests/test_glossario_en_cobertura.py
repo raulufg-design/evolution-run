@@ -311,8 +311,14 @@ def test_exportacoes_en_exigem_cobertura_estrita():
     # Pisos anti-encolhimento (medidos no lote do item 2:
     # 87 planos do subconjunto, 6.561 sessões, 1.533 inputs
     # distintos — pisos a ~85% da medição).
+    # RE-MEDIÇÃO F-2 (prévia 23/12/2026): com a semente de ficha,
+    # os 3 códigos da coleta sorteiam os MESMOS estímulos por
+    # ficha (a semente não varia mais por código — é o desenho do
+    # F-2), e os inputs distintos caem para 1.206; a cobertura
+    # estrita em si não muda (toda frase coletada segue exigindo
+    # tradução). Piso re-calibrado a ~85% da nova medição.
     assert treinos_export >= 5500, treinos_export
-    assert len(inputs_export) >= 1300, len(inputs_export)
+    assert len(inputs_export) >= 1025, len(inputs_export)
     for trecho in _FAMILIAS_EXPORT:
         assert any(trecho in i for i in inputs_export), \
             f"família das exportações sumiu do inventário: {trecho}"

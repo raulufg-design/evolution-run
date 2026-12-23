@@ -24,8 +24,13 @@ ROTULO_EN_RODAPE = "(marathon, beginner, 28 mi/week, 16 weeks)"
 
 # Hashes canônicos dos PDFs públicos de exemplo (conferidos em produção
 # desde o Bloco 5; o EN é o conteúdo decodificado do .b64 versionado).
-SHA_PT = "934421f6553e20096a9699dc4bac306ee4c7951ca0d60eed2ca72c50ab3b28ee"
-SHA_EN = "de0e94917d03db293eada40092fce94c5ed79bacf7817b0fc3de218885ba51d2"
+# TROCA F-2 (prévia 23/12/2026): com a semente de ficha, o caso do
+# exemplo público sorteia outros formatos de estímulo (volumes,
+# zonas e estrutura idênticos) e os dois PDFs foram regenerados
+# (gerar_exemplo_publico.py) na mesma troca — PT 934421f6->8b69336f,
+# EN de0e9491->ad3673f0. As miniaturas acompanham os .b64.
+SHA_PT = "8b69336f630ca80e52872f3bb4cebdabda83ee0842bfa86f332dd2ded865d63d"
+SHA_EN = "ad3673f05f57ee9ae00ddf00f6f9277b679b91b7ea5f34cba76eb5354092f8e7"
 
 
 def _ler(nome):

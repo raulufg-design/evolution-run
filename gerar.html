@@ -384,6 +384,20 @@ function aplicarRascunhoQuiz(){ try{ const q=JSON.parse(localStorage.getItem('qu
  else if(q.dor==='nenhuma'){ $('lesao_12m').value='nao'; }
  if(q.anos_corrida) $('anos_corrida').value=q.anos_corrida;
  if(q.fortalecimento) $('fortalecimento').value=q.fortalecimento;
+ // F-2 (Fase Brutal 22/12): regularidade e maior distancia sao os
+ // dois campos que a AMOSTRA deriva no servidor a partir da rotina
+ // e da distancia do tempo (mapear_quiz_para_ficha) e que este
+ // pre-preenchimento nao migrava — o formulario abria com os dois
+ // vazios e a ficha da compra nascia diferente da ficha da
+ // amostra (fator de retorno e perfil). Migram com a MESMA
+ // derivacao do servidor; o valor explicito do quiz, quando
+ // houver, manda. Tudo continua editavel.
+ const QUIZ_REGULARIDADE = {parado:'parado', leve:'metade', moderada:'quase_todas', forte:'quase_todas', intensa:'quase_todas', alta6:'quase_todas', alta7:'quase_todas'};
+ const QUIZ_MAIOR = {'5 km':'ate_5km', '10 km':'10km', '21 km':'15_21km', '42 km':'maratona_mais'};
+ const regQuiz = q.regularidade || (q.rotina && QUIZ_REGULARIDADE[q.rotina]);
+ if(regQuiz) $('regularidade').value=regQuiz;
+ const maiorQuiz = q.maior_distancia || (q.tempo_distancia && QUIZ_MAIOR[q.tempo_distancia]);
+ if(maiorQuiz) $('maior_distancia').value=maiorQuiz;
  if(q.tempo_recente && q.tempo_distancia && q.tempo_distancia===q.objetivo) $('tempo_atual').value=q.tempo_recente;
  salvar();
  return true;

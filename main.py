@@ -9186,31 +9186,29 @@ def _hash_ficha(ficha):
 
 
 def _semente_plano(cod_validado, ficha):
-    """Semente de variação reproduzível do plano.
+    """Semente de variação reproduzível do plano — F-2 (Fase
+    Brutal 22/12/2026; folha de decisão 23/12/2026).
 
-    Derivada (hash) do código + ficha: dois compradores com a mesma
-    ficha recebem formatos de estímulo diferentes (códigos
-    diferentes), e o MESMO comprador recebe exatamente o mesmo ciclo
-    no PDF e nos downloads (calendário/Garmin/COROS) — sem isso, cada
-    download regeneraria estímulos diferentes dos do PDF. O código
-    nunca aparece: só o hash truncado, impresso como código do plano.
+    Derivada SÓ da ficha canônica (_hash_ficha: exclui código,
+    nome, funil e horário): a amostra do quiz e a geração paga da
+    MESMA ficha sorteiam os mesmos estímulos, e a semana 1 exibida
+    na amostra é a semana 1 literal do plano — a promessa "a
+    amostra é a Semana 1 de verdade" vale por construção. O MESMO
+    comprador recebe exatamente o mesmo ciclo no PDF e nos
+    downloads (calendário/Garmin/COROS). O código nunca aparece:
+    só o hash truncado, impresso como código do plano. O custo do
+    desenho, declarado na folha: dois compradores com a mesma
+    ficha recebem o mesmo plano (morre a variação cosmética entre
+    compradores do desenho anterior, cuja semente misturava
+    código + nome) e planos gerados antes da troca mudam de
+    formato de estímulo numa regeneração — volumes, zonas e
+    estrutura nunca mudam: a semente só sorteia formatos dentro
+    da mesma prescrição.
     """
-    base = "|".join([
-        (cod_validado or "").strip().upper(),
-        codigos_store._normalizar_atleta(ficha.nome),
-        ficha.distancia, ficha.tempo_atual, ficha.tempo_alvo,
-        ficha.experiencia, str(ficha.volume_semanal), ficha.data_prova,
-        ",".join(sorted(ficha.dias_treino or [])), ficha.dia_longo,
-        str(bool(getattr(ficha, "dor_atual", False))),
-        str(getattr(ficha, "idade", None) or ""),
-        str(getattr(ficha, "anos_corrida", None) or ""),
-        str(getattr(ficha, "fortalecimento", None) or ""),
-        str(getattr(ficha, "lesao_12m", None) or ""),
-        str(getattr(ficha, "maior_distancia", None) or ""),
-        str(getattr(ficha, "regularidade", None) or ""),
-        str(getattr(ficha, "metodologia_escolhida", None) or ""),
-    ])
-    return hashlib.sha256(base.encode("utf-8")).hexdigest()[:8].upper()
+    return hashlib.sha256(
+        _hash_ficha(ficha).encode("utf-8")).hexdigest()[:8].upper()
+
+
 
 
 def _montar_dados_plano(ficha, cod_validado):
@@ -11683,29 +11681,27 @@ def gerar_amostra(respostas: RespostasQuizCurto,
             idioma=getattr(respostas, "idioma", "pt"))
         return dados
     ficha = mapear_quiz_para_ficha(respostas)
-    zonas = _calcular_zonas_pace(ficha.tempo_atual, ficha.distancia, ficha.tempo_alvo)
-
-    data_prova = datetime.strptime(ficha.data_prova, "%Y-%m-%d").date()
-    semanas_totais = max(1, math.ceil((data_prova - date.today()).days / 7))
-    perfil_info = calcular_perfil_corredor(ficha)
-    _construcao_amostra = construcao_primeira_maratona(ficha, semanas_totais)
-    planejadas = planejar_semanas(
-        ficha.volume_semanal, semanas_totais, ficha.distancia, ficha.experiencia,
-        dor_atual=getattr(ficha, 'dor_atual', False),
-        perfil=perfil_info["perfil"], idade=getattr(ficha, "idade", None),
-        n_dias=len(ficha.dias_treino),
-        pace_longo_seg_km=(converter_para_minutos(ficha.tempo_atual) * 60
-                           / distancias[ficha.distancia] * 1.15),
-        construcao_longo_km=(_construcao_amostra["alvo_km"]
-                             if _construcao_amostra["aplicavel"]
-                             and not _construcao_amostra["bloqueado"] else 0),
-    )
-    info_sem = dict(planejadas[0])
-    info_sem["semanas_totais"] = semanas_totais
-    # Amostra determinística: mesmas respostas = mesma semana 1
-    # (a semente nasce das respostas, sem funil/UTM).
-    tabela, volume_total, resumo_8020 = montar_tabela_semana_detalhada(
-        info_sem, ficha, zonas, rng=random.Random(chave_cache))
+    # F-2 (Fase Brutal 22/12/2026): a amostra nasce do MESMO
+    # _montar_dados_plano da geração paga — mesma semente de ficha,
+    # mesmo fator de retorno/plausibilidade, mesmas travas sobre o
+    # exibido (V2/V3, pico de sessão, teto de tempo). A semana
+    # exibida é a semana 1 LITERAL do plano daquela ficha, não uma
+    # segunda montagem com outra semente e outro caminho.
+    ficha.nome = ""
+    ficha.codigo_acesso = None
+    plano = _montar_dados_plano(ficha, None)
+    zonas = plano["zonas"]
+    semanas_totais = plano["semanas_totais"]
+    perfil_info = plano["perfil_info"]
+    _construcao_amostra = construcao_primeira_maratona(
+        ficha, semanas_totais)
+    planejadas = [{"semana": s["semana"], "fase": s["fase"],
+                   "volume": s["volume"]} for s in plano["dados_pdf"]]
+    semana1 = plano["dados_pdf"][0]
+    info_sem = {"semana": semana1["semana"], "fase": semana1["fase"],
+                "semanas_totais": semanas_totais}
+    tabela = semana1["treinos"]
+    resumo_8020 = semana1["resumo_8020"]
 
     # C1 (auditoria 12/12): o servidor NUNCA serializa a sessão
     # bloqueada — só as 2 visíveis vão inteiras; do restante vai

@@ -37,8 +37,14 @@ FICHA_210233 = dict(
     maior_sessao_30d_km=1.7, calor_prova="ameno", terreno="ondulado",
     tempo_max_longo_min=180, pausa_recente="ate_7d")
 VOLUMES_210233_PRE_O7 = [11, 12, 12, 11, 12, 13, 13, 11, 12, 13, 13, 12, 11, 8, 3]
-# dose de qualidade (km) do moderado por semana, pré-O7 (0 = sem moderado)
-DOSES_MOD_210233_PRE_O7 = [0.5, 0.5, 0.5, 0.0, 0.8, 0.5, 0.5,
+# dose de qualidade (km) do moderado por semana (0 = sem moderado).
+# Pino original (pré-O7, semente código+nome+ficha): a semana 5
+# sorteava 0,8. Sob a semente de ficha do F-2 (folha de decisão
+# 23/12/2026) o sorteio da semana 5 é 0,5 — dose é sorteio do RNG
+# e muda com a semente; o invariante estrutural do O7 são os
+# VOLUMES (pino acima, inalterado e ainda batendo). Re-medido em
+# 23/12/2026 na prévia do F-2.
+DOSES_MOD_210233_PRE_O7 = [0.5, 0.5, 0.5, 0.0, 0.5, 0.5, 0.5,
                            0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 
 FICHA_210377 = dict(

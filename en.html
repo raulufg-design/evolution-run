@@ -677,6 +677,20 @@ document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&
   else if(q.pain==='none'){ d['gen-injury']='none'; }
   if(q.years) d['gen-years']=q.years;
   if(q.strength) d['gen-strength']=q.strength;
+  // F-2 (Fase Brutal 22/12): regularity and longest distance are
+  // the two fields the SAMPLE derives server-side from the
+  // routine and the time distance (mapear_quiz_para_ficha) and
+  // this pre-fill did not migrate — the form opened with both
+  // blank and the purchase ficha was born different from the
+  // sample ficha (return factor and profile). They migrate with
+  // the SAME derivation the server applies; an explicit quiz
+  // value, when present, wins. Everything stays editable.
+  const REG_FROM_ROUTINE={returning:'returning',light:'half',moderate:'almost_all',strong:'almost_all',intense:'almost_all',six:'almost_all',seven:'almost_all'};
+  const LONGEST_FROM_TIME={'5k':'up_to_3_11mi','10k':'6_21mi','half':'9_32_13_11mi','marathon':'marathon_plus'};
+  const regQuiz=q.regularity||(q.routine&&REG_FROM_ROUTINE[q.routine]);
+  if(regQuiz) d['gen-regularity']=regQuiz;
+  const longestQuiz=q.longest||(q.time_distance&&LONGEST_FROM_TIME[q.time_distance]);
+  if(longestQuiz) d['gen-longest-distance']=longestQuiz;
   if(q.time_recent&&q.time_distance&&q.time_distance===q.goal) d['gen-current-time']=q.time_recent;
   if(d.days.length) d['gen-long-day']=d.days.includes('Sat')?'Sat':d.days[d.days.length-1];
   return d; }
