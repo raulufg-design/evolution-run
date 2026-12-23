@@ -1231,6 +1231,15 @@ def admin_painel(request: Request, q: str = "", aviso: str = ""):
     linhas_leads = [[
         _esc(l.get("criado_em")), _esc(l.get("nome")), _esc(l.get("email")),
         _esc(l.get("whatsapp")), _esc(l.get("origem")),
+        # L-I (Higiene de dados): exclusão de lead de TESTE, um por
+        # vez, com confirmação explícita na própria linha e trilha
+        # de ações (rota /admin/higiene/lead). Sem exclusão em massa.
+        "<form method='post' action='/admin/higiene/lead'>"
+        + _admin_campo_csrf(request)
+        + f"<input type='hidden' name='lead_id' value='{int(l['id'])}'>"
+        + "<label><input type='checkbox' name='confirmo' value='sim'>"
+          " é teste</label> "
+        + "<button type='submit'>Excluir</button></form>",
     ] for l in leads]
     eventos_lista = fundacao_store.admin_eventos(50)
     linhas_eventos = [[
@@ -1294,6 +1303,9 @@ def admin_painel(request: Request, q: str = "", aviso: str = ""):
         "reenvio": "Reenvio do código solicitado — o envio roda em "
                    "segundo plano; a venda sai das pendências "
                    "quando a entrega confirmar.",
+        "higiene": "Higiene feita — o registro de teste saiu das "
+                   "listas e a exclusão ficou registrada na trilha "
+                   "de ações (quem, quando e o quê).",
     }
 
     def _faixa_aviso(codigo):
@@ -1943,6 +1955,25 @@ def admin_painel(request: Request, q: str = "", aviso: str = ""):
           "de registro, não prova de zero visita.</p>"
         + "<h3>Eventos recentes</h3>"
         + _tabela(["Quando", "Evento", "Origem", "Funil"], linhas_eventos)
+        + _faixa_aviso("higiene")
+        # L-I: eventos de verificação (funis "verif-…") contam no
+        # funil histórico; a exclusão é por funil_id EXATO, com
+        # confirmação e trilha — não desfaz, confira antes de enviar.
+        + "<h4>Higiene: eventos de teste</h4>"
+          "<p class='sub'>Excluir TODOS os eventos de um funil de "
+          "verificação (ex.: verif-…), ou só um tipo dele. A exclusão "
+          "é definitiva e fica na trilha de ações — confira o "
+          "funil_id antes de confirmar.</p>"
+          "<form method='post' action='/admin/higiene/eventos'>"
+        + _admin_campo_csrf(request)
+        + "<input name='funil_id' placeholder='funil_id exato' "
+          "required> "
+          "<input name='evento' placeholder='tipo de evento "
+          "(opcional)'> "
+          "<label><input type='checkbox' name='confirmo' "
+          "value='sim'> confirmo a exclusão</label> "
+          "<button type='submit'>Excluir eventos do funil</button>"
+          "</form>"
 
         + "<h2 id='planilhas'>" + _icone("planilhas", 22) + "Planilhas geradas (auditoria)</h2>"
         "<p class='sub'>Clique no nome para ver a ficha completa e o "
@@ -1966,10 +1997,17 @@ def admin_painel(request: Request, q: str = "", aviso: str = ""):
         )
 
         + "<h2 id='leads'>" + _icone("leads", 22) + "Leads do quiz</h2>"
+        + _faixa_aviso("higiene")
         # Bloco 4 (A-OP4): exportação CSV dos leads.
-        "<p class='acoes'><a href='/admin/exportar/leads.csv'>"
+        + "<p class='acoes'><a href='/admin/exportar/leads.csv'>"
         "Exportar leads (CSV)</a></p>"
-        + _tabela(["Quando", "Nome", "E-mail", "WhatsApp", "Origem"],
+        # L-I: a exclusão é só para registro de TESTE — um por vez,
+        # com confirmação e trilha; lead de verdade não se apaga.
+        + "<p class='sub'>Lead de teste? Marque “é teste” na linha e "
+        "exclua — um por vez, com confirmação; a exclusão fica na "
+        "trilha de ações. Lead de verdade não se apaga por aqui.</p>"
+        + _tabela(["Quando", "Nome", "E-mail", "WhatsApp", "Origem",
+                   "Ações"],
                   linhas_leads, texto_vazio=texto_vazio_busca)
 
         + secao_posvenda
@@ -2088,6 +2126,89 @@ async def admin_anuncios_salvar(request: Request):
         _admin_email(request), "salvar_anuncios", "anuncios",
         f"referência: {valores.get('referencia', '')}")
     return _RedirectResponse("/admin?aviso=anuncios#anuncios",
+                             status_code=303)
+
+
+@app.post("/admin/higiene/lead")
+async def admin_higiene_excluir_lead(request: Request):
+    """L-I (Higiene de dados): exclui UM lead de teste, com trilha.
+
+    Administrador + CSRF + confirmação explícita (confirmo=sim), o
+    mesmo portão da geração de códigos. A exclusão é por id exato —
+    sem exclusão em massa de leads. O que saiu (nome, e-mail, funil)
+    fica registrado na trilha de ações. PRG: 303 para a seção Leads.
+    """
+    if not _admin_autenticado(request) or \
+            _admin_papel(request) != "administrador":
+        resposta = _admin_login(
+            "Entre como administrador para excluir um lead de teste.")
+        resposta.status_code = 401
+        return resposta
+    corpo = (await request.body()).decode("utf-8", "ignore")
+    campos = _parse_qs(corpo)
+    if not _admin_csrf_valido(request, campos):
+        resposta = _admin_login("Sessão expirada. Entre de novo.")
+        resposta.status_code = 403
+        return resposta
+    if (campos.get("confirmo") or [""])[0] != "sim":
+        raise HTTPException(
+            status_code=400,
+            detail="Confirme que o lead é de teste para excluir.")
+    try:
+        lead_id = int((campos.get("lead_id") or ["0"])[0])
+    except ValueError:
+        lead_id = 0
+    resumo = fundacao_store.excluir_lead(lead_id) if lead_id else None
+    if not resumo:
+        raise HTTPException(status_code=404, detail="Lead não encontrado.")
+    _fundacao_segura(
+        "ação admin", fundacao_store.registrar_acao_admin,
+        _admin_email(request), "excluir_lead_teste",
+        f"lead {resumo['id']}",
+        f"{resumo['nome']} · {resumo['email']} · "
+        f"funil {resumo['funil_id']}")
+    return _RedirectResponse("/admin?aviso=higiene#leads",
+                             status_code=303)
+
+
+@app.post("/admin/higiene/eventos")
+async def admin_higiene_excluir_eventos(request: Request):
+    """L-I (Higiene de dados): exclui os eventos de um funil de teste.
+
+    Administrador + CSRF + confirmação explícita. O alvo é o
+    funil_id EXATO (os funis de verificação "verif-…"), com tipo de
+    evento opcional para fatiar. A contagem do que saiu fica na
+    trilha de ações. PRG: 303 para a seção Funil.
+    """
+    if not _admin_autenticado(request) or \
+            _admin_papel(request) != "administrador":
+        resposta = _admin_login(
+            "Entre como administrador para excluir eventos de teste.")
+        resposta.status_code = 401
+        return resposta
+    corpo = (await request.body()).decode("utf-8", "ignore")
+    campos = _parse_qs(corpo)
+    if not _admin_csrf_valido(request, campos):
+        resposta = _admin_login("Sessão expirada. Entre de novo.")
+        resposta.status_code = 403
+        return resposta
+    if (campos.get("confirmo") or [""])[0] != "sim":
+        raise HTTPException(
+            status_code=400,
+            detail="Confirme a exclusão dos eventos para continuar.")
+    funil_id = (campos.get("funil_id") or [""])[0].strip()
+    if not funil_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Informe o funil_id exato dos eventos de teste.")
+    evento = (campos.get("evento") or [""])[0].strip()
+    excluidos = fundacao_store.excluir_eventos_do_funil(funil_id, evento)
+    _fundacao_segura(
+        "ação admin", fundacao_store.registrar_acao_admin,
+        _admin_email(request), "excluir_eventos_teste", funil_id,
+        f"{excluidos} evento(s) excluído(s)"
+        + (f" do tipo {evento}" if evento else ""))
+    return _RedirectResponse("/admin?aviso=higiene#funil",
                              status_code=303)
 
 
@@ -2648,10 +2769,22 @@ def registrar_evento_funil(evento: EventoFunil):
         for k, v in (evento.dados or {}).items()
         if isinstance(k, str) and len(k) <= 40
     }
-    _fundacao_segura(
-        "evento", fundacao_store.registrar_evento,
-        funil_id, evento.evento, evento.origem, dados, _utms_limpos(evento.utms),
-    )
+    utms = _utms_limpos(evento.utms)
+    # L-I/PV-B (Higiene de dados): dedupe na borda. O reenvio idêntico
+    # do cliente (retry, duplo clique, beacon repetido) dentro da
+    # janela é a mesma ocorrência chegando duas vezes — responde ok
+    # sem gravar a segunda linha. A conferência é fail-open: se ela
+    # falhar, o evento grava (nunca perder ocorrência por causa do
+    # dedupe). As gravações do próprio servidor não passam por aqui.
+    duplicado = _fundacao_segura(
+        "conferir duplicata de evento",
+        fundacao_store.evento_recente_identico,
+        funil_id, evento.evento, evento.origem, dados, utms)
+    if not duplicado:
+        _fundacao_segura(
+            "evento", fundacao_store.registrar_evento,
+            funil_id, evento.evento, evento.origem, dados, utms,
+        )
     return {"status": "ok", "funil_id": funil_id}
 
 

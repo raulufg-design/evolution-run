@@ -384,6 +384,15 @@ def registrar_evento(funil_id, evento, origem="", dados=None, utms=None):
 
 def _registrar_evento_uma_vez(funil_id, evento, origem="", dados=None,
                               utms=None):
+    """Grava a ocorrência (uma tentativa, sem retentativa).
+
+    A camada de dados grava TODA ocorrência que o servidor decide
+    registrar — é a premissa do L-C (publicado): as contagens brutas
+    do painel ("eventos no total") são ocorrências reais e rotuladas,
+    e a leitura do funil separa funis distintos. O dedupe de
+    reenvio/retry do cliente mora na borda (POST /eventos, L-I/PV-B),
+    não aqui: quem chama esta função está afirmando uma ocorrência.
+    """
     with _cs._banco() as conn:
         _garantir_schema(conn)
         with _cs._cursor(conn) as cur:
@@ -400,6 +409,44 @@ def _registrar_evento_uma_vez(funil_id, evento, origem="", dados=None,
                 ),
             )
     return True
+
+
+# L-I/PV-B (Higiene de dados): janela do dedupe de eventos na borda.
+# O reenvio/retry do MESMO evento pelo cliente (mesmo funil, tipo,
+# origem e payload idênticos) dentro da janela é a mesma ocorrência
+# chegando duas vezes (duplo clique, beacon repetido, retry de rede)
+# — não uma segunda ocorrência. Quem confere é o POST /eventos; as
+# gravações do próprio servidor (lead, amostra, plano) nascem de
+# ações 1:1 e não passam por esta conferência.
+DEDUPE_EVENTOS_JANELA_SEGUNDOS = 10
+
+
+def evento_recente_identico(funil_id, evento, origem="",
+                            dados=None, utms=None):
+    """True se já existe evento idêntico dentro da janela de dedupe."""
+    if _cs._usar_postgres():
+        janela = ("criado_em >= NOW() - INTERVAL "
+                  f"'{DEDUPE_EVENTOS_JANELA_SEGUNDOS} seconds'")
+    else:
+        janela = ("criado_em >= datetime('now', "
+                  f"'-{DEDUPE_EVENTOS_JANELA_SEGUNDOS} seconds')")
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            cur.execute(
+                f"SELECT id FROM eventos_funil WHERE funil_id = {_ph()}"
+                f" AND evento = {_ph()} AND origem = {_ph()}"
+                f" AND dados_json = {_ph()} AND utms_json = {_ph()}"
+                f" AND {janela} LIMIT 1",
+                (
+                    (funil_id or "").strip(),
+                    (evento or "").strip(),
+                    (origem or "").strip(),
+                    _json(dados),
+                    _json(utms),
+                ),
+            )
+            return cur.fetchone() is not None
 
 
 def registrar_desfecho(provedor, transacao, evento, status="",
@@ -1208,6 +1255,74 @@ def admin_acessos(limite=20):
         "admin_acessos", "id, criado_em, email, sucesso, ip", limite)
 
 
+# --- L-I: higiene de dados (exclusão de registros de teste) --------
+# Desenho: auditoria do painel de 21/12 (V8) + Avaliação Completa de
+# 22/12 — excluir registros de TESTE (lead "TESTE Fase 0 (apagar)",
+# eventos de verificação) com trilha de ações. Escolha dentro do
+# desenho ("excluir ou arquivar"): EXCLUIR, porque arquivar exigiria
+# filtrar a linha em todas as leituras/contagens (ou ela seguiria
+# poluindo os números, que é o defeito) e porque a retenção automática
+# já apaga leads/eventos velhos — apagar é a semântica desta classe
+# de dado. A trilha (admin_acoes, gravada pela rota) preserva quem
+# excluiu, quando e o quê. Nunca toca venda, código ou desfecho.
+
+def excluir_lead(lead_id):
+    """Exclui UM lead pelo id exato e devolve o resumo do que saiu.
+
+    Devolve {id, nome, email, funil_id} ou None se o id não existe.
+    Sem exclusão em massa: um alvo por vez, como o desenho pede.
+    """
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            cur.execute(
+                f"SELECT id, nome, email, funil_id FROM leads"
+                f" WHERE id = {_ph()}",
+                (int(lead_id),),
+            )
+            linha = cur.fetchone()
+            if not linha:
+                return None
+            cur.execute(
+                f"DELETE FROM leads WHERE id = {_ph()}",
+                (int(lead_id),),
+            )
+            if cur.rowcount != 1:
+                return None
+            return {"id": linha[0], "nome": linha[1],
+                    "email": linha[2], "funil_id": linha[3]}
+
+
+def excluir_eventos_do_funil(funil_id, evento=""):
+    """Exclui os eventos de um funil_id EXATO (opcional: um tipo só).
+
+    É a ferramenta para os eventos de verificação (funis "verif-…"),
+    que contam no funil histórico. Devolve quantos saíram.
+    funil_id vazio é recusado (0) — evento sem funil nunca é varrido
+    por esta via.
+    """
+    funil_id = (funil_id or "").strip()
+    if not funil_id:
+        return 0
+    evento = (evento or "").strip()
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            if evento:
+                cur.execute(
+                    f"DELETE FROM eventos_funil WHERE funil_id = {_ph()}"
+                    f" AND evento = {_ph()}",
+                    (funil_id, evento),
+                )
+            else:
+                cur.execute(
+                    f"DELETE FROM eventos_funil WHERE funil_id = {_ph()}",
+                    (funil_id,),
+                )
+            return cur.rowcount
+
+
+
 # --- L-F/S2: lockout do painel persistido por e-mail -------------------
 # A política é a mesma do lockout em memória do main (A9): 5 falhas
 # seguidas → bloqueio de 15 min, dobrando a cada novo bloqueio
@@ -1304,8 +1419,14 @@ def admin_bloqueio_limpar(email):
 
 # --- Retenção / LGPD (A15) ---------------------------------------------------
 # Política: leads e eventos do funil expiram em 12 meses; a ficha do
-# plano (dor/lesão/idade — dado sensível) é anonimizada em 24 meses,
-# mantendo o plano para recuperação/auditoria sem o dado de saúde.
+# plano (dor/lesão/idade — dado sensível) é anonimizada em 24 meses.
+# L-I/PV-B (22/12): o expurgo de 24 meses passa a limpar TAMBÉM o
+# plano_json — a redação original do A15 mantinha o plano para
+# recuperação/auditoria; o desenho do L-I/PV-B substitui esse trecho:
+# aos 730 dias o plano gravado também sai, e a regeneração/reenvio
+# de um plano dessa idade deixa de ser possível (a ficha já era
+# anonimizada no mesmo ato). O plano é dado de treino, sem contato;
+# o que se perde é a recuperação tardia, declarada no relatório.
 # Desfechos de venda ficam (registro fiscal/contábil da compra).
 
 RETENCAO_LEADS_DIAS = 365
@@ -1335,7 +1456,7 @@ def expurgar_retencao():
             resultado["eventos"] = cur.rowcount
             cur.execute(
                 "UPDATE planos_gerados SET ficha_json = '{}',"
-                " nome = '[expurgado]' WHERE "
+                " plano_json = '{}', nome = '[expurgado]' WHERE "
                 + _antes_de(RETENCAO_FICHA_DIAS)
                 + " AND nome <> '[expurgado]'")
             resultado["fichas_anonimizadas"] = cur.rowcount
