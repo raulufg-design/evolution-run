@@ -7291,33 +7291,182 @@ def _treinos_visiveis_amostra(amostra):
     return [t for t in (semana.get("treinos") or []) if t.get("visivel")]
 
 
-def _corpo_email_amostra_lead_texto(nome, amostra):
-    primeiro = ((nome or "").strip().split() or ["corredor(a)"])[0]
-    linhas = [
-        f"Olá, {primeiro}!",
-        "",
-        "Você aceitou o Desafio Semana 1 no quiz da Planilha "
+def _fmt_numero_pt(valor):
+    """Número como a tela exibe (JS: String(x) com vírgula decimal):
+    inteiro sem casa (9), decimal com vírgula (12,5)."""
+    if isinstance(valor, float) and valor.is_integer():
+        valor = int(valor)
+    return str(valor).replace(".", ",")
+
+
+def _blocos_email_amostra(amostra):
+    """Item 6 (Pacote de Marketing, prévia 23/12/2026): os blocos de
+    conteúdo do e-mail da amostra — FONTE ÚNICA dos corpos texto e
+    HTML. Espelha, na mesma ordem e com as mesmas frases, TUDO o que
+    a tela do quiz exibe a partir do payload de gerar_amostra
+    (montarResultadoQE/linhaTreinoQE em venda.html): perfil e
+    descrição, perfil do corredor, avisos, painel científico, origem
+    dos ritmos, aviso de dor, o Desafio, o cabeçalho da semana, o
+    equilíbrio 80/20, TODAS as sessões (visíveis inteiras; bloqueadas
+    como dia + selo, sem conteúdo — trava C1), os cartões da semana,
+    o Raio-X do ciclo, o glossário e a nota final.
+
+    Antes do item 6, os dois corpos eram escritos à mão e só
+    carregavam as sessões visíveis + o perfil resumido: o e-mail era
+    um resumo da amostra, não a amostra. Identidade aqui é de
+    conteúdo exibido; o que é só interface da página (chips das
+    respostas, blur, botões) não atravessa para o e-mail — diferença
+    de meio, declarada na prévia. Decisão da prévia: SEM PDF anexo
+    (a tela é HTML; PDF por lead custaria o pico de memória
+    conhecido da instância num endpoint público e anexo em e-mail
+    frio prejudica a entregabilidade)."""
+    a = amostra or {}
+    blocos = []
+
+    def par(texto):
+        blocos.append({"tipo": "paragrafo", "linhas": [texto]})
+
+    def tit(texto):
+        blocos.append({"tipo": "titulo", "linhas": [texto]})
+
+    par("Você aceitou o Desafio Semana 1 no quiz da Planilha "
         "Personalizada e ele chegou: esta é a primeira semana do seu "
         "ciclo, montada das suas respostas — para treinar de verdade, "
-        "nos seus dias.",
-        "",
-        f"Seu perfil: {amostra.get('perfil_titulo', '')} — "
-        f"{amostra.get('distancia', '')}",
-        "",
-    ]
-    for t in _treinos_visiveis_amostra(amostra):
-        linhas.append(f"{t.get('dia', '')} — {t.get('treino', '')}")
-        if t.get("estrutura"):
-            linhas.append(str(t["estrutura"]))
+        "nos seus dias.")
+    par(f"Seu perfil: {a.get('perfil_titulo', '')} — "
+        f"{a.get('distancia', '')}")
+    if a.get("perfil_descricao"):
+        par(str(a["perfil_descricao"]))
+    pc = a.get("perfil_corredor") or {}
+    if pc.get("perfil_nome"):
+        linha_pc = (f"Perfil indicado pelo seu lastro: "
+                    f"{pc['perfil_nome']} · Metodologia: "
+                    f"{pc.get('metodologia', '')}")
+        if pc.get("travas"):
+            linha_pc += (". Ajuste para você: "
+                         + "; ".join(str(t) for t in pc["travas"]) + ".")
+        else:
+            linha_pc += "."
+        par(linha_pc)
+    for aviso in a.get("avisos") or []:
+        par(str(aviso))
+    painel = a.get("painel") or {}
+    if painel:
+        origem = ("calculado do tempo que você informou"
+                  if painel.get("origem") == "informado"
+                  else "estimativa pelo nível que você declarou")
+        par(f"VO2max estimado (VDOT): "
+            f"{_fmt_numero_pt(painel.get('vdot'))} — {origem}")
+        par(f"Nível do corredor: {painel.get('nivel_corredor', '')} "
+            f"(pelas tabelas de Daniels)")
+        if painel.get("aviso_coerencia"):
+            par(str(painel["aviso_coerencia"]))
+    ritmo_base = a.get("ritmo_base") or {}
+    if ritmo_base.get("origem") == "informado":
+        par(f"Ritmos calculados do seu tempo de "
+            f"{ritmo_base.get('tempo', '')} nos "
+            f"{ritmo_base.get('distancia', '')}.")
+    if a.get("aviso_dor"):
+        par("Você disse que sente dor hoje: esta amostra já usa "
+            "progressão conservadora. Se a dor for persistente, "
+            "procure um médico ou fisioterapeuta — planilha não "
+            "trata dor.")
+    par("Desafio Semana 1 lançado: esta é a sua primeira semana de "
+        "verdade — cumpra os treinos nos seus dias.")
+    par("O desafio é individual e no seu ritmo: sem grupo, sem "
+        "check-in e sem acompanhamento — o desafio é entre você e a "
+        "sua semana.")
+    sem = a.get("semana") or {}
+    treinos = sem.get("treinos") or []
+    visiveis = [t for t in treinos if t.get("visivel")]
+    if sem.get("fase") or sem.get("numero"):
+        cab = (f"Semana {sem.get('numero', 1)} — {sem.get('fase', '')}"
+               f" · {len(visiveis)} sessões liberadas abaixo")
+        if sem.get("volume_visivel_km") is not None:
+            cab += (f" ({_fmt_numero_pt(sem['volume_visivel_km'])}"
+                    f" km visíveis)")
+        tit(cab)
+    resumo = sem.get("resumo_8020") or {}
+    if resumo:
+        dist = (resumo.get("distribuicao_texto")
+                or f"{resumo.get('leve_pct')}% leve / "
+                   f"{resumo.get('qualidade_pct')}% qualidade")
+        linha_8020 = f"Equilíbrio da semana completa: {dist}"
+        if resumo.get("qualidade_km") is not None:
+            linha_8020 += (f" ({_fmt_numero_pt(resumo['qualidade_km'])}"
+                           f" km de qualidade)")
+        linha_8020 += "."
+        if resumo.get("rotulo"):
+            linha_8020 += f" {resumo['rotulo']}"
+        par(linha_8020)
+    for t in treinos:
+        if t.get("visivel"):
+            linhas_t = [f"{t.get('dia', '')} — {t.get('treino', '')}"]
+            linhas_t += list(
+                t.get("blocos")
+                or str(t.get("estrutura", "")).split("\n"))
+            blocos.append({"tipo": "treino",
+                           "linhas": [l for l in linhas_t if l]})
+        else:
+            blocos.append({"tipo": "bloqueado", "linhas": [
+                f"{t.get('dia', '')} — 🔒 NO SEU CICLO COMPLETO"]})
+    if resumo:
+        if (resumo.get("modulo_forca") or {}).get("texto"):
+            tit("Fortalecimento na sua semana")
+            par(str(resumo["modulo_forca"]["texto"]))
+        tit("Esforço percebido (PSE)")
+        par("Leve é falar frases completas (PSE 2–3/10); limiar é só "
+            "frases curtas (PSE 6–7/10). Em calor ou cansaço, a "
+            "sensação manda mais que o pace do relógio.")
+        if (resumo.get("combustivel_longo") or {}).get("texto"):
+            tit("Combustível do longo")
+            par(str(resumo["combustivel_longo"]["texto"]))
+    raio_x = sem.get("raio_x_ciclo") or {}
+    if raio_x:
+        tit(f"Raio-X do seu ciclo ({raio_x.get('semanas_totais')} "
+            f"semanas · volume de "
+            f"{_fmt_numero_pt(raio_x.get('volume_inicial_km'))} km "
+            f"até pico de "
+            f"{_fmt_numero_pt(raio_x.get('volume_pico_km'))} "
+            f"km/semana)")
+        for f in raio_x.get("fases") or []:
+            par(f"Semanas {f.get('semana_inicio')}–"
+                f"{f.get('semana_fim')}: {f.get('fase')} (até "
+                f"{_fmt_numero_pt(f.get('volume_max_km'))} km/semana)")
+        construcao = raio_x.get("construcao_primeira_maratona")
+        if construcao:
+            if construcao.get("bloqueado"):
+                par(f"Longo construível neste desenho: cerca de "
+                    f"{raio_x.get('longo_alvo_km')} km — abaixo da "
+                    f"faixa de 28–30 km da primeira maratona.")
+            else:
+                par(f"Construção da primeira maratona: o ciclo sobe "
+                    f"por marcos graduais até "
+                    f"{raio_x.get('longo_alvo_km')} km de longo "
+                    f"(piso de 28 km), com véspera protegida.")
+            if construcao.get("aviso"):
+                par(str(construcao["aviso"]))
+        par("É o mapa do ciclo completo: base, construção, "
+            "específico e polimento nas suas distâncias e dias — os "
+            "treinos das semanas seguintes ficam no ciclo pago.")
+    par("Em palavras simples: VDOT estima seu condicionamento pelo "
+        "tempo informado; limiar é ritmo forte sustentável; Z3 é "
+        "moderado; tetos Daniels são limites de dose por zona para "
+        "não exagerar.")
+    par("Isto é a semana 1 de verdade, gerada agora pelo motor com "
+        "as suas respostas. No ciclo completo, você recebe todas as "
+        "semanas até a sua prova — com os ritmos de cada treino, a "
+        "progressão e as semanas de descarga.")
+    return blocos
+
+
+def _corpo_email_amostra_lead_texto(nome, amostra):
+    primeiro = ((nome or "").strip().split() or ["corredor(a)"])[0]
+    linhas = [f"Olá, {primeiro}!", ""]
+    for bloco in _blocos_email_amostra(amostra):
+        linhas.extend(bloco["linhas"])
         linhas.append("")
     linhas += [
-        "O desafio é individual e no seu ritmo: sem grupo, sem "
-        "check-in e sem acompanhamento — a semana é sua.",
-        "",
-        "As outras sessões da semana fazem parte do ciclo completo: "
-        "progressão, semanas de recuperação e o longo construídos até "
-        "a sua prova.",
-        "",
         "O ciclo completo (PDF, calendário e arquivos de relógio) está "
         "aqui:",
         str(amostra.get("checkout_url") or
@@ -7341,28 +7490,35 @@ def _corpo_email_amostra_lead_texto(nome, amostra):
 
 
 def _corpo_email_amostra_lead_html(nome, amostra):
-    nome_seguro = html.escape(nome) if nome else "corredor(a)"
     primeiro = html.escape(
         ((nome or "").strip().split() or ["corredor(a)"])[0])
-    treinos = ""
-    for t in _treinos_visiveis_amostra(amostra):
-        treinos += (
-            f"<p><strong>{html.escape(str(t.get('dia', '')))} — "
-            f"{html.escape(str(t.get('treino', '')))}</strong><br>"
-            f"{html.escape(str(t.get('estrutura', '')))}</p>")
+    partes = []
+    for bloco in _blocos_email_amostra(amostra):
+        linhas = [html.escape(str(l)) for l in bloco["linhas"]]
+        if bloco["tipo"] == "titulo":
+            partes.append(f"<p><strong>{linhas[0]}</strong></p>")
+        elif bloco["tipo"] == "treino":
+            partes.append(
+                f"<p><strong>{linhas[0]}</strong><br>"
+                + "<br>".join(linhas[1:]) + "</p>"
+                if len(linhas) > 1
+                else f"<p><strong>{linhas[0]}</strong></p>")
+        elif bloco["tipo"] == "bloqueado":
+            partes.append(
+                f"<p style=\"color:#777788\"><strong>{linhas[0]}"
+                f"</strong></p>")
+        else:
+            partes.append(f"<p>{linhas[0]}</p>")
+    corpo_blocos = "\n".join(partes)
     checkout = html.escape(str(amostra.get("checkout_url") or
                                "https://raulromao.com.br/venda"))
     return f"""<html><body style="margin:0;background:#f7f8fa;font-family:Arial,sans-serif;color:#223">
-<div style="display:none">Seu Desafio Semana 1 chegou: os treinos visíveis da sua primeira semana.</div>
+<div style="display:none">Seu Desafio Semana 1 chegou: a sua primeira semana, igual à que você viu na tela.</div>
 <div style="max-width:600px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden">
 <div style="background:#0b2a4a;color:#fff;padding:24px 32px"><strong style="font-size:24px">RAUL ROMÃO</strong><br><span style="color:#00b0f8;font-size:13px">ASSESSORIA ESPORTIVA · CORRIDA · CREF 12582-G/GO</span></div>
 <div style="padding:28px 32px">
 <p>Olá, {primeiro}!</p>
-<p>Você aceitou o <strong>Desafio Semana 1</strong> no quiz da <strong>Planilha Personalizada de Corrida</strong> e ele chegou: esta é a <strong>primeira semana</strong> do seu ciclo, montada das suas respostas — para treinar de verdade, nos seus dias.</p>
-<p><strong>Seu perfil:</strong> {html.escape(str(amostra.get('perfil_titulo', '')))} — {html.escape(str(amostra.get('distancia', '')))}</p>
-{treinos}
-<p>O desafio é individual e no seu ritmo: sem grupo, sem check-in e sem acompanhamento — a semana é sua.</p>
-<p>As outras sessões da semana fazem parte do ciclo completo: progressão, semanas de recuperação e o longo construídos até a sua prova.</p>
+{corpo_blocos}
 <p><a href="{checkout}" style="display:block;text-align:center;background:#0b6fa4;color:#fff;padding:14px;border-radius:999px;text-decoration:none;font-weight:bold">Quero meu ciclo completo</a></p>
 <p>Dúvidas? Fale com a gente no WhatsApp:
 <a href="https://wa.me/{_WHATSAPP_SUPORTE}">+55 62 98104-5600</a></p>

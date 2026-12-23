@@ -155,9 +155,16 @@ def test_desafio_declara_que_nao_ha_acompanhamento():
     (sem grupo, sem check-in, sem acompanhamento)."""
     assert "Sem grupo, sem check-in e sem acompanhamento" in _ler("venda.html")
     assert "no group, no check-ins, no coaching" in _ler("en.html")
-    fonte = _ler("main.py")
-    assert fonte.count("sem grupo, sem ") >= 2  # corpo texto + HTML do e-mail
-    assert "sem check-in e sem acompanhamento" in fonte
+    # Item 6 (23/12/2026): os corpos do e-mail nascem de UMA fonte de
+    # blocos (_blocos_email_amostra) — a contagem da frase no código
+    # virou 1 por desenho, e a garantia migrou para o comportamento:
+    # a linha de honestidade tem que estar nos DOIS corpos renderizados.
+    import main as _main
+    amostra = {"perfil_titulo": "Estreante em construção",
+               "distancia": "10 km", "semana": {"treinos": []}}
+    for corpo in (_main._corpo_email_amostra_lead_texto("Ana", amostra),
+                  _main._corpo_email_amostra_lead_html("Ana", amostra)):
+        assert "sem grupo, sem check-in e sem acompanhamento" in corpo
 
 
 def test_email_do_desafio_assunto_e_corpos():
