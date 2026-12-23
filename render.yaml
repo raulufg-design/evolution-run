@@ -48,6 +48,17 @@ services:
         sync: false
       - key: LEAD_AMOSTRA_EMAIL_ATIVO
         sync: false
+      # Avaliação Completa (G-3, 22/12): POS_VENDA_TETO_DIARIO é o
+      # teto diário de envios da cadeia de pós-venda — variável de
+      # NEGÓCIO lida pelo código (cadeia_pos_venda.py) que não estava
+      # declarada aqui: se estivesse setada só no painel e o serviço
+      # fosse recriado pelo blueprint, o teto sumiria em silêncio e a
+      # cadeia voltaria ao padrão do código. Declarada no mesmo
+      # padrão do L-B: sync: false = o VALOR continua só no painel
+      # do Render, nunca neste arquivo; sem valor no painel, vale o
+      # padrão do código.
+      - key: POS_VENDA_TETO_DIARIO
+        sync: false
       - key: EMAIL_REMETENTE
         sync: false
       - key: GMAIL_APP_PASSWORD

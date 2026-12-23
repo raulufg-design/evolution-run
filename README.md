@@ -107,9 +107,13 @@ python gerar_codigos.py --import-url https://...
      passa produto com "planilha" + ("corrida" ou "evolution").
    - (Opcional) `ALERTA_EMAIL_DESTINO` com o e-mail que recebe o
      alerta de venda pendente de entrega (sem o código).
-   - (Opcional) `ADMIN_TOKEN` com um token para consultar a contagem de
-     códigos em `GET /admin/codigos_disponiveis` (ver "Monitoramento"
-     abaixo). Sem ele, o endpoint rejeita tudo.
+   - (Opcional) `MONITOR_TOKEN` com o segredo próprio do
+     monitoramento: é ele que autoriza, pelo header `X-Monitor-Token`,
+     a consulta de contagem em `GET /admin/codigos_disponiveis` (ver
+     "Monitoramento" abaixo). Enquanto `MONITOR_TOKEN` não existir no
+     ambiente, vale a ponte de migração: o header `X-Admin-Token` com
+     o `ADMIN_TOKEN` do painel. Token em query (`?token=`) NÃO é
+     aceito desde o Bloco 4 (A-SEG1 v3) — só header.
    - (Opcional) `EMAIL_REMETENTE` com o Gmail da loja que envia o
      código ao comprador (ex.: o e-mail novo da loja). Sem ele (ou sem
      `GMAIL_APP_PASSWORD`), o código é reservado mas o e-mail não é
@@ -126,7 +130,8 @@ python gerar_codigos.py --import-url https://...
 3. Na inicialização, a API popula o banco sozinha com os 1000 códigos
    do seed, se o banco ainda estiver vazio. Não precisa de Shell nem
    de plano pago para isso. Confira a contagem no endpoint protegido
-   `GET /admin/codigos_disponiveis?token=<ADMIN_TOKEN>`: deve mostrar 1000.
+   `GET /admin/codigos_disponiveis` com o header `X-Monitor-Token`
+   (ver "Monitoramento"): deve mostrar 1000.
 4. Se precisar popular o banco manualmente (Render Shell, plano pago):
    - Suba a lista de venda para um local acessível por link
      (ex.: Google Drive com link de download **restrito e com
@@ -145,9 +150,13 @@ python gerar_codigos.py --import-url https://...
 
 - `GET /health` devolve `{"status": "ok", "db": true}` (banco
   respondendo, sem contagem nem dado) para monitor externo/Render.
-- `GET /admin/codigos_disponiveis?token=<ADMIN_TOKEN>` (ou header
-  `X-Admin-Token`) devolve `{"status": "ok", "codigos_disponiveis": N}`.
-  Sem `ADMIN_TOKEN` configurado, rejeita tudo com 401.
+- `GET /admin/codigos_disponiveis` com o header `X-Monitor-Token`
+  (segredo `MONITOR_TOKEN`, Bloco 4/A-SEG1 v3) devolve
+  `{"status": "ok", "codigos_disponiveis": N}`. Token em query
+  (`?token=`) não é aceito — só header. Enquanto `MONITOR_TOKEN` não
+  existir no ambiente, a ponte de migração aceita o header
+  `X-Admin-Token` com o `ADMIN_TOKEN`; criado o `MONITOR_TOKEN`, a
+  ponte cai. Sem nenhum token configurado, rejeita tudo com 401.
 
 > **Atenção — disco efêmero:** no plano gratuito do Render, os arquivos
 > do serviço (incluindo um eventual `codes.db` do SQLite) são perdidos
@@ -300,7 +309,9 @@ Correções aplicadas da auditoria de segurança de 07/12/2026:
   sanitizado (só `[A-Za-z0-9_-]`, máx. 60 caracteres) entre aspas; o
   modelo limita `nome` a 80 e `codigo_acesso` a 32 caracteres.
 - **/health (B2):** status + `db`; a contagem foi para
-  `GET /admin/codigos_disponiveis`, protegido por `ADMIN_TOKEN`.
+  `GET /admin/codigos_disponiveis`, protegido pelo header
+  `X-Monitor-Token` (`MONITOR_TOKEN`; ponte `X-Admin-Token` só
+  enquanto ele não existir — ver "Monitoramento").
 - **Docs desligadas (B3):** `/docs`, `/redoc` e `/openapi.json`
   devolvem 404.
 - **Cabeçalhos de segurança (B4):** HSTS, `nosniff`, `X-Frame-Options:
