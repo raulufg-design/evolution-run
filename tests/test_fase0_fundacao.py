@@ -211,9 +211,14 @@ def test_webhook_asaas_registra_desfecho(client, monkeypatch):
 
 
 def test_paginas_tem_campo_opcional_de_contato(client):
+    # Item 4 do Pacote de Marketing v2 (F3, prévia 23/12/2026): o botão
+    # do bloco de contato passa a ser o do desenho F3 ("Receber os
+    # próximos passos"); "Salvar meu contato" era o botão do formulário
+    # antigo de 3 campos que o F3 substitui. A caixinha de consentimento
+    # continua presente nas duas superfícies.
     venda = client.get("/venda").text
-    assert "Salvar meu contato" in venda
+    assert "Receber os próximos passos" in venda
     assert "Autorizo Raul Romão Assessoria Esportiva" in venda
     quiz = client.get("/quiz").text
-    assert "Salvar meu contato" in quiz
+    assert "Receber os próximos passos" in quiz
     assert "Autorizo Raul Romão Assessoria Esportiva" in quiz

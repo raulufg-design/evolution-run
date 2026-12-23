@@ -458,25 +458,75 @@ details.acordeao>summary .seta{transition:transform .2s ease}
                 } catch (e) {}
             }
             function blocoLeadQE(d) {
+                // Item 4 do Pacote de Marketing v2 — F3 (prévia 23/12/2026):
+                // formulário mínimo de contato. Título e subtítulo do
+                // desenho (a DEC-OBS2(a) aposenta o título antigo, que
+                // prometia mandar os próximos passos), seletor de canal
+                // em 2 chips,
+                // UM campo só (e-mail OU WhatsApp — o servidor já aceita
+                // um canal e não exige nome), nome fora, microcopy fiel.
+                // Consentimento: segue a redação aprovada do LEAD-1
+                // (main.LEAD1_CONSENTIMENTO_TEXTO, trava do micro-lote de
+                // consentimento) — a frase curta do desenho do F3 foi
+                // escrita sob a premissa corrigida pelo veredito D3 e
+                // deixaria de declarar o envio único da amostra; desvio
+                // nº 1 da prévia, para a palavra do Raul.
                 // B3: guarda do Lead — um disparo por captura confirmada.
                 var leadDisparadoQE = false;
                 var wrap = document.createElement('div');
                 wrap.className = 'mt-6 rounded-xl border border-slate-300 bg-slate-50 px-4 py-4';
                 var t = document.createElement('p');
                 t.className = 'font-bold text-slate-900 text-sm mb-1';
-                t.textContent = 'Quer que eu te mande os próximos passos? (opcional)';
+                t.textContent = 'Não vai levar o ciclo agora?';
                 var sub = document.createElement('p');
                 sub.className = 'text-xs text-slate-500 mb-3';
-                sub.textContent = 'Deixe seu contato se quiser receber orientação sobre o seu ciclo. Sem contato, sua amostra continua valendo do mesmo jeito.';
+                sub.innerHTML = 'Deixe <strong>um</strong> contato e eu te chamo para falar dos próximos passos do seu ciclo. Sua Semana 1 já está aí em cima — ela é sua, com ou sem contato.';
                 wrap.appendChild(t); wrap.appendChild(sub);
-                var campos = {};
-                [['nome','Seu nome','text','name'],['email','Seu e-mail','email','email'],
-                 ['whatsapp','Seu WhatsApp com DDD','tel','tel']].forEach(function (c) {
-                    var inp = document.createElement('input');
-                    inp.type = c[2]; inp.placeholder = c[1]; inp.autocomplete = c[3]; inp.setAttribute('aria-label', c[1]);
-                    inp.className = 'w-full mb-2.5 px-4 py-3 rounded-xl border border-slate-300 bg-white text-slate-800 placeholder:text-slate-500 focus:border-[#0b6fa4] focus:outline-none';
-                    campos[c[0]] = inp; wrap.appendChild(inp);
-                });
+                var canalQE = 'email';
+                var chips = document.createElement('div');
+                chips.className = 'flex gap-2 mb-3';
+                var chipEmail = document.createElement('button');
+                chipEmail.type = 'button'; chipEmail.textContent = 'E-mail';
+                var chipWhats = document.createElement('button');
+                chipWhats.type = 'button'; chipWhats.textContent = 'WhatsApp';
+                chips.appendChild(chipEmail); chips.appendChild(chipWhats);
+                wrap.appendChild(chips);
+                var rotCampo = document.createElement('label');
+                rotCampo.className = 'block text-xs font-semibold text-slate-600 mb-1.5';
+                rotCampo.htmlFor = 'f3-campo';
+                wrap.appendChild(rotCampo);
+                var inp = document.createElement('input');
+                inp.id = 'f3-campo';
+                inp.className = 'w-full mb-2 px-4 py-3 rounded-xl border border-slate-300 bg-white text-slate-800 placeholder:text-slate-500 focus:border-[#0b6fa4] focus:outline-none';
+                wrap.appendChild(inp);
+                var micro = document.createElement('p');
+                micro.className = 'text-xs text-slate-500 mb-3';
+                micro.textContent = 'Só para falar dos próximos passos do seu ciclo. Sem spam.';
+                wrap.appendChild(micro);
+                var CANAIS_QE = {
+                    email: { rotulo: 'Seu e-mail', placeholder: 'voce@email.com', tipo: 'email', auto: 'email', teclado: 'email' },
+                    whatsapp: { rotulo: 'Seu WhatsApp (com DDD)', placeholder: '(62) 9 9999-9999', tipo: 'tel', auto: 'tel', teclado: 'tel' }
+                };
+                function pintarChipsQE() {
+                    var base = 'px-4 py-2 rounded-full border text-sm font-semibold cursor-pointer transition ';
+                    chipEmail.className = base + (canalQE === 'email' ? 'bg-[#0b6fa4] border-[#0b6fa4] text-white' : 'bg-white border-slate-300 text-slate-600');
+                    chipWhats.className = base + (canalQE === 'whatsapp' ? 'bg-[#0b6fa4] border-[#0b6fa4] text-white' : 'bg-white border-slate-300 text-slate-600');
+                    chipEmail.setAttribute('aria-pressed', canalQE === 'email' ? 'true' : 'false');
+                    chipWhats.setAttribute('aria-pressed', canalQE === 'whatsapp' ? 'true' : 'false');
+                }
+                function aplicarCanalQE(c) {
+                    canalQE = c;
+                    var cfg = CANAIS_QE[c];
+                    rotCampo.textContent = cfg.rotulo;
+                    inp.type = cfg.tipo; inp.placeholder = cfg.placeholder;
+                    inp.autocomplete = cfg.auto; inp.inputMode = cfg.teclado;
+                    inp.setAttribute('aria-label', cfg.rotulo);
+                    inp.value = '';
+                    pintarChipsQE();
+                }
+                chipEmail.addEventListener('click', function () { aplicarCanalQE('email'); });
+                chipWhats.addEventListener('click', function () { aplicarCanalQE('whatsapp'); });
+                aplicarCanalQE('email');
                 var rot = document.createElement('label');
                 rot.className = 'flex gap-2.5 text-xs text-slate-500 leading-relaxed cursor-pointer';
                 var chk = document.createElement('input');
@@ -490,7 +540,7 @@ details.acordeao>summary .seta{transition:transform .2s ease}
                 var btn = document.createElement('button');
                 btn.type = 'button';
                 btn.className = 'w-full mt-3.5 py-3 rounded-xl border border-[#0b6fa4] text-[#0b6fa4] font-bold hover:bg-[#0b6fa4]/10 transition cursor-pointer';
-                btn.textContent = 'Salvar meu contato';
+                btn.textContent = 'Receber os próximos passos';
                 btn.addEventListener('click', function () {
                     msg.className = 'hidden text-sm mt-3';
                     if (!chk.checked) {
@@ -499,8 +549,9 @@ details.acordeao>summary .seta{transition:transform .2s ease}
                     }
                     btn.disabled = true; btn.textContent = 'Salvando…';
                     fetch('/leads', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ funil_id: funilIdQE(), nome: campos.nome.value,
-                            email: campos.email.value, whatsapp: campos.whatsapp.value,
+                        body: JSON.stringify({ funil_id: funilIdQE(), nome: '',
+                            email: canalQE === 'email' ? inp.value : '',
+                            whatsapp: canalQE === 'whatsapp' ? inp.value : '',
                             origem: 'quiz_embutido', respostas: respostasQE, utms: utmsQE(),
                             consentimento: true }) })
                     .then(function (r) { if (!r.ok) return r.json().then(function (j) { throw new Error((j && j.detail) || 'erro'); }); return r.json(); })
@@ -514,12 +565,12 @@ details.acordeao>summary .seta{transition:transform .2s ease}
                             leadDisparadoQE = true;
                             pixelQE('Lead', { content_name: 'Quiz Embutido — Contato salvo', content_category: d.arquetipo });
                         }
-                        wrap.innerHTML = '<p class="text-sm text-emerald-800 font-semibold">Contato salvo. Obrigado! Se quiser, é só seguir para o ciclo completo abaixo.</p>';
+                        wrap.innerHTML = '<p class="text-sm text-emerald-800 font-semibold">Contato salvo ✓ Vou te chamar para falar dos próximos passos do seu ciclo.</p>';
                     })
                     .catch(function (e) {
-                        btn.disabled = false; btn.textContent = 'Salvar meu contato';
+                        btn.disabled = false; btn.textContent = 'Receber os próximos passos';
                         msg.textContent = (e && e.message && e.message !== 'erro') ? e.message
-                            : 'Não consegui salvar agora. Confira e-mail/WhatsApp e tente de novo.';
+                            : 'Não consegui salvar agora. Tenta de novo — sua Semana 1 continua aqui em cima.';
                         msg.className = 'text-sm mt-3 text-red-700';
                     });
                 });
