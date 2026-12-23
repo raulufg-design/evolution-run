@@ -365,16 +365,25 @@ def adaptar_plano_real(plano: dict, ficha, blocos_enxutos=None,
             else:
                 linhas_pt = [str(tr.get("Estrutura", ""))]
             linhas = [translate_text(str(linha)) for linha in linhas_pt]
+            etiqueta = _label_en(
+                str(tr.get("Estrutura", "")), str(tr.get("Treino", "")),
+                ficha.dia_longo, dia_pt)
             treinos.append({
                 "dia": _DAY_EN.get(dia_pt, dia_pt),
                 "data": data_txt,
-                "etiqueta": _label_en(
-                    str(tr.get("Estrutura", "")), str(tr.get("Treino", "")),
-                    ficha.dia_longo, dia_pt),
+                "etiqueta": etiqueta,
                 "_estrutura_pt": str(tr.get("Estrutura", "")),
                 "_bloco_prova": _bloco_prova_no_longo(
                     str(tr.get("Estrutura", ""))),
-                "distancia_km": _parse_km(tr.get("Treino", "")),
+                # FB-C3 (Fase Brutal 22/12): a sessão da prova exibe a
+                # distância EXATA da prova (42,195/21,0975 km), como a
+                # capa e os dados do atleta já faziam via _race_km —
+                # o _parse_km do texto ("42 km") rendia 26.10 mi no
+                # cartão do dia e no resumo do ciclo (correto: 26.22).
+                # Distâncias de TREINO seguem o valor do texto.
+                "distancia_km": (
+                    _race_km(ficha.distancia) if etiqueta == "RACE"
+                    else _parse_km(tr.get("Treino", ""))),
                 "linhas": linhas,
                 "mini_blocos": (
                     blocos_grafico(tr.get("Estrutura", ""))
