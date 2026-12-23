@@ -103,6 +103,8 @@ table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px s
 .rc-canal.sel{background:#0b6fa4;border-color:#0b6fa4;color:#fff}
 .rc-consent{display:flex;gap:8px;font-weight:400;font-size:14px;color:#3d5a73;margin:12px 0}
 .rc-consent input{margin-top:3px}
+#cta-fixo-mobile{display:none}
+@media(max-width:640px){body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}#cta-fixo-mobile{display:block;position:fixed;bottom:0;left:0;right:0;z-index:40;background:rgba(255,255,255,.95);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-top:1px solid #d8e4ee;padding:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom));transition:transform .3s}#cta-fixo-mobile a{display:flex;align-items:center;justify-content:center;min-height:48px;background:#0b6fa4;color:#fff;font-weight:800;font-size:17px;text-align:center;text-decoration:none;padding:14px 16px;border-radius:12px;box-shadow:0 1px 3px rgba(11,42,74,.18)}}
 @media(max-width:640px){.days{grid-template-columns:repeat(4,1fr)}main{padding:0 18px 44px}.rc-panel{grid-template-columns:1fr 1fr}}
 </style><style id="entrada-en-css">
 .lang-switch{display:inline-flex;gap:.35rem;align-items:center;font-weight:800;font-size:.85rem;white-space:nowrap}
@@ -230,7 +232,7 @@ no weekly coaching. Compare with an app, online coaching and a free plan:</p>
 <p><strong>Honest limit:</strong> usually generic for your race and your real days.</p></div>
 </div></section>
 
-<section><h2>One payment. No subscription.</h2>
+<section id="price"><h2>One payment. No subscription.</h2>
 <p class="price">US$39</p>
 <p>One-time payment of US$39 + applicable taxes where Hotmart collects them · unconditional 15-day money-back guarantee through Hotmart · 18+ only.</p>
 <p><strong>US$39 flat: no subscription, no hidden fees, no cost later.</strong></p>
@@ -393,6 +395,26 @@ Speed mph already come side by side.</p>
 </div>
 </section>
 </main>
+<div id="cta-fixo-mobile">
+ <a href="#quiz">Step 1: see my free Week 1 →</a>
+</div>
+<script>
+// Caminho unico (espelho do PT): a barra fixa some enquanto o quiz
+// (passo 1) ou o preco estao na tela — nada de dois botoes iguais.
+(function () {
+    var ctaFixo = document.getElementById('cta-fixo-mobile');
+    if (ctaFixo && 'IntersectionObserver' in window) {
+        var ctaObs = new IntersectionObserver(function (entradas) {
+            entradas.forEach(function (e) {
+                e.target.dataset.naTela = e.isIntersecting ? '1' : '';
+                var algum = ['quiz','price'].some(function(id){var el=document.getElementById(id); return el && el.dataset.naTela==='1';});
+                ctaFixo.style.transform = algum ? 'translateY(110%)' : '';
+            });
+        }, { threshold: 0.12 });
+        ['quiz','price'].forEach(function(id){var el=document.getElementById(id); if(el) ctaObs.observe(el);});
+    }
+})();
+</script>
 <footer>
 <p><strong>Seller:</strong> Raul Romão Running Coaching · MEI Raul Romão Costa · CNPJ 38.424.267/0001-89 ·
 Goiânia/GO, Brazil · Technical lead: Raul Romão, CREF 12582-G/GO (Brazil's professional license for physical education professionals) · Email support in English: raul.ufg@gmail.com (replies within 1 business day, Mon–Fri, Brasília time UTC−3) · WhatsApp +55 62 98104-5600 and Instagram @raulromao.personal. Payment processed by Hotmart, with a 15-day guarantee.</p>
