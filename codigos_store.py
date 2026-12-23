@@ -274,6 +274,18 @@ def _migrar_pos_venda(conn):
                 destino TEXT NOT NULL DEFAULT '',
                 criado_em TEXT NOT NULL DEFAULT ''
             )""")
+        # Lote PV-A (avaliação 22/12, V-1/V-5): tentativas da cadeia
+        # (falha de envio / supressão por teto) persistidas — sem isto
+        # a varredura falhava no escuro e o contato no fim da janela
+        # se perdia sem registro.
+        cur.execute(f"""
+            CREATE TABLE IF NOT EXISTS pos_venda_tentativas (
+                id {id_evento},
+                codigo TEXT NOT NULL DEFAULT '',
+                contato TEXT NOT NULL DEFAULT '',
+                resultado TEXT NOT NULL DEFAULT '',
+                criado_em TEXT NOT NULL DEFAULT ''
+            )""")
 
 
 def _conectar():
@@ -1067,6 +1079,30 @@ def contar_contatos_pos_venda_desde(iso_inicio):
                 "SELECT COUNT(*) FROM pos_venda_contatos"
                 f" WHERE enviado_em >= {_ph()}", (iso_inicio,))
             return int(cur.fetchone()[0])
+
+
+def registrar_tentativa_pos_venda(codigo, contato, resultado, criado_em):
+    """Lote PV-A: persiste uma tentativa não-enviada da cadeia."""
+    with _banco() as conn:
+        with _cursor(conn) as cur:
+            cur.execute(
+                "INSERT INTO pos_venda_tentativas"
+                " (codigo, contato, resultado, criado_em) VALUES"
+                f" ({_ph()}, {_ph()}, {_ph()}, {_ph()})",
+                (codigo, contato, resultado, criado_em))
+
+
+def tentativas_pos_venda(codigo):
+    """Tentativas não-enviadas de um código (mais recentes primeiro)."""
+    with _banco() as conn:
+        with _cursor(conn) as cur:
+            cur.execute(
+                "SELECT contato, resultado, criado_em"
+                " FROM pos_venda_tentativas"
+                f" WHERE codigo = {_ph()} ORDER BY id DESC",
+                (codigo,))
+            return [{"contato": r[0], "resultado": r[1],
+                     "criado_em": r[2]} for r in cur.fetchall()]
 
 
 def definir_opt_out_relacionamento(codigo):

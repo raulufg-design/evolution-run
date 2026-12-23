@@ -6688,9 +6688,18 @@ def _rodar_varredura_pos_venda(agora=None):
     if agora is None:
         from zoneinfo import ZoneInfo
         agora = datetime.now(ZoneInfo("America/Sao_Paulo"))
-    return cadeia_pos_venda.varrer(
+    resultado = cadeia_pos_venda.varrer(
         agora, _enviar_email_relacionamento, _LinksPosVenda(),
         teto_diario=POS_VENDA_TETO_DIARIO)
+    # Lote PV-A (V-1): o resultado da varredura NÃO é mais descartado
+    # pelo worker — fica persistido na trilha do painel (admin_acoes,
+    # visível em "Acessos e ações") e no log do processo.
+    print(f"POS-VENDA varredura: {resultado}")
+    _fundacao_segura(
+        "trilha pos-venda", fundacao_store.registrar_acao_admin,
+        "sistema", "pos_venda_varredura", "",
+        str(resultado)[:400])
+    return resultado
 
 
 def _worker_pos_venda(parar):
@@ -7292,6 +7301,49 @@ def _enviar_amostra_lead(email, nome, amostra):
     return True
 
 
+def _lead1_ja_enviada(email):
+    """Lote PV-A (V-2): True se ESTE e-mail já recebeu a amostra.
+
+    A promessa gravada no consentimento é 'uma única vez' — a
+    dedupe é por e-mail (não por funil_id: quem volta em outra
+    sessão tem funil novo e recebia tudo de novo).
+    """
+    alvo = (email or "").strip().lower()
+    if not alvo:
+        return False
+    try:
+        leads_alvo = [l for l in fundacao_store.listar_leads()
+                      if (l.get("email") or "").strip().lower() == alvo]
+        ids = {l.get("id") for l in leads_alvo}
+        funis = {l.get("funil_id") for l in leads_alvo if l.get("funil_id")}
+        if not ids and not funis:
+            return False
+        for ev in fundacao_store.listar_eventos():
+            if ev.get("evento") != "lead_amostra_email_enviada":
+                continue
+            if ev.get("funil_id") in funis:
+                return True
+            try:
+                dados = _json.loads(ev.get("dados_json") or "{}")
+            except (ValueError, TypeError):
+                dados = {}
+            if dados.get("lead_id") in ids:
+                return True
+    except Exception:
+        return False
+    return False
+
+
+def _lead1_registrar_falha(lead, lead_id, motivo):
+    """Lote PV-A (V-4): a falha do LEAD-1 vira evento rastreável,
+    não só print — o lead continua salvo e uma nova captura pode
+    tentar de novo (a dedupe só conta envio ACEITO)."""
+    _fundacao_segura(
+        "evento lead1 falha", fundacao_store.registrar_evento,
+        _funil_id_valido(lead.funil_id), "lead_amostra_email_falhou",
+        lead.origem, {"lead_id": lead_id, "motivo": motivo}, {})
+
+
 def _lead1_talvez_enviar_amostra(lead, lead_id):
     """Gancho do LEAD-1 no /leads. Com a flag desligada (padrao), nao
     faz nada. Ligada: gera a amostra das respostas do quiz e envia uma
@@ -7302,6 +7354,8 @@ def _lead1_talvez_enviar_amostra(lead, lead_id):
     email = (lead.email or "").strip()
     if not email or lead_id is None:
         return
+    if _lead1_ja_enviada(email):
+        return
     try:
         campos = {k: v for k, v in (lead.respostas or {}).items()
                   if k in RespostasQuizCurto.model_fields}
@@ -7311,12 +7365,15 @@ def _lead1_talvez_enviar_amostra(lead, lead_id):
         amostra = gerar_amostra(respostas, None)
     except Exception as exc:
         print(f"LEAD-1: amostra nao gerada ({type(exc).__name__})")
+        _lead1_registrar_falha(lead, lead_id, "geracao")
         return
     if _enviar_amostra_lead(email, lead.nome, amostra):
         _fundacao_segura(
             "evento lead1", fundacao_store.registrar_evento,
             _funil_id_valido(lead.funil_id), "lead_amostra_email_enviada",
             lead.origem, {"lead_id": lead_id}, {})
+    else:
+        _lead1_registrar_falha(lead, lead_id, "envio")
 
 
 def _link_ebook_assinado(idioma="pt"):

@@ -530,8 +530,14 @@ def _ctx_da_venda(venda, plano):
     }
 
 
-def _devidos(venda, plano, hoje):
-    """Contatos devidos hoje para uma venda (regras da cadeia)."""
+def _devidos(venda, plano, hoje, graca=frozenset()):
+    """Contatos devidos hoje para uma venda (regras da cadeia).
+
+    Lote PV-A (V-5): contato em `graca` (tentativa falha/teto
+    registrada nos últimos 3 dias) ganha +2 dias no fim da janela —
+    sem a graça, uma falha ou o teto no último dia da janela
+    apagava o contato para sempre, sem registro.
+    """
     ctx = _ctx_da_venda(venda, plano)
     data_compra = _data(venda.get("criado_em"))
     if data_compra is None:
@@ -539,10 +545,14 @@ def _devidos(venda, plano, hoje):
     dias_compra = (hoje - data_compra).days
     gerou = bool(venda.get("usado"))
     data_prova = ctx["data_prova"]
+
+    def _fim(contato, padrao):
+        return padrao + (2 if contato in graca else 0)
+
     devidos = []
-    if not gerou and 2 <= dias_compra <= 7:
+    if not gerou and 2 <= dias_compra <= _fim("ativacao", 7):
         devidos.append("ativacao")
-    if gerou and 7 <= dias_compra <= 21:
+    if gerou and 7 <= dias_compra <= _fim("setup", 21):
         devidos.append("setup")
     if gerou and data_prova is not None:
         dias_prova = (data_prova - hoje).days
@@ -550,11 +560,27 @@ def _devidos(venda, plano, hoje):
         if 5 <= dias_prova <= 7 and not ciclo_curto:
             ctx["dias"] = dias_prova
             devidos.append("semana_prova")
-        if 1 <= -dias_prova <= 3:
+        if 1 <= -dias_prova <= _fim("pos_prova", 3):
             devidos.append("pos_prova")
-        if 7 <= -dias_prova <= 10:
+        if 7 <= -dias_prova <= _fim("ponte", 10):
             devidos.append("ponte")
     return ctx, devidos
+
+
+def _graca_da_venda(codigo, hoje):
+    """Contatos com tentativa falha/teto nos últimos 3 dias."""
+    graca = set()
+    try:
+        tentativas = codigos_store.tentativas_pos_venda(codigo)
+    except Exception:
+        return graca
+    for t in tentativas:
+        if t.get("resultado") not in ("falha", "teto"):
+            continue
+        quando = _data(t.get("criado_em"))
+        if quando is not None and 0 <= (hoje - quando).days <= 3:
+            graca.add(t.get("contato"))
+    return graca
 
 
 def varrer(agora, enviar, links, teto_diario=200):
@@ -587,7 +613,9 @@ def varrer(agora, enviar, links, teto_diario=200):
             continue
         plano = _plano_da_venda(venda.get("codigo")) \
             if venda.get("usado") else None
-        ctx, devidos = _devidos(venda, plano, hoje)
+        ctx, devidos = _devidos(
+            venda, plano, hoje,
+            graca=_graca_da_venda(venda.get("codigo"), hoje))
         if not devidos:
             continue
         ja = codigos_store.contatos_pos_venda(venda.get("codigo"))
@@ -597,6 +625,11 @@ def varrer(agora, enviar, links, teto_diario=200):
                 continue
             if enviados_hoje >= teto_diario:
                 suprimir("teto_diario")
+                try:
+                    codigos_store.registrar_tentativa_pos_venda(
+                        venda.get("codigo"), contato, "teto", carimbo)
+                except Exception:
+                    pass
                 return resultado
             assunto, texto, html = montar_email(contato, ctx, links)
             try:
@@ -606,6 +639,11 @@ def varrer(agora, enviar, links, teto_diario=200):
                 ok = False
             if not ok:
                 resultado["erros"] += 1
+                try:
+                    codigos_store.registrar_tentativa_pos_venda(
+                        venda.get("codigo"), contato, "falha", carimbo)
+                except Exception:
+                    pass
                 continue
             if codigos_store.registrar_contato_pos_venda(
                     venda.get("codigo"), contato, carimbo):
