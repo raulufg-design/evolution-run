@@ -9876,6 +9876,18 @@ def _semente_plano(cod_validado, ficha):
 
 
 
+def _mediana(valores):
+    """Mediana de uma lista de números (0 se vazia)."""
+    if not valores:
+        return 0
+    ordenados = sorted(valores)
+    n = len(ordenados)
+    meio = n // 2
+    if n % 2:
+        return ordenados[meio]
+    return (ordenados[meio - 1] + ordenados[meio]) / 2
+
+
 def _montar_dados_plano(ficha, cod_validado):
     """Monta o ciclo completo (zonas, semanas, tabelas) uma vez só.
 
@@ -9974,6 +9986,14 @@ def _montar_dados_plano(ficha, cod_validado):
     }
     _pico_exibido_pre_polimento = 0
     _polimento_comecou = False
+    # Lote M-TAPER (Ofensiva 23/12, achado M-1): a curva EXIBIDA
+    # da Fase Específica, acumulada semana a semana (volumes e
+    # maior longo) — é dela que o Polimento passa a derivar na
+    # trava do loop. Sem Específica exibida, fica vazia e a trava
+    # não se aplica (nada muda).
+    _vols_exibidos_especifica = []
+    _longo_max_especifica = 0.0
+    _taper_curva_exibida = None  # (mediana exibida, razão exib/plan)
     # Lote Correções Potencialização (C-1): totais planejado ×
     # exibido e pico exibido das semanas de treino (a da prova fica
     # fora — o volume dela é fantasma redistribuído). Alimentam os
@@ -10020,6 +10040,106 @@ def _montar_dados_plano(ficha, cod_validado):
                     montar_tabela_semana_detalhada(
                         info_sem, ficha, zonas, rng=rng_plano,
                         tetos_tempo=_tetos_param)
+        if _eh_polimento and not info_sem.get("semana_prova") \
+                and _vols_exibidos_especifica:
+            # M-TAPER (Ofensiva 23/12, achado M-1): o Polimento
+            # derivava da curva PLANEJADA (pico_alcancado de
+            # planejar_semanas) enquanto a Específica EXIBIDA
+            # podia desabar na montagem (a remontagem V2 em
+            # espiral, tetos de tempo, capacidade dos dias): o
+            # taper "voltava" ao planejado, subia acima da carga
+            # exibida e punha longo recorde dentro do taper
+            # (seed 712266: Específica exibida a 6 km/sem com
+            # longo de 3 km; taper de 22 km com longo de 17 km).
+            # Correção na causa: a semana de Polimento que fura a
+            # curva exibida é remontada com o volume DERIVADO da
+            # curva exibida da Específica — a fração do taper
+            # aplicada sobre a mediana exibida (razão entre as
+            # medianas exibida/planejada da Específica), e não
+            # sobre o pico planejado. Trava da semana: volume
+            # exibido <= mediana exibida da Específica; <= teto
+            # de progressão de +14% sobre a semana anterior
+            # exibida (a régua de transições passa a incluir a
+            # entrada no Polimento — o buraco que escondia o
+            # defeito); e longo <= maior longo exibido da
+            # Específica (nunca recorde no taper). Semana que
+            # não fura não é remontada e sai idêntica.
+            if _taper_curva_exibida is None:
+                _plan_esp = [s["volume"] for s in
+                             semanas_planejadas[:ciclo_exibicao]
+                             if "Específica" in s["fase"]]
+                _med_plan_esp = _mediana(_plan_esp)
+                _med_exib_esp = _mediana(_vols_exibidos_especifica)
+                _taper_curva_exibida = (
+                    _med_exib_esp,
+                    (_med_exib_esp / _med_plan_esp)
+                    if _med_plan_esp else 1.0)
+            _med_exib_esp, _razao_exibida = _taper_curva_exibida
+            _teto_taper_exib = _med_exib_esp
+            if _exibido_anterior is not None:
+                _teto_trans = int(_exibido_anterior * 1.14)
+                if _teto_trans >= 3:
+                    _teto_taper_exib = min(_teto_taper_exib,
+                                           _teto_trans)
+            _longo_sem = max(
+                ((_parse_km_treino(_tr) or 0) for _tr in tabela
+                 if _tr.get("Dia") == ficha.dia_longo),
+                default=0)
+            _tent_taper = 0
+            _exib_tent_anterior = None
+            while (volume_semana > _teto_taper_exib
+                   or _longo_sem > _longo_max_especifica) \
+                    and _tent_taper < 4:
+                _tent_taper += 1
+                # Alvo EXIBIDO da remontagem: na 1ª, a fração do
+                # taper sobre a curva exibida (volume planejado x
+                # razão das medianas), sem passar do teto; nas
+                # seguintes, o próprio teto. Violação só de longo
+                # escala o alvo pela razão longo-teto/longo.
+                if volume_semana > _teto_taper_exib:
+                    _alvo_exib = (
+                        min(info_sem["volume"] * _razao_exibida,
+                            _teto_taper_exib)
+                        if _tent_taper == 1 else _teto_taper_exib)
+                else:
+                    _alvo_exib = volume_semana
+                if _longo_sem > _longo_max_especifica:
+                    _alvo_exib = min(
+                        _alvo_exib, volume_semana
+                        * (_longo_max_especifica / _longo_sem))
+                # Converte o alvo exibido em volume planejado
+                # pela razão de montagem OBSERVADA da última
+                # montagem desta semana (a razão deriva com o
+                # volume — pisos e arredondamentos de sessão —,
+                # por isso ela é relida a cada tentativa).
+                _razao_mont = (volume_semana / info_sem["volume"]
+                               if info_sem["volume"] else 1.0)
+                _novo_vol = int(round(
+                    _alvo_exib / max(_razao_mont, 0.05)))
+                if _exib_tent_anterior is not None \
+                        and volume_semana >= _exib_tent_anterior:
+                    # Semana saturada: a remontagem anterior não
+                    # moveu o exibido (a montagem está pinada num
+                    # teto de exibição e a razão não responde) —
+                    # o planejado cai direto ao teto exibido.
+                    _novo_vol = min(
+                        _novo_vol, max(3, int(_teto_taper_exib)))
+                if _novo_vol >= info_sem["volume"]:
+                    _novo_vol = max(
+                        3, int(info_sem["volume"] * 0.85))
+                _novo_vol = max(3, min(info_sem["volume"], _novo_vol))
+                if _novo_vol >= info_sem["volume"]:
+                    break
+                _exib_tent_anterior = volume_semana
+                info_sem["volume"] = _novo_vol
+                tabela, volume_semana, resumo_8020 = \
+                    montar_tabela_semana_detalhada(
+                        info_sem, ficha, zonas, rng=rng_plano,
+                        tetos_tempo=_tetos_param)
+                _longo_sem = max(
+                    ((_parse_km_treino(_tr) or 0) for _tr in tabela
+                     if _tr.get("Dia") == ficha.dia_longo),
+                    default=0)
         if _tem_teto_tempo:
             # L7 (Lote 3, cirúrgica): o corte já aconteceu DENTRO
             # da montagem, só na sessão que estourou (ver
@@ -10054,6 +10174,16 @@ def _montar_dados_plano(ficha, cod_validado):
         if not _eh_polimento:
             _pico_exibido_pre_polimento = max(
                 _pico_exibido_pre_polimento, volume_semana)
+        if "Específica" in info_sem["fase"]:
+            # M-TAPER: alimenta a curva exibida da Específica da
+            # qual o Polimento deriva (volume e maior longo).
+            _vols_exibidos_especifica.append(volume_semana)
+            for _tr in tabela:
+                if _tr.get("Dia") == ficha.dia_longo:
+                    _km_l = _parse_km_treino(_tr)
+                    if _km_l:
+                        _longo_max_especifica = max(
+                            _longo_max_especifica, _km_l)
         if not info_sem.get("semana_prova"):
             # C-1: info_sem["volume"] neste ponto é o planejado que
             # entrou na montagem final da semana (V2/V3 já
