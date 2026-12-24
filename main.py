@@ -377,6 +377,172 @@ async def _erro_http_amigavel(request: Request, exc):
         headers=getattr(exc, "headers", None) or {})
 
 
+# ==========================================
+# L-ALERTA-ATIVO — OBSERVABILIDADE MÍNIMA ATIVA (N-A1, 23/12/2026)
+# ==========================================
+# O sistema já alertava venda pendente por e-mail (_alertar_venda_
+# pendente, mesmo destino ALERTA_EMAIL_DESTINO e mesmo canal Gmail).
+# Faltavam dois sinos: (1) erro 500 em rota — sem alerta, o problema
+# só aparecia quando o cliente reclamava; (2) abertura de lockout do
+# login do admin (L-F) — o print de log não distingue ataque de erro
+# do próprio Raul e ninguém lê log em tempo real. Este bloco soma
+# SÓ esses dois sinais, reusando destino e canal: nada de serviço
+# novo, nada de flag nova.
+#
+# ANTI-FLOOD: no máximo 1 alerta por JANELA (900 s = 15 min) por
+# TIPO de erro — a chave é "erro500:{metodo} {rota}:{TipoExcecao}"
+# ou "lockout:{email}". Alerta que vira spam é pior que silêncio:
+# as ocorrências suprimidas são contadas e o próximo alerta que sai
+# diz quantas houve. O estado é em memória de propósito: persistir
+# o controle de flood na fundação criaria dependência do banco
+# justamente quando ele pode ser a causa do 500; restart zera a
+# janela (e restart é quando o operador já está olhando).
+#
+# FAIL-OPEN total, como o resto da fundação: sem ALERTA_EMAIL_
+# DESTINO ou sem credencial de e-mail, nada dispara e nada quebra;
+# falha de SMTP morre dentro da thread de envio com um print —
+# nunca derruba a requisição nem o login. O envio roda em thread
+# daemon para o SMTP (timeout de 15 s) não atrasar a resposta 500
+# nem a resposta do login; destino e credencial são capturados
+# antes da thread partir.
+_ALERTA_JANELA_S = 900
+_ALERTAS_ATIVOS = {}
+_ALERTAS_TRAVA = threading.Lock()
+
+
+def _limpar_alertas_ativos():
+    """Zera o estado do anti-flood (existe para os testes)."""
+    with _ALERTAS_TRAVA:
+        _ALERTAS_ATIVOS.clear()
+
+
+def _alerta_libera(chave):
+    """True se o alerta desta chave pode sair agora.
+
+    Devolve (pode, suprimidos): ao liberar, `suprimidos` é quantas
+    ocorrências a janela conteve desde o último alerta enviado.
+    """
+    agora = time.monotonic()
+    with _ALERTAS_TRAVA:
+        estado = _ALERTAS_ATIVOS.setdefault(
+            chave, {"ultimo": 0.0, "suprimidos": 0})
+        if estado["ultimo"] and agora - estado["ultimo"] < _ALERTA_JANELA_S:
+            estado["suprimidos"] += 1
+            return False, 0
+        suprimidos = estado["suprimidos"]
+        estado["ultimo"] = agora
+        estado["suprimidos"] = 0
+        return True, suprimidos
+
+
+def _enviar_alerta_email(destino, config, assunto, corpo):
+    """Envio do alerta (roda na thread): nunca lança exceção."""
+    remetente, senha = config
+    mensagem = EmailMessage()
+    mensagem["Subject"] = assunto
+    mensagem["From"] = remetente
+    mensagem["To"] = destino
+    mensagem.set_content(corpo)
+    try:
+        with smtplib.SMTP("smtp.gmail.com", 587, timeout=15) as smtp:
+            smtp.starttls()
+            smtp.login(remetente, senha)
+            smtp.send_message(mensagem)
+    except Exception as exc:
+        print(f"ERRO ao enviar alerta ativo: {type(exc).__name__}")
+
+
+def _disparar_alerta(chave, assunto, corpo):
+    """Anti-flood + envio em thread. Nunca lança exceção."""
+    try:
+        destino = os.environ.get("ALERTA_EMAIL_DESTINO", "").strip()
+        config = _config_email()
+        if not destino or config is None:
+            return False
+        pode, suprimidos = _alerta_libera(chave)
+        if not pode:
+            return False
+        if suprimidos:
+            corpo += (f"\n\n(+{suprimidos} ocorrência(s) do mesmo "
+                      "tipo suprimida(s) pelo anti-flood desde o "
+                      "último alerta.)")
+        threading.Thread(
+            target=_enviar_alerta_email,
+            args=(destino, config, assunto, corpo),
+            daemon=True,
+        ).start()
+        return True
+    except Exception as exc:
+        print(f"AVISO alerta ativo: {type(exc).__name__}")
+        return False
+
+
+def _alertar_erro_500(request, exc):
+    """Sinal 1: erro 500 em rota — rota, método e exceção no alerta."""
+    rota = request.url.path
+    metodo = request.method
+    tipo = type(exc).__name__
+    print(f"ERRO 500 {metodo} {rota}: {tipo}")
+    _disparar_alerta(
+        f"erro500:{metodo} {rota}:{tipo}",
+        f"ALERTA: erro 500 em {metodo} {rota} — Planilha",
+        "Uma rota do sistema respondeu erro interno (500).\n\n"
+        f"Rota: {metodo} {rota}\n"
+        f"Exceção: {tipo}: {str(exc)[:300]}\n\n"
+        "O visitante viu uma mensagem genérica, sem detalhe técnico. "
+        "Se o erro se repetir, o anti-flood segura os próximos "
+        "avisos por 15 min e o próximo alerta conta os suprimidos. "
+        "Detalhes completos no log do serviço (Render).")
+
+
+def _alertar_lockout_admin(email, espera_segundos):
+    """Sinal 2: o lockout do admin ACABOU de abrir para este e-mail.
+
+    É o sinal que separa ataque de erro do próprio Raul: se foi ele
+    errando a senha, ignora; se não reconhece, alguém está tentando
+    entrar — e o bloqueio é a proteção funcionando.
+    """
+    if not email:
+        return
+    minutos = max(1, int(espera_segundos) // 60)
+    _disparar_alerta(
+        f"lockout:{email}",
+        "ALERTA: login do painel bloqueado — Planilha",
+        "O login do painel acabou de ser bloqueado por falhas "
+        "repetidas de senha.\n\n"
+        f"E-mail: {email}\n"
+        f"Bloqueio: {minutos} min (dobra a cada novo bloqueio)\n\n"
+        "Se foi você errando a própria senha, ignore este alerta — "
+        "o acesso volta sozinho ao fim do bloqueio. Se NÃO foi "
+        "você, alguém está tentando adivinhar a senha do painel: "
+        "a senha não foi descoberta (o bloqueio é a proteção "
+        "funcionando), mas vale conferir o painel assim que o "
+        "bloqueio passar.")
+
+
+@app.exception_handler(Exception)
+async def _erro_interno_com_alerta(request: Request, exc):
+    """500 genérico para a pessoa + registro e alerta (sinal 1).
+
+    Sem este handler, exceção não tratada virava o 500 seco do
+    Starlette e ninguém ficava sabendo. A resposta segue o padrão
+    da API (JSON com detail, PT/EN pelo caminho) e NUNCA ecoa a
+    exceção para o visitante. O alerta é fail-open: se ele falhar,
+    a resposta 500 sai do mesmo jeito.
+    """
+    try:
+        _alertar_erro_500(request, exc)
+    except Exception:
+        pass
+    _en = request.url.path.startswith("/en")
+    return JSONResponse(
+        status_code=500,
+        content={"detail": ("Internal error. Please try again in a "
+                            "moment." if _en else
+                            "Erro interno. Tente novamente em "
+                            "instantes.")})
+
+
 @app.get("/admin/codigos_disponiveis")
 def codigos_disponiveis_admin(request: Request):
     """Contagem de códigos para monitoramento, protegida por token.
@@ -557,6 +723,13 @@ def _admin_registrar_falha(chave):
     if espera:
         print(f"ALERTA painel: login bloqueado temporariamente "
               f"({espera // 60} min) apos falhas repetidas.")
+        # L-ALERTA-ATIVO (sinal 2): a abertura do bloqueio também
+        # avisa por e-mail na hora — é o que separa ataque de erro
+        # do próprio Raul. Fail-open: alerta nunca derruba o login.
+        try:
+            _alertar_lockout_admin(email, espera)
+        except Exception:
+            pass
 
 
 def _admin_registrar_sucesso(chave):
