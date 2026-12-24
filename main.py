@@ -2955,6 +2955,12 @@ _EVENTOS_FUNIL = {
     "quiz_iniciado", "quiz_concluido", "amostra_gerada",
     "lead_capturado", "checkout_clicado", "whatsapp_clicado",
     "planilha_gerada",
+    # L-F3-2 (Rodada 1 da Ofensiva, 23/12/2026): clique no CTA da
+    # calculadora (PT "calculadora" / EN "calculadora_en") — a perna
+    # calculadora→quiz, antes cega, passa a ser mensurável. O evento
+    # nasce no funil_id da sessão do visitante, o mesmo que o quiz
+    # usa ao abrir (sessionStorage), então a perna encadeia.
+    "calculadora_cta",
     # Vertente de Serviços (21/12/2026): funil próprio da casa,
     # sempre com origem "servicos" — sem colidir com os eventos
     # do funil da Planilha (checkout_clicado e whatsapp_clicado

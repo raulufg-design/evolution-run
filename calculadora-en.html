@@ -55,6 +55,26 @@ table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px s
 .en-banner{display:none;background:#e0f2fe;color:#0b2a4a;padding:.8rem 5vw;align-items:center;justify-content:space-between;gap:1rem;font-weight:700}
 .en-banner.show{display:flex}.en-banner a{color:#0b6fa4}.en-banner button{background:transparent;border:0;font-size:1.25rem;cursor:pointer;color:#0b2a4a}
 </style>
+<!-- Meta Pixel Code (L-F3-2, 23/12/2026): same pixel as /en.
+     The calculator is the declared front door of the funnel
+     (calculator → free Week 1) and measured nothing: without a
+     PageView here, the leg vanishes from Meta readings. The /en
+     InitiateCheckout binder does not apply (no Hotmart link here). -->
+<script>
+!function(f,b,e,v,n,t,s)
+{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+n.queue=[];t=b.createElement(e);t.async=!0;
+t.src=v;s=b.getElementsByTagName(e)[0];
+s.parentNode.insertBefore(t,s)}(window, document,'script',
+'https://connect.facebook.net/en_US/fbevents.js');
+fbq('init', '1915602596523769');
+fbq('track', 'PageView');
+</script>
+<noscript><img height="1" width="1" style="display:none" alt=""
+src="https://www.facebook.com/tr?id=1915602596523769&ev=PageView&noscript=1"/></noscript>
+<!-- End Meta Pixel Code -->
 </head><body>
 <header><b>RAUL ROMÃO · RUNNING</b><nav class="lang-switch" aria-label="Language"><a href="/calculadora" hreflang="pt-BR" lang="pt-BR">PT</a><span aria-hidden="true">|</span><a href="/en/calculator" hreflang="en" lang="en" aria-current="true">EN</a></nav><span>Free calculator</span></header>
 <main>
@@ -73,7 +93,7 @@ Or type the speed and find the pace. Miles first, Pace min/mi and Speed mph labe
 <section class="card" style="border-top:0"><h2 style="margin-top:0">At this pace, you run</h2>
 <table><tbody id="times"></tbody></table></section>
 </div>
-<p><a class="cta" href="/en#quiz">See my free Week 1</a></p>
+<p><a class="cta" href="/en?utm_source=calculadora#quiz">See my free Week 1</a></p>
 <p class="small">Math conversion: mph = 60 ÷ pace in minutes. In the plan, every zone already
 comes with Pace min/mi and Speed mph side by side.</p>
 </div>
@@ -97,4 +117,43 @@ $("pace").addEventListener("input",e=>{const p=e.target.value.trim().split(":");
 $("vel").addEventListener("input",e=>{const v=parseFloat(e.target.value.replace(",","."));
  if(v>0)render(3600/v)});
 render(540);
+</script>
+<script>
+// L-F3-2 (Round 1, 2026-12-23): measuring the calculator→quiz leg.
+// A click on the CTA records the internal calculadora_cta event
+// under the SAME session funil_id the /en quiz uses (sessionStorage
+// 'funil_id_en', the funilIdEN key) — the leg chains into the
+// quiz_iniciado of whoever goes on to the quiz. This page's own
+// inbound UTMs ride along on the event, and the CTA carries
+// utm_source=calculadora, which the quiz captures from the URL.
+// A measurement failure never breaks navigation (caught fetch with
+// keepalive, mirroring the EN ev helper).
+(function () {
+    function funilIdCalcEN() {
+        try {
+            var id = sessionStorage.getItem('funil_id_en');
+            if (!id) {
+                id = 'en-' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+                sessionStorage.setItem('funil_id_en', id);
+            }
+            return id;
+        } catch (e) { return ''; }
+    }
+    function utmsCalcEN() {
+        var q = new URLSearchParams(location.search), u = {};
+        ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'].forEach(function (k) {
+            if (q.get(k)) u[k] = q.get(k);
+        });
+        return u;
+    }
+    var cta = document.querySelector('a.cta');
+    if (cta) cta.addEventListener('click', function () {
+        try {
+            fetch('/eventos', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ funil_id: funilIdCalcEN(), evento: 'calculadora_cta',
+                    origem: 'calculadora_en', dados: { idioma: 'en' }, utms: utmsCalcEN() }),
+                keepalive: true }).catch(function () {});
+        } catch (e) {}
+    });
+})();
 </script></body></html>
