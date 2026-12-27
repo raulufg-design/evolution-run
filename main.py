@@ -293,7 +293,16 @@ async def _erro_validacao_amigavel(request: Request, exc):
             mensagens.append(msg)
         else:
             loc = [str(x) for x in erro.get("loc", ()) if x != "body"]
-            campo = loc[-1] if loc else "dados"
+            # Resíduo das Auditorias Noturnas (nº 2, carregado nas
+            # nº 4–7): segmento puramente numérico do loc é ÍNDICE de
+            # item de lista, não campo — o rótulo é o campo da lista
+            # (antes saía "opção válida para 0"). E sem nenhum campo
+            # no erro (corpo que nem é objeto), o fallback é por
+            # idioma: no ramo EN saía "Check dados and try again.",
+            # híbrido PT/EN; agora "data".
+            loc_campos = [x for x in loc if not x.isdigit()]
+            campo = loc_campos[-1] if loc_campos else (
+                "data" if _en else "dados")
             nomes = ({"access_code":"access code","name":"name",
                      "goal":"goal","race_date":"race date",
                      "current_time":"current time","goal_time":"goal time",
