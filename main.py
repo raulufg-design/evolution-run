@@ -6815,51 +6815,53 @@ def gerar_grafico_bytes(dados_pdf):
     fases = [d['fase'] for d in dados_pdf]
     
     fig, ax = plt.subplots(figsize=(8.5, 3.0), dpi=180)
-    fig.patch.set_facecolor("#ffffff")
-    ax.set_facecolor("#f8fafc")
+    try:
+        fig.patch.set_facecolor("#ffffff")
+        ax.set_facecolor("#f8fafc")
     
-    x = list(range(len(semanas)))
-    # Faixa de fases atrás da curva: leitura macro do ciclo.
-    _cores_fase = {"Base": "#dbeafe", "Específica": "#fef3c7", "Polimento": "#ffedd5"}
-    _inicio = 0
-    for _i in range(1, len(fases) + 1):
-        if _i == len(fases) or fases[_i] != fases[_inicio]:
-            _rotulo = ("Base" if "Base" in fases[_inicio] else
-                       "Específica" if "Específica" in fases[_inicio] else "Polimento")
-            ax.axvspan(_inicio - .5, _i - .5, color=_cores_fase[_rotulo], alpha=.55, zorder=0)
-            ax.text((_inicio + _i - 1) / 2, max(volumes) * 1.13 if volumes else 1,
-                    _rotulo, ha="center", fontsize=7.5, fontweight="bold", color="#475569")
-            _inicio = _i
-    # Bloco 2: linha e preenchimento no token de ação do design
-    # system (decisão D-01) — os cianos antigos foram banidos da
-    # vitrine no Bloco 1 e saem do gráfico.
-    ax.plot(x, volumes, color="#0b6fa4", linewidth=3.2, marker="o", markersize=6.5, zorder=3)
-    ax.fill_between(x, volumes, color="#0b6fa4", alpha=0.38, zorder=2)
-    # Folga lateral (Fase 2, Lote 2 — E8): o rotulo do primeiro/ultimo
-    # ponto nao encosta na borda da area de plotagem.
-    ax.set_xlim(-0.7, max(len(semanas) - 0.3, 0.7))
+        x = list(range(len(semanas)))
+        # Faixa de fases atrás da curva: leitura macro do ciclo.
+        _cores_fase = {"Base": "#dbeafe", "Específica": "#fef3c7", "Polimento": "#ffedd5"}
+        _inicio = 0
+        for _i in range(1, len(fases) + 1):
+            if _i == len(fases) or fases[_i] != fases[_inicio]:
+                _rotulo = ("Base" if "Base" in fases[_inicio] else
+                           "Específica" if "Específica" in fases[_inicio] else "Polimento")
+                ax.axvspan(_inicio - .5, _i - .5, color=_cores_fase[_rotulo], alpha=.55, zorder=0)
+                ax.text((_inicio + _i - 1) / 2, max(volumes) * 1.13 if volumes else 1,
+                        _rotulo, ha="center", fontsize=7.5, fontweight="bold", color="#475569")
+                _inicio = _i
+        # Bloco 2: linha e preenchimento no token de ação do design
+        # system (decisão D-01) — os cianos antigos foram banidos da
+        # vitrine no Bloco 1 e saem do gráfico.
+        ax.plot(x, volumes, color="#0b6fa4", linewidth=3.2, marker="o", markersize=6.5, zorder=3)
+        ax.fill_between(x, volumes, color="#0b6fa4", alpha=0.38, zorder=2)
+        # Folga lateral (Fase 2, Lote 2 — E8): o rotulo do primeiro/ultimo
+        # ponto nao encosta na borda da area de plotagem.
+        ax.set_xlim(-0.7, max(len(semanas) - 0.3, 0.7))
     
-    for idx, fase in enumerate(fases):
-        if "Polimento" in fase: ax.scatter([x[idx]], [volumes[idx]], color="#e07a00", s=45, zorder=4)
+        for idx, fase in enumerate(fases):
+            if "Polimento" in fase: ax.scatter([x[idx]], [volumes[idx]], color="#e07a00", s=45, zorder=4)
         
-    for idx, vol in enumerate(volumes):
-        ax.annotate(f"{vol}k", (x[idx], volumes[idx]), xytext=(0, 6), textcoords="offset points", ha="center", fontsize=7.5, fontweight="bold", color="#1e293b")
+        for idx, vol in enumerate(volumes):
+            ax.annotate(f"{vol}k", (x[idx], volumes[idx]), xytext=(0, 6), textcoords="offset points", ha="center", fontsize=7.5, fontweight="bold", color="#1e293b")
         
-    ax.set_title("EVOLUÇÃO SEMANAL DE VOLUME (KM / SEMANA)", fontsize=9.5, fontweight="bold", color="#0f172a", loc="left", pad=10)
-    ax.set_xticks(x)
-    ax.set_xticklabels(semanas, fontsize=7.5, color="#334155")
-    ax.set_ylabel("Volume (km)", fontsize=8, color="#334155")
-    ax.tick_params(axis="y", labelsize=7.5, colors="#475569")
-    ax.set_ylim(0, max(volumes) * 1.22 if volumes else 10)
-    ax.grid(axis="y", linestyle="--", linewidth=0.6, alpha=0.5, color="#cbd5e1", zorder=1)
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-    ax.spines["left"].set_color("#cbd5e1")
-    ax.spines["bottom"].set_color("#cbd5e1")
-    plt.tight_layout()
-    buf = io.BytesIO()
-    plt.savefig(buf, format="png", dpi=180)
-    plt.close(fig)
+        ax.set_title("EVOLUÇÃO SEMANAL DE VOLUME (KM / SEMANA)", fontsize=9.5, fontweight="bold", color="#0f172a", loc="left", pad=10)
+        ax.set_xticks(x)
+        ax.set_xticklabels(semanas, fontsize=7.5, color="#334155")
+        ax.set_ylabel("Volume (km)", fontsize=8, color="#334155")
+        ax.tick_params(axis="y", labelsize=7.5, colors="#475569")
+        ax.set_ylim(0, max(volumes) * 1.22 if volumes else 10)
+        ax.grid(axis="y", linestyle="--", linewidth=0.6, alpha=0.5, color="#cbd5e1", zorder=1)
+        ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False)
+        ax.spines["left"].set_color("#cbd5e1")
+        ax.spines["bottom"].set_color("#cbd5e1")
+        plt.tight_layout()
+        buf = io.BytesIO()
+        plt.savefig(buf, format="png", dpi=180)
+    finally:
+        plt.close(fig)
     buf.seek(0)
     return buf
 
