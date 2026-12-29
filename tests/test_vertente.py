@@ -20,7 +20,14 @@ Fecha, para sempre:
     eventos do funil da Planilha;
  5. o presencial sem preço inventado (P2 aberto): marcador
     PRECO_PRESENCIAL vazio e nenhum "R$" no bloco; e a prova
-    social (S8) não renderizada — nenhum depoimento na página.
+    social (S8) não renderizada — nenhum depoimento na página;
+ 6. o F-5 (prévia 27/12/2026, publicada em 28/12/2026): a Corrida
+    mensal/trimestral/semestral alinhada à tabela confirmada de
+    22/12/2026 com os selos reais (-10%/-15%) e os códigos reais do
+    Asaas (os links de sempre, corrigidos no lugar via API e
+    conferidos por leitura da API na publicação), e o anual da
+    Corrida isolado no bloco CORRIDA_ANUAL_DECISAO_PENDENTE com os
+    valores de hoje, à espera da decisão dele.
 """
 import base64
 import re
@@ -43,21 +50,28 @@ def _vertente():
     return (ROOT / "vertente.html").read_text(encoding="utf-8")
 
 
-# --- 1) Fonte única: tabela oficial do desenho §4 ------------------
-# (modalidade, ciclo) -> (preço mensal, total do ciclo, economia, código)
+# --- 1) Fonte única: tabela oficial --------------------------------
+# (modalidade, ciclo) -> (preço mensal, total do ciclo, economia, código, selo)
+# Híbrida/Musculação: desenho §4. Corrida mensal/trimestral/semestral:
+# tabela confirmada por Raul em 22/12/2026 (F-5, prévia 27/12/2026,
+# publicada em 28/12/2026), com os códigos reais do Asaas — os links
+# foram corrigidos no lugar via API em 28/12/2026 (149,00/402,30/
+# 759,90, Pix habilitado) e conferidos por leitura da API. Corrida
+# anual: PONTO DE DECISÃO — valores de hoje, no bloco isolado
+# CORRIDA_ANUAL_DECISAO_PENDENTE, até a palavra dele.
 TABELA_DESENHO = {
-    ("hibrida", "mensal"): ("R$ 249,90", 249.90, "", "zlhs77tw7whqnxde"),
-    ("hibrida", "trimestral"): ("R$ 237,40", 712.20, "R$ 37,50", "nd6r76zkofifc7k4"),
-    ("hibrida", "semestral"): ("R$ 224,90", 1349.40, "R$ 150,00", "w2379rmtopxi1qg0"),
-    ("hibrida", "anual"): ("R$ 199,90", 2398.80, "R$ 600,00", "1fgg8h5w2w7t1q6s"),
-    ("corrida", "mensal"): ("R$ 149,90", 149.90, "", "npdch1koiwwqyc7m"),
-    ("corrida", "trimestral"): ("R$ 142,40", 427.20, "R$ 22,50", "zeitnia2wnou382b"),
-    ("corrida", "semestral"): ("R$ 134,90", 809.40, "R$ 90,00", "ig6cni9hf8cykxud"),
-    ("corrida", "anual"): ("R$ 119,90", 1438.80, "R$ 360,00", "hxb47cb0mw12q80t"),
-    ("musculacao", "mensal"): ("R$ 179,90", 179.90, "", "d92iq9aukz8x7mox"),
-    ("musculacao", "trimestral"): ("R$ 170,90", 512.70, "R$ 27,00", "obl7x933jc8axdlb"),
-    ("musculacao", "semestral"): ("R$ 161,90", 971.40, "R$ 108,00", "9ya373ec0zuw87gd"),
-    ("musculacao", "anual"): ("R$ 143,90", 1726.80, "R$ 432,00", "6exp1az8sjntx42e"),
+    ("hibrida", "mensal"): ("R$ 249,90", 249.90, "", "zlhs77tw7whqnxde", ""),
+    ("hibrida", "trimestral"): ("R$ 237,40", 712.20, "R$ 37,50", "nd6r76zkofifc7k4", "-5%"),
+    ("hibrida", "semestral"): ("R$ 224,90", 1349.40, "R$ 150,00", "w2379rmtopxi1qg0", "-10%"),
+    ("hibrida", "anual"): ("R$ 199,90", 2398.80, "R$ 600,00", "1fgg8h5w2w7t1q6s", "-20%"),
+    ("corrida", "mensal"): ("R$ 149,00", 149.00, "", "npdch1koiwwqyc7m", ""),
+    ("corrida", "trimestral"): ("R$ 134,10", 402.30, "R$ 44,70", "zeitnia2wnou382b", "-10%"),
+    ("corrida", "semestral"): ("R$ 126,65", 759.90, "R$ 134,10", "ig6cni9hf8cykxud", "-15%"),
+    ("corrida", "anual"): ("R$ 119,90", 1438.80, "R$ 360,00", "hxb47cb0mw12q80t", "-20%"),
+    ("musculacao", "mensal"): ("R$ 179,90", 179.90, "", "d92iq9aukz8x7mox", ""),
+    ("musculacao", "trimestral"): ("R$ 170,90", 512.70, "R$ 27,00", "obl7x933jc8axdlb", "-5%"),
+    ("musculacao", "semestral"): ("R$ 161,90", 971.40, "R$ 108,00", "9ya373ec0zuw87gd", "-10%"),
+    ("musculacao", "anual"): ("R$ 143,90", 1726.80, "R$ 432,00", "6exp1az8sjntx42e", "-20%"),
 }
 
 
@@ -71,7 +85,7 @@ def _tabela_da_pagina():
     padrao = re.compile(
         r'(mensal|trimestral|semestral|anual):\s*\{\s*preco: "([^"]+)",'
         r'\s*detalhe: "[^"]*",\s*economia: "([^"]*)",\s*total: ([0-9.]+),'
-        r'\s*asaas: "([^"]+)" \}')
+        r'\s*asaas: "([^"]+)",\s*selo: "([^"]*)" \}')
     # modalidades na ordem em que aparecem no objeto
     cortes = [(m.start(), m.group(1)) for m in re.finditer(
         r'\n  (hibrida|corrida|musculacao): \{', bloco)]
@@ -82,7 +96,20 @@ def _tabela_da_pagina():
         economia = (re.search(r"(R\$ [0-9.,]+)", economia_txt).group(1)
                     if economia_txt else "")
         achados[(dono, m.group(1))] = (
-            m.group(2), float(m.group(4)), economia, m.group(5))
+            m.group(2), float(m.group(4)), economia, m.group(5),
+            m.group(6))
+    # F-5: o anual da corrida mora no bloco isolado de decisão, fora da
+    # tabela — ele entra no mapa com a mesma régua dos demais.
+    m = re.search(
+        r'const CORRIDA_ANUAL_DECISAO_PENDENTE = \{\s*preco: "([^"]+)",'
+        r'\s*detalhe: "[^"]*",\s*economia: "([^"]*)",\s*total: ([0-9.]+),'
+        r'\s*asaas: "([^"]+)",\s*selo: "([^"]*)" \}', html)
+    if m:
+        economia = (re.search(r"(R\$ [0-9.,]+)", m.group(2)).group(1)
+                    if m.group(2) else "")
+        achados[("corrida", "anual")] = (
+            m.group(1), float(m.group(3)), economia, m.group(4),
+            m.group(5))
     return achados
 
 
@@ -245,3 +272,49 @@ def test_prova_social_nao_renderizada(client):
     r = client.get("/")
     assert r.status_code == 200
     assert "depoimento" not in r.text.lower()
+
+
+# --- 6) F-5: corrida alinhada, códigos reais e anual isolado ---------
+
+def test_f5_corrida_alinhada_a_tabela_confirmada():
+    achados = _tabela_da_pagina()
+    # tabela confirmada por Raul em 22/12/2026 (valores e totais)
+    assert achados[("corrida", "mensal")][:2] == ("R$ 149,00", 149.00)
+    assert achados[("corrida", "trimestral")][:2] == ("R$ 134,10", 402.30)
+    assert achados[("corrida", "semestral")][:2] == ("R$ 126,65", 759.90)
+    # os selos da corrida são os descontos reais da tabela (10% e 15%)
+    assert achados[("corrida", "trimestral")][4] == "-10%"
+    assert achados[("corrida", "semestral")][4] == "-15%"
+    # híbrida e musculação intocadas: sem fonte nova, sem preço inventado
+    assert achados[("hibrida", "trimestral")][4] == "-5%"
+    assert achados[("hibrida", "semestral")][4] == "-10%"
+    assert achados[("musculacao", "semestral")][4] == "-10%"
+    assert achados[("musculacao", "anual")][4] == "-20%"
+
+
+def test_f5_codigos_reais_do_asaas_sem_placeholder():
+    """Trava anti-link-falso do lote de publicação do F-5 (28/12/2026):
+    os três planos confirmados da corrida apontam pros códigos reais
+    do Asaas — os links de sempre, corrigidos no lugar via API
+    (149,00/402,30/759,90, Pix habilitado) e conferidos por leitura
+    da API no dia da publicação. Nenhum placeholder pode voltar."""
+    achados = _tabela_da_pagina()
+    esperado = {
+        "mensal": "npdch1koiwwqyc7m",
+        "trimestral": "zeitnia2wnou382b",
+        "semestral": "ig6cni9hf8cykxud",
+    }
+    for ciclo, codigo in esperado.items():
+        assert achados[("corrida", ciclo)][3] == codigo
+    for (modalidade, ciclo), linha in achados.items():
+        assert not linha[3].startswith("PENDENTE_F5_"), (modalidade, ciclo)
+
+
+def test_f5_anual_da_corrida_isolado_no_ponto_de_decisao():
+    html = _vertente()
+    assert "const CORRIDA_ANUAL_DECISAO_PENDENTE" in html
+    assert "anual:      CORRIDA_ANUAL_DECISAO_PENDENTE" in html
+    # até a decisão, o bloco guarda os valores de hoje (escada antiga)
+    achados = _tabela_da_pagina()
+    assert achados[("corrida", "anual")][:2] == ("R$ 119,90", 1438.80)
+    assert achados[("corrida", "anual")][3] == "hxb47cb0mw12q80t"

@@ -248,7 +248,7 @@ section[id],.bloco[id]{scroll-margin-top:96px}
 <section id="configurador">
   <div class="config">
     <h2>Prefere acompanhamento contínuo comigo?</h2>
-    <p class="lead">O Ciclo Completo trabalha sozinho; a assessoria e a consultoria são para quem quer o meu acompanhamento mês a mês, com ajustes e suporte direto. Os mesmos preços e modalidades do site atual, confirmados. Compromisso maior, mensalidade menor, economia na tela.</p>
+    <p class="lead">O Ciclo Completo trabalha sozinho; a assessoria e a consultoria são para quem quer o meu acompanhamento mês a mês, com ajustes e suporte direto. Compromisso maior, mensalidade menor, economia na tela.</p>
     <div class="modalidades" id="modalidades" role="group" aria-label="Modalidade do acompanhamento"></div>
     <div class="ciclos" id="ciclos" role="group" aria-label="Ciclo de pagamento"></div>
     <div class="cartao" aria-live="polite">
@@ -353,20 +353,37 @@ section[id],.bloco[id]{scroll-margin-top:96px}
 <a class="zap" data-whats="flutuante" href="https://wa.me/5562981045600?text=Ol%C3%A1%2C%20Raul!%20Vim%20pelo%20site%20e%20quero%20saber%20mais." target="_blank" rel="noopener" aria-label="Falar com Raul no WhatsApp">WhatsApp</a>
 <script>
 // Fonte única de preços e links da vertente (desenho §7.3): modalidade ×
-// ciclo → preço mensal, total do ciclo, economia e código Asaas. Os
-// valores são os oficiais do desenho §4 (inventário do site antigo,
-// confirmados por Raul em 20/12/2026); a trava de integridade está em
+// ciclo → preço mensal, total do ciclo, economia, selo e código Asaas.
+// Híbrida e Musculação: valores do desenho §4 (inventário do site antigo,
+// confirmados por Raul em 20/12/2026). Corrida (F-5, prévia 27/12/2026,
+// publicada em 28/12/2026): mensal/trimestral/semestral alinhados à
+// tabela confirmada por Raul em 22/12/2026 (R$ 149,00 · R$ 134,10 ·
+// R$ 126,65); os códigos Asaas são os MESMOS links de sempre, corrigidos
+// NO LUGAR via API em 28/12/2026 (valores 149,00/402,30/759,90 e Pix
+// habilitado, conferidos por leitura da API na publicação — trava
+// anti-link-falso do lote). O anual da Corrida
+// é PONTO DE DECISÃO isolado no bloco CORRIDA_ANUAL_DECISAO_PENDENTE,
+// logo acima desta tabela. A trava de integridade está em
 // tests/test_vertente.py. Trocar preço ou link = editar esta tabela.
+// ===== F-5 · PONTO DE DECISÃO — ANUAL DA CORRIDA (isolado em 27/12/2026) =====
+// A tabela confirmada por Raul em 22/12/2026 NÃO tem anual. Até a palavra
+// dele, este bloco guarda os valores de hoje (escada antiga), num ponto
+// único e trocável: (a) manter = não tocar aqui; (b) recalcular na lógica
+// da tabela dele = trocar só este bloco (o cálculo está no relatório da
+// prévia F-5); (c) retirar = apagar este bloco e a linha "anual:" da
+// corrida (exige ciclos por modalidade — ver o relatório). NÃO alinhar
+// o anual por conta própria.
+const CORRIDA_ANUAL_DECISAO_PENDENTE = { preco: "R$ 119,90", detalhe: "por mês · total do ciclo R$ 1.438,80", economia: "Você economiza R$ 360,00 no ciclo", total: 1438.80, asaas: "hxb47cb0mw12q80t", selo: "-20%" };
 const MODALIDADES = {
   hibrida: {
     nome: "Consultoria Híbrida: Musculação + Corrida",
     descricao: "Os dois treinos no mesmo planejamento, sem um sabotar o outro.",
     itens: ["Planilha de corrida com ajustes contínuos", "Ficha de musculação progressiva", "Aplicativo para os dois treinos", "Suporte direto no WhatsApp"],
     ciclos: {
-      mensal:     { preco: "R$ 249,90", detalhe: "por mês, recorrente", economia: "", total: 249.90, asaas: "zlhs77tw7whqnxde" },
-      trimestral: { preco: "R$ 237,40", detalhe: "por mês · total do ciclo R$ 712,20", economia: "Você economiza R$ 37,50 no ciclo", total: 712.20, asaas: "nd6r76zkofifc7k4" },
-      semestral:  { preco: "R$ 224,90", detalhe: "por mês · total do ciclo R$ 1.349,40", economia: "Você economiza R$ 150,00 no ciclo", total: 1349.40, asaas: "w2379rmtopxi1qg0" },
-      anual:      { preco: "R$ 199,90", detalhe: "por mês · total do ciclo R$ 2.398,80", economia: "Você economiza R$ 600,00 no ciclo", total: 2398.80, asaas: "1fgg8h5w2w7t1q6s" }
+      mensal:     { preco: "R$ 249,90", detalhe: "por mês, recorrente", economia: "", total: 249.90, asaas: "zlhs77tw7whqnxde", selo: "" },
+      trimestral: { preco: "R$ 237,40", detalhe: "por mês · total do ciclo R$ 712,20", economia: "Você economiza R$ 37,50 no ciclo", total: 712.20, asaas: "nd6r76zkofifc7k4", selo: "-5%" },
+      semestral:  { preco: "R$ 224,90", detalhe: "por mês · total do ciclo R$ 1.349,40", economia: "Você economiza R$ 150,00 no ciclo", total: 1349.40, asaas: "w2379rmtopxi1qg0", selo: "-10%" },
+      anual:      { preco: "R$ 199,90", detalhe: "por mês · total do ciclo R$ 2.398,80", economia: "Você economiza R$ 600,00 no ciclo", total: 2398.80, asaas: "1fgg8h5w2w7t1q6s", selo: "-20%" }
     }
   },
   corrida: {
@@ -374,10 +391,10 @@ const MODALIDADES = {
     descricao: "Acompanhamento contínuo de corrida, do primeiro 5 km à maratona, entregue pela Evolution Run, assessoria da qual sou cofundador e treinador.",
     itens: ["Planilha de corrida com ajustes contínuos", "Feedback dos treinos executados", "Treino no SisRUN, o aplicativo da assessoria", "Suporte direto no WhatsApp"],
     ciclos: {
-      mensal:     { preco: "R$ 149,90", detalhe: "por mês, recorrente", economia: "", total: 149.90, asaas: "npdch1koiwwqyc7m" },
-      trimestral: { preco: "R$ 142,40", detalhe: "por mês · total do ciclo R$ 427,20", economia: "Você economiza R$ 22,50 no ciclo", total: 427.20, asaas: "zeitnia2wnou382b" },
-      semestral:  { preco: "R$ 134,90", detalhe: "por mês · total do ciclo R$ 809,40", economia: "Você economiza R$ 90,00 no ciclo", total: 809.40, asaas: "ig6cni9hf8cykxud" },
-      anual:      { preco: "R$ 119,90", detalhe: "por mês · total do ciclo R$ 1.438,80", economia: "Você economiza R$ 360,00 no ciclo", total: 1438.80, asaas: "hxb47cb0mw12q80t" }
+      mensal:     { preco: "R$ 149,00", detalhe: "por mês, recorrente", economia: "", total: 149.00, asaas: "npdch1koiwwqyc7m", selo: "" },
+      trimestral: { preco: "R$ 134,10", detalhe: "por mês · total do ciclo R$ 402,30", economia: "Você economiza R$ 44,70 no ciclo", total: 402.30, asaas: "zeitnia2wnou382b", selo: "-10%" },
+      semestral:  { preco: "R$ 126,65", detalhe: "por mês · total do ciclo R$ 759,90", economia: "Você economiza R$ 134,10 no ciclo", total: 759.90, asaas: "ig6cni9hf8cykxud", selo: "-15%" },
+      anual:      CORRIDA_ANUAL_DECISAO_PENDENTE
     }
   },
   musculacao: {
@@ -385,18 +402,22 @@ const MODALIDADES = {
     descricao: "Ficha progressiva com evolução de carga acompanhada de perto.",
     itens: ["Ficha de musculação progressiva", "Vídeo de execução dos exercícios", "Aplicativo de musculação", "Suporte direto no WhatsApp"],
     ciclos: {
-      mensal:     { preco: "R$ 179,90", detalhe: "por mês, recorrente", economia: "", total: 179.90, asaas: "d92iq9aukz8x7mox" },
-      trimestral: { preco: "R$ 170,90", detalhe: "por mês · total do ciclo R$ 512,70", economia: "Você economiza R$ 27,00 no ciclo", total: 512.70, asaas: "obl7x933jc8axdlb" },
-      semestral:  { preco: "R$ 161,90", detalhe: "por mês · total do ciclo R$ 971,40", economia: "Você economiza R$ 108,00 no ciclo", total: 971.40, asaas: "9ya373ec0zuw87gd" },
-      anual:      { preco: "R$ 143,90", detalhe: "por mês · total do ciclo R$ 1.726,80", economia: "Você economiza R$ 432,00 no ciclo", total: 1726.80, asaas: "6exp1az8sjntx42e" }
+      mensal:     { preco: "R$ 179,90", detalhe: "por mês, recorrente", economia: "", total: 179.90, asaas: "d92iq9aukz8x7mox", selo: "" },
+      trimestral: { preco: "R$ 170,90", detalhe: "por mês · total do ciclo R$ 512,70", economia: "Você economiza R$ 27,00 no ciclo", total: 512.70, asaas: "obl7x933jc8axdlb", selo: "-5%" },
+      semestral:  { preco: "R$ 161,90", detalhe: "por mês · total do ciclo R$ 971,40", economia: "Você economiza R$ 108,00 no ciclo", total: 971.40, asaas: "9ya373ec0zuw87gd", selo: "-10%" },
+      anual:      { preco: "R$ 143,90", detalhe: "por mês · total do ciclo R$ 1.726,80", economia: "Você economiza R$ 432,00 no ciclo", total: 1726.80, asaas: "6exp1az8sjntx42e", selo: "-20%" }
     }
   }
 };
+// Os ciclos são os mesmos para todas as modalidades; o SELO de desconto
+// é por modalidade × ciclo (campo "selo" da tabela acima), porque os
+// descontos reais divergem entre modalidades (F-5: Corrida −10%/−15% na
+// tabela de 22/12/2026; Híbrida/Musculação −5%/−10%/−20% do desenho §4).
 const CICLOS = [
-  ["mensal", "Mensal", ""],
-  ["trimestral", "Trimestral", "-5%"],
-  ["semestral", "Semestral", "-10%"],
-  ["anual", "Anual", "-20%"]
+  ["mensal", "Mensal"],
+  ["trimestral", "Trimestral"],
+  ["semestral", "Semestral"],
+  ["anual", "Anual"]
 ];
 let modalidadeAtual = "hibrida";
 let cicloAtual = "trimestral"; // mesmo padrão de abertura do site antigo
@@ -471,10 +492,10 @@ for (const [chave, m] of Object.entries(MODALIDADES)) {
     eventoServicos('servicos_configurador', { modalidade: modalidadeAtual, ciclo: cicloAtual }); };
   elModalidades.appendChild(b);
 }
-for (const [chave, rotulo, desconto] of CICLOS) {
+for (const [chave, rotulo] of CICLOS) {
   const b = document.createElement("button");
   b.type = "button"; b.className = "chip"; b.dataset.ciclo = chave; b.setAttribute("aria-pressed", "false");
-  b.innerHTML = rotulo + (desconto ? " <small>" + desconto + "</small>" : "");
+  b.dataset.rotulo = rotulo; b.textContent = rotulo;
   b.onclick = () => { cicloAtual = chave; render();
     eventoServicos('servicos_configurador', { modalidade: modalidadeAtual, ciclo: cicloAtual }); };
   elCiclos.appendChild(b);
@@ -498,6 +519,8 @@ function render() {
   document.querySelectorAll("#ciclos .chip").forEach(b => {
     const on = b.dataset.ciclo === cicloAtual;
     b.classList.toggle("ativo", on); b.setAttribute("aria-pressed", on);
+    const selo = m.ciclos[b.dataset.ciclo].selo || "";
+    b.innerHTML = b.dataset.rotulo + (selo ? " <small>" + selo + "</small>" : "");
   });
   document.querySelectorAll(".objetivo").forEach(b => {
     const on = b.dataset.modalidade === modalidadeAtual;
