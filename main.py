@@ -144,6 +144,10 @@ _LIMITES_TAXA = {
     "/en/validate-code": (10, 60),
     "/eventos": (60, 60),
     "/leads": (10, 60),
+    # Triagem de saúde (C1, 30/12): avaliação dentro do fluxo de
+    # geração — mesmo teto das irmãs de escrita (B-9, Master Dev).
+    "/triagem/avaliar": (10, 60),
+    "/en/triage/evaluate": (10, 60),
     "/admin/entrar": (10, 60),
 }
 _LIMITE_WEBHOOK = (20, 60)  # prefixo /webhook/
