@@ -53,6 +53,7 @@ Uso:
 import os
 import re
 import sqlite3
+import threading
 import unicodedata
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -317,6 +318,20 @@ _POOL = None
 _POOL_URL = None
 _POOL_AVISO_DADO = False
 
+# Trava da criação do pool (micro-lote 30/12/2026 — o achado vizinho
+# da B-2): sem ela, threads chegando juntas com o banco VAZIO criavam
+# pools em paralelo e o CREATE TABLE IF NOT EXISTS simultâneo batia
+# no índice único do pg_type (UniqueViolation:
+# pg_type_typname_nsp_index) — o Postgres não torna esse comando
+# imune a corrida entre sessões. Reproduzido em laboratório contra
+# Postgres 16 descartável: 15 de 16 threads da rajada morriam com o
+# erro, em 5 de 5 rodadas. A trava serializa SÓ a criação, com
+# checagem dupla — o caminho quente (pool pronto) nem a toca — no
+# mesmo padrão da TRAVA_PYPLOT da B-1 (trava_graficos.py). As
+# regressões moram em tests/test_postgres_ci.py (banco real) e em
+# tests/test_pool_codigos_trava_2026_12_30.py (estrutural, local).
+_TRAVA_POOL = threading.Lock()
+
 
 def _pool():
     """Pool do Postgres, ou None quando não há Postgres ou não há
@@ -327,33 +342,40 @@ def _pool():
         return None
     if _POOL is not None and _POOL_URL == url:
         return _POOL
-    try:
-        from psycopg_pool import ConnectionPool
-    except ImportError:
-        if not _POOL_AVISO_DADO:
-            _POOL_AVISO_DADO = True
-            print("AVISO: psycopg_pool não instalado; Postgres sem pool"
-                  " (uma conexão nova por operação).")
-        return None
-    pool = ConnectionPool(_preparar_conninfo(url), min_size=1, max_size=5, timeout=10)
-    with pool.connection() as conn:
-        with _cursor(conn) as cur:
-            cur.execute(_SCHEMA)
-            cur.execute(_SCHEMA_VENDAS_POSTGRES)
-        _migrar_colunas_envio(conn)
-        conn.commit()
-    _POOL = pool
-    _POOL_URL = url
-    return _POOL
+    with _TRAVA_POOL:
+        # Dentro da trava, confere de novo: quem esperou recebe o
+        # pool que a primeira thread acabou de criar.
+        if _POOL is not None and _POOL_URL == url:
+            return _POOL
+        try:
+            from psycopg_pool import ConnectionPool
+        except ImportError:
+            if not _POOL_AVISO_DADO:
+                _POOL_AVISO_DADO = True
+                print("AVISO: psycopg_pool não instalado; Postgres sem pool"
+                      " (uma conexão nova por operação).")
+            return None
+        pool = ConnectionPool(
+            _preparar_conninfo(url), min_size=1, max_size=5, timeout=10)
+        with pool.connection() as conn:
+            with _cursor(conn) as cur:
+                cur.execute(_SCHEMA)
+                cur.execute(_SCHEMA_VENDAS_POSTGRES)
+            _migrar_colunas_envio(conn)
+            conn.commit()
+        _POOL = pool
+        _POOL_URL = url
+        return _POOL
 
 
 def _fechar_pool():
     """Fecha o pool (usado em testes e no desligamento)."""
     global _POOL, _POOL_URL
-    if _POOL is not None:
-        _POOL.close()
-        _POOL = None
-        _POOL_URL = None
+    with _TRAVA_POOL:
+        if _POOL is not None:
+            _POOL.close()
+            _POOL = None
+            _POOL_URL = None
 
 
 def _dentro_janela_sql():

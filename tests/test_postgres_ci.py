@@ -29,6 +29,7 @@ falha: o passo dedicado confere o JUnit e exige skipped=0.
 """
 
 import os
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
@@ -214,10 +215,9 @@ def test_postgres_fundacao_escritas_concorrentes(pg):
     # mais/a menos no fim. O aquecimento é serial de propósito,
     # como em produção (o lifespan garante o schema no boot, antes
     # de servir): a rajada mira as ESCRITAS; a criação do pool em
-    # banco vazio sob rajada é outro caminho (o _pool() não tem
-    # trava e o CREATE TABLE IF NOT EXISTS simultâneo bate no
-    # pg_type — observado neste laboratório, registrado no
-    # relatório da B-2 como achado vizinho, fora deste lote).
+    # banco vazio sob rajada é outro caminho — ganhou trava e
+    # teste próprio no micro-lote do pool (30/12/2026):
+    # test_postgres_pool_criacao_concorrente_banco_vazio, abaixo.
     assert fs.garantir_schema_no_boot() is True
 
     def _uma_escrita(i):
@@ -336,3 +336,58 @@ def test_postgres_triagem_expurgo_duas_camadas(pg):
     assert ts.buscar_triagem(rid) is None
     assert ts.buscar_triagem(rid_novo) is None
     assert _contar("triagens_expurgos", "WHERE tipo = 'registro'") == 2
+
+
+# ----------------------------------------------------------------------
+# Pool de códigos — a criação sob rajada em banco vazio (o achado
+# vizinho da B-2, corrigido no micro-lote do pool de 30/12/2026).
+# ----------------------------------------------------------------------
+
+def test_postgres_pool_criacao_concorrente_banco_vazio(pg):
+    """Micro-lote do pool (30/12/2026) — o achado vizinho da B-2.
+
+    codigos_store._pool() não tinha trava: threads chegando juntas
+    com o banco VAZIO criavam pools em paralelo e o CREATE TABLE
+    IF NOT EXISTS simultâneo batia no índice único do pg_type
+    (UniqueViolation: pg_type_typname_nsp_index) — o Postgres não
+    torna esse comando imune a corrida entre sessões. Reproduzido
+    em laboratório contra Postgres 16 descartável ANTES da
+    correção: 15 de 16 threads morriam com o erro, em 5 de 5
+    rodadas. Com a trava (checagem dupla em _pool), a rajada
+    inteira recebe O MESMO pool, sem nenhum erro, e o schema nasce
+    utilizável. Se a trava sair, este teste volta a ficar vermelho
+    aqui — no dialeto real, onde a classe mora. A versão estrutural
+    (sem banco) mora em tests/test_pool_codigos_trava_2026_12_30.py.
+    """
+    import psycopg
+
+    def _derrubar():
+        cs._fechar_pool()
+        with psycopg.connect(cs._preparar_conninfo(URL),
+                             autocommit=True) as conn:
+            lista = ", ".join(_TABELAS)
+            conn.execute(f"DROP TABLE IF EXISTS {lista} CASCADE")
+
+    for _rodada in range(3):
+        _derrubar()
+        barreira = threading.Barrier(12)
+        erros, pools = [], []
+
+        def _chegar():
+            try:
+                barreira.wait(timeout=30)
+                pools.append(cs._pool())
+            except Exception as exc:  # noqa: BLE001
+                erros.append(exc)
+
+        threads = [threading.Thread(target=_chegar) for _ in range(12)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        assert erros == [], [
+            f"{type(e).__name__}: {e}" for e in erros]
+        assert pools and all(p is not None for p in pools)
+        assert len({id(p) for p in pools}) == 1
+        # O schema nasceu da criação serializada e responde.
+        assert cs.contar_total() == 0
