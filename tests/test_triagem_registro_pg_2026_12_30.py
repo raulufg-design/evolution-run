@@ -52,3 +52,16 @@ def test_garantia_delega_ao_adicionar_coluna_da_casa():
     # Nenhum ALTER cru pode voltar aqui: é ele que envenena a
     # transação do Postgres quando a coluna já existe.
     assert "ALTER TABLE" not in fonte
+
+
+def test_mesma_resposta_pt_e_en_nao_colide():
+    # Achado da mesma prova ao vivo: sem o idioma no hash, a
+    # geração EN com respostas idênticas às do PT (mesmo código)
+    # era descartada como duplicata e o registro ficava "pt".
+    r = _respostas()
+    av = ts.avaliar(r)
+    rid_pt = ts.registrar_triagem("EVO-TEST-PG-3", r, av, "pt")
+    rid_en = ts.registrar_triagem("EVO-TEST-PG-3", r, av, "en")
+    assert rid_pt != rid_en
+    assert ts.buscar_triagem(rid_pt)["idioma"] == "pt"
+    assert ts.buscar_triagem(rid_en)["idioma"] == "en"

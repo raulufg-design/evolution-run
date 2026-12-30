@@ -403,10 +403,20 @@ def avaliar(r: RespostasTriagem) -> dict:
     }
 
 
-def hash_triagem(codigo: str, r: RespostasTriagem, avaliacao: dict) -> str:
-    """Hash canônico do registro: mesma triagem, mesmo hash."""
+def hash_triagem(codigo: str, r: RespostasTriagem, avaliacao: dict,
+                 idioma: str = "pt") -> str:
+    """Hash canônico do registro: mesma triagem, mesmo hash.
+
+    O idioma entra no hash (correção da prova ao vivo, 30/12/2026):
+    sem ele, a mesma compra respondendo igual nos dois formulários
+    (PT e EN) colidia no mesmo id e o segundo registro era
+    descartado como duplicado — o registro gravado ficava com o
+    idioma da primeira geração, sem conferir com o que foi
+    respondido na segunda.
+    """
     canonico = {
         "codigo": (codigo or "").strip().upper(),
+        "idioma": idioma,
         "parq": r.parq.model_dump(),
         "condicoes": r.condicoes.model_dump(),
         "liberacao_medica": "true" if r.liberacao_medica else "false",
@@ -608,7 +618,7 @@ def registrar_triagem(codigo: str, r: RespostasTriagem,
     curto, não prontuário. `ciclo_fim` é a data da prova do ciclo
     gerado (ISO): é dela que o expurgo conta o fim do ciclo.
     """
-    rid = hash_triagem(codigo, r, avaliacao)
+    rid = hash_triagem(codigo, r, avaliacao, idioma)
     detalhamentos = {
         k: (v or "")[:500] for k, v in r.detalhamentos.items()
         if (v or "").strip()
