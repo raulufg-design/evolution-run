@@ -25,6 +25,7 @@ import matplotlib.pyplot as plt
 from fpdf import FPDF
 
 from i18n_en import fmt_mi, km_to_mi, translate_text
+from trava_graficos import TRAVA_PYPLOT
 
 _NAVY = (11, 42, 74)
 _CYAN = (0, 176, 248)
@@ -110,87 +111,89 @@ def _chart_png(volumes_mi: list[float], fases=None) -> bytes:
     E3): same line+area style, phase bands and per-week value labels,
     with EN labels and miles. Before this lot the EN chart was a
     generic bar chart with no phases and no value labels."""
-    semanas = [f"W{i + 1}" for i in range(len(volumes_mi))]
-    rotulos = [_fase_en(f) for f in (fases or [])]
-    while len(rotulos) < len(volumes_mi):
-        rotulos.append("Base")
+    with TRAVA_PYPLOT:  # B-1: pyplot global nao e thread-safe
+        semanas = [f"W{i + 1}" for i in range(len(volumes_mi))]
+        rotulos = [_fase_en(f) for f in (fases or [])]
+        while len(rotulos) < len(volumes_mi):
+            rotulos.append("Base")
 
-    fig, ax = plt.subplots(figsize=(8.5, 3.0), dpi=180)
-    try:
-        fig.patch.set_facecolor("#ffffff")
-        ax.set_facecolor("#f8fafc")
+        fig, ax = plt.subplots(figsize=(8.5, 3.0), dpi=180)
+        try:
+            fig.patch.set_facecolor("#ffffff")
+            ax.set_facecolor("#f8fafc")
 
-        x = list(range(len(semanas)))
-        _cores_fase = {"Base": "#dbeafe", "Specific": "#fef3c7",
-                       "Taper": "#ffedd5"}
-        _inicio = 0
-        for _i in range(1, len(rotulos) + 1):
-            if _i == len(rotulos) or rotulos[_i] != rotulos[_inicio]:
-                _rotulo = rotulos[_inicio]
-                ax.axvspan(_inicio - .5, _i - .5,
-                           color=_cores_fase[_rotulo], alpha=.55, zorder=0)
-                ax.text((_inicio + _i - 1) / 2,
-                        max(volumes_mi) * 1.13 if volumes_mi else 1,
-                        _rotulo, ha="center", fontsize=7.5,
-                        fontweight="bold", color="#475569")
-                _inicio = _i
-        # Bloco 2: linha e preenchimento no token de ação do design
-        # system (decisão D-01) — os cianos antigos foram banidos da
-        # vitrine no Bloco 1 e saem do gráfico.
-        ax.plot(x, volumes_mi, color="#0b6fa4", linewidth=3.2, marker="o",
-                markersize=6.5, zorder=3)
-        ax.fill_between(x, volumes_mi, color="#0b6fa4", alpha=0.38, zorder=2)
-        # Side room so edge value labels never touch the plot border (E8).
-        ax.set_xlim(-0.7, max(len(semanas) - 0.3, 0.7))
+            x = list(range(len(semanas)))
+            _cores_fase = {"Base": "#dbeafe", "Specific": "#fef3c7",
+                           "Taper": "#ffedd5"}
+            _inicio = 0
+            for _i in range(1, len(rotulos) + 1):
+                if _i == len(rotulos) or rotulos[_i] != rotulos[_inicio]:
+                    _rotulo = rotulos[_inicio]
+                    ax.axvspan(_inicio - .5, _i - .5,
+                               color=_cores_fase[_rotulo], alpha=.55, zorder=0)
+                    ax.text((_inicio + _i - 1) / 2,
+                            max(volumes_mi) * 1.13 if volumes_mi else 1,
+                            _rotulo, ha="center", fontsize=7.5,
+                            fontweight="bold", color="#475569")
+                    _inicio = _i
+            # Bloco 2: linha e preenchimento no token de ação do design
+            # system (decisão D-01) — os cianos antigos foram banidos da
+            # vitrine no Bloco 1 e saem do gráfico.
+            ax.plot(x, volumes_mi, color="#0b6fa4", linewidth=3.2, marker="o",
+                    markersize=6.5, zorder=3)
+            ax.fill_between(x, volumes_mi, color="#0b6fa4", alpha=0.38, zorder=2)
+            # Side room so edge value labels never touch the plot border (E8).
+            ax.set_xlim(-0.7, max(len(semanas) - 0.3, 0.7))
 
-        for idx, rotulo in enumerate(rotulos):
-            if rotulo == "Taper":
-                ax.scatter([x[idx]], [volumes_mi[idx]], color="#e07a00",
-                           s=45, zorder=4)
+            for idx, rotulo in enumerate(rotulos):
+                if rotulo == "Taper":
+                    ax.scatter([x[idx]], [volumes_mi[idx]], color="#e07a00",
+                               s=45, zorder=4)
 
-        for idx, vol in enumerate(volumes_mi):
-            txt = f"{vol:.1f}".rstrip("0").rstrip(".")
-            ax.annotate(txt, (x[idx], volumes_mi[idx]), xytext=(0, 6),
-                        textcoords="offset points", ha="center",
-                        fontsize=7.5, fontweight="bold", color="#1e293b")
+            for idx, vol in enumerate(volumes_mi):
+                txt = f"{vol:.1f}".rstrip("0").rstrip(".")
+                ax.annotate(txt, (x[idx], volumes_mi[idx]), xytext=(0, 6),
+                            textcoords="offset points", ha="center",
+                            fontsize=7.5, fontweight="bold", color="#1e293b")
 
-        ax.set_title("WEEKLY VOLUME EVOLUTION (MI / WEEK)", fontsize=9.5,
-                     fontweight="bold", color="#0f172a", loc="left", pad=10)
-        ax.set_xticks(x)
-        ax.set_xticklabels(semanas, fontsize=7.5, color="#334155")
-        ax.set_ylabel("Volume (mi)", fontsize=8, color="#334155")
-        ax.tick_params(axis="y", labelsize=7.5, colors="#475569")
-        ax.set_ylim(0, max(volumes_mi) * 1.22 if volumes_mi else 10)
-        ax.grid(axis="y", linestyle="--", linewidth=0.6, alpha=0.5,
-                color="#cbd5e1", zorder=1)
-        ax.spines["top"].set_visible(False)
-        ax.spines["right"].set_visible(False)
-        ax.spines["left"].set_color("#cbd5e1")
-        ax.spines["bottom"].set_color("#cbd5e1")
-        plt.tight_layout()
-        buf = io.BytesIO()
-        plt.savefig(buf, format="png", dpi=180)
-    finally:
-        plt.close(fig)
-    return buf.getvalue()
+            ax.set_title("WEEKLY VOLUME EVOLUTION (MI / WEEK)", fontsize=9.5,
+                         fontweight="bold", color="#0f172a", loc="left", pad=10)
+            ax.set_xticks(x)
+            ax.set_xticklabels(semanas, fontsize=7.5, color="#334155")
+            ax.set_ylabel("Volume (mi)", fontsize=8, color="#334155")
+            ax.tick_params(axis="y", labelsize=7.5, colors="#475569")
+            ax.set_ylim(0, max(volumes_mi) * 1.22 if volumes_mi else 10)
+            ax.grid(axis="y", linestyle="--", linewidth=0.6, alpha=0.5,
+                    color="#cbd5e1", zorder=1)
+            ax.spines["top"].set_visible(False)
+            ax.spines["right"].set_visible(False)
+            ax.spines["left"].set_color("#cbd5e1")
+            ax.spines["bottom"].set_color("#cbd5e1")
+            plt.tight_layout()
+            buf = io.BytesIO()
+            plt.savefig(buf, format="png", dpi=180)
+        finally:
+            plt.close(fig)
+        return buf.getvalue()
 
 
 def _mini_chart_png(fractions: list[float]) -> bytes:
-    fig, ax = plt.subplots(figsize=(2.1, 0.43), dpi=150)
-    try:
-        left = 0.0
-        colors = ["#7fd4fc", "#00b0f8", "#0b1f3a", "#ffd34d"]
-        for i, frac in enumerate(fractions):
-            ax.barh([0], [frac], left=left, color=colors[i % len(colors)])
-            left += frac
-        ax.set_xlim(0, max(left, 1))
-        ax.axis("off")
-        fig.tight_layout(pad=0)
-        buf = io.BytesIO()
-        fig.savefig(buf, format="png")
-    finally:
-        plt.close(fig)
-    return buf.getvalue()
+    with TRAVA_PYPLOT:  # B-1: pyplot global nao e thread-safe
+        fig, ax = plt.subplots(figsize=(2.1, 0.43), dpi=150)
+        try:
+            left = 0.0
+            colors = ["#7fd4fc", "#00b0f8", "#0b1f3a", "#ffd34d"]
+            for i, frac in enumerate(fractions):
+                ax.barh([0], [frac], left=left, color=colors[i % len(colors)])
+                left += frac
+            ax.set_xlim(0, max(left, 1))
+            ax.axis("off")
+            fig.tight_layout(pad=0)
+            buf = io.BytesIO()
+            fig.savefig(buf, format="png")
+        finally:
+            plt.close(fig)
+        return buf.getvalue()
 
 
 def _draw_mini_blocks(pdf, blocks, x0, y0, largura=54, altura=11):
