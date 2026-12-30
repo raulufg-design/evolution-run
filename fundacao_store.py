@@ -32,10 +32,17 @@ import threading
 import time
 
 import codigos_store as _cs
+import cerebro_software as _cerebro
 
-# Versão do motor registrada em cada plano gerado. Suba a cada
-# mudança de prescrição, para saber qual motor gerou qual plano.
-VERSAO_MOTOR = "motor-2026-12-13-auditoria"
+# Versão do motor registrada em cada plano gerado: a FONTE ÚNICA
+# é cerebro_software.VERSAO_MOTOR, a que o próprio motor declara.
+# Este nome é só uma referência a ela (leitores legados); a
+# gravação lê _cerebro.VERSAO_MOTOR na hora de gravar. NUNCA
+# digite uma string de versão aqui: até a correção B-7
+# (30/12/2026) vivia neste ponto a string congelada
+# "motor-2026-12-13-auditoria", e todo plano gerado desde 13/12
+# registrou uma versão que não era a do motor real (1.5.0).
+VERSAO_MOTOR = _cerebro.VERSAO_MOTOR
 
 
 # --- Retentativa de deadlock (micro-lote 23/12/2026) -----------------------
@@ -367,7 +374,7 @@ def _salvar_plano_gerado_uma_vez(ficha, plano, funil_id="", versao_motor=None,
                     str(ficha.get("nome") or ""),
                     _json(ficha),
                     _json(plano),
-                    versao_motor or VERSAO_MOTOR,
+                    versao_motor or _cerebro.VERSAO_MOTOR,
                     (codigo_hash or "").strip(),
                     (ficha_hash or "").strip(),
                 ),
