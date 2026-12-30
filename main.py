@@ -242,13 +242,24 @@ _CSP = (
 
 @app.middleware("http")
 async def _cabecalhos_seguranca(request: Request, call_next):
-    # HEAD: monitores usam HEAD e recebiam 405 em tudo. Executa como
-    # GET e devolve só status/cabeçalhos, sem corpo.
+    # HEAD: monitores usam HEAD e recebiam 405 em tudo (neste stack
+    # as rotas @app.get registram só GET, sem HEAD automático).
+    # Executa como GET e devolve só status/cabeçalhos, sem corpo —
+    # mas o método original é RESTAURADO no scope assim que a
+    # resposta volta, ANTES de ela ser enviada: o uvicorn confere
+    # scope["method"] na hora de enviar o corpo e, sem ver "HEAD",
+    # cobrava o Content-Length copiado do GET contra o corpo vazio
+    # da resposta refeita → RuntimeError "Response content shorter
+    # than Content-Length" (alertas de 29/12/2026, 23h05 e 23h25,
+    # com o método falsificado para GET no alerta). Restaurado, o
+    # servidor reconhece o HEAD, descarta o corpo e mantém os
+    # cabeçalhos do GET — que é a semântica certa do HEAD.
     eh_head = request.method == "HEAD"
     if eh_head:
         request.scope["method"] = "GET"
     resposta = await call_next(request)
     if eh_head:
+        request.scope["method"] = "HEAD"
         resposta = Response(
             status_code=resposta.status_code,
             headers=dict(resposta.headers))
