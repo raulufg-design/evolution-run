@@ -19,7 +19,13 @@ BASE = "https://raulromao.com.br"
 NS = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9",
       "xhtml": "http://www.w3.org/1999/xhtml"}
 
-ROTAS_PUBLICAS = {"/", "/venda", "/en", "/quiz", "/en/quiz",
+ROTAS_PUBLICAS = {"/", "/venda", "/en",
+                  # /quiz e /en/quiz SAÍRAM do conjunto (27/12/2026):
+                  # são 307 canônicos por desenho (superfície única)
+                  # e sitemap só lista URL que responde 200 — era
+                  # isso o sinal "Página com redirecionamento" do
+                  # Search Console. Trava dedicada:
+                  # test_sitemap_sem_redirects_2026_12_27.py.
                   "/calculadora", "/en/calculator", "/comparativo",
                   "/exemplo", "/en/example",
                   # Bloco 4: páginas legais PT×EN entram no conjunto
@@ -32,7 +38,10 @@ ROTAS_PUBLICAS = {"/", "/venda", "/en", "/quiz", "/en/quiz",
 
 # pagina servida -> arquivo (para conferir o <head>)
 PAGINA_ARQUIVO = {"/": "vertente.html", "/venda": "venda.html",
-                  "/en": "en.html", "/en/quiz": "quiz-en.html",
+                  "/en": "en.html",
+                  # "/en/quiz": "quiz-en.html" saiu junto (27/12/2026):
+                  # a rota é 307 e o arquivo não é mais servido
+                  # (legado sem rota, dívida registrada no Item 5).
                   "/calculadora": "calculadora.html",
                   "/en/calculator": "calculadora-en.html",
                   "/privacidade": "privacidade.html",
