@@ -574,17 +574,24 @@ CREATE TABLE IF NOT EXISTS triagens_expurgos (
 """
 
 
-def _garantir_schema_triagem(cur):
+def _garantir_schema_triagem(cur, conn):
     """Cria as tabelas da triagem e a coluna ciclo_fim em tabela
-    antiga (a prévia de laboratório nasceu sem ela). Idempotente."""
+    antiga (a prévia de laboratório nasceu sem ela). Idempotente.
+
+    A coluna entra pelo _adicionar_coluna da casa (G-3): um ALTER
+    cru com try/except em volta envenena a transação do Postgres
+    quando a coluna já existe ("current transaction is aborted") e
+    derrubava o INSERT seguinte — em produção, o registro da
+    triagem se perdia em silêncio (a porta é best-effort) e a
+    tabela nem nascia; no SQLite o mesmo código passava, por isso
+    a suíte local não pegou e a prova ao vivo pegou (30/12/2026).
+    """
     cur.execute(_SCHEMA_TRIAGEM)
     cur.execute(_SCHEMA_EXPURGOS)
-    try:
-        cur.execute(
-            "ALTER TABLE triagens_saude ADD COLUMN ciclo_fim "
-            "TEXT NOT NULL DEFAULT ''")
-    except Exception:
-        pass  # coluna já existe
+    _cs._adicionar_coluna(
+        cur, conn, "triagens_saude", "ciclo_fim",
+        "TEXT NOT NULL DEFAULT ''",
+        _cs._colunas_tabela(conn, "triagens_saude"))
 
 
 def _agora_iso() -> str:
@@ -615,7 +622,7 @@ def registrar_triagem(codigo: str, r: RespostasTriagem,
     agora = _agora_iso()
     with _cs._banco() as conn:
         with _cs._cursor(conn) as cur:
-            _garantir_schema_triagem(cur)
+            _garantir_schema_triagem(cur, conn)
             cur.execute(
                 "INSERT OR IGNORE INTO triagens_saude "
                 "(id, codigo, criado_em, idioma, modo, estado, "
@@ -651,7 +658,7 @@ def buscar_triagem(rid: str) -> dict | None:
     """Lê um registro pelo id (uso administrativo e de teste)."""
     with _cs._banco() as conn:
         with _cs._cursor(conn) as cur:
-            _garantir_schema_triagem(cur)
+            _garantir_schema_triagem(cur, conn)
             cur.execute(
                 "SELECT id, codigo, criado_em, idioma, modo, estado, "
                 "bandeiras, respostas, ciencia_em, "
@@ -727,7 +734,7 @@ def expurgar_triagens(agora=None) -> dict:
     resultado = {"detalhamentos_apagados": 0, "registros_apagados": 0}
     with _cs._banco() as conn:
         with _cs._cursor(conn) as cur:
-            _garantir_schema_triagem(cur)
+            _garantir_schema_triagem(cur, conn)
             cur.execute(
                 "SELECT id, criado_em, ciclo_fim, respostas "
                 "FROM triagens_saude")

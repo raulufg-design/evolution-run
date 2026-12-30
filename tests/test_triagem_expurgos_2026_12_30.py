@@ -40,7 +40,7 @@ def _registrar(codigo, criado_em, ciclo_fim=""):
 def _trilha(rid):
     with cs._banco() as conn:
         with cs._cursor(conn) as cur:
-            ts._garantir_schema_triagem(cur)
+            ts._garantir_schema_triagem(cur, conn)
             cur.execute(
                 "SELECT registro_id, tipo, executado_em "
                 "FROM triagens_expurgos WHERE registro_id = ?", (rid,))
