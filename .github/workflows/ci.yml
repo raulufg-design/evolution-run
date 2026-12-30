@@ -71,3 +71,32 @@ jobs:
         run: python harness_matriz.py
       - name: Lint (não bloqueia nesta fase)
         run: ruff check . || true
+  deploy:
+    # Correção B-4 (30/12/2026): o deploy de produção passa a sair
+    # daqui — e só daqui — DEPOIS que o job de testes inteiro
+    # (incl. o passo Postgres da B-2) fecha verde. Antes, o Render
+    # fazia deploy automático em paralelo ao CI (autoDeploy: yes no
+    # serviço) e uma suíte vermelha publicava igual: a porteira não
+    # era porteira. O gatilho é o deploy hook do serviço
+    # evolution-run, guardado no segredo RENDER_DEPLOY_HOOK_URL do
+    # repositório (o GitHub mascara o valor em todo log).
+    # Enquanto o segredo não existir, este job AVISA e pula sem
+    # falhar: o fluxo de hoje (autoDeploy no Render) segue intacto
+    # até a virada ser concluída no painel — segredo gravado
+    # primeiro, autoDeploy desligado depois, nessa ordem.
+    name: Deploy no Render (porteira B-4)
+    needs: testes
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Disparar deploy pelo hook (só com CI verde)
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "::warning::Segredo RENDER_DEPLOY_HOOK_URL ainda não configurado — deploy pelo hook pulado (o autoDeploy do Render segue valendo até a virada da B-4 ser concluída no painel)."
+            exit 0
+          fi
+          curl -fsS "$RENDER_DEPLOY_HOOK_URL"
+          echo "Deploy disparado pelo hook após o CI verde."

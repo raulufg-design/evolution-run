@@ -7,7 +7,19 @@ services:
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
-    autoDeploy: true
+    # Correção B-4 (30/12/2026): autoDeploy DESLIGADO de propósito.
+    # O deploy de produção passa a ser disparado pelo CI (job
+    # "Deploy no Render" do ci.yml) via deploy hook, só depois que
+    # a suíte inteira — incl. o passo Postgres da B-2 — fecha
+    # verde; antes, deploy automático e CI corriam em paralelo do
+    # mesmo push e uma suíte vermelha publicava igual. Este arquivo
+    # registra o estado-alvo: a virada no serviço vivo é feita no
+    # painel do Render (Settings → Auto-Deploy → Off), DEPOIS de o
+    # segredo RENDER_DEPLOY_HOOK_URL existir no GitHub — nessa
+    # ordem, pra nenhum push ficar sem deploy no intervalo. Se o
+    # serviço for recriado pelo blueprint sem este registro, o
+    # autoDeploy voltaria ligado em silêncio e a porteira cairia.
+    autoDeploy: false
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.7"
