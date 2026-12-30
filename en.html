@@ -793,7 +793,8 @@ show(0);
    terrain:$('gen-terrain').value||null,
    max_session_minutes:parseInt($('gen-max-session').value,10)||null,
    max_long_minutes:parseInt($('gen-max-long').value,10)||null,
-   workout_time:$('gen-workout-time').value||'06:00'
+   workout_time:$('gen-workout-time').value||'06:00',
+   funil_id:funilIdEN()
   };
  }
  $('gen-check').onclick=async()=>{

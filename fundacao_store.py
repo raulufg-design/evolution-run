@@ -13,17 +13,22 @@ Memória e ouvido do sistema, sem mudar a experiência do aluno:
 
 Mesmo banco dos códigos (Postgres/Supabase em produção, SQLite em
 dev/testes, via codigos_store). Todas as migrações são
-`CREATE TABLE/INDEX IF NOT EXISTS`: rodam a cada operação sem custo
-relevante e nunca apagam dado. JSON fica em TEXT nos dois dialetos
-(simples, portável e suficiente para a Fase 0).
+`CREATE TABLE/INDEX IF NOT EXISTS` e nunca apagam dado; desde a
+cura B-2 (30/12/2026) a bateria roda UMA vez por processo por
+banco (ver _garantir_schema) — rodar a cada operação custava
+~7,7 s por escrita contra o Postgres remoto. JSON fica em TEXT
+nos dois dialetos (simples, portável e suficiente para a Fase 0).
 
 Regra de ouro: quem chama estas funções em caminho de entrega
 (gerar PDF, amostra, webhook) envolve a chamada em try/except —
 falha de salvamento NUNCA bloqueia a entrega ao aluno/comprador.
 """
 
+import hashlib
 import json
+import os
 import random
+import threading
 import time
 
 import codigos_store as _cs
@@ -229,7 +234,68 @@ def _schema():
     ]
 
 
+# --- Schema uma vez por processo (cura estrutural B-2) ----------------
+# Diagnóstico (Teste do Funil como Comprador, 30/12/2026): TODA
+# escrita e leitura da fundação rodava a bateria inteira de DDL de
+# _garantir_schema_ddl antes do DML — contra o Postgres remoto são
+# ~20 idas e vindas por operação, ~7,7 s medidos em produção, com o
+# visitante esperando ~8 s em "Salvando…" no /leads (a escrita que a
+# tela espera). Cura (desenhada desde o diagnóstico do deadlock de
+# 23/12/2026): garantir o schema UMA vez por processo POR BANCO —
+# na subida (garantir_schema_no_boot, chamado pelo lifespan) e,
+# como rede de segurança, na primeira operação de cada banco. A
+# chave é a identidade do banco (hash da DATABASE_URL no Postgres;
+# caminho absoluto no SQLite): trocar de banco no mesmo processo
+# regarante no banco novo. O conjunto só ganha a chave DEPOIS do
+# sucesso — uma falha transitória tenta de novo na próxima
+# operação, exatamente como hoje. Corrida: dentro do processo, a
+# trava serializa a primeira garantia; entre processos, dois
+# processos subindo juntos executam a bateria ao mesmo tempo —
+# seguro como hoje, porque o DDL é todo IF NOT EXISTS e
+# _adicionar_coluna é imune a corrida (G-3/Bloco 4). De quebra,
+# some a superfície do deadlock de escrita (sem DDL por escrita,
+# some a inversão de Share locks entre escritas concorrentes); o
+# wrapper de retentativa 40P01/40001 fica, protegendo o DML.
+_SCHEMA_TRAVA = threading.Lock()
+_SCHEMA_GARANTIDO = set()
+
+
+def _chave_schema():
+    if _cs._usar_postgres():
+        url = os.environ.get("DATABASE_URL", "")
+        return "pg:" + hashlib.sha256(url.encode("utf-8")).hexdigest()
+    return "sqlite:" + os.path.abspath(str(_cs.DB_PATH))
+
+
 def _garantir_schema(conn):
+    """Garante o schema no máximo uma vez por processo e banco."""
+    chave = _chave_schema()
+    if chave in _SCHEMA_GARANTIDO:
+        return
+    with _SCHEMA_TRAVA:
+        if chave in _SCHEMA_GARANTIDO:
+            return
+        _garantir_schema_ddl(conn)
+        _SCHEMA_GARANTIDO.add(chave)
+
+
+def garantir_schema_no_boot():
+    """Garantia de subida: cria tudo em banco vazio e devolve True.
+
+    NUNCA levanta: banco fora do ar no boot não pode derrubar a
+    API — a garantia se repete na primeira escrita (a chave só é
+    marcada após sucesso) e a falha fica registrada no log.
+    """
+    try:
+        with _cs._banco() as conn:
+            _garantir_schema(conn)
+        return True
+    except Exception as exc:
+        print(f"AVISO Fase 0 (schema no boot): {type(exc).__name__}")
+        return False
+
+
+def _garantir_schema_ddl(conn):
     with _cs._cursor(conn) as cur:
         for ddl in _schema():
             cur.execute(ddl)

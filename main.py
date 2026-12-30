@@ -78,6 +78,15 @@ async def lifespan(app):
     if seed:
         inseridos = popular_se_vazio(gerar_lote_deterministico(seed))
         print(f"Seed de códigos: {inseridos} código(s) carregado(s); disponíveis: {contar_disponiveis()}.")
+    # Cura estrutural B-2 (lote Correções do Funil, 30/12/2026): o
+    # schema da fundação é garantido UMA vez por processo, aqui na
+    # subida — as escritas (leads, eventos, planos) deixam de pagar
+    # a bateria de DDL a cada operação (~7,7 s medidos em produção
+    # no /leads). Falha aqui NÃO derruba a API: a garantia se
+    # repete na primeira escrita (a chave do banco só é marcada
+    # após sucesso) e a falha fica no log.
+    if fundacao_store.garantir_schema_no_boot():
+        print("Fundação: schema garantido na subida do processo.")
     # C2/A15: worker de reenvio de venda pendente + retenção LGPD,
     # em thread própria (nunca bloqueia requisição). Desligável em
     # teste com DESATIVAR_WORKER_EMAIL=1.
@@ -3016,6 +3025,33 @@ def _utms_limpos(utms):
     }
 
 
+def _utm_checkout(utms, funil_id):
+    """Query de UTMs da URL do checkout (lote Correções do Funil,
+    30/12/2026, brecha B-5 do Teste do Funil como Comprador).
+
+    Propaga a origem REAL capturada na chegada — utm_source,
+    utm_medium e utm_campaign das UTMs do funil — para a venda
+    nascer atribuída à campanha de verdade nos relatórios da
+    Hotmart e do Meta: antes, TODA venda nascia "site/
+    quiz_embutido" e a campanha real só existia nos eventos
+    internos, recuperável cruzando pelo funil_id. Sem origem
+    capturada, caem os defaults históricos por campo
+    (site/venda/quiz_embutido) e a URL fica byte a byte a de
+    antes. O utm_content continua sendo o funil_id — a costura
+    interna que liga a venda aos eventos do funil.
+    """
+    limpos = _utms_limpos(utms)
+    return (
+        "utm_source=" + _urlquote(limpos.get("utm_source") or "site",
+                                  safe="")
+        + "&utm_medium=" + _urlquote(limpos.get("utm_medium") or "venda",
+                                     safe="")
+        + "&utm_campaign=" + _urlquote(
+            limpos.get("utm_campaign") or "quiz_embutido", safe="")
+        + "&utm_content=" + _urlquote(str(funil_id or ""), safe="")
+    )
+
+
 def _fundacao_segura(descricao, funcao, *args, **kwargs):
     """Executa uma escrita da Fase 0 sem nunca bloquear a entrega."""
     try:
@@ -3622,10 +3658,14 @@ async def amostra_en(request: Request):
     # the 15-day guarantee seal). EN never falls into the BR checkout.
     # MED-EN (Bloco 1, pacote v3): UTM no checkout da amostra EN,
     # espelhando o PT (utm_campaign=quiz_embutido + funil no content).
+    # Lote Correções do Funil (30/12/2026): a origem real capturada
+    # é propagada como no PT (_utm_checkout) — sem origem, os
+    # defaults históricos permanecem.
     resultado["checkout_url"] = (
-        "https://pay.hotmart.com/D109028906H?off=v4tn6czs&checkoutMode=10"
-        "&utm_source=site&utm_medium=venda&utm_campaign=quiz_embutido"
-        "&utm_content=" + str(resultado.get("funil_id") or "en-sem-funil")[:64])
+        "https://pay.hotmart.com/D109028906H?off=v4tn6czs&checkoutMode=10&"
+        + _utm_checkout(dados.get("utms"),
+                        str(resultado.get("funil_id")
+                            or "en-sem-funil")[:64]))
     resultado["checkout_status"] = "hotmart_en_active"
     # Item 5/B3 (23/12/2026): o motor monta a whatsapp_url com a
     # mensagem em PT; a amostra EN removia a URL e o resultado EN
@@ -11427,6 +11467,13 @@ class FichaAlunoEN(BaseModel):
     recent_break: Literal["none", "up_to_7d", "7_14d",
                           "over_14d", "illness"] | None = None
     workout_time: str = Field(default="06:00", max_length=5)
+    # Lote Correções do Funil (30/12/2026, brecha B-4): o funil do
+    # visitante EN — espelho do FichaAluno PT. Sem este campo, o
+    # modelo EN descartava o funil_id que a página já guarda
+    # (funilIdEN) e o evento planilha_gerada EN nascia sem funil,
+    # sempre. Não entra no _hash_ficha (desenho C1): é ligação de
+    # medição, não prescrição — o plano não muda um bit.
+    funil_id: str = Field(default="", max_length=64)
 
     @field_validator("age")
     @classmethod
@@ -11512,6 +11559,7 @@ def _ficha_pt_da_en(dados: FichaAlunoEN) -> FichaAluno:
         tempo_max_sessao_min=dados.max_session_minutes,
         tempo_max_longo_min=dados.max_long_minutes,
         horario_treino=dados.workout_time,
+        funil_id=_funil_id_valido(dados.funil_id),
     )
 
 
@@ -12385,7 +12433,25 @@ def mapear_quiz_para_ficha(respostas: RespostasQuizCurto):
         idade={"18_29": 25, "ate_29": 25, "30_39": 35, "40_49": 45, "50_59": 55, "60_mais": 65}.get(respostas.idade_faixa),
         anos_corrida=respostas.anos_corrida,
         fortalecimento=respostas.fortalecimento,
-        lesao_12m=respostas.lesao_12m,
+        # F-2 completado (lote Correções do Funil, 30/12/2026,
+        # brecha B-1 do Teste do Funil como Comprador): a lesão em
+        # 12 meses é derivada da DOR quando o campo não vem
+        # explícito. O quiz não pergunta lesão, mas o formulário de
+        # geração pré-preenche lesao_12m a partir da dor
+        # (gerar.html: atual->com_dor, passada->voltou,
+        # nenhuma->nao; en.html: current->current_pain,
+        # past->returned, none->none) — a ficha da entrega SEMPRE
+        # carregava um valor e a da amostra nascia com None; como
+        # lesao_12m entra no _hash_ficha, a semente de variação
+        # mudava e a Semana 1 sorteada divergia da entregue. A
+        # derivação agora mora aqui, uma fonte só pros dois
+        # idiomas (o EN passa por este mesmo mapeamento), com a
+        # MESMA tabela das páginas; campo explícito continua
+        # mandando, como em regularidade/maior_distancia abaixo.
+        lesao_12m=respostas.lesao_12m or {
+            "nenhuma": "nao", "passada": "voltou",
+            "atual": "com_dor",
+        }[respostas.dor],
         # Lastro derivado das respostas existentes (auditoria
         # 12/12: sem isso o perfil experiente era inalcançável na
         # amostra): regularidade vem da rotina ATUAL declarada e a
@@ -12501,9 +12567,8 @@ def gerar_amostra(respostas: RespostasQuizCurto,
         dados = _copy.deepcopy(em_cache)
         dados["funil_id"] = funil_id
         dados["checkout_url"] = (
-            "https://pay.hotmart.com/K108837364X?checkoutMode=10&utm_source=site"
-            "&utm_medium=venda&utm_campaign=quiz_embutido"
-            "&utm_content=" + funil_id)
+            "https://pay.hotmart.com/K108837364X?checkoutMode=10&"
+            + _utm_checkout(respostas.utms, funil_id))
         _registrar_evento_amostra(
             background, funil_id, dados["arquetipo"],
             dados["distancia"], dados["nivel"], respostas.utms,
@@ -12606,7 +12671,7 @@ def gerar_amostra(respostas: RespostasQuizCurto,
         "aviso_dor": respostas.dor == "atual",
         "perfil_corredor": perfil_info,
         "avisos": avisos_do_plano(ficha, semanas_totais),
-        "checkout_url": "https://pay.hotmart.com/K108837364X?checkoutMode=10&utm_source=site&utm_medium=venda&utm_campaign=quiz_embutido&utm_content=" + funil_id,
+        "checkout_url": "https://pay.hotmart.com/K108837364X?checkoutMode=10&" + _utm_checkout(respostas.utms, funil_id),
         "whatsapp_url": "https://wa.me/5562981045600?text=" + _urlquote(
             "Oi, Raul! Fiz o quiz na página da Planilha, vi minha semana de exemplo e quero tirar uma dúvida."
         ),
