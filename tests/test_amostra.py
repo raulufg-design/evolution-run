@@ -56,7 +56,10 @@ def test_amostra_gera_semana_real(client):
     assert dados["arquetipo"] == "C"
     assert dados["perfil_titulo"] == "Rumo à primeira meia"
     assert dados["distancia"] == "21 km"
-    assert dados["nivel"] == "Intermediário"
+    # Micro-lote EXPERIÊNCIA-FORMA (30/12/2026): o rótulo exibido é
+    # a forma longa do formulário de geração — a mesma string da
+    # ficha da entrega (a forma curta mudava a semente da amostra).
+    assert dados["nivel"] == "Intermediário (Melhorar Tempo)"
     assert dados["aviso_dor"] is False
 
     semana = dados["semana"]

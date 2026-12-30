@@ -12288,10 +12288,21 @@ class RespostasQuizCurto(BaseModel):
         return self
 
 
+# Micro-lote EXPERIÊNCIA-FORMA (30/12/2026): o mapeamento devolve
+# a FORMA LONGA — a mesma string que o formulário de geração sempre
+# carrega (PT: valor do select e QUIZ_NIVEL de gerar.html; EN: a
+# conversão _EN_EXPERIENCE). Antes era a forma curta ("Iniciante")
+# e, como a string entra no _hash_ficha, a semente da amostra
+# diferia da semente da entrega: as sessões da Semana 1 sorteadas
+# divergiam no caminho real do comprador (provado ao vivo no lote
+# Correções do Funil, EN iniciante). Nenhum plano da rota de
+# geração muda — eles já nasciam da forma longa; muda a amostra
+# (semente e o rótulo de nível exibido, que passa a ser o do
+# formulário/entrega). Trava: test_experiencia_forma_2026_12_30.
 _NIVEL_EXPERIENCIA_QUIZ = {
-    "iniciante": "Iniciante",
-    "intermediario": "Intermediário",
-    "avancado": "Avançado",
+    "iniciante": "Iniciante (Completar a Prova)",
+    "intermediario": "Intermediário (Melhorar Tempo)",
+    "avancado": "Avançado (Alta Performance)",
 }
 
 # Rotina do quiz -> (nº de dias de treino/semana, volume de referência
