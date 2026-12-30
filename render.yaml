@@ -73,3 +73,12 @@ services:
         value: "1"
       - key: ALERTA_EMAIL_DESTINO
         sync: false
+      # Triagem de saúde C1 (publicada em 30/12/2026, decisões do
+      # Raul sobre a prévia revisada): TRIAGEM_GERACAO_MODO nasce
+      # "ciencia" neste lote — mesmo padrão do EN_ENABLED acima
+      # (valor no blueprint, não é segredo). Valores possíveis:
+      # desligada | aviso | ciencia | bloqueio. Reversão: trocar o
+      # valor para "desligada" aqui (ou no painel) e redeployar;
+      # sem a variável, o padrão do código é "desligada".
+      - key: TRIAGEM_GERACAO_MODO
+        value: "ciencia"

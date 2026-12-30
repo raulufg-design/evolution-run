@@ -377,6 +377,23 @@ Speed mph already come side by side.</p>
   <label><input type="checkbox" value="Sat"> Sat</label>
   <label><input type="checkbox" value="Sun"> Sun</label>
  </div>
+ <!-- HEALTH SCREENING C1 (published 2026-12-30, Raul's decisions on the 2026-12-28 preview): PAR-Q+ check at
+      post-purchase generation, behind the TRIAGEM_GERACAO_MODO
+      server flag. Health answers are NOT saved in this device. -->
+ <div id="triage-health" style="border:2px solid #d8e4ee;border-radius:12px;padding:16px;margin:14px 0">
+  <p><strong>Your health, before generating</strong></p>
+  <p class="small">A one-minute check, following the PAR-Q+ questionnaire, so you start the cycle safely. It is not a diagnosis and it does not change the workouts in your plan: it exists to guide you and, when a warning sign shows up, to ask for a medical evaluation first. Your health answers are not saved on this device.</p>
+  <label class="small" style="display:flex;gap:8px;font-weight:600"><input type="checkbox" id="tri-consent" style="margin-top:3px"> <span>I authorize the use of my health answers only for this safety check and for recording my generation, as described in the <a href="/en/privacy">privacy policy</a> — which also says how long they are kept. I know I can withdraw this authorization by talking to Raul.</span></label>
+  <div id="tri-questions"></div>
+  <p><strong>Do you have any of these conditions?</strong></p>
+  <div id="tri-conditions"></div>
+  <label class="small" style="display:flex;gap:8px;font-weight:600"><input type="checkbox" id="tri-clearance" style="margin-top:3px"> I have medical clearance to run.</label>
+  <div id="tri-details"></div>
+  <div id="tri-guidance" class="small" hidden style="border-radius:10px;padding:10px;margin-top:10px"></div>
+  <label id="tri-ack-wrap" class="small" hidden style="display:none;gap:8px;font-weight:600"><input type="checkbox" id="tri-ack" style="margin-top:3px"> I read and understood the guidance above.</label>
+  <label id="tri-post-wrap" class="small" hidden style="display:none;gap:8px;font-weight:600"><input type="checkbox" id="tri-post-clearance" style="margin-top:3px"> I was evaluated by a doctor after this check and was cleared to run.</label>
+  <p><button type="button" class="cta" id="tri-check">Check my situation</button></p>
+ </div>
  <p class="small">Before generating, check your data. A purchase code covers 1 generation; if generation fails or you mistype, the same code works for 30 minutes to generate again (same athlete). After generating, you also receive the PDF and cycle calendar by email as a backup.</p>
  <p class="err" id="gen-error" hidden></p>
  <p class="ok" id="gen-done" hidden>Your plan PDF was generated and downloaded. Keep the email backup copy too.</p>
@@ -768,6 +785,71 @@ show(0);
  const $=id=>document.getElementById(id);
  const err=$('gen-error');
  function showError(msg){err.textContent=msg;err.hidden=!msg;}
+ // ---------- health screening C1 ----------
+ const TRI_QUESTIONS=[
+  ['q1','Has your doctor ever said that you have a heart condition or high blood pressure?'],
+  ['q2','Do you feel pain in your chest at rest, in your daily activities of living, or when you do physical activity?'],
+  ['q3','Do you lose balance because of dizziness or have you lost consciousness in the last 12 months?'],
+  ['q4','Have you ever been diagnosed with another chronic medical condition (other than heart disease or high blood pressure)?'],
+  ['q5','Are you currently taking prescribed medications for a chronic medical condition?'],
+  ['q6','Do you currently have (or have had within the past 12 months) a bone, joint, or soft tissue (muscle, ligament, or tendon) problem that could be made worse by becoming more physically active? Please answer no if you had a problem in the past, but it does not limit your current ability to be physically active.'],
+  ['q7','Has your doctor ever said that you should only do medically supervised physical activity?']];
+ const TRI_CONDITIONS=[
+  ['cardiaca','Diagnosed heart disease'],
+  ['hipertensao','Diagnosed high blood pressure'],
+  ['medicacao_cardiovascular','I take medication for my heart or blood pressure'],
+  ['cirurgia_recente','Surgery in the last 6 months'],
+  ['gestacao_restricao','Pregnancy with a medical restriction on exercise'],
+  ['lesao_aguda','Current injury, under treatment or with pain that limits training today'],
+  ['diabetes','Diabetes (type 1 or type 2)']];
+ const TRI_TERM_VERSION='triagem-2026-12-30-v2';
+ (function buildTriageEN(){
+  $('tri-questions').innerHTML=TRI_QUESTIONS.map(([id,txt])=>
+   `<div class="small"><p style="font-weight:600;margin:8px 0 2px">${txt}</p>
+    <label style="margin-right:14px"><input type="radio" name="tri-${id}" value="yes"> Yes</label>
+    <label><input type="radio" name="tri-${id}" value="no"> No</label></div>`).join('');
+  $('tri-conditions').innerHTML=TRI_CONDITIONS.map(([id,txt])=>
+   `<label class="small" style="display:flex;gap:8px"><input type="checkbox" id="tri-cond-${id}" style="margin-top:3px"> ${txt}</label>`).join('');
+ })();
+ function montarTriagemEN(){
+  const parq={};let complete=true;
+  TRI_QUESTIONS.forEach(([id])=>{const sel=document.querySelector(`input[name="tri-${id}"]:checked`);
+   if(!sel)complete=false;parq[id]=sel?sel.value==='yes':null;});
+  const condicoes={};
+  TRI_CONDITIONS.forEach(([id])=>{condicoes[id]=$('tri-cond-'+id).checked;});
+  const detalhamentos={};
+  document.querySelectorAll('[data-tri-detail]').forEach(t=>{if(t.value.trim())detalhamentos[t.dataset.triDetail]=t.value.trim();});
+  return {complete,corpo:{
+   consentimento_saude:$('tri-consent').checked,versao_termo:TRI_TERM_VERSION,
+   parq,condicoes,liberacao_medica:$('tri-clearance').checked,
+   detalhamentos,ciencia_orientacao:$('tri-ack').checked,
+   liberacao_pos_triagem:$('tri-post-clearance').checked}};
+ }
+ let triRefusalWarned=false;
+ async function avaliarTriagemEN(){
+  const t=montarTriagemEN();const box=$('tri-guidance');
+  // An unanswered question is NOT a "no": the server decides and
+  // returns the INCOMPLETA state (2026-12-30 review). The client
+  // no longer short-circuits the check when an answer is missing.
+  try{
+   const r=await fetch('/en/triage/evaluate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({respostas:t.corpo})});
+   if(!r.ok)return null;
+   const d=await r.json();
+   const texts={};(d.perguntas||[]).forEach(p=>texts[p.id]=p.short||p.en);(d.condicoes||[]).forEach(c=>texts[c.id]=c.short||c.en);
+   const prev={};document.querySelectorAll('[data-tri-detail]').forEach(x=>prev[x.dataset.triDetail]=x.value);
+   $('tri-details').innerHTML=(d.pendentes_detalhamento||[]).map(id=>
+    `<div class="small"><label for="tri-det-${id}" style="font-weight:600">Tell us a little more: ${texts[id]||id}</label>
+     <textarea id="tri-det-${id}" data-tri-detail="${id}" rows="2" maxlength="500" style="width:100%" placeholder="E.g.: what it is, since when, whether it is controlled, and whether you already run with it today.">${(prev[id]||'').replace(/</g,'&lt;')}</textarea></div>`).join('');
+   box.textContent=d.orientacao;box.hidden=false;
+   box.style.background=d.estado==='BLOQUEADO_PENDENTE_MEDICO'?'#fdecec':d.estado==='APTO'?'#e7f8ee':'#f6f9fc';
+   const ackW=$('tri-ack-wrap');const showAck=(d.pendentes_detalhamento||[]).length||d.estado==='BLOQUEADO_PENDENTE_MEDICO';
+   ackW.hidden=!showAck;ackW.style.display=showAck?'flex':'none';
+   const postW=$('tri-post-wrap');const showPost=d.estado==='BLOQUEADO_PENDENTE_MEDICO';
+   postW.hidden=!showPost;postW.style.display=showPost?'flex':'none';
+   return d;
+  }catch(e){return null;}
+ }
+ $('tri-check').addEventListener('click',avaliarTriagemEN);
  function payload(){
   const days=[...document.querySelectorAll('#gen-days input:checked')].map(x=>x.value);
   const longest=$('gen-longest-session').value;
@@ -794,7 +876,8 @@ show(0);
    max_session_minutes:parseInt($('gen-max-session').value,10)||null,
    max_long_minutes:parseInt($('gen-max-long').value,10)||null,
    workout_time:$('gen-workout-time').value||'06:00',
-   funil_id:funilIdEN()
+   funil_id:funilIdEN(),
+   triage:montarTriagemEN().corpo
   };
  }
  $('gen-check').onclick=async()=>{
@@ -810,6 +893,26 @@ show(0);
  };
  $('gen-submit').onclick=async()=>{
   showError('');$('gen-done').hidden=true;
+  // C1 gate: the server evaluation decides first; the
+  // server checks again inside generation (the real gate is there).
+  const triAval=await avaliarTriagemEN();
+  if(triAval && !triAval.pode_gerar){
+   showError('The health check asked for a pause before generating. Please read the guidance in the Your health block above.');
+   $('triage-health').scrollIntoView({behavior:'smooth'});
+   return;
+  }
+  // Consent refusal (2026-12-30 review): nothing is collected or
+  // recorded and generation MAY proceed without the check — but
+  // the refusal must be informed and confirmed with a second
+  // click, never silent.
+  if(triAval && triAval.estado==='SEM_CONSENTIMENTO'
+     && triAval.modo!=='aviso' && triAval.modo!=='desligada'
+     && !triRefusalWarned){
+   triRefusalWarned=true;
+   showError('You did not authorize the use of your health answers: nothing will be collected or recorded, and your plan can be generated without the safety check. If that is what you want, click generate again to confirm.');
+   $('triage-health').scrollIntoView({behavior:'smooth'});
+   return;
+  }
   const p=payload();
   if(!p.access_code||!p.name||!p.goal||!p.race_date||!p.current_time||!p.goal_time||!p.experience||!p.long_day||p.training_days.length<2){
    showError('Please complete access, race, where you are now and your week (at least 2 training days).');return;

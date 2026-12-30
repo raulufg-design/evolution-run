@@ -54,6 +54,7 @@ from codigos_store import (
 from gerar_codigos import gerar_lote_deterministico
 import codigos_store
 import fundacao_store
+import triagem_saude
 
 
 @asynccontextmanager
@@ -3961,6 +3962,11 @@ class FichaAluno(BaseModel):
     tempo_max_longo_min: int | None = Field(default=None, ge=20, le=400)
     pausa_recente: Literal["nenhuma", "ate_7d", "7_14d", "mais_14d", "doenca"] | None = None
     horario_treino: str = Field(default="06:00", max_length=5)  # hora do calendário .ics
+    # Triagem de saúde C1 (publicada em 30/12/2026): opcional no
+    # modelo; quem exige é a porta de geração, e só quando
+    # TRIAGEM_GERACAO_MODO está ligada. Sem a flag, a ficha sem
+    # triagem gera exatamente como sempre gerou.
+    triagem: triagem_saude.RespostasTriagem | None = None
 
     @field_validator("idade")
     @classmethod
@@ -8412,6 +8418,12 @@ def _worker_reenvio_email(parar):
         if time.monotonic() - ultimo_expurgou > 86400:
             ultimo_expurgou = time.monotonic()
             _fundacao_segura("retencao", fundacao_store.expurgar_retencao)
+            # Triagem C1 (30/12/2026): o expurgo em duas camadas da
+            # triagem roda no mesmo passo diário — texto livre ao
+            # fim do ciclo + 45 dias, registro estruturado aos
+            # 5 anos, com trilha. Falha nunca derruba o worker.
+            _fundacao_segura("retencao_triagem",
+                             triagem_saude.expurgar_triagens)
         parar.wait(60)
 
 
@@ -10878,6 +10890,93 @@ class _PlanilhaPDF(FPDF):
         self.set_text_color(0, 0, 0)
 
 
+# ==========================================
+# TRIAGEM DE SAÚDE C1 NA GERAÇÃO (publicada em 30/12/2026)
+# ==========================================
+# Porta única herdada do Lote 14 (Série 3): consentimento, triagem,
+# motor, nessa ordem. A triagem roda na GERAÇÃO pós-compra, nunca no
+# checkout. O modo vigente é o de TRIAGEM_GERACAO_MODO (render.yaml
+# nasce com "ciencia", decisão do Raul de 30/12/2026 sobre a prévia
+# revisada); sem a variável, o padrão do código é "desligada" e
+# nada aqui muda o comportamento.
+
+class _PedidoTriagem(BaseModel):
+    respostas: triagem_saude.RespostasTriagem
+
+
+def _resposta_avaliacao_triagem(respostas, idioma):
+    avaliacao = triagem_saude.avaliar(respostas)
+    return {
+        **avaliacao,
+        "orientacao": triagem_saude.orientacao(
+            avaliacao["estado"], idioma),
+        "perguntas": [
+            {"id": p["id"], "pt": p["pt"], "en": p["en"],
+             "curto": p["curto"], "short": p["short"]}
+            for p in triagem_saude.PERGUNTAS_PARQ
+        ],
+        "condicoes": [
+            {"id": c["id"], "pt": c["pt"], "en": c["en"],
+             "curto": c["curto"], "short": c["short"]}
+            for c in triagem_saude.CONDICOES
+        ],
+    }
+
+
+@app.post("/triagem/avaliar")
+def triagem_avaliar(pedido: _PedidoTriagem):
+    """Avaliação ao vivo da triagem (PT): não toca no código de
+    acesso nem gera nada; só classifica e orienta."""
+    return _resposta_avaliacao_triagem(pedido.respostas, "pt")
+
+
+@app.post("/en/triage/evaluate")
+def triage_evaluate_en(pedido: _PedidoTriagem):
+    """Live screening evaluation (EN mirror of /triagem/avaliar)."""
+    _en_ou_404()
+    return _resposta_avaliacao_triagem(pedido.respostas, "en")
+
+
+def _porta_triagem_geracao(ficha, cod_validado, idioma):
+    """A porta C1 dentro da geração: roda DEPOIS da validação do
+    código e ANTES de montar o plano (e de queimar o código).
+
+    Sem consentimento válido, nada é registrado (a coleta nem
+    começa). Com consentimento, o registro é best-effort no padrão
+    da fundação: falha de banco nunca bloqueia a entrega; quem
+    bloqueia é o veredito, e só nos modos que seguram.
+    """
+    modo = triagem_saude.modo_triagem()
+    if modo == "desligada":
+        return
+    respostas = ficha.triagem
+    if respostas is None:
+        if modo == "aviso":
+            return
+        raise HTTPException(
+            status_code=422,
+            detail=("Before generating, please answer the health "
+                    "check in step 4. It takes about a minute and "
+                    "exists for your safety."
+                    if idioma == "en" else
+                    "Antes de gerar, responda a checagem de saúde da "
+                    "etapa 4. Ela leva cerca de um minuto e existe "
+                    "para a sua segurança."))
+    avaliacao = triagem_saude.avaliar(respostas)
+    if avaliacao["estado"] != "SEM_CONSENTIMENTO":
+        try:
+            triagem_saude.registrar_triagem(
+                cod_validado, respostas, avaliacao, idioma,
+                ciclo_fim=str(ficha.data_prova or ""))
+        except Exception:
+            pass  # registro nunca bloqueia a entrega (padrão fundação)
+    if not avaliacao["pode_gerar"]:
+        raise HTTPException(
+            status_code=409,
+            detail=triagem_saude.orientacao(
+                avaliacao["estado"], idioma))
+
+
 def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
     idioma = idioma_forcado or "pt"
     if ficha.idade is None:
@@ -10900,6 +10999,10 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
                 detail=("Invalid or already used access code. "
                         "Check the code you received after purchase."))
         raise
+
+    # Porta C1: com o modo ligado, a triagem decide antes de o
+    # motor montar qualquer plano e antes de o código queimar.
+    _porta_triagem_geracao(ficha, cod_validado, idioma)
 
     try:
         plano = _montar_dados_plano(ficha, cod_validado)
@@ -11467,6 +11570,10 @@ class FichaAlunoEN(BaseModel):
     recent_break: Literal["none", "up_to_7d", "7_14d",
                           "over_14d", "illness"] | None = None
     workout_time: str = Field(default="06:00", max_length=5)
+    # Health screening C1 (published 2026-12-30): same optional
+    # payload as PT; the generation gate enforces it only when
+    # TRIAGEM_GERACAO_MODO is on.
+    triage: triagem_saude.RespostasTriagem | None = None
     # Lote Correções do Funil (30/12/2026, brecha B-4): o funil do
     # visitante EN — espelho do FichaAluno PT. Sem este campo, o
     # modelo EN descartava o funil_id que a página já guarda
@@ -11560,6 +11667,7 @@ def _ficha_pt_da_en(dados: FichaAlunoEN) -> FichaAluno:
         tempo_max_longo_min=dados.max_long_minutes,
         horario_treino=dados.workout_time,
         funil_id=_funil_id_valido(dados.funil_id),
+        triagem=dados.triage,
     )
 
 

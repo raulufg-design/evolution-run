@@ -292,6 +292,25 @@
      <span class="erro-campo" id="erro-dias"></span>
      <div id="aviso-capacidade" class="hidden mt-3 p-3 rounded-xl text-sm bg-amber-50 border border-amber-200 text-amber-800"></div>
     </div>
+    <!-- TRIAGEM DE SAÚDE C1 (publicada em 30/12/2026, decisões do Raul sobre a prévia de 28/12):
+        checagem PAR-Q+ na geração pós-compra, atrás da flag
+        TRIAGEM_GERACAO_MODO no servidor. As respostas de saúde
+        NÃO entram no rascunho local deste aparelho. -->
+   <div id="triagem-saude" class="bg-white border-2 border-slate-200 rounded-xl p-4">
+     <p class="font-bold text-[#0b2a4a] text-sm mb-1">Sua saúde, antes de gerar</p>
+     <p class="text-sm text-slate-600 mb-3">Um minuto de checagem, no padrão do questionário PAR-Q+, para você começar o ciclo com segurança. Não é um diagnóstico e não muda os treinos da sua planilha: serve para orientar você e, em casos de sinal de alerta, pedir uma avaliação médica antes. Suas respostas de saúde não ficam salvas neste aparelho.</p>
+     <label class="flex gap-2 text-sm font-semibold text-slate-700 mb-4"><input type="checkbox" id="tri-consentimento" class="mt-1"> <span>Autorizo o uso das minhas respostas de saúde só para esta checagem de segurança e para o registro da minha geração, como descrito na <a href="/privacidade" class="underline underline-offset-2 text-[#0b6fa4]">política de privacidade</a> — que também diz por quanto tempo elas ficam guardadas. Sei que posso revogar essa autorização falando com o Raul.</span></label>
+     <div class="space-y-3" id="tri-perguntas"></div>
+     <p class="font-bold text-[#0b2a4a] text-sm mt-4 mb-2">Você tem alguma destas condições?</p>
+     <div class="space-y-2" id="tri-condicoes"></div>
+     <label class="flex gap-2 text-sm font-semibold text-slate-700 mt-4"><input type="checkbox" id="tri-liberacao" class="mt-1"> Tenho liberação médica para praticar corrida.</label>
+     <div id="tri-detalhes" class="space-y-3 mt-4"></div>
+     <div id="tri-orientacao" class="hidden mt-4 p-3 rounded-xl text-sm"></div>
+     <label id="tri-ciencia-wrap" class="hidden mt-3 flex gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" id="tri-ciencia" class="mt-1"> Li e entendi a orientação acima.</label>
+     <label id="tri-liberacao-pos-wrap" class="hidden mt-3 flex gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" id="tri-liberacao-pos" class="mt-1"> Passei por avaliação médica depois desta checagem e fui liberado(a) para correr.</label>
+     <button type="button" id="tri-conferir" class="mt-4 px-4 py-3 rounded-xl border border-[#0b2a4a] font-bold text-[#0b2a4a] cursor-pointer">Conferir minha situação</button>
+   </div>
+
     <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
      <p class="font-bold text-[#0b2a4a] text-sm mb-2">Antes de gerar, confira</p>
      <ul id="resumo-confira" class="text-sm text-slate-600 space-y-1"></ul>
@@ -545,6 +564,79 @@ function montarPayload(dias_treino, dia_longo){
   funil_id:(new URLSearchParams(location.search).get('funil_id')||(function(){try{return sessionStorage.getItem('funil_id')||'';}catch(e){return '';}})()) };
 }
 
+// ---------- triagem de saúde C1 ----------
+const TRI_PERGUNTAS = [
+ ['q1','Algum médico já disse que você tem uma condição no coração ou pressão alta?'],
+ ['q2','Você sente dor no peito em repouso, nas atividades do dia a dia ou quando faz atividade física?'],
+ ['q3','Você perde o equilíbrio por tontura ou perdeu a consciência nos últimos 12 meses?'],
+ ['q4','Você já recebeu diagnóstico de alguma outra condição crônica de saúde, fora doença do coração e pressão alta?'],
+ ['q5','Você está tomando algum medicamento receitado para uma condição crônica de saúde?'],
+ ['q6','Você tem hoje, ou teve nos últimos 12 meses, algum problema em osso, articulação ou tecido mole (músculo, ligamento ou tendão) que pode piorar se você ficar mais ativo? Responda não se o problema é antigo e não limita hoje a sua capacidade de se exercitar.'],
+ ['q7','Algum médico já disse que você só deve fazer atividade física com supervisão médica?']];
+const TRI_CONDICOES = [
+ ['cardiaca','Diagnóstico de doença do coração'],
+ ['hipertensao','Pressão alta diagnosticada'],
+ ['medicacao_cardiovascular','Uso medicamento para o coração ou para a pressão'],
+ ['cirurgia_recente','Cirurgia nos últimos 6 meses'],
+ ['gestacao_restricao','Gestação com alguma restrição médica para me exercitar'],
+ ['lesao_aguda','Lesão atual, em tratamento ou com dor que limita o treino hoje'],
+ ['diabetes','Diabetes (tipo 1 ou tipo 2)']];
+const TRI_VERSAO_TERMO = 'triagem-2026-12-30-v2';
+(function montarTriagemUI(){
+ const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ $('tri-perguntas').innerHTML = TRI_PERGUNTAS.map(([id,txt])=>
+  `<div class="text-sm"><p class="font-semibold text-slate-700 mb-1">${esc(txt)}</p>
+   <label class="mr-4"><input type="radio" name="tri-${id}" value="sim"> Sim</label>
+   <label><input type="radio" name="tri-${id}" value="nao"> Não</label></div>`).join('');
+ $('tri-condicoes').innerHTML = TRI_CONDICOES.map(([id,txt])=>
+  `<label class="flex gap-2 text-sm text-slate-700"><input type="checkbox" id="tri-cond-${id}" class="mt-1"> ${esc(txt)}</label>`).join('');
+})();
+function montarTriagem(){
+ const parq={}; let completas=true;
+ TRI_PERGUNTAS.forEach(([id])=>{ const sel=document.querySelector(`input[name="tri-${id}"]:checked`);
+  if(!sel) completas=false; parq[id]= sel ? sel.value==='sim' : null; });
+ const condicoes={};
+ TRI_CONDICOES.forEach(([id])=>{ condicoes[id]=$('tri-cond-'+id).checked; });
+ const detalhamentos={};
+ document.querySelectorAll('[data-tri-detalhe]').forEach(t=>{ if(t.value.trim()) detalhamentos[t.dataset.triDetalhe]=t.value.trim(); });
+ return { completa: completas, corpo: {
+  consentimento_saude: $('tri-consentimento').checked, versao_termo: TRI_VERSAO_TERMO,
+  parq, condicoes, liberacao_medica: $('tri-liberacao').checked,
+  detalhamentos, ciencia_orientacao: $('tri-ciencia').checked,
+  liberacao_pos_triagem: $('tri-liberacao-pos').checked } };
+}
+let triUltimaAvaliacao=null;
+let triRecusaAvisada=false;
+async function avaliarTriagem(){
+ const t=montarTriagem();
+ const box=$('tri-orientacao');
+ // Sem resposta NÃO vira "não": quem decide é o servidor, que
+ // devolve o estado INCOMPLETA (revisão 30/12). O cliente não
+ // atalha mais a conferência quando falta resposta.
+ try{
+  const r=await fetch('/triagem/avaliar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({respostas:t.corpo})});
+  if(!r.ok) return null;
+  const d=await r.json(); triUltimaAvaliacao=d;
+  const textos={}; (d.perguntas||[]).forEach(p=>textos[p.id]=p.curto||p.pt); (d.condicoes||[]).forEach(c=>textos[c.id]=c.curto||c.pt);
+  const det=$('tri-detalhes');
+  const anteriores={}; document.querySelectorAll('[data-tri-detalhe]').forEach(x=>anteriores[x.dataset.triDetalhe]=x.value);
+  det.innerHTML=(d.pendentes_detalhamento||[]).map(id=>
+   `<div><label class="rotulo" for="tri-det-${id}">Conte um pouco mais: ${textos[id]||id}</label>
+    <textarea id="tri-det-${id}" data-tri-detalhe="${id}" rows="2" maxlength="500" class="campo" placeholder="Ex.: o que é, desde quando, se está controlado e se você já corre hoje com isso.">${(anteriores[id]||'').replace(/</g,'&lt;')}</textarea></div>`).join('');
+  box.textContent=d.orientacao;
+  const _bloq=d.estado==='BLOQUEADO_PENDENTE_MEDICO';
+  box.className='mt-4 p-3 rounded-xl text-sm '+(_bloq
+   ? 'bg-red-50 border border-red-200 text-red-800'
+   : d.estado==='APTO' ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+   : 'bg-amber-50 border border-amber-200 text-amber-900');
+  $('tri-ciencia-wrap').classList.toggle('hidden', !(d.pendentes_detalhamento||[]).length && d.estado!=='BLOQUEADO_PENDENTE_MEDICO');
+  $('tri-liberacao-pos-wrap').classList.toggle('hidden', d.estado!=='BLOQUEADO_PENDENTE_MEDICO');
+  return d;
+ }catch(e){ return null; }
+}
+$('tri-conferir').addEventListener('click', avaliarTriagem);
+
+
 // ---------- gerar ----------
 function extrairMensagemErro(errData){ const d=errData&&errData.detail;
  if(typeof d==='string') return d;
@@ -570,6 +662,31 @@ $('form-planilha').addEventListener('submit', async function(e){
   avisoLongao=`O dia do longão (${dia_longo}) não estava entre os dias escolhidos e foi incluído na planilha.`;
   msgLongao.textContent=avisoLongao; msgLongao.classList.remove('hidden'); }
  const payload=montarPayload(dias_treino, dia_longo);
+ // Porta C1: a avaliação do servidor decide antes de gerar;
+ // o servidor confere de novo dentro da geração (a porta real é lá).
+ const triagem=montarTriagem(); payload.triagem=triagem.corpo;
+ const avaliacaoTri=await avaliarTriagem();
+ if(avaliacaoTri && !avaliacaoTri.pode_gerar){
+  $('triagem-saude').scrollIntoView({behavior:'smooth'});
+  alerta.textContent='A checagem de saúde pediu uma pausa antes de gerar. Leia a orientação no bloco Sua saúde, logo acima.';
+  alerta.className='mt-5 p-4 rounded-xl text-sm font-medium bg-amber-50 border border-amber-200 text-amber-900';
+  alerta.classList.remove('hidden');
+  return;
+ }
+ // Recusa de consentimento (revisão 30/12): nada é coletado nem
+ // registrado e a geração PODE seguir sem a checagem — mas a
+ // recusa precisa ser informada e confirmada num segundo clique,
+ // nunca silenciosa.
+ if(avaliacaoTri && avaliacaoTri.estado==='SEM_CONSENTIMENTO'
+    && avaliacaoTri.modo!=='aviso' && avaliacaoTri.modo!=='desligada'
+    && !triRecusaAvisada){
+  triRecusaAvisada=true;
+  $('triagem-saude').scrollIntoView({behavior:'smooth'});
+  alerta.textContent='Você não autorizou o uso das respostas de saúde: nada será coletado nem registrado, e a planilha pode ser gerada sem a checagem de segurança. Se é isso que você quer, clique em gerar de novo para confirmar.';
+  alerta.className='mt-5 p-4 rounded-xl text-sm font-medium bg-amber-50 border border-amber-200 text-amber-900';
+  alerta.classList.remove('hidden');
+  return;
+ }
  btn.disabled=true; btn.textContent='Calculando zonas e gerando seu PDF…';
  try{
   const response=await fetch('/gerar_planilha',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
