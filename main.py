@@ -2970,6 +2970,12 @@ _EVENTOS_FUNIL = {
     # nasce no funil_id da sessão do visitante, o mesmo que o quiz
     # usa ao abrir (sessionStorage), então a perna encadeia.
     "calculadora_cta",
+    # L-F3-1 (Rodada 1 da Ofensiva, 27/12/2026): clique no botão de
+    # compartilhar a Semana 1 no WhatsApp (PT "quiz_embutido" / EN
+    # "venda_en") — o PT já disparava e o servidor descartava (422);
+    # o EN nem disparava. O gesto viral do funil passa a ser medido,
+    # no mesmo funil_id da sessão nos dois idiomas.
+    "compartilhar_semana1",
     # Vertente de Serviços (21/12/2026): funil próprio da casa,
     # sempre com origem "servicos" — sem colidir com os eventos
     # do funil da Planilha (checkout_clicado e whatsapp_clicado

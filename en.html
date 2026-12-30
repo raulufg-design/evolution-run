@@ -675,7 +675,7 @@ function renderResult(d){
  if(d.checkout_url)h+='<p><a class="cta" href="'+esc(d.checkout_url)+'">Get my complete cycle</a></p>';
  else h+='<p class="small">Your sample above is real, generated from your answers.</p>';
  h+='<p class="rc-garantia">🛡️ Unconditional 15-day money-back guarantee through Hotmart: if it is not for you, ask for a refund within the window. One-time payment, no subscription.</p>';
- h+='<p><a class="cta ghost" target="_blank" rel="noopener" href="https://wa.me/?text='
+ h+='<p><a class="cta ghost" id="shareW1EN" target="_blank" rel="noopener" href="https://wa.me/?text='
    +encodeURIComponent('I just saw my free Week 1 of training, at my paces: https://raulromao.com.br/en')
    +'">Share my Week 1 on WhatsApp</a></p>';
  if(d.whatsapp_url)h+='<p><a class="cta ghost" target="_blank" rel="noopener" href="'+esc(d.whatsapp_url)+'">Ask a question on WhatsApp first</a></p>';
@@ -698,6 +698,15 @@ function renderResult(d){
    +'<p><button type="button" class="cta" id="f3en-btn">Get my next steps</button></p>'
    +'</div>';
  $('q-result').innerHTML=h;
+ // L-F3-1 (27/12/2026): o clique no Share passa a disparar o mesmo
+ // evento interno que o PT já disparava (compartilhar_semana1) —
+ // antes o botão EN era só o link wa.me e o gesto era invisível.
+ var shareW1=$('shareW1EN');
+ if(shareW1)shareW1.addEventListener('click',function(){
+  var arq=(d&&d.arquetipo)?String(d.arquetipo):'';
+  var dadosEv={idioma:'en'};if(arq)dadosEv.arquetipo=arq;
+  try{fetch('/eventos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({funil_id:funilIdEN(),evento:'compartilhar_semana1',origem:'venda_en',dados:dadosEv,utms:utmsEN()}),keepalive:true}).catch(function(){});}catch(e){}
+ });
  ligarBlocoLeadEN(d);
 }
 function ligarBlocoLeadEN(d){
