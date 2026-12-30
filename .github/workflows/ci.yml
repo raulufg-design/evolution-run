@@ -30,7 +30,42 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - name: Instalar dependências
         run: pip install -r requirements.txt -r requirements-dev.txt
+      # Correção B-2 (30/12/2026): o serviço postgres:16 existia
+      # desde a A6, mas NENHUM passo recebia TEST_DATABASE_URL —
+      # tests/test_postgres_ci.py pulava em todo run e o "1 skipped"
+      # da suíte era ele, sem rede nenhuma pra classe
+      # SQLite×Postgres (a dos dois defeitos da triagem de 30/12).
+      # A variável aponta pro serviço ao lado; o sslmode=disable é
+      # explícito porque o _preparar_conninfo da casa força
+      # sslmode=require quando a URL não declara nenhum (o Postgres
+      # do CI não tem SSL).
+      - name: Postgres real (B-2) — executa, não pula
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:ci-teste@localhost:5432/planilha_ci?sslmode=disable
+        run: |
+          python -m pytest tests/test_postgres_ci.py -v --junitxml=pg-junit.xml
+          python - <<'PYEOF'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          raiz = ET.parse("pg-junit.xml").getroot()
+          suites = (list(raiz.iter("testsuite"))
+                    if raiz.tag == "testsuites" else [raiz])
+          testes = sum(int(s.get("tests", 0)) for s in suites)
+          pulados = sum(int(s.get("skipped", 0)) for s in suites)
+          falhas = sum(int(s.get("failures", 0)) for s in suites)
+          erros = sum(int(s.get("errors", 0)) for s in suites)
+          print(f"Postgres real: {testes} testes, {pulados} pulados, "
+                f"{falhas} falhas, {erros} erros")
+          # Pular é falha: sem esta guarda, um run verde com o
+          # arquivo pulando era indistinguível de um run verde com
+          # ele executando — foi assim que a B-2 viveu escondida.
+          if testes < 7 or pulados or falhas or erros:
+              sys.exit(1)
+          PYEOF
       - name: Suíte completa (porteira)
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:ci-teste@localhost:5432/planilha_ci?sslmode=disable
         run: python -m pytest tests/ -q
       - name: Harness de matriz/invariantes (porteira)
         run: python harness_matriz.py
