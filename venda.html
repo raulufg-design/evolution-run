@@ -957,7 +957,21 @@ details.acordeao>summary .seta{transition:transform .2s ease}
                             ? '. Ajuste para você: ' + d.perfil_corredor.travas.join('; ') + '.' : '.');
                     elResultado.appendChild(pc);
                 }
+                // Lote DEDUP TELAS (30/12/2026): o aviso da construção
+                // da primeira maratona entra no payload por dois
+                // caminhos independentes (a lista de avisos, via
+                // avisos_do_plano, e o raio_x_ciclo, via _raio_x_ciclo)
+                // e a tela imprimia os dois — o mesmo defeito do
+                // e-mail, já corrigido lá. Fica a ocorrência do
+                // Raio-X; a do topo é suprimida SÓ quando o Raio-X
+                // vai exibir o aviso (guarda: sem Raio-X exibindo,
+                // o aviso continua no topo — nada some em silêncio).
+                var avisoRxQE = (d.semana && d.semana.raio_x_ciclo &&
+                    d.semana.raio_x_ciclo.construcao_primeira_maratona)
+                    ? d.semana.raio_x_ciclo.construcao_primeira_maratona.aviso
+                    : null;
                 (d.avisos || []).forEach(function (av) {
+                    if (avisoRxQE && av === avisoRxQE) return;
                     var pa = document.createElement('p');
                     pa.className = 'text-sm text-amber-900 bg-amber-50 border border-amber-300 rounded-xl px-4 py-3 mb-3';
                     pa.textContent = av;
@@ -1074,11 +1088,18 @@ details.acordeao>summary .seta{transition:transform .2s ease}
                         caixaRx.appendChild(linha);
                     });
                     if (rx.construcao_primeira_maratona) {
-                        var pLongo = document.createElement('p'); pLongo.className = 'text-sm font-semibold text-[#0b2a4a] mt-2';
-                        pLongo.textContent = rx.construcao_primeira_maratona.bloqueado
-                            ? 'Longo construível neste desenho: cerca de ' + rx.longo_alvo_km + ' km — abaixo da faixa de 28–30 km da primeira maratona.'
-                            : 'Construção da primeira maratona: o ciclo sobe por marcos graduais até ' + rx.longo_alvo_km + ' km de longo (piso de 28 km), com véspera protegida.';
-                        caixaRx.appendChild(pLongo);
+                        // Lote DEDUP TELAS: a frase resumida do ramo
+                        // não-bloqueado SAI (mesmo título e mesma
+                        // informação do parágrafo completo impresso
+                        // logo abaixo — desenho do lote do e-mail);
+                        // a frase do longo construível do ramo
+                        // bloqueado FICA (é o dado objetivo do longo
+                        // construível, não é redundante).
+                        if (rx.construcao_primeira_maratona.bloqueado) {
+                            var pLongo = document.createElement('p'); pLongo.className = 'text-sm font-semibold text-[#0b2a4a] mt-2';
+                            pLongo.textContent = 'Longo construível neste desenho: cerca de ' + rx.longo_alvo_km + ' km — abaixo da faixa de 28–30 km da primeira maratona.';
+                            caixaRx.appendChild(pLongo);
+                        }
                         var pAviso = document.createElement('p'); pAviso.className = 'text-xs text-slate-600 mt-1';
                         pAviso.textContent = rx.construcao_primeira_maratona.aviso;
                         caixaRx.appendChild(pAviso);

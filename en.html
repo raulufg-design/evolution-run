@@ -643,7 +643,16 @@ function renderResult(d){
     +' · Methodology: '+esc(pc.metodologia||'')
     +(pc.travas&&pc.travas.length?'. Tailored for you: '+pc.travas.map(esc).join('; ')+'.':'.')+'</p>';
  }
- (d.avisos||[]).forEach(a=>{h+='<p class="rc-warn">'+esc(a)+'</p>';});
+ // Lote DEDUP TELAS (30/12/2026): the first-marathon build
+ // notice reaches the payload by two independent paths (the
+ // avisos list, via avisos_do_plano, and raio_x_ciclo, via
+ // _raio_x_ciclo) and the screen printed both — the same defect
+ // the email had, already fixed there. The X-ray copy stays;
+ // the top copy is skipped ONLY when the X-ray will in fact
+ // show the notice (guard: no X-ray shown, the notice stays
+ // on top — nothing disappears silently).
+ const avisoRx=(xray.semanas_totais&&xray.construcao_primeira_maratona)?xray.construcao_primeira_maratona.aviso:null;
+ (d.avisos||[]).forEach(a=>{if(avisoRx&&a===avisoRx)return;h+='<p class="rc-warn">'+esc(a)+'</p>';});
  if(panel&&panel.vdot!=null){
   h+='<div class="rc-panel"><div><p class="rc-lab">Estimated VO2max (VDOT)</p>'
     +'<p class="rc-vdot">'+esc(panel.vdot)+'</p>'
@@ -678,9 +687,13 @@ function renderResult(d){
   (xray.fases||[]).forEach(f=>{h+='<p>Weeks '+esc(f.semana_inicio)+'–'+esc(f.semana_fim)+': '+esc(f.fase)+' (up to '+esc(f.volume_max_mi)+' mi/week)</p>';});
   const cm=xray.construcao_primeira_maratona;
   if(cm){
-   h+='<p><strong>'+(cm.bloqueado
-     ?'Buildable long run in this design: about '+esc(xray.longo_alvo_mi)+' mi — below the 17.4–18.6 mi band of a first marathon.'
-     :'First-marathon build: the cycle climbs in gradual milestones up to a '+esc(xray.longo_alvo_mi)+' mi long run (floor of 17.4 mi), with the day before protected.')+'</strong></p>';
+   // Lote DEDUP TELAS: the summarized sentence of the
+   // non-blocked branch GOES (same title and same information
+   // as the full paragraph printed right below — the email
+   // lot's approved design); the buildable-long-run sentence
+   // of the blocked branch STAYS (it is the objective datum
+   // of the buildable long run, not redundant).
+   if(cm.bloqueado)h+='<p><strong>Buildable long run in this design: about '+esc(xray.longo_alvo_mi)+' mi — below the 17.4–18.6 mi band of a first marathon.</strong></p>';
    if(cm.aviso)h+='<p class="small">'+esc(cm.aviso)+'</p>';
   }
   h+='<p class="small">This is the map of the complete cycle: base, build, specific and taper at your distances and days — the workouts of the following weeks live in the paid cycle.</p></div>';
