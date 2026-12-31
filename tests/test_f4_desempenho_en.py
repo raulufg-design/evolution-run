@@ -42,8 +42,18 @@ from datetime import date, timedelta
 import i18n_en
 import main
 
-_DOOURADO = ("ff497d1a44cdd734ff66b33a27af581d96fb5d326668067a5e73cac"
-             "022269a33")
+# Recongelado no lote COROS (prévia de 31/12/2026, Achado nº 1
+# da bateria final): a correção de _passos_da_estrutura mudou
+# NOMES de passo da família contínua — saíram 12 entradas que
+# eram fragmentos da faixa ("Rodagem Leve contínua (06",
+# "400m Z4 [04", "strides curtos; largue no ritmo-alvo (04"...)
+# e entraram 5 nomes limpos ("Rodagem Leve contínua",
+# "Soltura Leve Pré-Longo"...). Diff do corpus provado no
+# relatório do lote: NENHUMA entrada sobrevivente mudou de
+# saída — o tradutor se comporta igual; o que mudou é o nome
+# que a folha/FIT mostram, que era o defeito.
+_DOOURADO = ("e11799ceacf5309192ce2b15d0a8435e421d7a5dd5bd734bdddee"
+             "90f832607ce")
 
 # ---------- corpus estrutural (a enumeração do Item 4) ----------
 _TEMPOS = {

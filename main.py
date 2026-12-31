@@ -12033,6 +12033,15 @@ _RE_REPETICOES = re.compile(r"(\d+)x\s+(\d+(?:[.,]\d+)?)\s*(km|m)\b")
 _RE_KM_INICIO = re.compile(r"^(\d+(?:[.,]\d+)?)\s*km\b\s*(.*)$")
 _RE_REC_DISTANCIA = re.compile(r"c/\s*(\d+)\s*m\s+(?:leves|leve)\b")
 _RE_REC_TEMPO = re.compile(r"c/\s*(\d+)'(?:(\d+)\")?")
+# A faixa "(06:57 a 07:41/km · 7,8–8,6 km/h)" é pace/velocidade,
+# NÃO distância (Achado nº 1 da bateria final, 30/12/2026): a busca
+# de "N km" no meio do segmento lia o teto da velocidade como
+# metros do passo, e o nome cortado no ":" vazava o fragmento
+# "(06". A busca de distância e o nome desse ramo rodam no
+# segmento SEM a faixa — a distância de verdade do bloco vem
+# sempre antes dela e continua casando igual.
+_RE_FAIXA_PAREN = re.compile(
+    r"\s*[\(\[]\d+:\d{2} a \d+:\d{2}/km(?: · [\d,–-]+ km/h)?[\)\]]")
 
 
 def _faixa_pace_texto(texto):
@@ -12107,11 +12116,12 @@ def _passos_da_estrutura(estrutura, vol_km):
                                 ("distancia", int(round(km * 1000))),
                                 intensidade, pace))
             continue
-        m_km_meio = re.search(r"(\d+(?:[.,]\d+)?)\s*km\b", seg)
+        seg_dist = _RE_FAIXA_PAREN.sub("", seg)
+        m_km_meio = re.search(r"(\d+(?:[.,]\d+)?)\s*km\b", seg_dist)
         if m_km_meio:
             km = float(m_km_meio.group(1).replace(",", "."))
-            nome = (seg.split(":")[0].strip() if ":" in seg
-                    else re.sub(r"\([^)]*\)", "", seg).strip(" -—"))
+            nome = (seg_dist.split(":")[0].strip() if ":" in seg_dist
+                    else re.sub(r"\([^)]*\)", "", seg_dist).strip(" -—"))
             baixo = seg.lower()
             intensidade = ("desaquecimento" if "desaq" in baixo
                            else "aquecimento" if "aquecimento" in baixo
@@ -12122,8 +12132,16 @@ def _passos_da_estrutura(estrutura, vol_km):
             continue
         # Segmento sem distância (ex.: "Rodagem Leve (pace)"):
         # vira o passo único do dia com o volume escrito na tabela.
+        # Nome: o rótulo do segmento quando ele o traz ("Endurance:
+        # Rodagem Leve..." -> "Endurance", como a folha já mostrava
+        # nas sessões com rótulo); sem rótulo, o texto antes da
+        # faixa, inteiro — cortar em 40 no meio da palavra
+        # ("progressiva dent") era pior que o nome completo.
         if pace and not passos and vol_km:
-            passos.append(Passo(seg.split("(")[0].strip()[:40] or "Corrida",
+            m_rot_seg = re.search(r"^([A-ZÀ-Ú][^:+()]{2,42}):", seg)
+            nome = (m_rot_seg.group(1).strip() if m_rot_seg
+                    else seg.split("(")[0].strip())
+            passos.append(Passo(nome[:60] or "Corrida",
                                 ("distancia", int(round(vol_km * 1000))),
                                 "ativo", pace))
     if not passos:
