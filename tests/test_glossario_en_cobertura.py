@@ -25,14 +25,67 @@ As âncoras de presença das 8 famílias e os pisos de tamanho do
 inventário impedem a trava de encolher em silêncio.
 """
 import os
+from contextlib import contextmanager
 from datetime import date, timedelta
 
 import main
 import i18n_en
 import gerar_pdf_en
+import test_fase2_lote1_divida_en as _fase2
 from gerar_pdf_en import adaptar_plano_real
 from test_fase2_lote1_divida_en import _CASOS_PDF, _PERFIS_AMOSTRA, \
     _ficha, client
+
+# ----------------- relógio de referência (GLOSSÁRIO-DATA) ----------------
+# Defeito do TESTE, corrigido em 31/12/2026 (pendência desde
+# 27/12): o inventário era montado com data_prova = hoje + N
+# semanas, e a data ABSOLUTA entra no hash canônico da ficha
+# (main._hash_ficha inclui data_prova), do qual sai a semente de
+# variação (main._semente_plano) que sorteia os formatos de
+# estímulo de cada plano. A cada dia do calendário a semente de
+# TODAS as fichas mudava, o sorteio mudava e o inventário coletado
+# mudava junto: em alguns dias um formato ancorado não era
+# sorteado por nenhuma ficha (ex.: a "linha solta de Ritmo de
+# Limiar", vermelha em 27/12, 30/12 e 31/12) e a trava quebrava
+# sem o produto ter mudado. O motor está certo — em produção a
+# data da prova É um dado do comprador e a semente tem que
+# derivar dela; quem não podia depender do calendário era a
+# coleta do teste.
+#
+# Correção: a coleta inteira (construção das fichas, validador da
+# ficha, montagem do plano e caminho de exportação) roda sob um
+# relógio de referência FIXO — 23/12/2026, o dia da medição do
+# lote (pisos e âncoras calibrados sobre esse inventário: 2.262
+# planos, 1.363 inputs distintos). O `date` de main (validador +
+# _montar_dados_plano + _treinos_do_plano + endpoint da amostra),
+# o do helper da Fase 2 (_ficha dos _CASOS_PDF) e o deste módulo
+# (builders) são trocados pela subclasse de referência durante a
+# coleta e restaurados no fim — nenhum outro teste enxerga a
+# troca, e nenhuma asserção muda: pisos, âncoras e a exigência de
+# cobertura estrita seguem idênticos, agora sobre um inventário
+# que é o mesmo em qualquer dia.
+_HOJE_REFERENCIA = date(2026, 12, 23)
+
+
+class _DataReferencia(date):
+    """date cujo today() é sempre a referência fixa do lote."""
+
+    @classmethod
+    def today(cls):
+        return cls(_HOJE_REFERENCIA.year, _HOJE_REFERENCIA.month,
+                   _HOJE_REFERENCIA.day)
+
+
+@contextmanager
+def _relogio_na_referencia():
+    originais = (main.date, _fase2.date, globals()["date"])
+    main.date = _DataReferencia
+    _fase2.date = _DataReferencia
+    globals()["date"] = _DataReferencia
+    try:
+        yield
+    finally:
+        main.date, _fase2.date, globals()["date"] = originais
 
 # ----------------- inventário (réplica dos builders) ----------------
 TEMPOS = {
@@ -198,6 +251,15 @@ _FAMILIAS_EXPORT = [
 
 
 def _coletar_inputs():
+    # Sob o relógio de referência (GLOSSÁRIO-DATA): builders,
+    # validador da ficha e montagem do plano enxergam o mesmo
+    # "hoje" fixo, e o inventário coletado é idêntico em qualquer
+    # dia do calendário.
+    with _relogio_na_referencia():
+        return _coletar_inputs_sob_referencia()
+
+
+def _coletar_inputs_sob_referencia():
     inputs = set()
     planos = 0
     original = gerar_pdf_en.translate_text
@@ -238,6 +300,13 @@ def _fichas_subconjunto_export():
 
 
 def _coletar_inputs_export():
+    # Sob o mesmo relógio de referência da coleta principal
+    # (GLOSSÁRIO-DATA).
+    with _relogio_na_referencia():
+        return _coletar_inputs_export_sob_referencia()
+
+
+def _coletar_inputs_export_sob_referencia():
     """Coleta própria e leve do caminho de exportação: monta o
     plano cru (como a rota de exportação faz em produção — sem
     adaptação) e roda _treinos_do_plano(idioma="en") com um
@@ -428,10 +497,14 @@ def test_amostras_en_sem_registro_no_inventario_do_lote():
     os.environ["EN_ENABLED"] = "1"
     main._CACHE_AMOSTRA.clear()
     i18n_en.limpar_registros_cobertura()
-    for payload in _PERFIS_AMOSTRA:
-        main._limpar_limites_taxa()
-        r = client.post("/en/sample", json=payload)
-        assert r.status_code == 200, r.text
+    # O endpoint da amostra deriva a data da prova do relógio de
+    # main — sob a referência fixa (GLOSSÁRIO-DATA) as amostras
+    # coletadas são as mesmas em qualquer dia.
+    with _relogio_na_referencia():
+        for payload in _PERFIS_AMOSTRA:
+            main._limpar_limites_taxa()
+            r = client.post("/en/sample", json=payload)
+            assert r.status_code == 200, r.text
     registros = i18n_en.registros_cobertura()
     i18n_en.limpar_registros_cobertura()
     assert registros == [], registros
