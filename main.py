@@ -7870,7 +7870,21 @@ def _blocos_email_amostra(amostra):
         else:
             linha_pc += "."
         par(linha_pc)
+    # Dedup (lote 30/12/2026): o aviso da construcao da primeira
+    # maratona entra no payload por DOIS caminhos — a lista de
+    # avisos (avisos_do_plano) e o Raio-X (raio_x_ciclo) — e o
+    # e-mail imprimia os dois, palavra por palavra (topo + Raio-X).
+    # Desenho aprovado: a ocorrencia que fica e a do Raio-X, onde o
+    # aviso pertence; a copia da lista de avisos e suprimida aqui
+    # (so quando o Raio-X de fato vai exibi-lo — sem Raio-X no
+    # payload, o aviso continua no topo, nada some em silencio).
+    _rx_dedup = (a.get("semana") or {}).get("raio_x_ciclo") or {}
+    _aviso_construcao = str(
+        (_rx_dedup.get("construcao_primeira_maratona") or {})
+        .get("aviso") or "")
     for aviso in a.get("avisos") or []:
+        if _aviso_construcao and str(aviso) == _aviso_construcao:
+            continue
         par(str(aviso))
     painel = a.get("painel") or {}
     if painel:
@@ -7961,11 +7975,15 @@ def _blocos_email_amostra(amostra):
                 par(f"Longo construível neste desenho: cerca de "
                     f"{raio_x.get('longo_alvo_km')} km — abaixo da "
                     f"faixa de 28–30 km da primeira maratona.")
-            else:
-                par(f"Construção da primeira maratona: o ciclo sobe "
-                    f"por marcos graduais até "
-                    f"{raio_x.get('longo_alvo_km')} km de longo "
-                    f"(piso de 28 km), com véspera protegida.")
+            # Dedup (lote 30/12/2026): no ramo nao-bloqueado, a
+            # frase resumida ("o ciclo sobe por marcos graduais
+            # ate X km...") saiu — ela repetia, em miniatura e com
+            # o mesmo titulo, o paragrafo do aviso impresso logo
+            # abaixo (marcos graduais, piso de 28, vespera/dias
+            # aliviados). Fica UMA ocorrencia: o paragrafo completo
+            # do aviso, texto canonico do motor. No bloqueado, a
+            # frase do longo construivel NAO e redundante (e o dado
+            # objetivo; o aviso bloqueado e outro texto) e fica.
             if construcao.get("aviso"):
                 par(str(construcao["aviso"]))
         par("É o mapa do ciclo completo: base, construção, "
