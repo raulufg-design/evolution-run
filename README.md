@@ -114,6 +114,26 @@ python gerar_codigos.py --import-url https://...
      ambiente, vale a ponte de migração: o header `X-Admin-Token` com
      o `ADMIN_TOKEN` do painel. Token em query (`?token=`) NÃO é
      aceito desde o Bloco 4 (A-SEG1 v3) — só header.
+   - (Opcional, Lote F3) `ADMIN_SESSION_SECRET` com o segredo
+     próprio da sessão/CSRF do painel: criado ele, cookies de
+     sessão e tokens CSRF passam a ser assinados com ele, e o
+     `ADMIN_TOKEN` volta a ser só a senha de login (a verificação
+     ainda aceita a assinatura legada derivada do `ADMIN_TOKEN`,
+     contada na superfície `admin_sessao` do contador de pontes —
+     sessões vivem 12 h, então a ponte se aposenta em 24–48 h).
+     Sem ele, o comportamento é exatamente o anterior.
+   - (Opcional, Lote F3) Chaves de corte das pontes legadas —
+     padrão: aceita; o valor `0` corta só aquela origem, sem
+     deploy de código: `REDOWNLOAD_ACEITA_LEGADO_GMAIL`,
+     `REDOWNLOAD_ACEITA_LEGADO_ADMIN` e
+     `EBOOK_ACEITA_LEGADO_ADMIN`. O painel (seção de Links)
+     mostra o uso legado separado por origem
+     (`legada_admin` × `legada_gmail`); corte só com o contador
+     daquela origem zerado no período.
+   - (Opcional, Lote F3) Segredos anteriores para rotação — só
+     verificam, nunca assinam: `ADMIN_SESSION_SECRET_PREVIOUS`,
+     `REDOWNLOAD_SECRET_PREVIOUS` e `EBOOK_LINK_SECRET_PREVIOUS`
+     (roteiro em "Rotação de segredos" abaixo).
    - (Opcional) `EMAIL_REMETENTE` com o Gmail da loja que envia o
      código ao comprador (ex.: o e-mail novo da loja). Sem ele (ou sem
      `GMAIL_APP_PASSWORD`), o código é reservado mas o e-mail não é
@@ -164,6 +184,41 @@ python gerar_codigos.py --import-url https://...
 > acontece: os códigos (inclusive os já usados) sobrevivem a deploys e
 > reinícios. O aviso só vale se a API estiver rodando sem `DATABASE_URL`,
 > no SQLite.
+
+## Rotação de segredos (Lote F3)
+
+Roteiro para rotacionar um segredo próprio sem quebrar link nem
+sessão já emitidos (só nomes de variáveis — nunca valores no
+código, no README ou em log):
+
+1. Mova o valor atual do segredo para a variável irmã
+   `<NOME>_PREVIOUS` (ex.: `REDOWNLOAD_SECRET` →
+   `REDOWNLOAD_SECRET_PREVIOUS`) e gere um valor novo em
+   `<NOME>`. Assinatura nova nasce só do valor novo; a
+   verificação aceita os dois durante a janela.
+2. Aguarde a janela máxima da superfície: sessão do painel
+   12 h; e-book e re-download 30 dias; tokens de pós-venda
+   90 dias (estes usam a família do `REDOWNLOAD_SECRET`).
+3. Remova a variável `<NOME>_PREVIOUS`.
+
+Aposentadoria das pontes legadas (D-B4-1 + F3), nesta ordem:
+
+1. Sessão: 24–48 h após criar `ADMIN_SESSION_SECRET`, toda
+   sessão legada já expirou (12 h).
+2. Gmail primeiro: com o contador `legada_gmail` zerado por
+   7 dias no painel, vire `REDOWNLOAD_ACEITA_LEGADO_GMAIL=0`.
+3. `ADMIN_TOKEN` nas pontes: com `legada_admin` (re-download) e
+   a legada do e-book zeradas por 30 dias, vire
+   `REDOWNLOAD_ACEITA_LEGADO_ADMIN=0` e
+   `EBOOK_ACEITA_LEGADO_ADMIN=0`.
+4. Remoção definitiva do código das pontes: lote de limpeza até
+   21/03/2027, antecipável quando os três cortes estiverem
+   virados e o contador seguir zerado.
+
+> **Nunca** rotacione `ADMIN_TOKEN` nem a senha de app do Gmail
+> antes do fim das pontes legadas: rotacionar quebra na hora
+> todos os links legados ainda vivos. A rotação deles é o
+> último passo, depois da remoção das pontes.
 
 ## Regeneração do PDF (janela de 30 minutos)
 

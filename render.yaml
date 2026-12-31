@@ -49,6 +49,27 @@ services:
         sync: false
       - key: EBOOK_LINK_SECRET
         sync: false
+      # Lote F3 (endurecimento do ADMIN_TOKEN): segredo próprio da
+      # sessão/CSRF do painel, segredos anteriores de rotação (só
+      # verificam, nunca assinam) e chaves de corte das pontes
+      # legadas por origem. Declaradas só pelo nome: sync: false =
+      # o VALOR vive só no painel do Render, nunca neste arquivo;
+      # criar/virar cada uma é ato de publicação (ver README,
+      # "Rotação de segredos").
+      - key: ADMIN_SESSION_SECRET
+        sync: false
+      - key: ADMIN_SESSION_SECRET_PREVIOUS
+        sync: false
+      - key: REDOWNLOAD_SECRET_PREVIOUS
+        sync: false
+      - key: EBOOK_LINK_SECRET_PREVIOUS
+        sync: false
+      - key: REDOWNLOAD_ACEITA_LEGADO_ADMIN
+        sync: false
+      - key: REDOWNLOAD_ACEITA_LEGADO_GMAIL
+        sync: false
+      - key: EBOOK_ACEITA_LEGADO_ADMIN
+        sync: false
       # Pacote Painel (L-B/K2): as duas flags de negócio passam a
       # ser DECLARADAS no blueprint. Elas existiam só como variáveis
       # digitadas no painel do Render — recriar o serviço pelo

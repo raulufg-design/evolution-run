@@ -237,7 +237,17 @@ def _chave():
     return hashlib.sha256(("ebook:" + v).encode()).digest() if v else None
 
 def _chave_legada():
+    # F3: corte por origem — EBOOK_ACEITA_LEGADO_ADMIN=0 aposenta a
+    # ponte do e-book sem tocar nas demais superficies.
+    if os.environ.get("EBOOK_ACEITA_LEGADO_ADMIN", "").strip() == "0":
+        return None
     v = os.environ.get("ADMIN_TOKEN", "")
+    return hashlib.sha256(("ebook:" + v).encode()).digest() if v else None
+
+def _chave_anterior():
+    """F3 (rotacao): EBOOK_LINK_SECRET_PREVIOUS — so verifica,
+    nunca assina."""
+    v = os.environ.get("EBOOK_LINK_SECRET_PREVIOUS", "")
     return hashlib.sha256(("ebook:" + v).encode()).digest() if v else None
 
 def token_ebook(dias=30, agora=None):
@@ -258,6 +268,7 @@ def token_ebook_origem(token, agora=None):
     if len(partes) != 2:
         return None
     for chave, origem in ((_chave(), "propria"),
+                          (_chave_anterior(), "propria"),
                           (_chave_legada(), "legada")):
         if chave is None:
             continue

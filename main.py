@@ -794,11 +794,55 @@ def _admin_usuarios():
     return {_ADMIN_EMAIL: {"nome": "Raul Romão", "papel": "administrador"}}
 
 
-def _admin_assinatura(expira, email=_ADMIN_EMAIL, papel="administrador"):
+def _chave_sessao_admin():
+    """Lote F3: chave HMAC da sessao/CSRF do painel.
+
+    Preferencial: ADMIN_SESSION_SECRET (segredo proprio, separado
+    da senha de login). Sem ele, cai para ADMIN_TOKEN — o
+    comportamento fica bit a bit igual ao anterior ao lote.
+    So assina; a verificacao aceita tambem a anterior e a legada
+    (ver _chaves_sessao_admin_verificacao)."""
+    valor = os.environ.get("ADMIN_SESSION_SECRET", "").strip()
+    return valor if valor else _admin_senha()
+
+
+def _chave_sessao_admin_anterior():
+    return os.environ.get("ADMIN_SESSION_SECRET_PREVIOUS", "").strip()
+
+
+def _chaves_sessao_admin_verificacao():
+    """Pares (chave, origem) aceitos na verificacao da sessao.
+
+    'propria': ADMIN_SESSION_SECRET (e a sua anterior, na rotacao).
+    'legada': derivada de ADMIN_TOKEN — ponte contada na superficie
+    'admin_sessao' do contador de pontes (padrao I-5); as sessoes
+    legadas vivem no maximo 12 h. Sem ADMIN_SESSION_SECRET, a unica
+    chave e a de sempre (ADMIN_TOKEN), rotulada 'propria' para nao
+    gerar contagem nova: comportamento identico ao pre-F3."""
+    propria = os.environ.get("ADMIN_SESSION_SECRET", "").strip()
+    if not propria:
+        senha = _admin_senha()
+        return [(senha, "propria")] if senha else []
+    chaves = [(propria, "propria")]
+    anterior = _chave_sessao_admin_anterior()
+    if anterior and anterior != propria:
+        chaves.append((anterior, "propria"))
+    senha = _admin_senha()
+    if senha and senha != propria:
+        chaves.append((senha, "legada"))
+    return chaves
+
+
+def _admin_assinatura_com_chave(chave, expira, email, papel):
     return hmac.new(
-        _admin_senha().encode(), f"admin:{email}:{papel}:{expira}".encode(),
+        chave.encode(), f"admin:{email}:{papel}:{expira}".encode(),
         _hashlib.sha256,
     ).hexdigest()
+
+
+def _admin_assinatura(expira, email=_ADMIN_EMAIL, papel="administrador"):
+    return _admin_assinatura_com_chave(
+        _chave_sessao_admin(), expira, email, papel)
 
 
 def _admin_autenticado(request: Request):
@@ -815,8 +859,14 @@ def _admin_autenticado(request: Request):
         return False
     if expira < int(time.time()):
         return False
-    return hmac.compare_digest(
-        assinatura, _admin_assinatura(expira, email, papel))
+    for chave, origem in _chaves_sessao_admin_verificacao():
+        if hmac.compare_digest(
+                assinatura,
+                _admin_assinatura_com_chave(chave, expira, email, papel)):
+            if origem == "legada":
+                _registrar_uso_ponte_seguro("admin_sessao", origem)
+            return True
+    return False
 
 
 def _admin_csrf_token(request: Request):
@@ -828,14 +878,26 @@ def _admin_csrf_token(request: Request):
     navegador envie o cookie.
     """
     bruto = request.cookies.get(_ADMIN_COOKIE, "")
-    return hmac.new(_admin_senha().encode(), f"csrf:{bruto}".encode(),
+    return hmac.new(_chave_sessao_admin().encode(),
+                    f"csrf:{bruto}".encode(),
                     _hashlib.sha256).hexdigest()
 
 
 def _admin_csrf_valido(request: Request, campos):
     recebido = (campos.get("csrf") or [""])[0]
-    return bool(recebido) and hmac.compare_digest(
-        recebido, _admin_csrf_token(request))
+    if not recebido:
+        return False
+    bruto = request.cookies.get(_ADMIN_COOKIE, "")
+    # O token emitido assina so com a chave primaria; a verificacao
+    # aceita tambem a anterior e a legada (mesma familia da sessao),
+    # para um formulario aberto antes de uma troca de chave nao
+    # nascer morto.
+    for chave, _origem in _chaves_sessao_admin_verificacao():
+        esperado = hmac.new(chave.encode(), f"csrf:{bruto}".encode(),
+                            _hashlib.sha256).hexdigest()
+        if hmac.compare_digest(recebido, esperado):
+            return True
+    return False
 
 
 def _admin_campo_csrf(request: Request):
@@ -1786,15 +1848,25 @@ def admin_painel(request: Request, q: str = "", aviso: str = "",
         return (item.get("total", 0), item.get("ultimos_30d", 0))
     _rd_p, _rd_p30 = _uso_ponte("redownload", "propria")
     _rd_l, _rd_l30 = _uso_ponte("redownload", "legada")
+    # F3: origens legadas do re-download separadas (admin x gmail),
+    # para aposentar uma sem tocar na outra; o agregado 'legada'
+    # acima segue exibido por compatibilidade da serie historica.
+    _rd_la, _rd_la30 = _uso_ponte("redownload", "legada_admin")
+    _rd_lg, _rd_lg30 = _uso_ponte("redownload", "legada_gmail")
+    _as_l, _as_l30 = _uso_ponte("admin_sessao", "legada")
     _eb_p, _eb_p30 = _uso_ponte("ebook", "propria")
     _eb_l, _eb_l30 = _uso_ponte("ebook", "legada")
     links_html += (
         "<p class='sub'>Pontes legadas (D-B4-1, remoção prevista "
         "para 21/03/2027): re-download — chave própria "
         f"{_rd_p} uso(s) ({_rd_p30} em 30 dias) · chave legada "
-        f"{_rd_l} uso(s) ({_rd_l30} em 30 dias); e-book — chave "
-        f"própria {_eb_p} uso(s) ({_eb_p30} em 30 dias) · chave "
-        f"legada {_eb_l} uso(s) ({_eb_l30} em 30 dias). Uso legado "
+        f"{_rd_l} uso(s) ({_rd_l30} em 30 dias), sendo legada "
+        f"ADMIN_TOKEN {_rd_la} uso(s) ({_rd_la30} em 30 dias) e "
+        f"legada Gmail {_rd_lg} uso(s) ({_rd_lg30} em 30 dias); "
+        f"e-book — chave própria {_eb_p} uso(s) ({_eb_p30} em 30 "
+        f"dias) · chave legada {_eb_l} uso(s) ({_eb_l30} em 30 "
+        f"dias); sessão do painel — chave legada {_as_l} uso(s) "
+        f"({_as_l30} em 30 dias). Uso legado "
         "zerado por 30 dias seguidos é o sinal de que a remoção é "
         "segura.</p>")
 
@@ -7340,22 +7412,62 @@ def _chave_redownload():
     return None
 
 
+def _chave_redownload_anterior():
+    """Lote F3 (rotacao): REDOWNLOAD_SECRET_PREVIOUS — so verifica,
+    nunca assina (quem assina e sempre _chave_redownload)."""
+    valor = os.environ.get("REDOWNLOAD_SECRET_PREVIOUS", "").strip()
+    if valor:
+        return hashlib.sha256(
+            ("redownload:" + valor).encode("utf-8")).digest()
+    return None
+
+
+def _aceita_legado(nome_corte):
+    """Chave de corte por origem (F3): padrao aceita; '0' corta."""
+    return os.environ.get(nome_corte, "").strip() != "0"
+
+
 def _chaves_redownload_verificacao():
-    """Chaves de verificação COM ORIGEM (I-5): pares (chave, tipo),
-    tipo 'propria' (REDOWNLOAD_SECRET) ou 'legada' (pontes
-    ADMIN_TOKEN/GMAIL_APP_PASSWORD da dívida D-B4-1). A origem é o
-    que o contador de pontes registra a cada conferência."""
+    """Chaves de verificação COM ORIGEM (I-5 + F3): pares
+    (chave, tipo) — 'propria' (REDOWNLOAD_SECRET e, na rotação, a
+    anterior REDOWNLOAD_SECRET_PREVIOUS), 'legada_admin' (ponte
+    ADMIN_TOKEN) e 'legada_gmail' (ponte GMAIL_APP_PASSWORD), as
+    duas últimas separadas e com corte próprio
+    (REDOWNLOAD_ACEITA_LEGADO_ADMIN / REDOWNLOAD_ACEITA_LEGADO_GMAIL;
+    padrão aceita, '0' corta só aquela origem). A origem é o que o
+    contador de pontes registra a cada conferência."""
     chaves = []
     propria = _chave_redownload()
     if propria:
         chaves.append((propria, "propria"))
-    for nome in ("ADMIN_TOKEN", "GMAIL_APP_PASSWORD"):
+    anterior = _chave_redownload_anterior()
+    if anterior and anterior != propria:
+        chaves.append((anterior, "propria"))
+    for nome, origem, corte in (
+            ("ADMIN_TOKEN", "legada_admin",
+             "REDOWNLOAD_ACEITA_LEGADO_ADMIN"),
+            ("GMAIL_APP_PASSWORD", "legada_gmail",
+             "REDOWNLOAD_ACEITA_LEGADO_GMAIL")):
+        if not _aceita_legado(corte):
+            continue
         valor = os.environ.get(nome, "").strip()
         if valor:
             chaves.append((hashlib.sha256(
                 ("redownload:" + valor).encode("utf-8")).digest(),
-                "legada"))
+                origem))
     return chaves
+
+
+def _registrar_uso_redownload(origem):
+    """F3: registra a origem separada e, para as legadas, tambem o
+    agregado historico 'legada' — a serie I-5 (e o teste que a
+    trava) segue continua; a separacao por origem nasce ao lado.
+    DIVERGENCIA registrada em EVIDENCIAS-F3.md: o desenho pedia a
+    troca do rotulo; a troca pura quebraria o contrato travado do
+    contador agregado, entao os dois rotulos coexistem."""
+    _registrar_uso_ponte_seguro("redownload", origem)
+    if origem in ("legada_admin", "legada_gmail"):
+        _registrar_uso_ponte_seguro("redownload", "legada")
 
 
 def _registrar_uso_ponte_seguro(superficie, tipo):
@@ -7389,7 +7501,7 @@ def _plano_id_do_token(token):
             try:
                 if int(partes[1]) < int(time.time()):
                     return None
-                _registrar_uso_ponte_seguro("redownload", origem)
+                _registrar_uso_redownload(origem)
                 return int(partes[0])
             except ValueError:
                 return None
@@ -7452,7 +7564,7 @@ def _conferir_pos_venda(token, prefixo):
             confere = True
             # I-5: a conferência de pós-venda usa a mesma família de
             # chaves do re-download — conta na mesma superfície.
-            _registrar_uso_ponte_seguro("redownload", origem)
+            _registrar_uso_redownload(origem)
             break
     if not confere:
         return None
