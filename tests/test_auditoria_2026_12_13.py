@@ -173,8 +173,12 @@ def test_a2_unique_transacao_e_reserva_concorrente(cliente):
         t.join()
     assert len(set(resultados)) == 1 and resultados[0]
     assert cs.contar_disponiveis() == 6  # só um código saiu do estoque
-    # UNIQUE no banco: duplicar transação na mão é recusado.
-    with pytest.raises(sqlite3.IntegrityError):
+    # UNIQUE no banco: duplicar transação na mão é recusado — a
+    # exceção é a do driver de cada dialeto (sqlite3.IntegrityError
+    # no SQLite, psycopg UniqueViolation no Postgres-padrão).
+    import psycopg.errors
+    with pytest.raises(
+            (sqlite3.IntegrityError, psycopg.errors.UniqueViolation)):
         with cs._banco() as conn:
             with cs._cursor(conn) as cur:
                 cur.execute(

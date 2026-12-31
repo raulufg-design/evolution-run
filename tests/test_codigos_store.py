@@ -1,11 +1,17 @@
-"""Testes de codigos_store.py no SQLite (DATABASE_URL ausente).
+"""Testes de codigos_store.py — agnósticos de dialeto.
 
 Cobre: inserir/contar, validar aceita/rejeita, queima, popular_se_vazio,
 janela de regeneração de 30 minutos e reservar_codigo (webhooks).
 Usa apenas códigos de teste inventados (EVO-TEST-*).
+
+Até a inversão de 30/12/2026 (Postgres-padrão) os ajudantes deste
+arquivo abriam o ARQUIVO SQLite direto (sqlite3.connect em
+cs.DB_PATH) — no padrão novo eles leem/escrevem pela conexão da
+própria loja (cs._banco + cs._ph), então o arquivo inteiro roda
+nos dois dialetos.
 """
 
-import sqlite3
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -16,27 +22,25 @@ CODIGOS = ["EVO-TEST-0001", "EVO-TEST-0002", "EVO-TEST-0003"]
 
 
 def _usado_em(codigo):
-    conn = sqlite3.connect(cs.DB_PATH)
-    try:
-        row = conn.execute(
-            "SELECT usado, usado_em FROM codigos WHERE codigo = ?", (codigo,)
-        ).fetchone()
-        return row
-    finally:
-        conn.close()
+    ph = cs._ph()
+    with cs._banco() as conn:
+        with cs._cursor(conn) as cur:
+            cur.execute(
+                f"SELECT usado, usado_em FROM codigos"
+                f" WHERE codigo = {ph}", (codigo,))
+            return cur.fetchone()
 
 
 def _retroceder_usado_em(codigo, minutos):
-    """Simula uso antigo: move usado_em N minutos para o passado (SQL)."""
-    conn = sqlite3.connect(cs.DB_PATH)
-    try:
-        conn.execute(
-            "UPDATE codigos SET usado_em = datetime('now', ?) WHERE codigo = ?",
-            (f"-{minutos} minutes", codigo),
-        )
-        conn.commit()
-    finally:
-        conn.close()
+    """Simula uso antigo: move usado_em N minutos para o passado."""
+    alvo = (datetime.now(timezone.utc) - timedelta(minutes=minutos)
+            ).strftime("%Y-%m-%d %H:%M:%S")
+    ph = cs._ph()
+    with cs._banco() as conn:
+        with cs._cursor(conn) as cur:
+            cur.execute(
+                f"UPDATE codigos SET usado_em = {ph}"
+                f" WHERE codigo = {ph}", (alvo, codigo))
 
 
 # --- inserir / contar -------------------------------------------------------
@@ -172,16 +176,17 @@ def test_reservar_codigo_idempotente_por_transacao():
 def test_reservar_codigo_registra_venda():
     cs.inserir_codigos(CODIGOS)
     codigo = cs.reservar_codigo("a@teste.com", "Comprador A", "Planilha", "tx-1")
-    conn = sqlite3.connect(cs.DB_PATH)
-    try:
-        row = conn.execute(
-            "SELECT email, nome, codigo, produto, transacao FROM vendas"
-            " WHERE transacao = ?",
-            ("tx-1",),
-        ).fetchone()
-    finally:
-        conn.close()
-    assert row == ("a@teste.com", "Comprador A", codigo, "Planilha", "tx-1")
+    ph = cs._ph()
+    with cs._banco() as conn:
+        with cs._cursor(conn) as cur:
+            cur.execute(
+                "SELECT email, nome, codigo, produto, transacao"
+                f" FROM vendas WHERE transacao = {ph}",
+                ("tx-1",),
+            )
+            row = cur.fetchone()
+    assert tuple(row) == (
+        "a@teste.com", "Comprador A", codigo, "Planilha", "tx-1")
 
 
 def test_reservar_codigo_sem_disponivel_retorna_none():

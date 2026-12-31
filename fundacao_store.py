@@ -94,6 +94,13 @@ def _schema():
     pg = _cs._usar_postgres()
     id_col = "id SERIAL PRIMARY KEY" if pg else "id INTEGER PRIMARY KEY AUTOINCREMENT"
     ts = "TIMESTAMPTZ" if pg else "TEXT"
+    # Epoch em segundos: no Postgres REAL é float4 (~7 dígitos —
+    # um epoch de hoje arredonda com erro de até ~128 s); o tipo
+    # de 8 bytes lá é DOUBLE PRECISION. No SQLite REAL já é 8
+    # bytes. Correção do lote Postgres-padrão (30/12/2026),
+    # provada pelos testes de lockout contra o banco real; o
+    # mesmo padrão já era usado nas colunas de dinheiro (Bloco 4).
+    real8 = "DOUBLE PRECISION" if pg else "REAL"
     return [
         f"""
         CREATE TABLE IF NOT EXISTS planos_gerados (
@@ -227,14 +234,15 @@ def _schema():
         # main e zeravam a cada deploy/restart — e o teto era por
         # (IP, e-mail), sem soma global. Aqui sobrevivem ao restart
         # e somam todos os IPs do mesmo e-mail. bloqueado_ate é
-        # epoch (REAL) nos dois dialetos: comparação direta com
-        # time.time(), sem parse nem fuso.
+        # epoch de 8 bytes nos dois dialetos (DOUBLE PRECISION no
+        # Postgres, REAL no SQLite — ver real8 em _schema):
+        # comparação direta com time.time(), sem parse nem fuso.
         f"""
         CREATE TABLE IF NOT EXISTS admin_bloqueios (
             email TEXT PRIMARY KEY,
             falhas INTEGER NOT NULL DEFAULT 0,
             bloqueios INTEGER NOT NULL DEFAULT 0,
-            bloqueado_ate REAL NOT NULL DEFAULT 0,
+            bloqueado_ate {real8} NOT NULL DEFAULT 0,
             atualizado_em {ts}
         )
         """,
@@ -330,6 +338,23 @@ def _garantir_schema_ddl(conn):
                                 if tipo == "TEXT" else "")
             _cs._adicionar_coluna(cur, conn, "desfechos", nome,
                                   definicao, existentes_d)
+        # Lote Postgres-padrão (30/12/2026): bancos Postgres
+        # criados antes da correção têm bloqueado_ate como REAL
+        # (float4) — a janela do lockout derivava até ~128 s.
+        # Converte uma vez; depois o tipo já é double precision
+        # e esta checagem não altera mais nada.
+        if _cs._usar_postgres():
+            cur.execute(
+                "SELECT data_type FROM information_schema.columns"
+                " WHERE table_schema = 'public'"
+                " AND table_name = 'admin_bloqueios'"
+                " AND column_name = 'bloqueado_ate'")
+            tipo_atual = cur.fetchone()
+            if tipo_atual and tipo_atual[0] == "real":
+                cur.execute(
+                    "ALTER TABLE admin_bloqueios"
+                    " ALTER COLUMN bloqueado_ate"
+                    " TYPE DOUBLE PRECISION")
 
 
 def _json(dados):

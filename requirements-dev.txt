@@ -2,3 +2,10 @@ pytest>=8,<10
 httpx==0.28.1
 ruff>=0.8,<1
 PyMuPDF>=1.24,<3
+# Postgres descartável da suíte (inversão SQLite×Postgres,
+# 30/12/2026, emenda 1 da Frente 3): o conftest sobe um servidor
+# descartável via pgserver quando TEST_DATABASE_URL não vem do
+# ambiente — a ferramenta é dependência declarada e fixada, não
+# ambiente presumido (a prova da B-2 rodou num ambiente que não
+# persistiu; este arquivo é a fonte reproduzível).
+pgserver==0.1.4

@@ -51,9 +51,11 @@ def test_v11b_painel_nao_mostra_carimbo_cru(monkeypatch):
     fs.admin_resumo()  # garante o schema no banco de teste
     with cs._banco() as conn:
         with cs._cursor(conn) as cur:
+            ph = cs._ph()
             cur.execute(
                 "INSERT INTO leads (criado_em, funil_id, nome, email,"
-                " whatsapp, origem) VALUES (?, ?, ?, ?, ?, ?)",
+                f" whatsapp, origem) VALUES ({ph}, {ph}, {ph}, {ph},"
+                f" {ph}, {ph})",
                 ("2026-12-23 01:30:00.123456+00:00", "funil-lh",
                  "Lead LH", "lh@teste.com", "629999", "quiz"))
     html = _client_logado(monkeypatch).get("/admin").text

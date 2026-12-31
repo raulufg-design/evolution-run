@@ -4,6 +4,8 @@ complete manual, PDF visual parity guards. Flag off = PT untouched.
 """
 import os
 
+import pytest
+
 os.environ.setdefault("PERMITIR_SQLITE", "1")
 os.environ.setdefault("DESATIVAR_WORKER_EMAIL", "1")
 
@@ -65,6 +67,7 @@ def test_manual_en_completo():
         assert marker.lower() in manual.lower(), marker
 
 
+@pytest.mark.sqlite  # fixa o SQLite na mão (arquivo próprio, sem DATABASE_URL)
 def test_store_idioma_failsafe_pt(tmp_path, monkeypatch):
     monkeypatch.setattr(cs, "DB_PATH", str(tmp_path / "codes.db"))
     monkeypatch.delenv("DATABASE_URL", raising=False)

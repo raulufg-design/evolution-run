@@ -474,6 +474,7 @@ def test_schema_roda_uma_vez_por_banco_no_processo(monkeypatch):
     assert chamadas["n"] == 1
 
 
+@pytest.mark.sqlite  # troca de alvo via DB_PATH (mecanismo do arquivo)
 def test_schema_regarante_ao_trocar_de_banco(monkeypatch, tmp_path):
     chamadas = _contar_ddl(monkeypatch)
     fs.registrar_evento("funil-c1", "quiz_iniciado",

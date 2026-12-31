@@ -256,6 +256,7 @@ def test_codigo_nao_vaza_em_logs_nem_respostas(
 
 # --- Store: migração e fila ------------------------------------------------------
 
+@pytest.mark.sqlite  # camada de arquivo: monta um SQLite antigo na mão
 def test_migracao_adiciona_colunas_em_banco_antigo(tmp_path, monkeypatch):
     """Banco com o esquema antigo de `vendas` ganha as colunas de envio."""
     caminho = str(tmp_path / "codes.db")

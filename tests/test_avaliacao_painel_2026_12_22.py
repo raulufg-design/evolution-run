@@ -77,11 +77,13 @@ def test_p2_primeira_etapa_e_fluxo_normal_intactos():
 def test_p6_serie_agrupa_pelo_dia_de_brasilia():
     # Lead gravado às 01:30 UTC de 22/12 = 22:30 de Brasília de 21/12.
     fs.admin_resumo()  # garante o schema no banco de teste
+    ph = cs._ph()
     with cs._banco() as conn:
         with cs._cursor(conn) as cur:
             cur.execute(
                 "INSERT INTO leads (criado_em, funil_id, nome, email,"
-                " whatsapp, origem) VALUES (?, ?, ?, ?, ?, ?)",
+                f" whatsapp, origem) VALUES ({ph}, {ph}, {ph}, {ph},"
+                f" {ph}, {ph})",
                 ("2026-12-22 01:30:00+00:00", "funil-p6", "Lead P6",
                  "p6@teste.com", "629999", "quiz"))
     serie = fs.admin_series(30)

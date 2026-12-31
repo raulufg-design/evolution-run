@@ -48,7 +48,8 @@ def test_micro_detalhe_plano_gerada_em_em_brasilia(monkeypatch):
                       "treinos": [["Segunda", "Rodagem leve 5 km"]]}]},
         "funil-micro-lh", "teste")
     _atualizar(
-        "UPDATE planos_gerados SET criado_em = ? WHERE id = ?",
+        f"UPDATE planos_gerados SET criado_em = {cs._ph()}"
+        f" WHERE id = {cs._ph()}",
         ("2026-12-19 08:15:00.123456+00:00", plano_id))
     html = _client_logado(monkeypatch).get(
         f"/admin/plano/{plano_id}").text
@@ -62,7 +63,7 @@ def test_micro_detalhe_plano_gerada_em_em_brasilia(monkeypatch):
 def test_micro_anuncios_atualizado_em_em_brasilia(monkeypatch):
     fs.salvar_anuncios({"cliques": "10"})
     _atualizar(
-        "UPDATE anuncios_admin SET atualizado_em = ?",
+        f"UPDATE anuncios_admin SET atualizado_em = {cs._ph()}",
         ("2026-12-18 23:59:00.654321+00:00",))
     html = _client_logado(monkeypatch).get("/admin").text
     assert "atualizado em 18/12/2026 20:59" in html
@@ -77,8 +78,8 @@ def test_micro_pendentes_proxima_tentativa_em_brasilia(monkeypatch):
     cs.reservar_codigo("micro@teste.com", "Micro LH", "Planilha",
                        "tx-micro-lh-1")
     _atualizar(
-        "UPDATE vendas SET email_proxima_tentativa = ?"
-        " WHERE transacao = ?",
+        f"UPDATE vendas SET email_proxima_tentativa = {cs._ph()}"
+        f" WHERE transacao = {cs._ph()}",
         ("2026-12-20 05:45:00.999999+00:00", "tx-micro-lh-1"))
     html = _client_logado(monkeypatch).get("/admin").text
     assert "20/12/2026 02:45" in html

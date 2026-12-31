@@ -362,6 +362,17 @@ def _pool():
                 cur.execute(_SCHEMA)
                 cur.execute(_SCHEMA_VENDAS_POSTGRES)
             _migrar_colunas_envio(conn)
+            # Paridade com _conectar() (lote Postgres-padrão,
+            # 30/12/2026): a subida do pool NÃO chamava
+            # _migrar_pos_venda — as tabelas da cadeia de pós-venda
+            # nunca nasciam no caminho de produção (pool), só no
+            # caminho sem pool. Provado contra Postgres descartável
+            # do zero e conferido no banco real (as 3 tabelas não
+            # existiam em produção em 30/12/2026): a cadeia, quando
+            # ligada, falharia em silêncio e a seção de pós-venda
+            # do painel degradaria marcada. Regressão travada em
+            # tests/test_postgres_contratos_escrita.py.
+            _migrar_pos_venda(conn)
             conn.commit()
         _POOL = pool
         _POOL_URL = url

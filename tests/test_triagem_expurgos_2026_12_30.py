@@ -31,8 +31,10 @@ def _registrar(codigo, criado_em, ciclo_fim=""):
     rid = ts.registrar_triagem(codigo, r, av, "pt", ciclo_fim=ciclo_fim)
     with cs._banco() as conn:
         with cs._cursor(conn) as cur:
+            ph = cs._ph()
             cur.execute(
-                "UPDATE triagens_saude SET criado_em = ? WHERE id = ?",
+                f"UPDATE triagens_saude SET criado_em = {ph}"
+                f" WHERE id = {ph}",
                 (criado_em, rid))
     return rid
 
@@ -43,7 +45,7 @@ def _trilha(rid):
             ts._garantir_schema_triagem(cur, conn)
             cur.execute(
                 "SELECT registro_id, tipo, executado_em "
-                "FROM triagens_expurgos WHERE registro_id = ?", (rid,))
+                f"FROM triagens_expurgos WHERE registro_id = {cs._ph()}", (rid,))
             return cur.fetchall()
 
 

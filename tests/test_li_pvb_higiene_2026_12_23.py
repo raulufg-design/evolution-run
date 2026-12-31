@@ -118,11 +118,16 @@ def test_dedupe_no_endpoint_apos_janela_volta_a_contar(client):
              "origem": "venda", "dados": {}, "utms": {}}
     assert client.post("/eventos", json=corpo).status_code == 200
     # Envelhece a ocorrência além da janela: a próxima é nova.
+    # (O carimbo é calculado em Python: datetime('now', ...) é
+    # sintaxe só do SQLite — lote Postgres-padrão, 30/12/2026.)
+    from datetime import datetime, timedelta, timezone
+    velho = (datetime.now(timezone.utc) - timedelta(seconds=60)
+             ).strftime("%Y-%m-%d %H:%M:%S+00:00")
     with cs._banco() as conn:
         with cs._cursor(conn) as cur:
             cur.execute(
-                "UPDATE eventos_funil SET criado_em ="
-                " datetime('now', '-60 seconds')")
+                f"UPDATE eventos_funil SET criado_em = {cs._ph()}",
+                (velho,))
     assert client.post("/eventos", json=corpo).status_code == 200
     assert len(fs.listar_eventos("funil-janela-1")) == 2
 

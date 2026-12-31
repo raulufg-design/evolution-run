@@ -12,7 +12,6 @@ contadores são persistidos POR E-MAIL na fundação (tabela
 Política intacta: 5 falhas seguidas → 15 min de bloqueio, dobrando
 a cada novo bloqueio; sucesso zera as duas camadas.
 """
-import sqlite3
 import subprocess
 import sys
 import time
@@ -50,14 +49,13 @@ def _falhar(client, ip, vezes, email=EMAIL):
 
 
 def _linha_db(email=EMAIL):
-    conn = sqlite3.connect(codigos_store.DB_PATH)
-    try:
-        return conn.execute(
-            "SELECT email, falhas, bloqueios, bloqueado_ate"
-            " FROM admin_bloqueios WHERE email = ?", (email,),
-        ).fetchone()
-    finally:
-        conn.close()
+    # Pela API da fundação (agnóstico de dialeto — até a inversão
+    # de 30/12/2026 este ajudante lia o arquivo SQLite direto).
+    reg = fundacao_store.admin_bloqueio(email)
+    if reg is None:
+        return None
+    return (email, reg["falhas"], reg["bloqueios"],
+            reg["bloqueado_ate"])
 
 
 def test_politica_intacta_e_registro_persistido(monkeypatch):
@@ -105,14 +103,12 @@ def test_dobro_persistido_no_segundo_bloqueio(monkeypatch):
     c = _client(monkeypatch)
     _falhar(c, "203.0.113.40", 5)
     # O tempo passa: o prazo do 1º bloqueio vence (nos dois relógios).
-    conn = sqlite3.connect(codigos_store.DB_PATH)
-    try:
-        conn.execute(
-            "UPDATE admin_bloqueios SET bloqueado_ate = 0"
-            " WHERE email = ?", (EMAIL,))
-        conn.commit()
-    finally:
-        conn.close()
+    ph = codigos_store._ph()
+    with codigos_store._banco() as conn:
+        with codigos_store._cursor(conn) as cur:
+            cur.execute(
+                "UPDATE admin_bloqueios SET bloqueado_ate = 0"
+                f" WHERE email = {ph}", (EMAIL,))
     main._ADMIN_FALHAS.clear()  # restart junto: só a fundação lembra
     _falhar(c, "203.0.113.41", 5)
     linha = _linha_db()

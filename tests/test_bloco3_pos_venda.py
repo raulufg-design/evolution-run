@@ -82,10 +82,11 @@ def _comprar(email, nome="Atleta Teste", idioma="pt", codigo=None):
 
 def _voltar_compra(codigo, dias):
     """Reescreve a data da compra (relógio simulado)."""
+    ph = cs._ph()
     with cs._banco() as conn:
         with cs._cursor(conn) as cur:
             cur.execute(
-                "UPDATE vendas SET criado_em = ? WHERE codigo = ?",
+                f"UPDATE vendas SET criado_em = {ph} WHERE codigo = {ph}",
                 (_iso(HOJE - timedelta(days=dias)), codigo))
 
 

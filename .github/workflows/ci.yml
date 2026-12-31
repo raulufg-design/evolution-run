@@ -39,11 +39,17 @@ jobs:
       # explícito porque o _preparar_conninfo da casa força
       # sslmode=require quando a URL não declara nenhum (o Postgres
       # do CI não tem SSL).
-      - name: Postgres real (B-2) — executa, não pula
+      # Inversão Postgres-padrão (30/12/2026, item 2): este passo
+      # deixou de ser a exceção e virou a rede de contratos do
+      # padrão — roda os DOIS arquivos de Postgres (regressões da
+      # classe + contratos de escrita das rotas/lojas) e a guarda
+      # cobra os dois executando, sem nenhum pulo. A suíte completa
+      # do passo seguinte roda no mesmo banco real por padrão.
+      - name: Postgres real (B-2 + contratos) — executa, não pula
         env:
           TEST_DATABASE_URL: postgresql://postgres:ci-teste@localhost:5432/planilha_ci?sslmode=disable
         run: |
-          python -m pytest tests/test_postgres_ci.py -v --junitxml=pg-junit.xml
+          python -m pytest tests/test_postgres_ci.py tests/test_postgres_contratos_escrita.py -v --junitxml=pg-junit.xml
           python - <<'PYEOF'
           import sys
           import xml.etree.ElementTree as ET
@@ -60,7 +66,9 @@ jobs:
           # Pular é falha: sem esta guarda, um run verde com o
           # arquivo pulando era indistinguível de um run verde com
           # ele executando — foi assim que a B-2 viveu escondida.
-          if testes < 7 or pulados or falhas or erros:
+          # 17 = 8 do arquivo da classe + 9 dos contratos de
+          # escrita (lote Postgres-padrão, 30/12/2026).
+          if testes < 17 or pulados or falhas or erros:
               sys.exit(1)
           PYEOF
       - name: Suíte completa (porteira)

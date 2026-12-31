@@ -26,6 +26,15 @@ Cobertura (os caminhos onde a classe morde):
 Localmente, sem TEST_DATABASE_URL, o arquivo inteiro pula (o
 comportamento local não muda). No CI a variável existe e pular é
 falha: o passo dedicado confere o JUnit e exige skipped=0.
+
+Inversão Postgres-padrão (30/12/2026, item 2): localmente o
+arquivo NÃO pula mais — o conftest sobe um Postgres descartável
+(pgserver) e define TEST_DATABASE_URL antes da coleta, então
+este arquivo roda no local também. Ele só pula no modo convidado
+(EVO_TESTES_SQLITE=1) ou sem o pgserver instalado. Os contratos
+de escrita das demais rotas/lojas moram em
+tests/test_postgres_contratos_escrita.py; o passo dedicado do CI
+roda os dois arquivos e exige os dois executando.
 """
 
 import os
@@ -42,7 +51,7 @@ import triagem_saude as ts
 URL = os.environ.get("TEST_DATABASE_URL", "").strip()
 
 pytestmark = pytest.mark.skipif(
-    not URL, reason="TEST_DATABASE_URL não definida (só no CI)")
+    not URL, reason="TEST_DATABASE_URL não definida (Postgres padrão)")
 
 _TABELAS = (
     "codigos", "vendas",
