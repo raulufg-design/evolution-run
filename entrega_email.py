@@ -105,6 +105,115 @@ def verificar_ebook_url(url=None, buscar=None):
         return False, f"falha ao verificar: {type(exc).__name__}"
     return (200 <= status < 400), f"HTTP {status}"
 
+# --- E-book PT auditável (F7, Auditoria Técnica 31/12/2026) ----------
+# O PT é entregue por redirect 302 para a EBOOK_URL do ambiente e o
+# arquivo integral NÃO estava no repo: verificar_ebook_url() só prova
+# alcance (HEAD + status), nunca o CONTEÚDO — uma versão antiga ou
+# trocada atrás da URL passava em silêncio. Correção que preserva a
+# entrega EXATAMENTE como está (mesmo link assinado de 30 dias, mesma
+# rota /bonus/ebook, mesmo redirect): o arquivo canônico passa a ser
+# versionado no repo (guia-do-corredor-pt.pdf via .b64, o mesmo padrão
+# do manual EN) e esta checagem compara o conteúdo servido atrás da
+# EBOOK_URL com o canônico (sha256 + nº de páginas). Quem chama em
+# regime é o script verificar_ebook_pt.py (checagem periódica com
+# alerta); a rota pública e a emissão do link NÃO mudam.
+EBOOK_PT_CANONICO = "guia-do-corredor-pt.pdf"
+# sha256 e páginas do canônico de 16/12/2026 (35 págs, 641.888 bytes),
+# medidos na auditoria F7. Trocar o arquivo sem atualizar estas
+# constantes faz a checagem falhar alto — é a trava, não um acidente.
+EBOOK_PT_SHA256_ESPERADO = (
+    "6396402620c92ec26c2ae63676038cdb0b4d4533c1956f456a004a5773717c5f")
+EBOOK_PT_PAGINAS_ESPERADAS = 35
+
+
+def _paginas_pdf(dados):
+    """Nº de páginas de um PDF sem dependência externa: conta os
+    objetos /Type /Page (excluindo o /Pages da árvore) no corpo e
+    nos streams descomprimidos — o WeasyPrint guarda os objetos em
+    streams comprimidos, então o texto claro sozinho não basta.
+    Provado contra PyMuPDF nos dois PDFs do repo (PT 35, EN 34).
+    Devolve None se nada for encontrado."""
+    import re
+    import zlib
+    dados = dados or b""
+    texto = dados
+    for m in re.finditer(rb"stream\r?\n", dados):
+        ini = m.end()
+        fim = dados.find(b"endstream", ini)
+        if fim < 0:
+            continue
+        try:
+            texto += zlib.decompress(dados[ini:fim].rstrip(b"\r\n"))
+        except Exception:
+            pass
+    achados = re.findall(rb"/Type\s*/Page(?![sA-Za-z])", texto)
+    return len(achados) or None
+
+
+def conteudo_ebook_pt_canonico(pasta=None):
+    """Bytes do e-book PT canônico versionado no repo: o .pdf se
+    estiver materializado, senão decodifica o .b64 (padrão do repo
+    para binários, o mesmo do manual EN). None se ausente."""
+    import base64
+    pasta = pasta or os.path.dirname(os.path.abspath(__file__))
+    caminho = os.path.join(pasta, EBOOK_PT_CANONICO)
+    if os.path.isfile(caminho):
+        with open(caminho, "rb") as fh:
+            return fh.read()
+    if os.path.isfile(caminho + ".b64"):
+        with open(caminho + ".b64", "r", encoding="ascii") as fh:
+            return base64.b64decode(fh.read())
+    return None
+
+
+def verificar_conteudo_ebook_pt(url=None, buscar_conteudo=None,
+                                pasta=None):
+    """(ok, motivo, detalhes): o conteúdo atrás da EBOOK_URL é o
+    e-book PT canônico do repo? detalhes traz sha256/páginas do
+    canônico e do servido (hash de arquivo público, pode registrar);
+    a URL em si NUNCA entra no motivo nem nos detalhes (ela não vai
+    em log, como já é a regra da rota /bonus/ebook).
+    buscar_conteudo(url)->bytes é injetável para teste."""
+    detalhes = {"esperado_sha256": EBOOK_PT_SHA256_ESPERADO,
+                "esperado_paginas": EBOOK_PT_PAGINAS_ESPERADAS,
+                "servido_sha256": None, "servido_paginas": None}
+    url = (url if url is not None
+           else os.environ.get("EBOOK_URL", "")).strip()
+    if not url:
+        return False, "EBOOK_URL nao configurada", detalhes
+    if not url.startswith("https://"):
+        return False, "EBOOK_URL nao e https", detalhes
+    canonico = conteudo_ebook_pt_canonico(pasta)
+    if canonico is None:
+        return False, "e-book PT canonico ausente no repo", detalhes
+    if hashlib.sha256(canonico).hexdigest() != EBOOK_PT_SHA256_ESPERADO \
+            or _paginas_pdf(canonico) != EBOOK_PT_PAGINAS_ESPERADAS:
+        return False, ("canonico do repo diverge do hash/paginas "
+                       "registrados"), detalhes
+    if buscar_conteudo is None:
+        import urllib.request
+        def buscar_conteudo(u):
+            req = urllib.request.Request(u, method="GET")
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                return resp.read()
+    try:
+        servido = buscar_conteudo(url)
+    except Exception as exc:
+        return False, f"falha ao baixar o servido: {type(exc).__name__}", \
+            detalhes
+    if not servido or not servido.startswith(b"%PDF"):
+        return False, "conteudo servido nao e PDF", detalhes
+    detalhes["servido_sha256"] = hashlib.sha256(servido).hexdigest()
+    detalhes["servido_paginas"] = _paginas_pdf(servido)
+    if detalhes["servido_sha256"] != EBOOK_PT_SHA256_ESPERADO:
+        return False, ("conteudo servido diverge do canonico "
+                       "(sha256)"), detalhes
+    if detalhes["servido_paginas"] != EBOOK_PT_PAGINAS_ESPERADAS:
+        return False, ("conteudo servido diverge do canonico "
+                       "(paginas)"), detalhes
+    return True, "conteudo servido identico ao canonico", detalhes
+
+
 FALLBACK_EBOOK = ("Bônus: o link do e-book Guia do Corredor está "
                   "temporariamente indisponível neste e-mail. Chame no "
                   "WhatsApp de suporte que enviamos o arquivo para você "
