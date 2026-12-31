@@ -3741,6 +3741,37 @@ def pagina_quiz_en(request: Request):
                              headers=_SEM_CACHE_HTML)
 
 
+# F5 (Auditoria Técnica 31/12/2026): URLs EN montadas por analogia
+# com os slugs PT — /en/venda e /en/calculadora — caíam em 404
+# (JSON cru para quem não pede HTML; página 404 amigável para o
+# navegador, mas beco sem saída nos dois casos). Os destinos reais
+# são /en (a venda EN, com o quiz embutido) e /en/calculator.
+# Correção no MESMO padrão dos aliases que já existem (/quiz e
+# /en/quiz acima): redirect 307 temporário, query preservada
+# (UTMs/medição não quebram) e _en_ou_404() — com EN_ENABLED=0 os
+# aliases revertem a 404 como toda rota /en. A página 404 amigável
+# bilíngue (E404) NÃO muda: ela já cobre as rotas que não existem;
+# o que faltava era estas duas formas terem destino.
+@app.get("/en/venda")
+def pagina_venda_alias_en(request: Request):
+    _en_ou_404()
+    destino = "/en"
+    if request.url.query:
+        destino += "?" + request.url.query
+    return _RedirectResponse(destino, status_code=307,
+                             headers=_SEM_CACHE_HTML)
+
+
+@app.get("/en/calculadora")
+def pagina_calculadora_alias_en(request: Request):
+    _en_ou_404()
+    destino = "/en/calculator"
+    if request.url.query:
+        destino += "?" + request.url.query
+    return _RedirectResponse(destino, status_code=307,
+                             headers=_SEM_CACHE_HTML)
+
+
 # Bloco 4: páginas legais completas PT×EN (privacidade e termos).
 # Redação factual do que o sistema faz, candidata à palavra do
 # Raul — os resumos que já existiam nos rodapés viram o resumo
