@@ -23,7 +23,11 @@ def test_canonico_pt_versionado_integro():
         entrega_email.EBOOK_PT_SHA256_ESPERADO
     assert entrega_email._paginas_pdf(dados) == \
         entrega_email.EBOOK_PT_PAGINAS_ESPERADAS == 35
-    assert len(dados) == 641888
+    # Canônico vigente desde 31/12/2026: a edição servida ao comprador
+    # atrás da EBOOK_URL, promovida com a palavra do Raul (a estreia da
+    # forma B versionou o candidato de 16/12, 641.888 bytes, que a
+    # primeira checagem real provou ser uma edição mais antiga).
+    assert len(dados) == 642577
 
 
 def test_paginas_pdf_confere_com_o_en_do_repo():

@@ -167,7 +167,7 @@ O volume não sobe em linha reta. Ele progride em blocos de 4 semanas: três sem
 
 ### Quanto do volume vai para cada dia
 
-O longão é o treino mais longo da semana e leva a maior parte do volume: cerca de 35% a 38% do total semanal (32% no polimento). Os outros dias dividem o restante, com os dias de qualidade um pouco mais longos que os dias leves. A véspera do longão é sempre um dia leve, de soltura.
+O longão é o treino mais longo da semana. Na maior parte dos ciclos ele fica perto de um terço do volume semanal, com limite proporcional à sua frequência. A exceção é a primeira maratona: quem vai estrear nos 42 km precisa construir bagagem de longo, e o ciclo se organiza para chegar a 28–30 km de longo por marcos graduais. Na semana-pico dessa construção, o longo concentra cerca de 43–48% do volume da semana de propósito — compensado pelo volume total maior, pela véspera protegida e pelos dias comuns aliviados. Não é precisão personalizada: é uma faixa de construção, com teto de duração perto de 3h50 para o longo de pico não virar ultramaratona de tempo. Com volume atual abaixo de 35 km/semana, ciclo curto, dor, retorno de pausa ou idade 70+, a meta do longo é reduzida por segurança e a planilha avisa que a bagagem fica incompleta. A véspera do longão é sempre leve, de soltura.
 
 ---PAGE---
 
@@ -289,7 +289,7 @@ Nas últimas 6 semanas antes da prova, na fase específica e no polimento, o lon
 ### Erros comuns no longão
 
 - **Começar rápido demais.** Os primeiros quilômetros devem ser os mais lentos. Quem começa forte paga no final, sempre.
-- **Alongar o longão por conta própria.** O longão é proporcional ao volume da semana. Alongar sem aumentar o resto da semana desequilibra o plano.
+- **Alongar o longão por conta própria.** Fora da construção da primeira maratona (28–30 km, com a semana organizada para isso), alongar o longo por conta própria desequilibra o plano: a fração alta só funciona com volume-pico maior, véspera protegida e dias comuns aliviados.
 - **Fazer o longão cansado.** Se a véspera foi pesada, o longão sofre. Respeite a soltura do dia anterior.
 - **Testar coisa nova no longão da última semana.** Nada de tênis novo, gel novo ou roupa nova perto da prova. Teste tudo com semanas de antecedência.
 
@@ -322,7 +322,7 @@ O longão não cresce toda semana no mesmo ritmo: ele acompanha o bloco de 4 sem
 | Semana 3 | 46 km | 17 km |
 | Semana 4 (recuperação) | 36 km | 13 km |
 
-O longão fica sempre perto de 36% do volume da semana. Na semana 4, ele encurta junto com o volume — é a semana de recuperação fazendo o trabalho dela. Se você olhar o gráfico de volume da sua planilha, vai ver esse mesmo desenho em escada: três degraus para cima, um para baixo.
+Neste exemplo de 10 km, o longão fica perto de um terço do volume da semana. Na primeira maratona a fração de pico sobe para cerca de 43–48%, porque o objetivo é construir o longo de 28–30 km. Na semana 4, ele encurta junto com o volume — é a semana de recuperação fazendo o trabalho dela. Se você olhar o gráfico de volume da sua planilha, vai ver esse mesmo desenho em escada: três degraus para cima, um para baixo.
 
 ---PAGE---
 

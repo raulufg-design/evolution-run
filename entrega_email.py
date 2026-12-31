@@ -118,11 +118,16 @@ def verificar_ebook_url(url=None, buscar=None):
 # regime é o script verificar_ebook_pt.py (checagem periódica com
 # alerta); a rota pública e a emissão do link NÃO mudam.
 EBOOK_PT_CANONICO = "guia-do-corredor-pt.pdf"
-# sha256 e páginas do canônico de 16/12/2026 (35 págs, 641.888 bytes),
-# medidos na auditoria F7. Trocar o arquivo sem atualizar estas
-# constantes faz a checagem falhar alto — é a trava, não um acidente.
+# sha256 e páginas do canônico vigente: a edição efetivamente servida
+# ao comprador atrás da EBOOK_URL, promovida a canônico em 31/12/2026
+# com a palavra do Raul ("Publica tudo: COROS+FIT, glossário e
+# canônico do e-book") — a primeira checagem real da forma B mostrou
+# que o servido era uma edição MAIS NOVA que o candidato de 16/12
+# versionado na estreia (35 págs, 642.577 bytes). Trocar o arquivo sem
+# atualizar estas constantes faz a checagem falhar alto — é a trava,
+# não um acidente.
 EBOOK_PT_SHA256_ESPERADO = (
-    "6396402620c92ec26c2ae63676038cdb0b4d4533c1956f456a004a5773717c5f")
+    "f0176f39842e5cb47c05078e01c806ad1c604c866c3b72349b010cedfaddf6fa")
 EBOOK_PT_PAGINAS_ESPERADAS = 35
 
 
