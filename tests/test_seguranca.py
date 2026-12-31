@@ -295,7 +295,18 @@ def test_ficha_nome_e_codigo_com_max_length():
 def test_health_devolve_status_e_banco(cliente):
     r = cliente.get("/health")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok", "db": True}
+    corpo = r.json()
+    # B-5 (30/12/2026): o contrato mínimo do B2 ganha UMA chave,
+    # por desenho aprovado (emenda do confronto §5.2): o contador
+    # de falhas de GRAVAÇÃO de erro — só um número, nenhum dado —
+    # pra cegueira da observabilidade ser visível ao monitor. O
+    # conjunto de chaves segue FECHADO e travado: chave nova no
+    # /health continua proibida sem desenho aprovado.
+    assert set(corpo) == {"status", "db", "erros_gravacao_falhas"}
+    assert corpo["status"] == "ok"
+    assert corpo["db"] is True
+    assert isinstance(corpo["erros_gravacao_falhas"], int)
+    assert corpo["erros_gravacao_falhas"] >= 0
 
 
 def test_admin_codigos_sem_token_401(cliente):

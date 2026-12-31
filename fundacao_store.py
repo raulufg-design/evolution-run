@@ -246,6 +246,36 @@ def _schema():
             atualizado_em {ts}
         )
         """,
+        # B-5 Observabilidade (30/12/2026): os erros do sistema
+        # como FONTE PRIMÁRIA de evidência. Antes, um erro 500
+        # deixava só o tipo da exceção num print do handler global
+        # e as falhas da fundação eram um print de uma linha — o
+        # alerta de e-mail dizia "detalhes no log do Render", um
+        # log sem os detalhes (a falha concreta do incidente do
+        # HEAD × Content-Length, 29/12). Agora cada erro vira
+        # linha consultável: ID da requisição, método, rota, tipo,
+        # mensagem, traceback completo e a versão do motor, vista
+        # na seção "Erros do sistema" do painel — a página pra
+        # onde o alerta aponta. Sem dado pessoal além do que a
+        # própria exceção carrega (o traceback é do código).
+        # Retenção de 30 dias (RETENCAO_ERROS_DIAS), no mesmo
+        # passo diário de retenção das demais tabelas.
+        f"""
+        CREATE TABLE IF NOT EXISTS erros_sistema (
+            {id_col},
+            criado_em {ts},
+            req_id TEXT NOT NULL DEFAULT '',
+            metodo TEXT NOT NULL DEFAULT '',
+            rota TEXT NOT NULL DEFAULT '',
+            tipo TEXT NOT NULL DEFAULT '',
+            mensagem TEXT NOT NULL DEFAULT '',
+            traceback TEXT NOT NULL DEFAULT '',
+            origem TEXT NOT NULL DEFAULT '',
+            versao_motor TEXT NOT NULL DEFAULT ''
+        )
+        """,
+        "CREATE INDEX IF NOT EXISTS idx_erros_sistema_req"
+        " ON erros_sistema (req_id)",
     ]
 
 
@@ -999,6 +1029,117 @@ def contar_violacoes_invariantes(dias=30):
                 if valor >= corte:
                     total += 1
     return total
+
+
+# --- B-5 Observabilidade: erros do sistema (30/12/2026) --------------------
+# A tabela erros_sistema é a fonte primária da evidência de erro
+# (desenho emendado pelo estudo de confronto, §5.2): quem grava é
+# o main, pela via que nunca lança (o ponto único
+# _registrar_erro_sistema, que conta a própria falha no /health);
+# quem lê é o painel. A retenção (30 dias) roda no mesmo passo
+# diário das demais — função própria, chamada pelo worker ao
+# lado de expurgar_retencao, pra não mudar o contrato (o dict de
+# contagens) que os testes da retenção LGPD já travam.
+
+RETENCAO_ERROS_DIAS = 30
+
+
+def registrar_erro_sistema(req_id, metodo, rota, tipo, mensagem,
+                           traceback_txt, origem):
+    """Grava um erro do sistema; devolve True.
+
+    A versão do motor é lida da fonte única na hora de gravar
+    (mesma regra da B-7). Retenta em deadlock, como as demais
+    escritas da fundação. Quem chama trata a falha como
+    best-effort — esta função NÃO engole exceção: é o chamador
+    (main._registrar_erro_sistema) que decide contar a falha.
+    """
+    return _com_retentativa_deadlock(
+        "registrar erro do sistema",
+        lambda: _registrar_erro_sistema_uma_vez(
+            req_id, metodo, rota, tipo, mensagem, traceback_txt,
+            origem),
+    )
+
+
+def _registrar_erro_sistema_uma_vez(req_id, metodo, rota, tipo,
+                                    mensagem, traceback_txt, origem):
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            cur.execute(
+                f"INSERT INTO erros_sistema"
+                f" (criado_em, req_id, metodo, rota, tipo, mensagem,"
+                f" traceback, origem, versao_motor)"
+                f" VALUES ({_cs._agora_sql()}, {_ph()}, {_ph()},"
+                f" {_ph()}, {_ph()}, {_ph()}, {_ph()}, {_ph()},"
+                f" {_ph()})",
+                ((req_id or "").strip(), (metodo or "").strip(),
+                 (rota or "").strip(), (tipo or "").strip(),
+                 (mensagem or "")[:2000],
+                 (traceback_txt or "")[:12000],
+                 (origem or "").strip(), _cerebro.VERSAO_MOTOR),
+            )
+    return True
+
+
+def admin_erros_sistema(limite=50, busca=""):
+    """Erros recentes, mais novos primeiro; a busca casa ID da
+    requisição, rota ou tipo (é a busca que o alerta indica)."""
+    colunas = ("id, criado_em, req_id, metodo, rota, tipo,"
+               " mensagem, traceback, origem, versao_motor")
+    busca = (busca or "").strip()
+    if busca:
+        like = "ILIKE" if _cs._usar_postgres() else "LIKE"
+        termo = f"%{busca}%"
+        return _linhas_desc(
+            "erros_sistema", colunas, limite,
+            f"WHERE req_id {like} {_ph()} OR rota {like} {_ph()}"
+            f" OR tipo {like} {_ph()}",
+            (termo, termo, termo),
+        )
+    return _linhas_desc("erros_sistema", colunas, limite)
+
+
+def contar_erros_sistema(dias=1):
+    """Erros registrados nos últimos N dias (janela do painel)."""
+    from datetime import datetime, timedelta, timezone
+
+    corte = datetime.now(timezone.utc) - timedelta(days=dias)
+    total = 0
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            cur.execute("SELECT criado_em FROM erros_sistema")
+            for (criado_em,) in cur.fetchall():
+                if criado_em is None:
+                    continue
+                valor = criado_em
+                if isinstance(valor, str):
+                    try:
+                        valor = datetime.fromisoformat(
+                            valor.replace("Z", "+00:00"))
+                    except ValueError:
+                        continue
+                if valor.tzinfo is None:
+                    valor = valor.replace(tzinfo=timezone.utc)
+                if valor >= corte:
+                    total += 1
+    return total
+
+
+def expurgar_erros_sistema():
+    """Retenção dos erros: apaga os de mais de 30 dias e devolve
+    quantos saíram. Roda no passo diário de retenção do worker,
+    ao lado de expurgar_retencao (que mantém o próprio contrato).
+    """
+    with _cs._banco() as conn:
+        _garantir_schema(conn)
+        with _cs._cursor(conn) as cur:
+            cur.execute(
+                "DELETE FROM erros_sistema WHERE "
+                + _antes_de(RETENCAO_ERROS_DIAS))
+            return cur.rowcount
 
 
 # --- Lote Correções Potencialização: pontes legadas (I-5) ----------------

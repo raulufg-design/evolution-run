@@ -1,6 +1,7 @@
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -9,6 +10,7 @@ from typing import Literal
 from urllib.parse import quote as _urlquote
 from collections import deque
 from contextlib import asynccontextmanager
+import contextvars
 from datetime import datetime, date, timedelta, timezone
 from email.message import EmailMessage
 import csv
@@ -28,9 +30,11 @@ import re
 import secrets
 import smtplib
 import threading
+import traceback
+import unicodedata
+import uuid
 import zipfile
 import time
-import unicodedata
 import matplotlib
 matplotlib.use('Agg') # Trava o gráfico para não abrir telas no servidor
 import matplotlib.pyplot as plt
@@ -291,13 +295,123 @@ async def _cabecalhos_seguranca(request: Request, call_next):
     return resposta
 
 
+# ==========================================
+# B-5 — OBSERVABILIDADE: O ERRO VIRA REGISTRO (30/12/2026)
+# ==========================================
+# Avaliação Master Dev B-5 + emenda do estudo de confronto
+# (§5.2, convergência 3/3): a fonte primária da evidência de erro
+# deixa de ser o log do Render e passa a ser a tabela
+# `erros_sistema` da fundação, vista na seção "Erros do sistema"
+# do painel. O handler global gravava só o TIPO da exceção num
+# print e o alerta dizia "detalhes no log do serviço" — um log
+# sem os detalhes, como o incidente do HEAD × Content-Length
+# (29/12) provou. Agora: cada requisição ganha um ID, cada erro
+# vira linha com traceback completo, e o alerta carrega o ID e
+# aponta pra página que existe. O log segue como cópia (o print
+# do handler inclui o ID); a fonte é a tabela.
+#
+# O ID nasce NESTE middleware — ASGI puro, por desenho: ele só
+# ADICIONA uma chave nova ao scope e o header da resposta. Nunca
+# reescreve `method`, nunca lê o corpo: middleware que muta o
+# pedido foi a causa do bug de 29/12. Registrado por último, é o
+# middleware do usuário mais externo — até o 429 do rate
+# limiting e a resposta refeita do HEAD carregam o ID.
+_REQ_ID_CONTEXTO = contextvars.ContextVar("evo_req_id", default="")
+
+
+class _MiddlewareIdRequisicao:
+    """ASGI puro: adiciona scope['evo_req_id'] e X-Request-Id."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+        req_id = uuid.uuid4().hex[:16]
+        scope["evo_req_id"] = req_id
+        token = _REQ_ID_CONTEXTO.set(req_id)
+
+        async def _send_com_id(message):
+            if message["type"] == "http.response.start":
+                MutableHeaders(scope=message)["x-request-id"] = req_id
+            await send(message)
+
+        try:
+            await self.app(scope, receive, _send_com_id)
+        finally:
+            _REQ_ID_CONTEXTO.reset(token)
+
+
+app.add_middleware(_MiddlewareIdRequisicao)
+
+
+# Contador de cegueira: se GRAVAR o erro falhar, a falha conta —
+# exposta no /health, pra observabilidade quebrada ser visível
+# em vez de silenciosa (a diferença deliberada pro silêncio do
+# _fundacao_segura, que este lote aposenta).
+_ERRO_GRAVACAO_FALHAS = {"total": 0}
+_ERRO_GRAVACAO_TRAVA = threading.Lock()
+_GRAVANDO_ERRO = threading.local()
+
+
+def _falhas_gravacao_erro():
+    with _ERRO_GRAVACAO_TRAVA:
+        return _ERRO_GRAVACAO_FALHAS["total"]
+
+
+def _limpar_falhas_gravacao_erro():
+    """Zera o contador de cegueira (existe para os testes)."""
+    with _ERRO_GRAVACAO_TRAVA:
+        _ERRO_GRAVACAO_FALHAS["total"] = 0
+
+
+def _registrar_erro_sistema(exc, req_id="", metodo="", rota="",
+                             origem="http500", mensagem=None):
+    """Grava o erro na tabela da fundação. NUNCA lança.
+
+    Best-effort com a disciplina do _fundacao_segura — gravar
+    jamais derruba a requisição nem muda a resposta — e com a
+    diferença do desenho: a falha de gravar CONTA no contador
+    exposto no /health. A trava de recursão (thread-local) impede
+    que a falha de gravar um erro tente gravar a si mesma em
+    laço. Devolve True quando o registro entrou.
+    """
+    if getattr(_GRAVANDO_ERRO, "ativo", False):
+        return False
+    _GRAVANDO_ERRO.ativo = True
+    try:
+        if mensagem is None:
+            mensagem = str(exc)
+        fundacao_store.registrar_erro_sistema(
+            req_id or _REQ_ID_CONTEXTO.get(""),
+            metodo, rota, type(exc).__name__, mensagem[:2000],
+            "".join(traceback.format_exception(
+                type(exc), exc, exc.__traceback__))[:12000],
+            origem)
+        return True
+    except Exception:
+        with _ERRO_GRAVACAO_TRAVA:
+            _ERRO_GRAVACAO_FALHAS["total"] += 1
+        return False
+    finally:
+        _GRAVANDO_ERRO.ativo = False
+
+
 @app.get("/health")
 def saude():
     # Status + banco respondendo (sem contagem nem dado): monitor
     # externo confirma API e banco. A contagem segue protegida em
-    # /admin/codigos_disponiveis.
+    # /admin/codigos_disponiveis. B-5 (30/12/2026): o contador de
+    # falhas de GRAVAÇÃO de erro entra aqui — é só um número, e é
+    # ele que torna visível a cegueira da observabilidade (se o
+    # registro de erros quebrar, este contador sobe e o monitor
+    # enxerga). O histórico de erros em si é interno: mora na
+    # seção "Erros do sistema" do painel, atrás do login.
     db = saude_banco()
-    return {"status": "ok" if db else "degradado", "db": db}
+    return {"status": "ok" if db else "degradado", "db": db,
+            "erros_gravacao_falhas": _falhas_gravacao_erro()}
 
 
 @app.exception_handler(RequestValidationError)
@@ -512,22 +626,35 @@ def _disparar_alerta(chave, assunto, corpo):
         return False
 
 
-def _alertar_erro_500(request, exc):
-    """Sinal 1: erro 500 em rota — rota, método e exceção no alerta."""
+def _alertar_erro_500(request, exc, req_id=""):
+    """Sinal 1: erro 500 em rota — rota, método, exceção e ID.
+
+    B-5 (30/12/2026): o alerta carrega o ID da requisição e
+    aponta pra seção "Erros do sistema" do painel, onde o
+    registro completo (com traceback) mora — nunca mais pra um
+    log vazio. O anti-flood e o canal são os mesmos de sempre.
+    """
     rota = request.url.path
     metodo = request.method
     tipo = type(exc).__name__
-    print(f"ERRO 500 {metodo} {rota}: {tipo}")
+    if not req_id:
+        scope = getattr(request, "scope", None) or {}
+        req_id = scope.get("evo_req_id", "")
+    print(f"ERRO 500 {metodo} {rota}: {tipo}"
+          + (f" [req {req_id}]" if req_id else ""))
     _disparar_alerta(
         f"erro500:{metodo} {rota}:{tipo}",
         f"ALERTA: erro 500 em {metodo} {rota} — Planilha",
         "Uma rota do sistema respondeu erro interno (500).\n\n"
         f"Rota: {metodo} {rota}\n"
-        f"Exceção: {tipo}: {str(exc)[:300]}\n\n"
-        "O visitante viu uma mensagem genérica, sem detalhe técnico. "
-        "Se o erro se repetir, o anti-flood segura os próximos "
-        "avisos por 15 min e o próximo alerta conta os suprimidos. "
-        "Detalhes completos no log do serviço (Render).")
+        f"Exceção: {tipo}: {str(exc)[:300]}\n"
+        + (f"ID da requisição: {req_id}\n" if req_id else "")
+        + "\nO visitante viu uma mensagem genérica, sem detalhe "
+        "técnico. Se o erro se repetir, o anti-flood segura os "
+        "próximos avisos por 15 min e o próximo alerta conta os "
+        "suprimidos. Detalhes completos no painel, seção Erros "
+        "do sistema (/admin#erros)"
+        + (f", buscando pelo ID {req_id}." if req_id else "."))
 
 
 def _alertar_lockout_admin(email, espera_segundos):
@@ -564,18 +691,35 @@ async def _erro_interno_com_alerta(request: Request, exc):
     da API (JSON com detail, PT/EN pelo caminho) e NUNCA ecoa a
     exceção para o visitante. O alerta é fail-open: se ele falhar,
     a resposta 500 sai do mesmo jeito.
+
+    B-5 (30/12/2026): antes do alerta, o erro é GRAVADO na tabela
+    da fundação (tipo, mensagem, traceback completo, rota e o ID
+    da requisição) — a gravação é best-effort e nunca muda esta
+    resposta; se ela falhar, a falha conta no /health.
     """
+    req_id = ""
     try:
-        _alertar_erro_500(request, exc)
+        scope = getattr(request, "scope", None) or {}
+        req_id = scope.get("evo_req_id", "")
+        _registrar_erro_sistema(
+            exc, req_id=req_id, metodo=request.method,
+            rota=request.url.path, origem="http500")
+        _alertar_erro_500(request, exc, req_id=req_id)
     except Exception:
         pass
     _en = request.url.path.startswith("/en")
-    return JSONResponse(
+    resposta = JSONResponse(
         status_code=500,
         content={"detail": ("Internal error. Please try again in a "
                             "moment." if _en else
                             "Erro interno. Tente novamente em "
                             "instantes.")})
+    # A resposta 500 nasce AQUI (no middleware de erro, fora do
+    # middleware do ID) — o header do ID é posto por esta mão,
+    # pra resposta carregar o mesmo ID do registro e do alerta.
+    if req_id:
+        resposta.headers["x-request-id"] = req_id
+    return resposta
 
 
 @app.get("/admin/codigos_disponiveis")
@@ -795,6 +939,7 @@ _ICONES = {
     "evolucao": "<path d='M3 17l6-6 4 4 8-8'/><path d='M15 7h6v6'/>",
     "posvenda": "<rect x='3' y='5' width='18' height='14' rx='2'/><path d='M3 7l9 6 9-6'/>",
     "alertas": "<path d='M12 3 2.5 20h19L12 3z'/><path d='M12 10v4M12 17.2v.3'/>",
+    "erros": "<circle cx='12' cy='12' r='9'/><path d='M9.5 9.5l5 5M14.5 9.5l-5 5'/>",
     "acessos": "<circle cx='8' cy='15.5' r='4'/><path d='M11 12.5 20 3.5M15.5 6l3 3M18 3l2.5 2.5'/>",
     "visao2": "",
 }
@@ -1154,6 +1299,7 @@ def _admin_pagina(titulo, corpo, nav=False, sem_titulo=False,
                  ("planilhas", "Planilhas"), ("leads", "Leads"),
                  ("posvenda", "Pós-venda"),
                  ("alertas", "Alertas do motor"),
+                 ("erros", "Erros do sistema"),
                  ("anuncios", "Anúncios"), ("parceiros", "Parceiros"),
                  # L-A/U7: a trilha de ações ganha lugar no menu —
                  # a aba 'acessos' existia sem link que a abrisse.
@@ -1417,7 +1563,8 @@ def _tabela(cabecalhos, linhas, texto_vazio=None):
 
 
 @app.get("/admin")
-def admin_painel(request: Request, q: str = "", aviso: str = ""):
+def admin_painel(request: Request, q: str = "", aviso: str = "",
+                 erro_q: str = ""):
     if not _admin_autenticado(request):
         return _admin_login()
     from datetime import datetime, timezone, timedelta
@@ -1958,6 +2105,58 @@ def admin_painel(request: Request, q: str = "", aviso: str = ""):
         + _tabela(["Quando", "Distância", "Violações", "Detalhe"],
                   linhas_viol)
         + (_marcador_secao_falha() if falha_viol else ""))
+    # B-5 (30/12/2026): erros do sistema — a fonte primária da
+    # evidência de erro. É a página que o alerta de e-mail indica:
+    # cada erro 500, cada falha engolida pela fundação e cada erro
+    # de geração viram registro com traceback completo, buscável
+    # pelo ID da requisição que o alerta carrega.
+    try:
+        erros_lista = fundacao_store.admin_erros_sistema(30, erro_q)
+        erros_24h = fundacao_store.contar_erros_sistema(1)
+        erros_7d = fundacao_store.contar_erros_sistema(7)
+        falha_erros = False
+    except Exception:
+        erros_lista = []
+        erros_24h = erros_7d = 0
+        falha_erros = True
+    linhas_erros = []
+    for e in erros_lista:
+        _tb_erro = (e.get("traceback") or "").strip()
+        _msg_erro = (e.get("mensagem") or "")[:300]
+        if _tb_erro:
+            _detalhe_erro = (
+                "<details><summary>" + _esc(_msg_erro)
+                + "</summary><pre>" + _esc(_tb_erro)
+                + "</pre></details>")
+        else:
+            _detalhe_erro = _esc(_msg_erro)
+        linhas_erros.append([
+            _esc(_fmt_quando(e.get("criado_em"))),
+            _esc(e.get("req_id") or ""),
+            _esc(((e.get("metodo") or "") + " "
+                  + (e.get("rota") or "")).strip()),
+            _esc(e.get("tipo") or ""),
+            _esc(e.get("origem") or ""),
+            _detalhe_erro,
+        ])
+    secao_erros = (
+        "<h2 id='erros'>" + _icone("erros", 22)
+        + "Erros do sistema</h2>"
+        "<p class='sub'>Cada erro interno vira registro aqui, "
+        "com o traceback completo — é a página que o alerta de "
+        "e-mail indica (busque pelo ID da requisição que ele "
+        "carrega). Últimas 24 h: " + str(erros_24h)
+        + " · últimos 7 dias: " + str(erros_7d)
+        + ". Retenção de 30 dias.</p>"
+        "<form method='get' action='/admin#erros' class='busca'>"
+        "<input type='search' name='erro_q' value='"
+        + _esc(erro_q)
+        + "' placeholder='ID da requisição, rota ou tipo de erro'"
+        " aria-label='Buscar erro'>"
+        " <button type='submit'>Buscar erro</button></form>"
+        + _tabela(["Quando", "ID", "Rota", "Tipo", "Origem",
+                   "Detalhe"], linhas_erros)
+        + (_marcador_secao_falha() if falha_erros else ""))
     # Bloco 4 (A-OP3): Anúncios lê de fonte atualizável e datada.
     try:
         anuncios = fundacao_store.admin_anuncios()
@@ -2286,6 +2485,7 @@ def admin_painel(request: Request, q: str = "", aviso: str = ""):
 
         + secao_posvenda
         + secao_alertas
+        + secao_erros
         + secao_anuncios.replace(
             "</h2>", "</h2>" + _faixa_aviso("anuncios"), 1)
         + secao_parceiros
@@ -3059,11 +3259,21 @@ def _utm_checkout(utms, funil_id):
 
 
 def _fundacao_segura(descricao, funcao, *args, **kwargs):
-    """Executa uma escrita da Fase 0 sem nunca bloquear a entrega."""
+    """Executa uma escrita da Fase 0 sem nunca bloquear a entrega.
+
+    B-5 (30/12/2026): a falha não é mais só um print de uma
+    linha — vira registro na tabela de erros (origem "fundacao",
+    com a descrição da operação e o traceback), pela mesma via
+    best-effort que nunca lança. Se nem o registro couber, a
+    falha conta no contador do /health.
+    """
     try:
         return funcao(*args, **kwargs)
     except Exception as exc:
         print(f"AVISO Fase 0 ({descricao}): {type(exc).__name__}")
+        _registrar_erro_sistema(
+            exc, origem="fundacao",
+            mensagem=f"{descricao}: {exc}")
         return None
 
 
@@ -8442,6 +8652,10 @@ def _worker_reenvio_email(parar):
         if time.monotonic() - ultimo_expurgou > 86400:
             ultimo_expurgou = time.monotonic()
             _fundacao_segura("retencao", fundacao_store.expurgar_retencao)
+            # B-5 (30/12/2026): a retenção dos erros do sistema
+            # (30 dias) roda no mesmo passo diário.
+            _fundacao_segura("retencao_erros",
+                             fundacao_store.expurgar_erros_sistema)
             # Triagem C1 (30/12/2026): o expurgo em duas camadas da
             # triagem roda no mesmo passo diário — texto livre ao
             # fim do ciclo + 45 dias, registro estruturado aos
@@ -11523,7 +11737,7 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
 
     except HTTPException as he:
         raise he
-    except Exception:
+    except Exception as _exc_geracao:
         # Erro interno NUNCA vaza para o comprador: log com traceback
         # e id de correlação; cliente recebe mensagem humana. O código
         # só é queimado depois do PDF pronto, então falha aqui não
@@ -11531,6 +11745,15 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
         import traceback as _tb
         _cid = secrets.token_hex(4)
         print(f"ERRO gerar_planilha_pdf [{_cid}]:\n{_tb.format_exc()}")
+        # B-5 (30/12/2026): a geração é o terceiro sumidouro de
+        # erro — o traceback dela também vira registro na tabela
+        # (origem "geracao"), pra tabela ser a fonte ÚNICA da
+        # evidência e não sobrar erro só no log. O código de
+        # suporte do comprador (_cid) e a resposta não mudam.
+        _registrar_erro_sistema(
+            _exc_geracao, origem="geracao",
+            rota="(geração de planilha)",
+            mensagem=f"suporte {_cid}: {_exc_geracao}")
         raise HTTPException(
             status_code=500,
             detail=(
