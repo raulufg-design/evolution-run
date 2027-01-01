@@ -548,3 +548,12 @@ para gerar planilhas.
   `X-Forwarded-For` (o que o proxy viu), produto fail-closed,
   versão do motor impressa no PDF, amostra determinística sem
   vazar volume bloqueado, contraste/aria-pressed/teclado pontuais.
+
+## Porteira B-4 (armada em 01/01/2027)
+
+O segredo `RENDER_DEPLOY_HOOK_URL` está gravado no GitHub e o Auto-Deploy
+do serviço `evolution-run` está DESLIGADO no Render (provado por releitura
+da API: `autoDeploy: "no"`). Push na `main` publica SOMENTE pelo job
+`deploy` do CI, depois da suíte inteira verde — suíte vermelha não
+publica. O commit que introduziu esta nota é a prova viva da virada:
+nenhum deploy pode nascer dele sem passar pelo hook.
