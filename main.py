@@ -11485,7 +11485,7 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
             "aquecimento, parte principal e desaquecimento. Nos tiros, o descanso vem "
             "escrito com tempo e como descansar: parado ou caminhando, ou trotando "
             "leve no pace do leve indicado.\n\n"
-            "Raul Romão — treinador de corrida\nCREF 12582-G/GO · maratona em 2:56:12 (São Paulo)"
+            "Raul Romão — treinador de corrida, já fiz diversas maratonas\nCREF 12582-G/GO"
         )
         pdf.multi_cell(160, 6.5, carta, align='L')
         pdf.add_page()

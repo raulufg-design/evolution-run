@@ -48,8 +48,10 @@ def test_venda_responde_200(client):
 
 def test_venda_blocos_da_nova_embalagem(client):
     html = client.get("/venda").text
-    # Bloco 0/8 — autoridade real
-    assert "2:56:12" in html
+    # Bloco 0/8 — autoridade real (forma aprovada em 01/01/2027:
+    # selo sem o tempo de maratona, igual à assinatura dos e-mails)
+    assert "Raul Romão, treinador de corrida, já fiz diversas maratonas" in html
+    assert "Maratona em 2:56:12 · CREF" not in html
     assert "CREF 12582-G/GO" in html
     # Hero pergunta (Item 3 do pacote v2, 21/12) + foto
     assert "Qual prova você quer correr?" in html

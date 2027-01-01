@@ -35,8 +35,14 @@ ROTULO_EN_RODAPE = "(marathon, beginner, 28 mi/week, 16 weeks)"
 # e doses idênticos — A/B de 114 perfis no relatório) e os PDFs
 # foram regenerados de novo na mesma leva — PT 8b69336f->cc9f6132,
 # EN ad3673f0->e37da1cc.
-SHA_PT = "cc9f6132922c6f272b35f359cb9a8e50188764f08a2e1246126fffb99f73b805"
-SHA_EN = "e37da1cc5b15d78982c21765548c8aec66d79af9d23dc790e6d1b1869c1cae83"
+# REGENERAÇÃO DA CREDENCIAL (01/01/2027): a linha de credencial dos
+# PDFs trocou para a forma aprovada ('treinador de corrida, já fiz
+# diversas maratonas' / 'running coach - I've run many marathons',
+# sem o tempo 2:56:12) e os PDFs foram regenerados na mesma leva —
+# PT cc9f6132->884f8bff, EN e37da1cc->9c707de4. Caso canônico,
+# volumes, zonas e estrutura idênticos.
+SHA_PT = "884f8bff9c6402b1de0504de776de5c73b59f360ca5ff3edca2f8831d4c4b074"
+SHA_EN = "9c707de4826ec13542d63c24de4a56b52a0b015cd69f4a79eee021f5eb086d32"
 
 
 def _ler(nome):

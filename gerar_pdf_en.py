@@ -605,8 +605,8 @@ def _render_pdf_en(plano: dict) -> bytes:
         "In repetitions, rest is written with time and how to rest: "
         "standing or walking, or jogging easy at the indicated easy "
         "pace.\n\n"
-        "Raul Romao - running coach\n"
-        "CREF 12582-G/GO (Brazilian professional license) - marathon in 2:56:12 (Sao Paulo)")
+        "Raul Romao - running coach - I've run many marathons\n"
+        "CREF 12582-G/GO (Brazilian professional license)")
     pdf.multi_cell(160, 6.5, carta, align="L")
 
     # Athlete data + important notice + zones + chart + strength.
