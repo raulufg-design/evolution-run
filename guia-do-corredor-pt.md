@@ -14,19 +14,21 @@ Raul Romão — Personal e treinador de corrida<br>Maratonista — 2:56:12, Mara
 <thead><tr><th>Cap.</th><th>Conteúdo</th><th>O que você vai dominar</th><th>Pág.</th></tr></thead>
 <tbody>
 <tr><td><strong>00</strong></td><td><a href="#cap-00"><strong>Antes de Gerar</strong></a></td><td>Checklist rápido para preencher o gerador sem erro e aproveitar o seu código único.</td><td><a href="#cap-00">3</a></td></tr>
-<tr><td><strong>—</strong></td><td><a href="#cap-introducao"><strong>Introdução — como usar este guia</strong></a></td><td>Boas-vindas: o que você recebeu, como este guia se usa e onde achar cada coisa durante o ciclo.</td><td><a href="#cap-introducao">4</a></td></tr>
-<tr><td><strong>01</strong></td><td><a href="#cap-01"><strong>Como Ler a Sua Planilha</strong></a></td><td>Fases do ciclo, zonas de ritmo (Z1 a Z6), blocos de 4 semanas e gráfico de volume.</td><td><a href="#cap-01">5</a></td></tr>
-<tr><td><strong>02</strong></td><td><a href="#cap-02"><strong>As Sessões da Semana</strong></a></td><td>Rodagens leves, tiros, fartlek, limiar, tempo run, rampas e a regra dos dias fortes.</td><td><a href="#cap-02">10</a></td></tr>
-<tr><td><strong>03</strong></td><td><a href="#cap-03"><strong>O Longão e o Longo Especial</strong></a></td><td>Progressão semanal, nutrição durante a corrida, esteira e os erros mais comuns.</td><td><a href="#cap-03">14</a></td></tr>
-<tr><td><strong>04</strong></td><td><a href="#cap-04"><strong>Polimento e Semana da Prova</strong></a></td><td>Redução estratégica de volume, ativação final e preparação da véspera.</td><td><a href="#cap-04">17</a></td></tr>
-<tr><td><strong>05</strong></td><td><a href="#cap-05"><strong>Fortalecimento para Corredores</strong></a></td><td>Rotina prática 2 vezes na semana para proteger as articulações e ganhar economia.</td><td><a href="#cap-05">20</a></td></tr>
-<tr><td><strong>06</strong></td><td><a href="#cap-06"><strong>Prevenção de Lesões</strong></a></td><td>Diferença entre desconforto normal e sinal de alerta, e como agir a tempo.</td><td><a href="#cap-06">22</a></td></tr>
-<tr><td><strong>07</strong></td><td><a href="#cap-07"><strong>Alimentação e Hidratação</strong></a></td><td>Combustível no ciclo, pré-treino, hidratação no calor e protocolo do longão.</td><td><a href="#cap-07">24</a></td></tr>
-<tr><td><strong>08</strong></td><td><a href="#cap-08"><strong>Dia da Prova</strong></a></td><td>Aquecimento, controle de largada por distância (5 km a 42 km) e pós-prova.</td><td><a href="#cap-08">26</a></td></tr>
+<tr><td><strong>—</strong></td><td><a href="#cap-introducao"><strong>Introdução — como usar este guia</strong></a></td><td>Boas-vindas: o que você recebeu, como este guia se usa e onde achar cada coisa durante o ciclo.</td><td><a href="#cap-introducao">5</a></td></tr>
+<tr><td><strong>—</strong></td><td><a href="#cap-semana1"><strong>Semana 1 — Começo Rápido</strong></a></td><td>Gere, baixe, coloque no relógio e treine a primeira semana sem travar.</td><td><a href="#cap-semana1">6</a></td></tr>
+<tr><td><strong>—</strong></td><td><a href="#cap-cartao"><strong>Cartão de Consulta Rápida</strong></a></td><td>Zonas e regras de ouro numa página só, para salvar no celular.</td><td><a href="#cap-cartao">7</a></td></tr>
+<tr><td><strong>01</strong></td><td><a href="#cap-01"><strong>Como Ler a Sua Planilha</strong></a></td><td>Fases do ciclo, zonas de ritmo (Z1 a Z6), blocos de 4 semanas e gráfico de volume.</td><td><a href="#cap-01">8</a></td></tr>
+<tr><td><strong>02</strong></td><td><a href="#cap-02"><strong>As Sessões da Semana</strong></a></td><td>Rodagens leves, tiros, fartlek, limiar, tempo run, rampas e a regra dos dias fortes.</td><td><a href="#cap-02">13</a></td></tr>
+<tr><td><strong>03</strong></td><td><a href="#cap-03"><strong>O Longão e o Longo Especial</strong></a></td><td>Progressão semanal, nutrição durante a corrida, esteira e os erros mais comuns.</td><td><a href="#cap-03">17</a></td></tr>
+<tr><td><strong>04</strong></td><td><a href="#cap-04"><strong>Polimento e Semana da Prova</strong></a></td><td>Redução estratégica de volume, ativação final e preparação da véspera.</td><td><a href="#cap-04">19</a></td></tr>
+<tr><td><strong>05</strong></td><td><a href="#cap-05"><strong>Fortalecimento para Corredores</strong></a></td><td>Rotina prática 2 vezes na semana para proteger as articulações e ganhar economia.</td><td><a href="#cap-05">21</a></td></tr>
+<tr><td><strong>06</strong></td><td><a href="#cap-06"><strong>Prevenção de Lesões</strong></a></td><td>Diferença entre desconforto normal e sinal de alerta, e como agir a tempo.</td><td><a href="#cap-06">23</a></td></tr>
+<tr><td><strong>07</strong></td><td><a href="#cap-07"><strong>Alimentação e Hidratação</strong></a></td><td>Combustível no ciclo, pré-treino, hidratação no calor e protocolo do longão.</td><td><a href="#cap-07">25</a></td></tr>
+<tr><td><strong>08</strong></td><td><a href="#cap-08"><strong>Dia da Prova</strong></a></td><td>Aquecimento, controle de largada por distância (5 km a 42 km) e pós-prova.</td><td><a href="#cap-08">27</a></td></tr>
 <tr><td><strong>09</strong></td><td><a href="#cap-09"><strong>Perguntas Frequentes</strong></a></td><td>Respostas diretas sobre trocas de dias, imprevistos, o código e os próximos passos.</td><td><a href="#cap-09">28</a></td></tr>
-<tr><td><strong>9A</strong></td><td><a href="#cap-9a"><strong>Relógio e Calendário: FIT, ICS e COROS</strong></a></td><td>Como colocar os treinos no Garmin, no calendário do celular e no COROS, sem promessa mágica.</td><td><a href="#cap-9a">31</a></td></tr>
-<tr><td><strong>9B</strong></td><td><a href="#cap-9b"><strong>Glossário Rápido</strong></a></td><td>VDOT, pace × velocidade, PSE, limiar fracionado e durabilidade em linguagem simples.</td><td><a href="#cap-9b">32</a></td></tr>
-<tr><td><strong>10</strong></td><td><a href="#cap-10"><strong>Aviso Importante</strong></a></td><td>Limites deste guia e quando procurar um profissional de saúde.</td><td><a href="#cap-10">33</a></td></tr>
+<tr><td><strong>10</strong></td><td><a href="#cap-9a"><strong>Relógio e Calendário: FIT, ICS e COROS</strong></a></td><td>Como colocar os treinos no Garmin, no calendário do celular e no COROS, sem promessa mágica.</td><td><a href="#cap-9a">30</a></td></tr>
+<tr><td><strong>11</strong></td><td><a href="#cap-9b"><strong>Glossário Rápido</strong></a></td><td>VDOT, pace × velocidade, PSE, limiar fracionado e durabilidade em linguagem simples.</td><td><a href="#cap-9b">32</a></td></tr>
+<tr><td><strong>12</strong></td><td><a href="#cap-10"><strong>Aviso Importante</strong></a></td><td>Limites deste guia e quando procurar um profissional de saúde.</td><td><a href="#cap-10">33</a></td></tr>
 <tr><td><strong>—</strong></td><td><a href="#cap-autor"><strong>Sobre o Autor</strong></a></td><td>Quem é o seu treinador e como falar com ele.</td><td><a href="#cap-autor">34</a></td></tr>
 </tbody>
 </table>
@@ -40,11 +42,13 @@ Raul Romão — Personal e treinador de corrida<br>Maratonista — 2:56:12, Mara
 
 ## 0. Antes de Gerar: Checklist do Código Único
 
+*Já gerou a sua planilha? Este capítulo é o checklist de **antes** de gerar — se o seu PDF já saiu, vá direto à Semana 1 — começo rápido (pág. 6) e guarde este capítulo para o próximo ciclo.*
+
 O seu código de acesso único libera **1 geração exclusiva** da sua planilha personalizada em PDF. Assim que a planilha é gerada, o código é usado automaticamente — é o que garante a segurança do seu acesso.
 
-Antes de clicar em **GERAR MINHA PLANILHA (PDF)**, confira estes 5 pontos com atenção:
+Antes de clicar em **GERAR MINHA PLANILHA (PDF)**, confira estes 6 pontos com atenção:
 
-- **Distância e data da prova alvo:** confirme o dia exato da prova no calendário, para que base, construção, fase específica e polimento sejam contados com precisão. O ciclo tem no máximo 24 semanas; prova mais distante começa 24 semanas antes dela.
+- **Distância e data da prova alvo:** confirme o dia exato da prova no calendário, para que base, construção, fase específica e polimento sejam contados com precisão. O ciclo tem no máximo 24 semanas e começa quando você gera: prova mais distante recebe as primeiras 24 semanas — e o ciclo seguinte é gerado com um novo código quando elas terminam.
 - **Tempo recente real:** informe um tempo recente e honesto (prova ou teste), no formato MM:SS ou HH:MM:SS. É dele que o sistema estima o seu VDOT (índice de Daniels & Gilbert) e calcula pace e velocidade de cada zona. Sem tempo recente, a estimativa vem do nível declarado — e vem rotulada como estimativa na planilha.
 - **Dor hoje, idade, rotina e fortalecimento:** responda com sinceridade. Dor atual muda o plano inteiro (qualidade zero, Capítulo 6); idade, rotina, lastro e frequência de fortalecimento calibram volume, progressão e o módulo de força.
 - **Volume semanal atual (km):** coloque a quilometragem que você já corre hoje por semana, sem exagerar. A planilha parte do seu estágio real.
@@ -71,12 +75,43 @@ Este guia acompanha a sua planilha. Ele explica o que cada treino significa, com
 
 - **A planilha em PDF**, com todas as semanas até a prova (até 24), cada treino com **pace (min/km) e velocidade (km/h) lado a lado**, o gráfico de volume, a explicação da semana e o **Raio-X do Ciclo**: fases, semanas e volume projetado de relance.
 - **Este guia**, com as orientações para executar o plano com segurança.
-- **Arquivos do ciclo**: Garmin (.FIT), calendário (.ics) e folha guiada COROS — o Capítulo 9A ensina a usar cada um, com limites e plano B.
+- **Arquivos do ciclo**: Garmin (.FIT), calendário (.ics) e folha guiada COROS — o Capítulo 10 ensina a usar cada um, com limites e plano B.
 - **O canal de suporte**: dúvidas durante o ciclo podem ser levadas ao WhatsApp do Raul Romão (Capítulo 9).
 
 Antes de começar qualquer programa de treino, procure um médico e faça uma avaliação. Se você sentir dor durante o ciclo, pare e procure ajuda — o Capítulo 6 explica como diferenciar desconforto normal de sinal de lesão.
 
 ---PAGE---
+
+## Semana 1 — começo rápido
+
+Acabou de gerar a sua planilha? Não precisa ler o guia inteiro para treinar hoje: estes cinco passos colocam a sua primeira semana de pé. O restante do guia fica de consulta para quando a dúvida aparecer.
+
+1. **Baixe tudo agora.** Salve o PDF da planilha e gere os arquivos de apoio (relógio e calendário, Capítulo 10). Errou algum dado ao gerar? Você tem 30 minutos para gerar de novo com o mesmo código, para o mesmo atleta — passado esse prazo, o código não gera outra vez (Capítulo 00).
+2. **Coloque a semana no relógio e no calendário.** Com os arquivos do passo 1, a semana inteira entra no Garmin, no calendário do celular e no COROS, sem digitar treino por treino (Capítulo 10).
+3. **Conheça as suas zonas.** A primeira página da planilha traz os seus ritmos: decore as zonas dos dias leves (Z1 e Z2) e a do seu dia de qualidade. Não sabe o que cada zona significa? É o Capítulo 1 — e o Cartão de consulta rápida, na página seguinte, resume tudo em uma página só.
+4. **Treine a semana como ela está desenhada.** Dia leve é leve de verdade; dia de qualidade (o treino forte da semana — tiros, limiar ou fartlek) tem aquecimento e desaquecimento; a véspera do longão é soltura (rodagem bem leve); o longão vai em Z2 (Capítulos 2 e 3).
+5. **Feche a semana sem compensar nada.** Perdeu um treino? Não junte dois dias em um nem dobre o seguinte: a regra do treino perdido está no Capítulo 2 e no FAQ (Capítulo 9).
+
+**Na semana 1, não faça:** não adiante treinos da semana 2 para "aproveitar o embalo"; não teste o seu ritmo de prova fora do treino que pede isso; não some quilometragem por fora da planilha — nem "só um trote" nos dias de descanso.
+
+A partir daqui, o guia é o seu manual de consulta: cada capítulo aprofunda um tema. O Cartão de consulta rápida resume as zonas e as regras de ouro; o FAQ (Capítulo 9) responde às dúvidas mais comuns; e o suporte do treinador está no WhatsApp, no fim deste guia.
+
+## Cartão de consulta rápida
+
+As zonas e as regras de ouro da sua planilha, numa página só — salve no celular e consulte no treino. (Os ritmos exatos são os da primeira página da sua planilha; aqui vão os afastamentos em relação ao seu ritmo de referência.)
+
+| Zona | Nome | Pace (referência) | Para que serve |
+|---|---|---|---|
+| Z1 | Regenerativo | + 1:10 a + 1:30 | Aquecimento, desaquecimento e rodagem bem leve |
+| Z2 | Endurance / Leve | + 0:45 a + 1:05 | Rodagens, longão e a maior parte do volume |
+| Z3 | Tempo Run | + 0:25 a + 0:45 | Ritmo forte e sustentado, abaixo do limiar |
+| Z4 | Limiar | + 0:05 a + 0:25 | O ritmo de limiar: o mais rápido que você sustenta por bastante tempo |
+| Z5 | VO2 máx | − 0:15 a + 0:05 | Tiros curtos e intensos |
+| Z6 | Velocidade | − 0:35 a − 0:15 | Tiros curtos e coordenação |
+
+Sem relógio, pelo teste da conversa: leve é frase completa (PSE 2–3/10); limiar é frase curta (PSE 6–7/10). Pace é teto, não obrigação — no calor e no cansaço, manda a sensação.
+
+**Regras de ouro:** (1) A semana é piramidal (80/20): cerca de 75–85% do volume leve; qualidade com teto de 20%. (2) Qualidade: 1 dia por semana com até 4 dias de treino; 2 dias só com 5 ou mais. (3) Nunca dois dias fortes seguidos — e a véspera do longão é sempre leve. (4) Perdeu um treino? Não compense: dia leve perdido, segue a semana; qualidade perdida, só repõe se não for véspera do longão. (5) Dor que muda a passada ou piora durante o treino é sinal de parar — desconforto muscular comum, não (Capítulo 6).
 
 ## 1. Como ler a sua planilha
 
@@ -99,7 +134,7 @@ A primeira página do PDF traz os seus dados, a prova alvo e a tabela de zonas. 
 
 É esse desenho que o **Raio-X do Ciclo** mostra na amostra e na planilha: fase, semanas e volume projetado, para você enxergar o caminho inteiro antes da primeira semana.
 
-O ciclo tem no máximo 24 semanas. Se a sua prova estiver mais longe, o plano cobre as 24 semanas finais — semanas anteriores são base por sua conta, sem empilhar qualidade.
+O ciclo tem no máximo 24 semanas. Se a sua prova estiver mais longe, o plano cobre as primeiras 24 semanas do ciclo — e a própria planilha avisa: ao fim delas, você gera o ciclo seguinte com um novo código, já com a prova no horizonte.
 
 ---PAGE---
 
@@ -273,9 +308,9 @@ Veja como uma semana real da planilha se monta. Exemplo: corredor intermediário
 
 | Dia | Treino | Estrutura |
 |---|---|---|
-| Segunda | 10 km — Qualidade 1 | 5 km de aquecimento (Z2) + Tiros 400 m: 8x 400 m (Z5) com 1' de recuperação + 1 km de desaquecimento |
+| Segunda | 10 km — Qualidade 1 | 4 km de aquecimento (Z2) + Tiros 400 m: 8x 400 m (Z5) com 1' de recuperação (≈1,3 km no total, em Z1) + 1,5 km de desaquecimento — total 10 km |
 | Terça | 7 km — Rodagem leve | 7 km em Z2 |
-| Quinta | 8 km — Qualidade 2 | 4 km de aquecimento (Z2) + Tiros curtos: 10x 200 m (Z6) com 45" de recuperação + 1 km de desaquecimento |
+| Quinta | 8 km — Qualidade 2 | 3,5 km de aquecimento (Z2) + Tiros curtos: 10x 200 m (Z6) com 45" de recuperação (≈1,0 km no total, em Z1) + 1,5 km de desaquecimento — total 8 km |
 | Sábado | 6 km — Soltura pré-longo | 6 km em Z2, leve |
 | Domingo | 17 km — Longo especial | 12 km em Z2 + 4 km no ritmo de prova (4:50 a 5:10) + 1 km de desaquecimento (Z1) |
 
@@ -380,10 +415,13 @@ Os treinos de qualidade continuam existindo, mas ficam curtos: na última semana
 
 ### A véspera
 
-- Refeições normais, sem exagero e sem nada novo. Prefira o que você já come nos dias de treino.
-- Deixe tudo pronto: número de peito, roupa, tênis, gel, relógio carregado.
-- Confirme horário de largada, local e como vai chegar. Planeje chegar com folga.
-- Durma no horário habitual. Se não conseguir dormir bem, não é um problema: uma noite ruim não estraga a prova se a semana foi boa.
+**Checklist da véspera** — marque conforme deixar pronto:
+
+- ☐ Refeições normais, sem exagero e sem nada novo — o que você já come nos dias de treino.
+- ☐ Número de peito, roupa e tênis separados.
+- ☐ Gel (se você usa) separado e relógio carregado.
+- ☐ Horário de largada, local e como chegar confirmados — planeje chegar com folga.
+- ☐ Dormir no horário habitual (uma noite ruim não estraga a prova se a semana foi boa).
 
 ---PAGE---
 
@@ -567,7 +605,10 @@ O longão é o ensaio da prova. Teste nele exatamente o que vai usar no dia: a q
 ## 9. Perguntas frequentes
 
 **Posso trocar os dias de treino de lugar?**
-Sim, desde que mantenha a lógica: um dia de qualidade com até 4 dias/semana (dois só com 5+), nunca em dias seguidos, teto de 20% de qualidade e o dia antes do longão sempre leve. Se trocar, não mude o volume dos dias.
+Sim, desde que mantenha a lógica da semana (Capítulo 2). O essencial: treinos de qualidade nunca em dias seguidos e somando no máximo 20% da quilometragem da semana; a véspera do longão é sempre leve. Se trocar, não mude o volume dos dias.
+
+**Perdi um treino, e agora?**
+Não tente compensar. Perdeu um dia leve: siga a semana normalmente. Perdeu o dia de qualidade: se der, faça-o no dia seguinte, desde que não seja véspera do longão — se não der, deixe passar. Perdeu a semana inteira: volte no volume da semana anterior. Uma sessão perdida não muda o ciclo; tentar juntar dois treinos fortes no mesmo dia ou em dias seguidos é o caminho mais curto para a lesão. A regra completa está no Capítulo 2.
 
 **E se eu ficar doente?**
 Pare de treinar enquanto estiver com febre ou com sintomas fortes. Volte leve, com volume menor, e só retome a qualidade quando estiver recuperado. Uma semana perdida por doença não estraga o ciclo; treinar doente, sim, pode estragar.
@@ -595,7 +636,7 @@ Cada planilha é montada para uma prova, uma data e um objetivo. Para outra prov
 É a semana de recuperação do bloco de 4 semanas. Ela existe para o corpo absorver o treino. Não é semana perdida: é parte do plano.
 
 **O polimento não é pouco treino?**
-É pouco volume de propósito. No polimento, o corpo recupera e chega descansado. A sensação de treinar pouco é normal — e é o sinal de que está funcionando.
+É pouco volume de propósito: no polimento, o corpo recupera e chega descansado (Capítulo 4). A sensação de treinar pouco é normal — e é o sinal de que está funcionando.
 
 **E se eu errar os dados na hora de gerar?**
 Você tem 30 minutos para gerar novamente com o mesmo código, para o mesmo atleta, sem gastar outro código. Depois desse prazo, o código já foi usado. Confira os dados antes de gerar.
@@ -622,7 +663,7 @@ Se você busca acompanhamento semanal próximo, ajustes dinâmicos por feedback 
 
 ---PAGE---
 
-## 9A. Relógio e calendário: FIT, ICS e COROS na prática
+## 10. Relógio e calendário: FIT, ICS e COROS na prática
 
 Junto com o PDF, o seu ciclo pode vir em três formatos de apoio. Eles não mudam o treino: são o mesmo plano, em roupa diferente. Se um formato não funcionar no seu aparelho, o PDF continua sendo a fonte oficial — nenhum treino se perde.
 
@@ -657,7 +698,7 @@ Relógio sem bateria, arquivo recusado, app fora do ar: abra o PDF no celular e 
 
 ---PAGE---
 
-## 9B. Glossário rápido
+## 11. Glossário rápido
 
 - **VDOT:** índice de Daniels & Gilbert que resume seu condicionamento a partir de um tempo recente; dele saem pace e velocidade das zonas.
 - **Pace × velocidade:** pace é min/km (rua); velocidade é km/h (esteira). Mesmo ritmo, duas linguagens.
@@ -669,7 +710,7 @@ Relógio sem bateria, arquivo recusado, app fora do ar: abra o PDF no celular e 
 
 ---PAGE---
 
-## 10. Aviso importante
+## 12. Aviso importante
 
 Este guia e a planilha têm caráter educativo. Eles não substituem avaliação médica, acompanhamento profissional individualizado nem orientação de nutricionista.
 
@@ -684,7 +725,7 @@ Este guia e a planilha têm caráter educativo. Eles não substituem avaliação
 
 <!-- Foto do autor: ebook-corrida-evolution-run.src/media/autor.jpg — inserida pelo build_ebook.py ao lado do texto -->
 
-**Raul Romão — CREF 12582-G/GO** é personal e treinador de corrida, à frente da Raul Romão Assessoria Esportiva, em Goiânia/GO. Raul Romão, treinador de corrida, já fiz diversas maratonas.
+**Raul Romão — CREF 12582-G/GO** é personal e treinador de corrida, à frente da Raul Romão Assessoria Esportiva, em Goiânia/GO, e já fez diversas maratonas.
 
 A Planilha Personalizada de Corrida de Rua é montada para provas de 5, 10, 15, 21 e 42 km — ou para quem ainda não tem prova — com base em objetivo, distância, data, nível, rotina, dor, idade, tempo recente, dias disponíveis, lastro e fortalecimento.
 

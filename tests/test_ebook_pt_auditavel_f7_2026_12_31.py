@@ -29,7 +29,9 @@ def test_canonico_pt_versionado_integro():
     # primeira checagem real provou ser uma edição mais antiga).
     # Passada de credibilidade de 01/01/2027: 34 págs, 643.511 bytes
     # (C-01 a C-04 + sumário com páginas/links e fim da página órfã).
-    assert len(dados) == 643511
+    # Publicação final do lote 2 (01/01/2027): 34 págs, 652.276 bytes
+    # (reflow + pacote de melhorias; ver entrega_email).
+    assert len(dados) == 652276
 
 
 def test_paginas_pdf_confere_com_o_en_do_repo():

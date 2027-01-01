@@ -24,8 +24,8 @@ Raul Romão — Running coach and co-founder of Evolution Run<br>Marathoner — 
 <tr><td><strong>07</strong></td><td><a href="#ch-07"><strong>Food and Hydration</strong></a></td><td>Fuel during the cycle, pre-workout meals, hydration in the heat and the long-run protocol.</td><td><a href="#ch-07">24</a></td></tr>
 <tr><td><strong>08</strong></td><td><a href="#ch-08"><strong>Race Day</strong></a></td><td>Warm-up, controlling your start by distance (3K to the marathon) and post-race.</td><td><a href="#ch-08">26</a></td></tr>
 <tr><td><strong>09</strong></td><td><a href="#ch-09"><strong>Frequently Asked Questions</strong></a></td><td>Straight answers about swapping days, unexpected events, the code and the next steps.</td><td><a href="#ch-09">28</a></td></tr>
-<tr><td><strong>9A</strong></td><td><a href="#ch-9a"><strong>Watch and Calendar: FIT, ICS and COROS</strong></a></td><td>How to put your workouts on your Garmin, on your phone calendar and on COROS, with no magic promises.</td><td><a href="#ch-9a">31</a></td></tr>
-<tr><td><strong>10</strong></td><td><a href="#ch-10"><strong>Important Notice</strong></a></td><td>The limits of this guide and when to look for a health professional.</td><td><a href="#ch-10">32</a></td></tr>
+<tr><td><strong>10</strong></td><td><a href="#ch-9a"><strong>Watch and Calendar: FIT, ICS and COROS</strong></a></td><td>How to put your workouts on your Garmin, on your phone calendar and on COROS, with no magic promises.</td><td><a href="#ch-9a">31</a></td></tr>
+<tr><td><strong>11</strong></td><td><a href="#ch-10"><strong>Important Notice</strong></a></td><td>The limits of this guide and when to look for a health professional.</td><td><a href="#ch-10">32</a></td></tr>
 <tr><td><strong>—</strong></td><td><a href="#ch-author"><strong>About the Author</strong></a></td><td>Who your coach is and how to reach Evolution Run.</td><td><a href="#ch-author">33</a></td></tr>
 </tbody>
 </table>
@@ -69,7 +69,7 @@ This guide goes with your plan. It explains what each workout means, how to exec
 
 - **The plan in PDF**, with every week up to race day, the paces for each zone, the volume chart and the structure of each training day.
 - **This guide**, with the guidance to execute the plan safely.
-- **Cycle files**: Garmin (.FIT), calendar (.ics) and the COROS guided sheet — Chapter 9A teaches you how to use each one, with their limits and a plan B.
+- **Cycle files**: Garmin (.FIT), calendar (.ics) and the COROS guided sheet — Chapter 10 teaches you how to use each one, with their limits and a plan B.
 - **The support channel**: questions during the cycle can be taken to the Evolution Run WhatsApp (Chapter 9).
 
 Before starting any training program, see a doctor and get a checkup. If you feel pain during the cycle, stop and get help — Chapter 6 explains how to tell normal discomfort from a sign of injury.
@@ -95,7 +95,7 @@ The first page of the PDF shows your information, your goal race and the zone ta
 | **Specific Phase** | From the middle of the cycle to the start of the taper | Bring the body closer to the reality of the race: intervals, threshold work and special long runs with blocks at your goal pace come in. |
 | **Taper (Tapering)** | The last 2 to 4 weeks | Reduce volume strategically while keeping short, fast stimuli, to shed the accumulated fatigue and arrive rested. |
 
-The cycle shown in the plan has a maximum of 24 weeks. If your race is further away than that, the plan starts 24 weeks before it.
+The cycle shown in the plan has a maximum of 24 weeks and starts when you generate it. If your race is further away than that, the plan covers the first 24 weeks — and when they end, you generate the next cycle with a new code, with the race on the horizon.
 
 ---PAGE---
 
@@ -262,7 +262,7 @@ See how a real week of the plan comes together. Example: intermediate runner, 10
 
 | Day | Workout | Structure |
 |---|---|---|
-| Monday | 6.2 mi — Quality 1 | 3.1 mi warm-up (Z2) + 400 m intervals: 8 × 400 m (Z5) with 1 min recovery + 0.6 mi cooldown |
+| Monday | 6.2 mi — Quality 1 | 2.5 mi warm-up (Z2) + 400 m intervals: 8 × 400 m (Z5) with 1 min recovery (≈0.8 mi in total, in Z1) + 0.9 mi cooldown — total 6.2 mi |
 | Tuesday | 4.3 mi — Easy run | 4.3 mi in Z2 |
 | Thursday | 5.0 mi — Quality 2 | 2.5 mi warm-up (Z2) + Short reps: 10 × 200 m (Z6) with 45 sec recovery + 0.6 mi cooldown |
 | Saturday | 3.7 mi — Pre-long-run shakeout | 3.7 mi in Z2, easy |
@@ -369,10 +369,13 @@ Quality workouts still exist, but they get short: in the last week, the activati
 
 ### The day before
 
-- Normal meals, no exaggerating and nothing new. Prefer what you already eat on training days.
-- Lay everything out: race bib, clothes, shoes, gels, charged watch.
-- Confirm the start time, the location and how you will get there. Plan to arrive with time to spare.
-- Go to sleep at your usual time. If you cannot sleep well, it is not a problem: one bad night does not ruin a race if the week was good.
+**Day-before checklist** — tick each item as you get it ready:
+
+- ☐ Normal meals, no exaggerating and nothing new — what you already eat on training days.
+- ☐ Race bib, clothes and shoes laid out.
+- ☐ Gels (if you use them) set aside and watch charged.
+- ☐ Start time, location and how you will get there confirmed — plan to arrive with time to spare.
+- ☐ Sleep at your usual time (one bad night does not ruin a race if the week was good).
 
 ---PAGE---
 
@@ -607,7 +610,7 @@ If you are looking for close weekly follow-up, dynamic adjustments based on work
 
 ---PAGE---
 
-## 9A. Watch and calendar: FIT, ICS and COROS in practice
+## 10. Watch and calendar: FIT, ICS and COROS in practice
 
 Along with the PDF, your cycle may come in three support formats. They do not change the training: it is the same plan, in different clothes. If one format does not work on your device, the PDF remains the official source — no workout is lost.
 
@@ -642,7 +645,7 @@ Dead watch battery, a rejected file, an app that's down: open the PDF on your ph
 
 ---PAGE---
 
-## 10. Important notice
+## 11. Important notice
 
 This guide and the plan are educational in nature. They do not replace a medical evaluation, individualized professional follow-up or the guidance of a registered dietitian.
 
@@ -657,7 +660,7 @@ This guide and the plan are educational in nature. They do not replace a medical
 
 <!-- Author photo: same photo as the Portuguese edition — inserted by build_ebook_en.py next to the text -->
 
-**Raul Romão — CREF 12582-G/GO** is a running coach and co-founder of Evolution Run, a road running coaching service. Raul Romão, running coach — I've run many marathons.
+**Raul Romão — CREF 12582-G/GO** is a running coach and co-founder of Evolution Run, a road running coaching service, and has run many marathons.
 
 Evolution Run builds personalized plans for runners from 3K to the marathon, based on each athlete's goal, distance, race date, level and current volume.
 

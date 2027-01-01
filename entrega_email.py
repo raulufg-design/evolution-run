@@ -126,17 +126,18 @@ EBOOK_PT_CANONICO = "guia-do-corredor-pt.pdf"
 # versionado na estreia (35 págs, 642.577 bytes). Trocar o arquivo sem
 # atualizar estas constantes faz a checagem falhar alto — é a trava,
 # não um acidente.
-# PASSADA DE CREDIBILIDADE (01/01/2027, aprovada pelo Raul): C-01
-# (colofão sem a linha fiscal MEI/CNPJ, decisão dele), C-02 (Sobre o
-# autor na forma aprovada; a capa mantém o 2:56:12 por decisão dele),
-# C-03 (remissão do suporte para o Capítulo 9), C-04 (fases unificadas
-# nas três que a planilha imprime) + sumário com páginas/links,
-# bookmarks e fim da página órfã — 34 págs, 643.511 bytes. A fonte
-# guia-do-corredor-pt.md voltou a ser a fonte verdadeira da edição
-# (reconstruída da edição servida + os 3 trechos do longão da F7
-# Etapa 2, com diff de texto zerado fora das correções aprovadas).
+# PUBLICAÇÃO FINAL DO LOTE 2 (01/01/2027, prévia aprovada pelo Raul
+# com o pacote de melhorias da análise crítica): reflow completo do
+# miolo (fim do "subseção = página nova"), página "Semana 1 — começo
+# rápido", cartão de consulta rápida, FAQ reestruturada, condensações
+# C-06/C-07/C-08, correção das "24 semanas finais" + caixa no Cap. 00,
+# pacote M-1 a M-8 (WhatsApp wa.me, metadados, sinalização no Cap. 00,
+# checklist da véspera, microacabamento), C-11 (somas do exemplo) e
+# renumeração 9A/9B -> 10/11 e Aviso -> 12 — 34 págs, 652.276 bytes.
+# Fonte de conteúdo: guia-do-corredor-pt.md; fonte de construção
+# (layout): guia-do-corredor-pt.html, ambos versionados.
 EBOOK_PT_SHA256_ESPERADO = (
-    "473a98076c2372879503b4c934c59d569c1ac5d557981a28565440e839d925f5")
+    "f529c75d86c05f51f23bf0130362bbe3cfcaa5ec5270c79b4c491a4c71667409")
 EBOOK_PT_PAGINAS_ESPERADAS = 34
 
 
