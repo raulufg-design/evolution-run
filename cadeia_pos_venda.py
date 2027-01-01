@@ -56,8 +56,8 @@ _RODAPE_EN = (
     "You received this email because you bought the Personalized "
     "Running Plan; your data is used only to deliver your product.")
 
-_ASSINATURA_PT = "Bons treinos!\nRaul Romão, maratonista 2:56:12"
-_ASSINATURA_EN = "Happy training!\nRaul Romão, marathoner 2:56:12"
+_ASSINATURA_PT = "Bons treinos!\nRaul Romão, treinador de corrida, já fiz diversas maratonas"
+_ASSINATURA_EN = "Happy training!\nRaul Romão, running coach — I've run many marathons"
 
 _ROTULO_EN = {
     "5 km": "5K", "10 km": "10K", "15 km": "15K",

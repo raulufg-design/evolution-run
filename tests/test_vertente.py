@@ -25,9 +25,12 @@ Fecha, para sempre:
     mensal/trimestral/semestral alinhada à tabela confirmada de
     22/12/2026 com os selos reais (-10%/-15%) e os códigos reais do
     Asaas (os links de sempre, corrigidos no lugar via API e
-    conferidos por leitura da API na publicação), e o anual da
-    Corrida isolado no bloco CORRIDA_ANUAL_DECISAO_PENDENTE com os
-    valores de hoje, à espera da decisão dele.
+    conferidos por leitura da API na publicação); e o desfecho do
+    anual da Corrida: RETIRADO do seletor por decisão de Raul em
+    01/01/2027 (auditoria pré-anúncios — o link do Asaas está
+    desativado e o plano anual não combina com o produto), junto com
+    a troca do código da Híbrida anual para o link vivo do Asaas
+    (o código antigo não existia mais na conta).
 """
 import base64
 import re
@@ -57,17 +60,17 @@ def _vertente():
 # publicada em 28/12/2026), com os códigos reais do Asaas — os links
 # foram corrigidos no lugar via API em 28/12/2026 (149,00/402,30/
 # 759,90, Pix habilitado) e conferidos por leitura da API. Corrida
-# anual: PONTO DE DECISÃO — valores de hoje, no bloco isolado
-# CORRIDA_ANUAL_DECISAO_PENDENTE, até a palavra dele.
+# anual: RETIRADO por decisão de Raul em 01/01/2027 — não existe
+# mais na tabela. Híbrida anual: código trocado em 01/01/2027 para
+# o link vivo da conta (o antigo não existia mais no Asaas).
 TABELA_DESENHO = {
     ("hibrida", "mensal"): ("R$ 249,90", 249.90, "", "zlhs77tw7whqnxde", ""),
     ("hibrida", "trimestral"): ("R$ 237,40", 712.20, "R$ 37,50", "nd6r76zkofifc7k4", "-5%"),
     ("hibrida", "semestral"): ("R$ 224,90", 1349.40, "R$ 150,00", "w2379rmtopxi1qg0", "-10%"),
-    ("hibrida", "anual"): ("R$ 199,90", 2398.80, "R$ 600,00", "1fgg8h5w2w7t1q6s", "-20%"),
+    ("hibrida", "anual"): ("R$ 199,90", 2398.80, "R$ 600,00", "rpl85yqythl1n3ej", "-20%"),
     ("corrida", "mensal"): ("R$ 149,00", 149.00, "", "npdch1koiwwqyc7m", ""),
     ("corrida", "trimestral"): ("R$ 134,10", 402.30, "R$ 44,70", "zeitnia2wnou382b", "-10%"),
     ("corrida", "semestral"): ("R$ 126,65", 759.90, "R$ 134,10", "ig6cni9hf8cykxud", "-15%"),
-    ("corrida", "anual"): ("R$ 119,90", 1438.80, "R$ 360,00", "hxb47cb0mw12q80t", "-20%"),
     ("musculacao", "mensal"): ("R$ 179,90", 179.90, "", "d92iq9aukz8x7mox", ""),
     ("musculacao", "trimestral"): ("R$ 170,90", 512.70, "R$ 27,00", "obl7x933jc8axdlb", "-5%"),
     ("musculacao", "semestral"): ("R$ 161,90", 971.40, "R$ 108,00", "9ya373ec0zuw87gd", "-10%"),
@@ -98,18 +101,6 @@ def _tabela_da_pagina():
         achados[(dono, m.group(1))] = (
             m.group(2), float(m.group(4)), economia, m.group(5),
             m.group(6))
-    # F-5: o anual da corrida mora no bloco isolado de decisão, fora da
-    # tabela — ele entra no mapa com a mesma régua dos demais.
-    m = re.search(
-        r'const CORRIDA_ANUAL_DECISAO_PENDENTE = \{\s*preco: "([^"]+)",'
-        r'\s*detalhe: "[^"]*",\s*economia: "([^"]*)",\s*total: ([0-9.]+),'
-        r'\s*asaas: "([^"]+)",\s*selo: "([^"]*)" \}', html)
-    if m:
-        economia = (re.search(r"(R\$ [0-9.,]+)", m.group(2)).group(1)
-                    if m.group(2) else "")
-        achados[("corrida", "anual")] = (
-            m.group(1), float(m.group(3)), economia, m.group(4),
-            m.group(5))
     return achados
 
 
@@ -310,11 +301,18 @@ def test_f5_codigos_reais_do_asaas_sem_placeholder():
         assert not linha[3].startswith("PENDENTE_F5_"), (modalidade, ciclo)
 
 
-def test_f5_anual_da_corrida_isolado_no_ponto_de_decisao():
+def test_f5_anual_da_corrida_retirado_por_decisao():
+    """Desfecho do ponto de decisão (Raul, 01/01/2027, auditoria
+    pré-anúncios): o anual da Corrida saiu do seletor — o bloco
+    isolado e o código do link desativado não podem voltar, e a
+    Corrida fica só com os três ciclos da tabela confirmada."""
     html = _vertente()
-    assert "const CORRIDA_ANUAL_DECISAO_PENDENTE" in html
-    assert "anual:      CORRIDA_ANUAL_DECISAO_PENDENTE" in html
-    # até a decisão, o bloco guarda os valores de hoje (escada antiga)
+    assert "const CORRIDA_ANUAL_DECISAO_PENDENTE" not in html
+    assert "hxb47cb0mw12q80t" not in html
     achados = _tabela_da_pagina()
-    assert achados[("corrida", "anual")][:2] == ("R$ 119,90", 1438.80)
-    assert achados[("corrida", "anual")][3] == "hxb47cb0mw12q80t"
+    assert ("corrida", "anual") not in achados
+    assert {c for (m, c) in achados if m == "corrida"} == {
+        "mensal", "trimestral", "semestral"}
+    # e a Híbrida anual aponta para o link vivo do Asaas
+    assert achados[("hibrida", "anual")][3] == "rpl85yqythl1n3ej"
+    assert "1fgg8h5w2w7t1q6s" not in html

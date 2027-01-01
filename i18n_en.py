@@ -1255,7 +1255,7 @@ _FOOTER_EN = (
 )
 FALLBACK_EBOOK_EN = (
     "Bonus: The Runner's Guide download link is temporarily "
-    "unavailable in this email. Email us at raul.ufg@gmail.com "
+    "unavailable in this email. Message us on WhatsApp support "
     "and we will send you the file — your bonus is guaranteed.")
 _WHATSAPP = "https://wa.me/5562981045600"
 _GENERATOR_EN = "https://raulromao.com.br/en"
@@ -1302,7 +1302,7 @@ def build_code_email_en(name: str, code: str,
         f"(replies within 1 business day, Mon-Fri, Brasilia time UTC-3).\n"
         f"WhatsApp is also available:\n{_WHATSAPP}\n\n"
         "Happy training!\n"
-        "Raul Romão, marathoner 2:56:12\n\n"
+        "Raul Romão, running coach — I've run many marathons\n\n"
         f"{_FOOTER_EN}\n"
     )
     bonus_html = (
@@ -1352,12 +1352,15 @@ def build_code_email_en(name: str, code: str,
         "again with the same code and the same name, without "
         "spending another code.</p>"
         "<p>Your purchase has an unconditional 15-day money-back "
-        "guarantee. For runners 18+ only.</p>"
+        "guarantee. For runners 18+ only. Single training cycle: "
+        "no check-in and no mid-cycle readjustment.</p>"
         f"{bonus_html}"
-        f'<p>Questions? Message us on WhatsApp: '
-        f'<a href="{_WHATSAPP}">+55 62 98104-5600</a></p>'
-        "<p>Happy training!<br><strong>Raul Romão, marathoner "
-        "2:56:12</strong></p>"
+        f'<p>Questions? Email support in English: '
+        f'raul.ufg@gmail.com (replies within 1 business day, '
+        f'Mon-Fri, Brasilia time UTC-3), or message us on '
+        f'WhatsApp: <a href="{_WHATSAPP}">+55 62 98104-5600</a></p>'
+        "<p>Happy training!<br><strong>Raul Romão, running coach "
+        "— I've run many marathons</strong></p>"
         '<hr><p style="font-size:12px;color:#778">'
         + _FOOTER_EN.replace("\n", "<br>") + "</p>"
         "</div></div></body></html>"
@@ -1409,6 +1412,10 @@ def build_pdf_email_en(name: str, distance_km: float,
             "workout.")
     if bonus_url:
         lines += ["", "Bonus — The Runner's Guide:", bonus_url]
+    else:
+        # B2 parity: the bonus never vanishes in silence (same
+        # rule as the PT emails and the EN code email).
+        lines += ["", FALLBACK_EBOOK_EN]
     if redownload_url:
         lines += ["",
                   "If you lose the attachment, download it again "
@@ -1428,7 +1435,7 @@ def build_pdf_email_en(name: str, distance_km: float,
         _WHATSAPP,
         "",
         "Happy training!",
-        "Raul Romão, marathoner 2:56:12",
+        "Raul Romão, running coach — I've run many marathons",
         "",
         _FOOTER_EN,
     ]

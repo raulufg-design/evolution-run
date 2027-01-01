@@ -7,7 +7,22 @@ gerador EN registrar a MESMA DejaVu pelo mesmo caminho do PT
 se o EN voltar a embutir Helvetica (ou perder a DejaVu), a suíte
 quebra. Também confere que o conteúdo/paginação do caso curto de
 referência não se perde com a fonte mais larga.
+
+Correção 01/01/2027 (auditoria pré-anúncios, item 5): o caso curto
+tem data de prova FIXA (12/02/2027), mas _montar_dados_plano deriva
+o número de semanas de date.today() — a cada virada de dia o ciclo
+encurtava e a paginação esperada (8) virava 7 (a suíte amanheceu
+vermelha em 01/01 sem nenhuma mudança de código). Defeito do TESTE,
+não do produto: em produção a data da prova é dado do comprador e o
+ciclo tem que depender dela e de hoje. Aqui, como no lote
+GLOSSÁRIO-DATA, a montagem do caso roda sob um relógio de
+referência fixo — 23/12/2026, o dia da calibração do glossário —
+trocando main.date só durante a construção e restaurando ao fim.
+Nenhuma asserção muda: fontes, conteúdo e as 8 páginas seguem
+exigidos, agora sobre um caso que é o mesmo em qualquer dia.
 """
+from contextlib import contextmanager
+from datetime import date
 import shutil
 import subprocess
 
@@ -21,6 +36,28 @@ pytestmark = pytest.mark.skipif(
     reason="pdffonts (poppler) é necessário para inspecionar o PDF")
 
 
+_HOJE_REFERENCIA = date(2026, 12, 23)
+
+
+class _DataReferencia(date):
+    """date cujo today() é sempre a referência fixa do caso."""
+
+    @classmethod
+    def today(cls):
+        return cls(_HOJE_REFERENCIA.year, _HOJE_REFERENCIA.month,
+                   _HOJE_REFERENCIA.day)
+
+
+@contextmanager
+def _relogio_na_referencia():
+    original = main.date
+    main.date = _DataReferencia
+    try:
+        yield
+    finally:
+        main.date = original
+
+
 def _pdf_en_caso_curto():
     ficha = main.FichaAluno(
         codigo_acesso="TESTE", nome="Ana Runner", distancia="10 km",
@@ -31,7 +68,8 @@ def _pdf_en_caso_curto():
         idade=30, anos_corrida="comecando", fortalecimento="1x",
         lesao_12m="nao", maior_distancia="ate_5km",
         regularidade="quase_todas", maior_sessao_30d_km=8)
-    plano = main._montar_dados_plano(ficha, "TESTE")
+    with _relogio_na_referencia():
+        plano = main._montar_dados_plano(ficha, "TESTE")
     adaptado = adaptar_plano_real(
         plano, ficha, main._blocos_enxutos, main._blocos_grafico_treino)
     return gerar_pdf_en_bytes(adaptado)

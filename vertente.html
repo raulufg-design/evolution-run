@@ -361,19 +361,18 @@ section[id],.bloco[id]{scroll-margin-top:96px}
 // R$ 126,65); os códigos Asaas são os MESMOS links de sempre, corrigidos
 // NO LUGAR via API em 28/12/2026 (valores 149,00/402,30/759,90 e Pix
 // habilitado, conferidos por leitura da API na publicação — trava
-// anti-link-falso do lote). O anual da Corrida
-// é PONTO DE DECISÃO isolado no bloco CORRIDA_ANUAL_DECISAO_PENDENTE,
-// logo acima desta tabela. A trava de integridade está em
+// anti-link-falso do lote). O anual da Corrida foi RETIRADO por
+// decisão de Raul em 01/01/2027 (ver o bloco F-5 logo acima desta
+// tabela). A trava de integridade está em
 // tests/test_vertente.py. Trocar preço ou link = editar esta tabela.
-// ===== F-5 · PONTO DE DECISÃO — ANUAL DA CORRIDA (isolado em 27/12/2026) =====
-// A tabela confirmada por Raul em 22/12/2026 NÃO tem anual. Até a palavra
-// dele, este bloco guarda os valores de hoje (escada antiga), num ponto
-// único e trocável: (a) manter = não tocar aqui; (b) recalcular na lógica
-// da tabela dele = trocar só este bloco (o cálculo está no relatório da
-// prévia F-5); (c) retirar = apagar este bloco e a linha "anual:" da
-// corrida (exige ciclos por modalidade — ver o relatório). NÃO alinhar
-// o anual por conta própria.
-const CORRIDA_ANUAL_DECISAO_PENDENTE = { preco: "R$ 119,90", detalhe: "por mês · total do ciclo R$ 1.438,80", economia: "Você economiza R$ 360,00 no ciclo", total: 1438.80, asaas: "hxb47cb0mw12q80t", selo: "-20%" };
+// ===== F-5 · ANUAL DA CORRIDA RETIRADO (decisão de Raul, 01/01/2027) =====
+// A tabela confirmada por Raul em 22/12/2026 NÃO tem anual. O bloco
+// isolado CORRIDA_ANUAL_DECISAO_PENDENTE guardou os valores da escada
+// antiga até a palavra dele; na auditoria pré-anúncios de 01/01/2027
+// ele decidiu RETIRAR o anual da Corrida do seletor (o link do Asaas
+// está desativado e o plano anual não combina com o produto). A
+// Corrida oferece só mensal/trimestral/semestral; os botões de ciclo
+// que a modalidade não tem são escondidos pelo render().
 const MODALIDADES = {
   hibrida: {
     nome: "Consultoria Híbrida: Musculação + Corrida",
@@ -383,7 +382,7 @@ const MODALIDADES = {
       mensal:     { preco: "R$ 249,90", detalhe: "por mês, recorrente", economia: "", total: 249.90, asaas: "zlhs77tw7whqnxde", selo: "" },
       trimestral: { preco: "R$ 237,40", detalhe: "por mês · total do ciclo R$ 712,20", economia: "Você economiza R$ 37,50 no ciclo", total: 712.20, asaas: "nd6r76zkofifc7k4", selo: "-5%" },
       semestral:  { preco: "R$ 224,90", detalhe: "por mês · total do ciclo R$ 1.349,40", economia: "Você economiza R$ 150,00 no ciclo", total: 1349.40, asaas: "w2379rmtopxi1qg0", selo: "-10%" },
-      anual:      { preco: "R$ 199,90", detalhe: "por mês · total do ciclo R$ 2.398,80", economia: "Você economiza R$ 600,00 no ciclo", total: 2398.80, asaas: "1fgg8h5w2w7t1q6s", selo: "-20%" }
+      anual:      { preco: "R$ 199,90", detalhe: "por mês · total do ciclo R$ 2.398,80", economia: "Você economiza R$ 600,00 no ciclo", total: 2398.80, asaas: "rpl85yqythl1n3ej", selo: "-20%" }
     }
   },
   corrida: {
@@ -393,8 +392,7 @@ const MODALIDADES = {
     ciclos: {
       mensal:     { preco: "R$ 149,00", detalhe: "por mês, recorrente", economia: "", total: 149.00, asaas: "npdch1koiwwqyc7m", selo: "" },
       trimestral: { preco: "R$ 134,10", detalhe: "por mês · total do ciclo R$ 402,30", economia: "Você economiza R$ 44,70 no ciclo", total: 402.30, asaas: "zeitnia2wnou382b", selo: "-10%" },
-      semestral:  { preco: "R$ 126,65", detalhe: "por mês · total do ciclo R$ 759,90", economia: "Você economiza R$ 134,10 no ciclo", total: 759.90, asaas: "ig6cni9hf8cykxud", selo: "-15%" },
-      anual:      CORRIDA_ANUAL_DECISAO_PENDENTE
+      semestral:  { preco: "R$ 126,65", detalhe: "por mês · total do ciclo R$ 759,90", economia: "Você economiza R$ 134,10 no ciclo", total: 759.90, asaas: "ig6cni9hf8cykxud", selo: "-15%" }
     }
   },
   musculacao: {
@@ -511,15 +509,22 @@ document.querySelectorAll(".objetivo").forEach(b => {
 
 function render() {
   const m = MODALIDADES[modalidadeAtual];
+  // modalidade sem o ciclo selecionado (ex.: Corrida não tem anual
+  // desde 01/01/2027) cai para o trimestral, o padrão da casa
+  if (!m.ciclos[cicloAtual]) cicloAtual = "trimestral";
   const c = m.ciclos[cicloAtual];
   document.querySelectorAll("#modalidades .chip").forEach(b => {
     const on = b.dataset.modalidade === modalidadeAtual;
     b.classList.toggle("ativo", on); b.setAttribute("aria-pressed", on);
   });
   document.querySelectorAll("#ciclos .chip").forEach(b => {
+    const cd = m.ciclos[b.dataset.ciclo];
+    // ciclo que a modalidade não oferece fica escondido (Corrida sem anual)
+    b.style.display = cd ? "" : "none";
+    if (!cd) return;
     const on = b.dataset.ciclo === cicloAtual;
     b.classList.toggle("ativo", on); b.setAttribute("aria-pressed", on);
-    const selo = m.ciclos[b.dataset.ciclo].selo || "";
+    const selo = cd.selo || "";
     b.innerHTML = b.dataset.rotulo + (selo ? " <small>" + selo + "</small>" : "");
   });
   document.querySelectorAll(".objetivo").forEach(b => {

@@ -7980,6 +7980,7 @@ def enviar_pdf_por_email(email, nome, distancia, data_prova, pdf_bytes,
                    else str(data_prova))
         email_en = build_pdf_email_en(
             nome, distancia_km, data_en, updated=atualizada,
+            bonus_url=_link_ebook_assinado("en") or None,
             redownload_url=link_redownload,
             has_ics=bool(ics_bytes))
         mensagem = EmailMessage()
@@ -8008,6 +8009,7 @@ def enviar_pdf_por_email(email, nome, distancia, data_prova, pdf_bytes,
             return False
         return True
     primeiro = ((nome or "").strip().split() or ["corredor(a)"])[0]
+    ebook_url = _link_ebook_assinado("pt")
     linhas = [
         f"Olá, {primeiro},",
         "",
@@ -8032,18 +8034,32 @@ def enviar_pdf_por_email(email, nome, distancia, data_prova, pdf_bytes,
             "(válido por 30 dias):",
             link_redownload,
         ]
+    if ebook_url:
+        linhas += [
+            "",
+            "Bônus: baixe o e-book Guia do Corredor aqui:",
+            ebook_url,
+        ]
+    else:
+        # B2: bônus nunca some em silêncio (mesma regra do e-mail do código).
+        linhas += ["", "Bônus: " + _FALLBACK_EBOOK]
     linhas += [
         "",
         "Se este e-mail cair em spam ou promoções, marque como não é spam para receber as próximas cópias.",
         "Guarde este e-mail: ele é a cópia do ciclo que você gerou. "
         "O código continua de uso único — este link não gera um "
         "ciclo novo.",
+        "Se sentir dor, pare e procure avaliação médica. "
+        "Ciclo único de treinamento: sem check-in e sem reajuste "
+        "no meio do ciclo.",
         "",
-        "Dúvidas? Fale com a gente no WhatsApp:",
+        "Dúvidas? Escreva para raul.ufg@gmail.com (resposta em até "
+        "1 dia útil, de segunda a sexta, no horário de Brasília) "
+        "ou fale com a gente no WhatsApp:",
         f"https://wa.me/{_WHATSAPP_SUPORTE}",
         "",
         "Bons treinos!",
-        "Raul Romão, maratonista 2:56:12",
+        "Raul Romão, treinador de corrida, já fiz diversas maratonas",
         "",
         _RODAPE_EMAIL_TEXTO,
     ]
@@ -8092,6 +8108,8 @@ def _corpo_email_texto(nome, codigo, ebook_url):
         "o mesmo código e o mesmo nome, sem gastar outro código.",
         "",
         "Sua compra tem garantia incondicional de 15 dias.",
+        "Para maiores de 18 anos. Ciclo único de treinamento: "
+        "sem check-in e sem reajuste no meio do ciclo.",
     ]
     if ebook_url:
         linhas += [
@@ -8104,11 +8122,13 @@ def _corpo_email_texto(nome, codigo, ebook_url):
         linhas += ["", _FALLBACK_EBOOK]
     linhas += [
         "",
-        "Dúvidas? Fale com a gente no WhatsApp:",
+        "Dúvidas? Escreva para raul.ufg@gmail.com (resposta em até "
+        "1 dia útil, de segunda a sexta, no horário de Brasília) "
+        "ou fale com a gente no WhatsApp:",
         f"https://wa.me/{_WHATSAPP_SUPORTE}",
         "",
         "Bons treinos!",
-        "Raul Romão, maratonista 2:56:12",
+        "Raul Romão, treinador de corrida, já fiz diversas maratonas",
         "",
         _RODAPE_EMAIL_TEXTO,
     ]
@@ -8148,10 +8168,11 @@ def _corpo_email_html(nome, codigo, ebook_url):
 <strong>30 minutos</strong> após a primeira geração para gerar o PDF de novo com
 o mesmo código e o mesmo nome, sem gastar outro código.</p>
 <p>Sua compra tem garantia incondicional de 15 dias.</p>
+<p>Para maiores de 18 anos. Ciclo único de treinamento: sem check-in e sem reajuste no meio do ciclo.</p>
 {ebook}
-<p>Dúvidas? Fale com a gente no WhatsApp:
+<p>Dúvidas? Escreva para raul.ufg@gmail.com (resposta em até 1 dia útil, de segunda a sexta, no horário de Brasília) ou fale com a gente no WhatsApp:
 <a href="https://wa.me/{_WHATSAPP_SUPORTE}">+55 62 98104-5600</a></p>
-<p>Bons treinos!<br><strong>Raul Romão, maratonista 2:56:12</strong></p>
+<p>Bons treinos!<br><strong>Raul Romão, treinador de corrida, já fiz diversas maratonas</strong></p>
 <hr><p style="font-size:12px;color:#778">Raul Romão Assessoria Esportiva · CREF 12582-G/GO<br>MEI Raul Romão Costa · CNPJ 38.424.267/0001-89 · Goiânia/GO<br>Você recebeu este e-mail porque comprou a Planilha Personalizada; seus dados são usados só para entregar seu produto (LGPD).</p>
 </div></div></body></html>"""
 
@@ -8369,7 +8390,7 @@ def _corpo_email_amostra_lead_texto(nome, amostra):
         f"https://wa.me/{_WHATSAPP_SUPORTE}",
         "",
         "Bons treinos!",
-        "Raul Romão, maratonista 2:56:12",
+        "Raul Romão, treinador de corrida, já fiz diversas maratonas",
         "",
         # Rodape proprio do lead (o _RODAPE_EMAIL_TEXTO e do comprador:
         # o lead NAO comprou — recebeu porque pediu a amostra).
@@ -8415,7 +8436,7 @@ def _corpo_email_amostra_lead_html(nome, amostra):
 <p><a href="{checkout}" style="display:block;text-align:center;background:#0b6fa4;color:#fff;padding:14px;border-radius:999px;text-decoration:none;font-weight:bold">Quero meu ciclo completo</a></p>
 <p>Dúvidas? Fale com a gente no WhatsApp:
 <a href="https://wa.me/{_WHATSAPP_SUPORTE}">+55 62 98104-5600</a></p>
-<p>Bons treinos!<br><strong>Raul Romão, maratonista 2:56:12</strong></p>
+<p>Bons treinos!<br><strong>Raul Romão, treinador de corrida, já fiz diversas maratonas</strong></p>
 <hr><p style="font-size:12px;color:#778">Raul Romão Assessoria Esportiva · CREF 12582-G/GO<br>MEI Raul Romão Costa · CNPJ 38.424.267/0001-89 · Goiânia/GO<br>Você recebeu este e-mail porque pediu a amostra no quiz e autorizou o envio; para excluir seus dados, peça pelo WhatsApp de suporte (LGPD).</p>
 </div></div></body></html>"""
 
