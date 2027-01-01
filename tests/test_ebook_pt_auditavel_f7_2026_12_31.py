@@ -22,17 +22,20 @@ def test_canonico_pt_versionado_integro():
     assert hashlib.sha256(dados).hexdigest() == \
         entrega_email.EBOOK_PT_SHA256_ESPERADO
     assert entrega_email._paginas_pdf(dados) == \
-        entrega_email.EBOOK_PT_PAGINAS_ESPERADAS == 35
+        entrega_email.EBOOK_PT_PAGINAS_ESPERADAS == 34
     # Canônico vigente desde 31/12/2026: a edição servida ao comprador
     # atrás da EBOOK_URL, promovida com a palavra do Raul (a estreia da
     # forma B versionou o candidato de 16/12, 641.888 bytes, que a
     # primeira checagem real provou ser uma edição mais antiga).
-    assert len(dados) == 642577
+    # Passada de credibilidade de 01/01/2027: 34 págs, 643.511 bytes
+    # (C-01 a C-04 + sumário com páginas/links e fim da página órfã).
+    assert len(dados) == 643511
 
 
 def test_paginas_pdf_confere_com_o_en_do_repo():
-    # Controle do contador: o manual EN do repo tem 34 páginas
-    # (medido na auditoria F7) — o contador não é um palpite.
+    # Controle do contador: o manual EN do repo tem 33 páginas
+    # (34 na auditoria F7; a passada de credibilidade de 01/01/2027
+    # matou a página órfã do capítulo 9A) — o contador não é palpite.
     caminho = os.path.join(os.path.dirname(main.__file__),
                            "runners-guide-en-parity.pdf")
     if not os.path.isfile(caminho):
@@ -41,7 +44,7 @@ def test_paginas_pdf_confere_com_o_en_do_repo():
         dados = base64.b64decode(open(caminho).read())
     else:
         dados = open(caminho, "rb").read()
-    assert entrega_email._paginas_pdf(dados) == 34
+    assert entrega_email._paginas_pdf(dados) == 33
 
 
 def test_checagem_ok_quando_servido_e_o_canonico(monkeypatch):
@@ -51,7 +54,7 @@ def test_checagem_ok_quando_servido_e_o_canonico(monkeypatch):
         buscar_conteudo=lambda u: canonico)
     assert ok, motivo
     assert d["servido_sha256"] == d["esperado_sha256"]
-    assert d["servido_paginas"] == 35
+    assert d["servido_paginas"] == 34
 
 
 def test_checagem_falha_com_conteudo_divergente(monkeypatch):

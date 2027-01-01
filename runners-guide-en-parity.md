@@ -10,22 +10,23 @@ Raul Romão — Running coach and co-founder of Evolution Run<br>Marathoner — 
 
 ## Contents
 
-<table class="compact">
-<thead><tr><th>Ch.</th><th>Content</th><th>What you will master</th></tr></thead>
+<table class="compact sumario">
+<thead><tr><th>Ch.</th><th>Content</th><th>What you will master</th><th>Page</th></tr></thead>
 <tbody>
-<tr><td><strong>00</strong></td><td><strong>Before You Generate</strong></td><td>Quick checklist to fill in the generator without mistakes and make the most of your one-time code.</td></tr>
-<tr><td><strong>01</strong></td><td><strong>How to Read Your Plan</strong></td><td>Phases of the cycle, pace zones (Z1 to Z6), 4-week blocks and the volume chart.</td></tr>
-<tr><td><strong>02</strong></td><td><strong>The Sessions of the Week</strong></td><td>Easy runs, intervals, fartlek, threshold, tempo runs, hill reps and the hard-day rule.</td></tr>
-<tr><td><strong>03</strong></td><td><strong>The Long Run and the Special Long Run</strong></td><td>Weekly progression, fueling during the run, the treadmill and the most common mistakes.</td></tr>
-<tr><td><strong>04</strong></td><td><strong>Taper and Race Week</strong></td><td>Strategic volume reduction, final activation and race-eve preparation.</td></tr>
-<tr><td><strong>05</strong></td><td><strong>Strength Training for Runners</strong></td><td>A practical twice-a-week routine to protect your joints and gain running economy.</td></tr>
-<tr><td><strong>06</strong></td><td><strong>Injury Prevention</strong></td><td>The difference between normal discomfort and a warning sign, and how to act in time.</td></tr>
-<tr><td><strong>07</strong></td><td><strong>Food and Hydration</strong></td><td>Fuel during the cycle, pre-workout meals, hydration in the heat and the long-run protocol.</td></tr>
-<tr><td><strong>08</strong></td><td><strong>Race Day</strong></td><td>Warm-up, controlling your start by distance (3K to the marathon) and post-race.</td></tr>
-<tr><td><strong>09</strong></td><td><strong>Frequently Asked Questions</strong></td><td>Straight answers about swapping days, unexpected events, the code and the next steps.</td></tr>
-<tr><td><strong>9A</strong></td><td><strong>Watch and Calendar: FIT, ICS and COROS</strong></td><td>How to put your workouts on your Garmin, on your phone calendar and on COROS, with no magic promises.</td></tr>
-<tr><td><strong>10</strong></td><td><strong>Important Notice</strong></td><td>The limits of this guide and when to look for a health professional.</td></tr>
-<tr><td><strong>—</strong></td><td><strong>About the Author</strong></td><td>Who your coach is and how to reach Evolution Run.</td></tr>
+<tr><td><strong>00</strong></td><td><a href="#ch-00"><strong>Before You Generate</strong></a></td><td>Quick checklist to fill in the generator without mistakes and make the most of your one-time code.</td><td><a href="#ch-00">3</a></td></tr>
+<tr><td><strong>—</strong></td><td><a href="#ch-intro"><strong>Introduction — how to use this guide</strong></a></td><td>Welcome: what you received, how this guide is used and where to find each thing during the cycle.</td><td><a href="#ch-intro">4</a></td></tr>
+<tr><td><strong>01</strong></td><td><a href="#ch-01"><strong>How to Read Your Plan</strong></a></td><td>Phases of the cycle, pace zones (Z1 to Z6), 4-week blocks and the volume chart.</td><td><a href="#ch-01">5</a></td></tr>
+<tr><td><strong>02</strong></td><td><a href="#ch-02"><strong>The Sessions of the Week</strong></a></td><td>Easy runs, intervals, fartlek, threshold, tempo runs, hill reps and the hard-day rule.</td><td><a href="#ch-02">10</a></td></tr>
+<tr><td><strong>03</strong></td><td><a href="#ch-03"><strong>The Long Run and the Special Long Run</strong></a></td><td>Weekly progression, fueling during the run, the treadmill and the most common mistakes.</td><td><a href="#ch-03">14</a></td></tr>
+<tr><td><strong>04</strong></td><td><a href="#ch-04"><strong>Taper and Race Week</strong></a></td><td>Strategic volume reduction, final activation and race-eve preparation.</td><td><a href="#ch-04">17</a></td></tr>
+<tr><td><strong>05</strong></td><td><a href="#ch-05"><strong>Strength Training for Runners</strong></a></td><td>A practical twice-a-week routine to protect your joints and gain running economy.</td><td><a href="#ch-05">20</a></td></tr>
+<tr><td><strong>06</strong></td><td><a href="#ch-06"><strong>Injury Prevention</strong></a></td><td>The difference between normal discomfort and a warning sign, and how to act in time.</td><td><a href="#ch-06">22</a></td></tr>
+<tr><td><strong>07</strong></td><td><a href="#ch-07"><strong>Food and Hydration</strong></a></td><td>Fuel during the cycle, pre-workout meals, hydration in the heat and the long-run protocol.</td><td><a href="#ch-07">24</a></td></tr>
+<tr><td><strong>08</strong></td><td><a href="#ch-08"><strong>Race Day</strong></a></td><td>Warm-up, controlling your start by distance (3K to the marathon) and post-race.</td><td><a href="#ch-08">26</a></td></tr>
+<tr><td><strong>09</strong></td><td><a href="#ch-09"><strong>Frequently Asked Questions</strong></a></td><td>Straight answers about swapping days, unexpected events, the code and the next steps.</td><td><a href="#ch-09">28</a></td></tr>
+<tr><td><strong>9A</strong></td><td><a href="#ch-9a"><strong>Watch and Calendar: FIT, ICS and COROS</strong></a></td><td>How to put your workouts on your Garmin, on your phone calendar and on COROS, with no magic promises.</td><td><a href="#ch-9a">31</a></td></tr>
+<tr><td><strong>10</strong></td><td><a href="#ch-10"><strong>Important Notice</strong></a></td><td>The limits of this guide and when to look for a health professional.</td><td><a href="#ch-10">32</a></td></tr>
+<tr><td><strong>—</strong></td><td><a href="#ch-author"><strong>About the Author</strong></a></td><td>Who your coach is and how to reach Evolution Run.</td><td><a href="#ch-author">33</a></td></tr>
 </tbody>
 </table>
 
@@ -69,7 +70,7 @@ This guide goes with your plan. It explains what each workout means, how to exec
 - **The plan in PDF**, with every week up to race day, the paces for each zone, the volume chart and the structure of each training day.
 - **This guide**, with the guidance to execute the plan safely.
 - **Cycle files**: Garmin (.FIT), calendar (.ics) and the COROS guided sheet — Chapter 9A teaches you how to use each one, with their limits and a plan B.
-- **The support channel**: questions during the cycle can be taken to the Evolution Run WhatsApp (Chapter 10).
+- **The support channel**: questions during the cycle can be taken to the Evolution Run WhatsApp (Chapter 9).
 
 Before starting any training program, see a doctor and get a checkup. If you feel pain during the cycle, stop and get help — Chapter 6 explains how to tell normal discomfort from a sign of injury.
 
@@ -656,7 +657,7 @@ This guide and the plan are educational in nature. They do not replace a medical
 
 <!-- Author photo: same photo as the Portuguese edition — inserted by build_ebook_en.py next to the text -->
 
-**Raul Romão — CREF 12582-G/GO** is a running coach and co-founder of Evolution Run, a road running coaching service. Marathoner with 2:56:12 at the São Paulo International Marathon, in April 2026.
+**Raul Romão — CREF 12582-G/GO** is a running coach and co-founder of Evolution Run, a road running coaching service. Raul Romão, running coach — I've run many marathons.
 
 Evolution Run builds personalized plans for runners from 3K to the marathon, based on each athlete's goal, distance, race date, level and current volume.
 
