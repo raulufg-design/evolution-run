@@ -1,12 +1,19 @@
 """Item 4, Frente A (E5) — trava da fonte única PT×EN no PDF.
 
 Até este lote o PDF EN renderizava em Helvetica (fonte interna do
-fpdf2) enquanto o PT usa DejaVu registrada de fonts/. A troca faz o
-gerador EN registrar a MESMA DejaVu pelo mesmo caminho do PT
+fpdf2) enquanto o PT usa fonte registrada de fonts/. A troca faz o
+gerador EN registrar a MESMA fonte pelo mesmo caminho do PT
 (fonts/*.b64 -> .ttf). Esta trava impede a regressão silenciosa:
-se o EN voltar a embutir Helvetica (ou perder a DejaVu), a suíte
-quebra. Também confere que o conteúdo/paginação do caso curto de
-referência não se perde com a fonte mais larga.
+se o EN voltar a embutir Helvetica (ou perder a fonte registrada),
+a suíte quebra. Também confere que o conteúdo/paginação do caso
+curto de referência não se perde com a fonte mais larga.
+
+Troca de sistema (01/01/2027, rodada do esqueleto aprovada pelo
+Raul): os dois geradores aposentaram a DejaVu e adotaram o sistema
+Archivo (títulos) + Inter (corpo) — os mesmos arquivos de fonts/,
+registrados pelo mesmo caminho. A trava passa a exigir Inter e
+Archivo embutidas e a ausência de Helvetica e de DejaVuSans; o
+propósito (paridade PT×EN de fonte) é o mesmo.
 
 Correção 01/01/2027 (auditoria pré-anúncios, item 5): o caso curto
 tem data de prova FIXA (12/02/2027), mas _montar_dados_plano deriva
@@ -83,10 +90,12 @@ def _fontes(pdf_bytes, tmp_path):
     return out
 
 
-def test_pdf_en_usa_dejavu_sem_helvetica(tmp_path):
+def test_pdf_en_usa_sistema_archivo_inter_sem_helvetica(tmp_path):
     fontes = _fontes(_pdf_en_caso_curto(), tmp_path)
-    assert "DejaVuSans" in fontes
+    assert "Inter" in fontes
+    assert "Archivo" in fontes
     assert "Helvetica" not in fontes
+    assert "DejaVuSans" not in fontes
 
 
 def test_pdf_en_conteudo_e_paginacao_preservados(tmp_path):

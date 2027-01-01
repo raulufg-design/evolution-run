@@ -134,10 +134,14 @@ EBOOK_PT_CANONICO = "guia-do-corredor-pt.pdf"
 # pacote M-1 a M-8 (WhatsApp wa.me, metadados, sinalização no Cap. 00,
 # checklist da véspera, microacabamento), C-11 (somas do exemplo) e
 # renumeração 9A/9B -> 10/11 e Aviso -> 12 — 34 págs, 652.276 bytes.
+# RODADA DO ESQUELETO (01/01/2027, aprovada pelo Raul com a capa
+# Conceito B): sistema Archivo+Inter, capa editorial grafite, tabelas
+# híbridas (PSE/Fala/pontos, Total, chips de severidade), constantes
+# de acessibilidade e marca d'água fora do miolo — 34 págs, 587694 bytes.
 # Fonte de conteúdo: guia-do-corredor-pt.md; fonte de construção
 # (layout): guia-do-corredor-pt.html, ambos versionados.
 EBOOK_PT_SHA256_ESPERADO = (
-    "f529c75d86c05f51f23bf0130362bbe3cfcaa5ec5270c79b4c491a4c71667409")
+    "1cde002a781adc6f66996fefbb14ceb726cb66ade2054b3d9d061e892c74fbeb")
 EBOOK_PT_PAGINAS_ESPERADAS = 34
 
 

@@ -114,14 +114,14 @@ The zones are pace ranges per mile, calculated from your goal pace and adjusted 
 
 <p class="caption">From the easiest to the hardest: Z1 and Z2 in green, Z3 and Z4 in yellow, Z5 and Z6 in red — the same colors as in the plan PDF.</p>
 
-| Zone | Name | Pace (per mile) | What it is for |
+| Zone | Name | Pace (per mile) | PSE | What it is for |
 |---|---|---|---|
-| Z1 | Recovery | reference pace + 1:53 to + 2:25 | Warm-up, cooldown and very easy runs |
-| Z2 | Endurance / Easy | reference pace + 1:12 to + 1:45 | Easy runs, the long run and most of the volume |
-| Z3 | Tempo Run | reference pace + 0:40 to + 1:12 | Strong, sustained pace, below threshold |
-| Z4 | Threshold | reference pace + 0:08 to + 0:40 | Threshold pace, the fastest you can hold for a long time |
-| Z5 | VO2 max | reference pace − 0:24 to + 0:08 | Short, intense intervals |
-| Z6 | Speed | reference pace − 0:56 to − 0:24 | Short reps and coordination |
+| Z1 ●○○○○○ | Recovery | reference pace + 1:53 to + 2:25 | 1–2 | Warm-up, cooldown and very easy runs |
+| Z2 ●●○○○○ | Endurance / Easy | reference pace + 1:12 to + 1:45 | 2–3 | Easy runs, the long run and most of the volume |
+| Z3 ●●●○○○ | Tempo Run | reference pace + 0:40 to + 1:12 | 4–5 | Strong, sustained pace, below threshold |
+| Z4 ●●●●○○ | Threshold | reference pace + 0:08 to + 0:40 | 6–7 | Threshold pace, the fastest you can hold for a long time |
+| Z5 ●●●●●○ | VO2 max | reference pace − 0:24 to + 0:08 | 8–9 | Short, intense intervals |
+| Z6 ●●●●●● | Speed | reference pace − 0:56 to − 0:24 | 10 | Short reps and coordination |
 
 Your **race pace** is your goal pace with a margin of about 16 seconds per mile on either side. It is the pace that shows up in the race-pace blocks of the special long run and in the specific workouts.
 
@@ -138,15 +138,16 @@ Your **race pace** is your goal pace with a margin of about 16 seconds per mile 
 
 To see how the zones look in practice, take an example: an intermediate runner with a 10K goal race and a race pace of 8:03 per mile has a reference pace of 7:29 per mile, and the zones look like this:
 
-| Zone | Name | Pace (per mile) | How it feels |
+| Zone | Name | Pace (per mile) | PSE | Talk |
 |---|---|---|---|
-| Z1 | Recovery | 9:22 to 9:54 | Very easy, you can chat without effort |
-| Z2 | Endurance / Easy | 8:41 to 9:14 | Easy, conversational |
-| Z3 | Tempo Run | 8:09 to 8:41 | Strong, you speak in short phrases |
-| Z4 | Threshold | 7:37 to 8:09 | Strong, hard to hold a conversation |
-| Z5 | VO2 max | 7:05 to 7:37 | Very strong, one- or two-word phrases only |
-| Z6 | Speed | 6:33 to 7:05 | Maximum, no talking |
-| Race pace | — | 7:47 to 8:19 | The 10K goal pace |
+| Z1 ●○○○○○ | Recovery | 9:22 to 9:54 | 1–2 | Full sentences |
+| Z2 ●●○○○○ | Endurance / Easy | 8:41 to 9:14 | 2–3 | Full sentences |
+| Z3 ●●●○○○ | Tempo Run | 8:09 to 8:41 | 4–5 | Short phrases |
+| Z4 ●●●●○○ | Threshold | 7:37 to 8:09 | 6–7 | Hard to talk |
+| Z5 ●●●●●○ | VO2 max | 7:05 to 7:37 | 8–9 | A few words |
+| Z6 ●●●●●● | Speed | 6:33 to 7:05 | 10 | No talking |
+
+> **Reference — race pace:** in this example, 7:47 to 8:19 per mile (the 10K goal pace). It is not a zone: it sits between Z3 and Z4.
 
 Notice two things: most workouts happen in Z2, between 8:41 and 9:14 per mile, and race pace (7:47 to 8:19) sits between Z3 and Z4. That is why race-pace training feels demanding but controlled: it is not your maximum.
 
@@ -260,13 +261,13 @@ The plan already distributes the workouts this way. If you train on different da
 
 See how a real week of the plan comes together. Example: intermediate runner, 10K, base volume of 25 miles per week, training on Monday, Tuesday, Thursday, Saturday and Sunday, with the long run on Sunday. Week 10 of a 12-week cycle, with 30 miles in total:
 
-| Day | Workout | Structure |
+| Day | Workout | Structure | Total |
 |---|---|---|
-| Monday | 6.2 mi — Quality 1 | 2.5 mi warm-up (Z2) + 400 m intervals: 8 × 400 m (Z5) with 1 min recovery (≈0.8 mi in total, in Z1) + 0.9 mi cooldown — total 6.2 mi |
-| Tuesday | 4.3 mi — Easy run | 4.3 mi in Z2 |
-| Thursday | 5.0 mi — Quality 2 | 2.5 mi warm-up (Z2) + Short reps: 10 × 200 m (Z6) with 45 sec recovery + 0.6 mi cooldown |
-| Saturday | 3.7 mi — Pre-long-run shakeout | 3.7 mi in Z2, easy |
-| Sunday | 10.6 mi — Special long run | 7.5 mi in Z2 + 2.5 mi at race pace (7:47 to 8:19 per mile) + 0.6 mi cooldown (Z1) |
+| Monday | 6.2 mi — Quality 1 | 2.5 mi warm-up (Z2) + 400 m intervals: 8 × 400 m (Z5) with 1 min recovery (≈0.8 mi in total, in Z1) + 0.9 mi cooldown | 6.2 mi |
+| Tuesday | 4.3 mi — Easy run | 4.3 mi in Z2 | 4.3 mi |
+| Thursday | 5.0 mi — Quality 2 | 2.5 mi warm-up (Z2) + Short reps: 10 × 200 m (Z6) with 45 sec recovery + 0.6 mi cooldown | 5.0 mi |
+| Saturday | 3.7 mi — Pre-long-run shakeout | 3.7 mi in Z2, easy | 3.7 mi |
+| Sunday | 10.6 mi — Special long run | 7.5 mi in Z2 + 2.5 mi at race pace (7:47 to 8:19 per mile) + 0.6 mi cooldown (Z1) | 10.6 mi |
 
 Notice the logic: the two quality days (Monday and Thursday) never fall on back-to-back days or on the day before the long run; Saturday is just a shakeout; and Sunday, the long run, is 10.6 miles on its own — about 35% of the week's 30 miles. The warm-up and cooldown are already inside each day's mileage: there is nothing to add on top.
 

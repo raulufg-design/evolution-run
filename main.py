@@ -3008,25 +3008,29 @@ def _pdf_recuperacao(plano):
     pdf.add_font("DejaVu", "", os.path.join(_fonts_dir, "DejaVuSans.ttf"))
     pdf.add_font("DejaVu", "B",
                  os.path.join(_fonts_dir, "DejaVuSans-Bold.ttf"))
+    pdf.add_font("Inter", "", os.path.join(_fonts_dir, "Inter-Regular.ttf"))
+    pdf.add_font("Inter", "B", os.path.join(_fonts_dir, "Inter-Bold.ttf"))
+    pdf.add_font("Archivo", "", os.path.join(_fonts_dir, "Archivo-Bold.ttf"))
+    pdf.add_font("Archivo", "B", os.path.join(_fonts_dir, "Archivo-ExtraBold.ttf"))
     pdf.set_auto_page_break(auto=True, margin=14)
     pdf.add_page()
     pdf.set_fill_color(6, 40, 63)
     pdf.rect(0, 0, 210, 34, "F")
     pdf.set_y(8)
-    pdf.set_font("DejaVu", "B", 17)
+    pdf.set_font("Archivo", "B", 17)
     pdf.set_text_color(255, 255, 255)
     pdf.cell(0, 9, "Planilha Personalizada de Corrida de Rua", new_x="LMARGIN", new_y="NEXT",
              align="C")
-    pdf.set_font("DejaVu", "", 11)
+    pdf.set_font("Inter", "", 11)
     pdf.set_text_color(159, 216, 245)
     pdf.cell(0, 7, "Raul Romão Assessoria Esportiva · cópia de recuperação",
              new_x="LMARGIN", new_y="NEXT", align="C")
     pdf.set_y(42)
     pdf.set_text_color(23, 32, 42)
-    pdf.set_font("DejaVu", "B", 13)
+    pdf.set_font("Archivo", "B", 13)
     pdf.cell(0, 8, str(plano.get("nome") or ficha.get("nome") or "Aluno"),
              new_x="LMARGIN", new_y="NEXT")
-    pdf.set_font("DejaVu", "", 10.5)
+    pdf.set_font("Inter", "", 10.5)
     detalhes = [
         ("Objetivo", ficha.get("distancia")),
         ("Tempo atual", _tempo_legivel(ficha.get("tempo_atual"))),
@@ -3042,9 +3046,9 @@ def _pdf_recuperacao(plano):
     zonas = dados.get("zonas") or {}
     if zonas:
         pdf.ln(3)
-        pdf.set_font("DejaVu", "B", 11.5)
+        pdf.set_font("Inter", "B", 11.5)
         pdf.cell(0, 7, "Zonas de ritmo (pace · velocidade p/ esteira)", new_x="LMARGIN", new_y="NEXT")
-        pdf.set_font("DejaVu", "", 10.5)
+        pdf.set_font("Inter", "", 10.5)
         for nome_zona in ("Z1", "Z2", "Z3", "Z4", "Z5", "Z6", "Alvo"):
             if zonas.get(nome_zona):
                 pdf.cell(0, 6, f"{nome_zona}: "
@@ -3052,14 +3056,14 @@ def _pdf_recuperacao(plano):
                          new_x="LMARGIN", new_y="NEXT")
     for semana in dados.get("semanas") or []:
         pdf.ln(4)
-        pdf.set_font("DejaVu", "B", 12.5)
+        pdf.set_font("Archivo", "B", 12.5)
         titulo_sem = f"Semana {semana.get('semana', '')}"
         if semana.get("fase"):
             titulo_sem += f" · {semana['fase']}"
         if semana.get("volume") is not None:
             titulo_sem += f" · {semana['volume']} km"
         pdf.cell(0, 8, titulo_sem, new_x="LMARGIN", new_y="NEXT")
-        pdf.set_font("DejaVu", "", 10.5)
+        pdf.set_font("Inter", "", 10.5)
         treinos = semana.get("treinos") or []
         if isinstance(treinos, dict):
             itens = list(treinos.items())
@@ -3072,11 +3076,11 @@ def _pdf_recuperacao(plano):
                 vol = str(treino.get("Treino") or "")
                 cab = ("Descanso" if vol.strip().startswith("0")
                        else vol.replace("km", " km"))
-                pdf.set_font("DejaVu", "B", 10.5)
+                pdf.set_font("Inter", "B", 10.5)
                 pdf.set_x(pdf.l_margin)
                 pdf.multi_cell(
                     0, 6, f"{treino.get('Dia') or dia} — {cab}")
-                pdf.set_font("DejaVu", "", 10.5)
+                pdf.set_font("Inter", "", 10.5)
                 for linha in _blocos_enxutos(
                         treino["Estrutura"], vol,
                         zonas.get("Z2") or "", p_z6=zonas.get("Z6"),
@@ -3094,7 +3098,7 @@ def _pdf_recuperacao(plano):
                 texto = str(treino)
             pdf.multi_cell(0, 6, f"{dia}: {texto}")
     pdf.ln(6)
-    pdf.set_font("DejaVu", "", 9.5)
+    pdf.set_font("Inter", "", 9.5)
     pdf.set_text_color(91, 107, 122)
     pdf.multi_cell(
         0, 5.5,
@@ -7177,7 +7181,9 @@ def _garantir_fontes():
     import base64
 
     pasta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
-    for nome in ("DejaVuSans.ttf", "DejaVuSans-Bold.ttf"):
+    for nome in ("DejaVuSans.ttf", "DejaVuSans-Bold.ttf",
+                 "Inter-Regular.ttf", "Inter-Bold.ttf",
+                 "Archivo-Bold.ttf", "Archivo-ExtraBold.ttf"):
         caminho = os.path.join(pasta, nome)
         if not os.path.exists(caminho):
             with open(caminho + ".b64", "r", encoding="ascii") as f:
@@ -11285,7 +11291,7 @@ class _PlanilhaPDF(FPDF):
         if self.page_no() <= 1:
             return
         self.set_y(-13)
-        self.set_font("DejaVu", "", 7.5)
+        self.set_font("Inter", "", 7.5)
         self.set_text_color(120, 130, 140)
         self.cell(0, 6, f"Página {self.page_no()} de {{nb}}",
                   align="C")
@@ -11447,7 +11453,8 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
         # =======================
         # GERAÇÃO SEGURA DO PDF COM IDENTIDADE VISUAL COMPLETA
         # =======================
-        # fpdf2 + fonte DejaVu (Unicode): os acentos vão direto para o
+        # fpdf2 + fontes Unicode (sistema Archivo/Inter desde 01/01/2027;
+        # DejaVu aposentada neste PDF): os acentos vão direto para o
         # PDF, sem limpa_texto. As fontes ficam em fonts/ no repositório
         # como .b64 (o .ttf é binário e é gerado na primeira execução).
         # No fpdf2 2.8.x, add_font NÃO tem parâmetro `uni`.
@@ -11455,25 +11462,29 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
         pdf = _PlanilhaPDF()
         pdf.add_font("DejaVu", "", os.path.join(_fonts_dir, "DejaVuSans.ttf"))
         pdf.add_font("DejaVu", "B", os.path.join(_fonts_dir, "DejaVuSans-Bold.ttf"))
+        pdf.add_font("Inter", "", os.path.join(_fonts_dir, "Inter-Regular.ttf"))
+        pdf.add_font("Inter", "B", os.path.join(_fonts_dir, "Inter-Bold.ttf"))
+        pdf.add_font("Archivo", "", os.path.join(_fonts_dir, "Archivo-Bold.ttf"))
+        pdf.add_font("Archivo", "B", os.path.join(_fonts_dir, "Archivo-ExtraBold.ttf"))
         pdf.set_auto_page_break(auto=True, margin=15)
         # CAPA + CARTA (aperfeicoamento 12/12): primeira pagina do ciclo
         pdf.add_page()
         pdf.set_fill_color(11, 42, 74)
         pdf.rect(0, 0, 210, 297, 'F')
         pdf.set_text_color(0, 174, 239)
-        pdf.set_font("DejaVu", 'B', 13)
+        pdf.set_font("Archivo", 'B', 13)
         pdf.set_y(38)
         pdf.cell(0, 8, "RAUL ROMÃO ASSESSORIA ESPORTIVA", new_x="LMARGIN", new_y="NEXT", align='C')
         pdf.set_text_color(255, 255, 255)
-        pdf.set_font("DejaVu", 'B', 27)
+        pdf.set_font("Archivo", 'B', 27)
         pdf.ln(10)
         pdf.multi_cell(0, 13, "Sua planilha\nde corrida", align='C')
-        pdf.set_font("DejaVu", '', 14)
+        pdf.set_font("Archivo", '', 14)
         pdf.ln(4)
         pdf.multi_cell(0, 8, f"{ficha.nome}\n{ficha.distancia} · prova em {data_prova.strftime('%d/%m/%Y')}\n{semanas_totais} semanas · perfil {perfil_info['perfil_nome']}", align='C')
         pdf.ln(14)
         pdf.set_x(25)
-        pdf.set_font("DejaVu", '', 11)
+        pdf.set_font("Inter", '', 11)
         carta = (
             "Olá! Este é o seu ciclo específico, montado a partir do seu momento: "
             "seus dias reais, seu tempo atual, seu volume e suas travas de segurança. "
@@ -11500,19 +11511,19 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
             pdf.ln(36)
         except Exception:
             pdf.set_y(15)
-            pdf.set_font("DejaVu", 'B', 20)
+            pdf.set_font("Archivo", 'B', 20)
             pdf.set_text_color(0, 174, 239)
             pdf.cell(0, 10, "RAUL ROMÃO ASSESSORIA ESPORTIVA", new_x="LMARGIN", new_y="NEXT", align='C')
             pdf.ln(25)
         
         # Dados do Atleta
         pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", 'B', 12)
+        pdf.set_font("Inter", 'B', 12)
         pdf.set_text_color(0, 174, 239)
         pdf.cell(0, 5.8, "DADOS DO ATLETA:", new_x="LMARGIN", new_y="NEXT", align='L')
 
         pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", '', 9.5)
+        pdf.set_font("Inter", '', 9.5)
         pdf.set_text_color(40, 40, 40)
         _forca_rotulo = {"nao": "não faz", "vezes": "às vezes", "1x": "1x/semana",
                          "2x_mais": "2x/semana ou mais"}.get(
@@ -11558,9 +11569,9 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
         pdf.set_draw_color(217, 119, 6)
         pdf.set_line_width(0.7)
         pdf.set_text_color(146, 64, 14)
-        pdf.set_font("DejaVu", 'B', 9.5)
+        pdf.set_font("Inter", 'B', 9.5)
         pdf.cell(0, 5.4, "  AVISO IMPORTANTE — LEIA ANTES DE TREINAR", new_x="LMARGIN", new_y="NEXT", fill=True, border='LTR', align='L')
-        pdf.set_font("DejaVu", '', 8.5)
+        pdf.set_font("Inter", '', 8.5)
         pdf.set_text_color(120, 53, 15)
         for _av in _avisos_topo:
             pdf.set_x(pdf.l_margin)
@@ -11574,7 +11585,7 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
 
         # Zonas de Treinamento Coloridas
         pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", 'B', 11)
+        pdf.set_font("Inter", 'B', 11)
         pdf.set_text_color(0, 0, 0)
         pdf.cell(0, 6.5, "SEUS RITMOS — PACE E VELOCIDADE P/ ESTEIRA:", new_x="LMARGIN", new_y="NEXT", align='L')
         
@@ -11587,7 +11598,7 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
             ("Z6 Tiro curto", p_Z6, (239, 68, 68), (255, 255, 255)),
             ("Ritmo de prova", p_Alvo, (56, 189, 248), (12, 74, 110)),
         ]
-        pdf.set_font("DejaVu", 'B', 9)
+        pdf.set_font("Inter", 'B', 9)
         for nome_z, pace_z, cor_fundo, cor_texto in zonas_linhas:
             pdf.set_x(pdf.l_margin)
             pdf.set_fill_color(*cor_fundo)
@@ -11595,7 +11606,7 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
             pdf.cell(48, 5.2, f" {nome_z}", border=1, fill=True, align='L')
             pdf.cell(142, 5.2, f" {_pace_velocidade_texto(pace_z)}", border=1, fill=True, new_x="LMARGIN", new_y="NEXT", align='L')
         pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", '', 8.5)
+        pdf.set_font("Inter", '', 8.5)
         pdf.set_text_color(50, 50, 50)
         pdf.multi_cell(0, 4.4, "O limiar (Z4) nasce do seu tempo atual; o ritmo de prova é a meta do ciclo — não force o limiar no ritmo de prova.", align='L')
         pdf.ln(2)
@@ -11614,7 +11625,7 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
                           "some a segunda sessão do módulo. " + _modulo_forca["texto"])
         else:
             _txt_forca = _modulo_forca["texto"] + " Dor articular não é meta."
-        pdf.set_font("DejaVu", '', 9)
+        pdf.set_font("Inter", '', 9)
         _alt_forca = pdf.multi_cell(0, 4.9, _txt_forca, dry_run=True,
                                     output="HEIGHT")
 
@@ -11631,7 +11642,7 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
         except Exception as e:
             print(f"ERRO ao gerar o gráfico de evolução: {e!r}")
             pdf.set_x(pdf.l_margin)
-            pdf.set_font("DejaVu", '', 9)
+            pdf.set_font("Inter", '', 9)
             pdf.set_text_color(150, 25, 25)
             pdf.cell(0, 6, "Gráfico de evolução indisponível nesta geração.", new_x="LMARGIN", new_y="NEXT")
             pdf.set_text_color(0, 0, 0)
@@ -11649,11 +11660,11 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
         if pdf.get_y() + 5.8 + _alt_forca + 3 > 282:
             pdf.add_page()
         pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", 'B', 10)
+        pdf.set_font("Inter", 'B', 10)
         pdf.set_text_color(11, 42, 74)
         pdf.cell(0, 5.8, "FORÇA NA SEMANA:", new_x="LMARGIN", new_y="NEXT", align='L')
         pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", '', 9)
+        pdf.set_font("Inter", '', 9)
         pdf.set_text_color(50, 50, 50)
         pdf.multi_cell(0, 4.9, _txt_forca, border=1, align='L')
         pdf.ln(3)
@@ -11667,7 +11678,7 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
         _comb_alvo_anterior = 0
         for sem_info in dados_pdf:
             pdf.set_x(pdf.l_margin)
-            pdf.set_font("DejaVu", 'B', 10.5)
+            pdf.set_font("Inter", 'B', 10.5)
             pdf.set_fill_color(45, 45, 45)
             pdf.set_text_color(255, 255, 255)
             _ini = sem_info.get("inicio_semana")
@@ -11688,7 +11699,7 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
                     p_z6=p_Z6, fase=sem_info.get('fase'), p_z5=p_Z5)
                 _alt_primeiro = 8.6 + 1.1
                 for _lt0 in _linhas0:
-                    pdf.set_font("DejaVu",
+                    pdf.set_font("Inter",
                                  'B' if _lt0.endswith(':') else '', 9)
                     pdf.set_x(pdf.l_margin)
                     _alt_primeiro += pdf.multi_cell(
@@ -11702,14 +11713,14 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
             pdf.cell(0, 6.6, cab_sem, new_x="LMARGIN", new_y="NEXT", fill=True, align='L')
             if sem_info.get("intencao"):
                 pdf.set_x(pdf.l_margin)
-                pdf.set_font("DejaVu", '', 8.5)
+                pdf.set_font("Inter", '', 8.5)
                 pdf.set_fill_color(254, 249, 195)
                 pdf.set_text_color(113, 63, 18)
                 pdf.cell(0, 5.0, f" {sem_info['intencao']}", new_x="LMARGIN", new_y="NEXT", fill=True, align='L')
             _dist_txt = (sem_info.get("resumo_8020") or {}).get("distribuicao_texto")
             if _dist_txt:
                 pdf.set_x(pdf.l_margin)
-                pdf.set_font("DejaVu", '', 8)
+                pdf.set_font("Inter", '', 8)
                 pdf.set_fill_color(241, 245, 249)
                 pdf.set_text_color(71, 85, 105)
                 pdf.cell(0, 4.6, f" Distribuição da semana: {_dist_txt}",
@@ -11721,7 +11732,7 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
             _comb = _resumo_sem.get("combustivel_longo") or {}
             _alvo_g = _comb.get("alvo_g_h") or 0
             if _alvo_g and _alvo_g != _comb_alvo_anterior:
-                pdf.set_x(pdf.l_margin); pdf.set_font("DejaVu", '', 7.8)
+                pdf.set_x(pdf.l_margin); pdf.set_font("Inter", '', 7.8)
                 pdf.set_fill_color(236, 253, 245); pdf.set_text_color(6, 78, 59)
                 pdf.multi_cell(0, 4.2, f" Combustível do longo: mire ~{_alvo_g} g/h de carboidrato, só o que tolerar e já tiver testado.", fill=True, align='L')
             _comb_alvo_anterior = _alvo_g or _comb_alvo_anterior
@@ -11735,7 +11746,7 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
                 # Cartao maior que uma pagina (raro) continua fluindo.
                 _alt_cartao = 8.6 + 1.1
                 for _lt in _linhas_tr:
-                    pdf.set_font("DejaVu", 'B' if _lt.endswith(':') else '', 9)
+                    pdf.set_font("Inter", 'B' if _lt.endswith(':') else '', 9)
                     pdf.set_x(pdf.l_margin)
                     _alt_cartao += pdf.multi_cell(
                         0, 4.9, f"  {_lt}", dry_run=True, output="HEIGHT")
@@ -11744,7 +11755,7 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
                         and _alt_cartao <= 268):
                     pdf.add_page()
                 pdf.set_x(pdf.l_margin)
-                pdf.set_font("DejaVu", 'B', 9.5)
+                pdf.set_font("Inter", 'B', 9.5)
                 pdf.set_fill_color(224, 242, 254)
                 # P0: cartão de 0 km vira Descanso no cabeçalho.
                 vol_txt = ("Descanso" if tr['Treino'].strip().startswith("0")
@@ -11760,7 +11771,7 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
                 _desenhar_grafico_treino_mini(pdf, tr['Estrutura'], pdf.l_margin+124, _y_cab+1.2)
                 for linha in _linhas_tr:
                     pdf.set_x(pdf.l_margin)
-                    pdf.set_font("DejaVu", 'B' if linha.endswith(':') else '', 9)
+                    pdf.set_font("Inter", 'B' if linha.endswith(':') else '', 9)
                     pdf.multi_cell(0, 4.9, f"  {linha}", align='L', border='LR')
                 pdf.set_x(pdf.l_margin)
                 pdf.cell(0, 1.1, "", new_x="LMARGIN", new_y="NEXT", border='LBR')
@@ -11771,14 +11782,14 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
         pdf.set_fill_color(13, 13, 13)
         pdf.rect(0, 0, 297, 22, 'F')
         pdf.set_y(6)
-        pdf.set_font("DejaVu", 'B', 13)
+        pdf.set_font("Archivo", 'B', 13)
         pdf.set_text_color(255, 255, 255)
         pdf.cell(0, 8, "RESUMO DO CICLO — TODAS AS SEMANAS", new_x="LMARGIN", new_y="NEXT", align='C')
         pdf.ln(6)
         dias_grade = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"]
         larg = (297 - 20 - 22) / 7
         pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", 'B', 8)
+        pdf.set_font("Inter", 'B', 8)
         pdf.set_fill_color(11, 42, 74)
         pdf.set_text_color(255, 255, 255)
         pdf.cell(22, 6, "Semana", border=1, fill=True, align='C')
@@ -11790,11 +11801,11 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
                 pdf.add_page(orientation='L')
             por_dia = {tr['Dia'].split(' —')[0]: tr for tr in sem_info['treinos']}
             pdf.set_x(pdf.l_margin)
-            pdf.set_font("DejaVu", 'B', 7.5)
+            pdf.set_font("Inter", 'B', 7.5)
             pdf.set_fill_color(224, 242, 254)
             pdf.set_text_color(0, 0, 0)
             pdf.cell(22, 7.6, f"S{sem_info['semana']} · {fmt_km(sem_info['volume'])}km", border=1, fill=True, align='C')
-            pdf.set_font("DejaVu", '', 7.5)
+            pdf.set_font("Inter", '', 7.5)
             for d in dias_grade:
                 tr = por_dia.get(d)
                 if not tr or tr['Treino'].startswith("0"):
@@ -11818,17 +11829,17 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
         # estrategia, seguranca e checklist fecham o material.
         pdf.add_page()
         pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", 'B', 13)
+        pdf.set_font("Archivo", 'B', 13)
         pdf.set_text_color(11, 42, 74)
         pdf.cell(0, 8, "AVISOS FINAIS", new_x="LMARGIN", new_y="NEXT", align='L')
         pdf.ln(1)
         # Entrega do ciclo: calendário e relógio (mesmo ciclo do PDF)
         pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", 'B', 10)
+        pdf.set_font("Inter", 'B', 10)
         pdf.set_text_color(11, 42, 74)
         pdf.cell(0, 6.5, "LEVE ESTE CICLO PARA O CALENDÁRIO E O RELÓGIO:", new_x="LMARGIN", new_y="NEXT", align='L')
         pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", '', 8.5)
+        pdf.set_font("Inter", '', 8.5)
         pdf.set_text_color(50, 50, 50)
         texto_entrega_pdf = (
             "Na mesma página em que você gerou esta planilha, com o mesmo código e nome, você baixa sem gastar outro código "
@@ -11845,7 +11856,7 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
         # Estratégia de prova e contingência (mental/comportamental enxuto)
         pdf.ln(3)
         pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", 'B', 10)
+        pdf.set_font("Inter", 'B', 10)
         pdf.set_text_color(11, 42, 74)
         pdf.cell(0, 6.5, "ESTRATÉGIA DE PROVA, SONO E CONTINGÊNCIA:", new_x="LMARGIN", new_y="NEXT", align='L')
         # Bloco 2 (F-ED1/F-ED3): itens da fonte única, um parágrafo
@@ -11854,12 +11865,12 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
         # duplicado na abertura de dois itens.
         for _rotulo, _corpo in _itens_estrategia_finais(ficha):
             pdf.set_x(pdf.l_margin)
-            pdf.set_font("DejaVu", 'B', 8.5)
+            pdf.set_font("Inter", 'B', 8.5)
             pdf.set_text_color(11, 42, 74)
             pdf.cell(0, 4.6, f"{_rotulo}:", new_x="LMARGIN",
                      new_y="NEXT", align='L')
             pdf.set_x(pdf.l_margin)
-            pdf.set_font("DejaVu", '', 8.5)
+            pdf.set_font("Inter", '', 8.5)
             pdf.set_text_color(50, 50, 50)
             pdf.multi_cell(0, 4.6, _corpo, border=1, align='L')
             pdf.ln(1.2)
@@ -11867,12 +11878,12 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
         # Orientações Finais e Alertas (Rodapé de Segurança)
         pdf.ln(3)
         pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", 'B', 10)
+        pdf.set_font("Inter", 'B', 10)
         pdf.set_text_color(180, 25, 25)
         pdf.cell(0, 6.5, "ORIENTAÇÕES DE SEGURANÇA E SINAIS DE ALERTA DURANTE O TREINO:", new_x="LMARGIN", new_y="NEXT", align='L')
 
         pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", '', 8.5)
+        pdf.set_font("Inter", '', 8.5)
         pdf.set_text_color(50, 50, 50)
         texto_final_pdf = (
             "- O que costuma ser esperado: respiração ofegante proporcional ao ritmo da sessão, fadiga e/ou "
@@ -11888,9 +11899,9 @@ def _gerar_planilha_pdf(ficha: FichaAluno, idioma_forcado=None):
         # Material extra de valor: checklist de prontidão (sem assessoria).
         pdf.ln(3)
         pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", 'B', 10); pdf.set_text_color(11, 42, 74)
+        pdf.set_font("Inter", 'B', 10); pdf.set_text_color(11, 42, 74)
         pdf.cell(0, 6.5, "CHECKLIST SEMANAL DE PRONTIDÃO:", new_x="LMARGIN", new_y="NEXT")
-        pdf.set_font("DejaVu", '', 8.5); pdf.set_text_color(50, 50, 50)
+        pdf.set_font("Inter", '', 8.5); pdf.set_text_color(50, 50, 50)
         pdf.multi_cell(0, 4.6, "Antes do treino de qualidade e do longo, marque mentalmente: sono suficiente; dor que não altera a passada; PSE dos leves realmente leve; combustível testado no longo anterior; tênis/roupa e rota definidos. Se dois sinais estiverem ruins, reduza o treino do dia e não compense depois. Este checklist ajuda você a executar o ciclo; ele não substitui avaliação profissional nem promete adaptação individual.\n\nNa véspera da prova: número de peito, tênis, combustível já treinado, horário de acordar, café da manhã conhecido e ritmo dos primeiros quilômetros controlado.", border=1)
         # Converte o PDF para envio (fpdf2: output() sem argumentos
         # devolve bytearray; o `dest='S'` antigo está depreciado).

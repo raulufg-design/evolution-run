@@ -31,7 +31,9 @@ def test_canonico_pt_versionado_integro():
     # (C-01 a C-04 + sumário com páginas/links e fim da página órfã).
     # Publicação final do lote 2 (01/01/2027): 34 págs, 652.276 bytes
     # (reflow + pacote de melhorias; ver entrega_email).
-    assert len(dados) == 652276
+    # Rodada do esqueleto (01/01/2027): 34 págs, 587694 bytes
+    # (Archivo+Inter, capa B, tabelas híbridas; ver entrega_email).
+    assert len(dados) == 587694
 
 
 def test_paginas_pdf_confere_com_o_en_do_repo():

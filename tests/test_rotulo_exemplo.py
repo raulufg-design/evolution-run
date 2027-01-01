@@ -41,8 +41,13 @@ ROTULO_EN_RODAPE = "(marathon, beginner, 28 mi/week, 16 weeks)"
 # sem o tempo 2:56:12) e os PDFs foram regenerados na mesma leva —
 # PT cc9f6132->884f8bff, EN e37da1cc->9c707de4. Caso canônico,
 # volumes, zonas e estrutura idênticos.
-SHA_PT = "884f8bff9c6402b1de0504de776de5c73b59f360ca5ff3edca2f8831d4c4b074"
-SHA_EN = "9c707de4826ec13542d63c24de4a56b52a0b015cd69f4a79eee021f5eb086d32"
+# REGENERAÇÃO DO ESQUELETO (01/01/2027): o PDF da planilha adotou o
+# sistema tipográfico Archivo+Inter (títulos/corpo) na mesma rodada
+# do e-book; amostras regeneradas na mesma leva — PT 884f8bff->
+# af91c21c, EN 9c707de4->f6f9e04a. Caso canônico, volumes, zonas e
+# estrutura idênticos; muda só a tipografia.
+SHA_PT = "af91c21cfabac02fcde5bd2c37f4b856098ff2b2288d350e0ed04103385f2515"
+SHA_EN = "f6f9e04a362b5f4760036343567725a59dd1eae49910c5d8f5d658d785e8ba9f"
 
 
 def _ler(nome):

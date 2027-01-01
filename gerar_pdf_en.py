@@ -59,7 +59,9 @@ def _garantir_fontes():
 
     pasta = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                          "fonts")
-    for nome in ("DejaVuSans.ttf", "DejaVuSans-Bold.ttf"):
+    for nome in ("DejaVuSans.ttf", "DejaVuSans-Bold.ttf",
+                 "Inter-Regular.ttf", "Inter-Bold.ttf",
+                 "Archivo-Bold.ttf", "Archivo-ExtraBold.ttf"):
         caminho = os.path.join(pasta, nome)
         if not os.path.exists(caminho):
             with open(caminho + ".b64", "r", encoding="ascii") as f:
@@ -89,7 +91,7 @@ class _PDF(FPDF):
         if self.page_no() <= 1:
             return
         self.set_y(-13)
-        self.set_font("DejaVu", "", 7.5)
+        self.set_font("Inter", "", 7.5)
         self.set_text_color(120, 130, 140)
         self.cell(0, 6, f"Page {self.page_no()} of {{nb}}",
                   align="C")
@@ -554,12 +556,16 @@ def _render_pdf_en(plano: dict) -> bytes:
     atleta = plano.get("atleta", {})
     semanas = plano.get("semanas", [])
     pdf = _PDF()
-    # Single typeface PT x EN (Item 4, E5): register DejaVu exactly as
+    # Single typeface PT x EN (Item 4, E5): register the same fonts as
     # the PT generator does, so both PDFs render in the same font.
     _fonts_dir = _garantir_fontes()
     pdf.add_font("DejaVu", "", os.path.join(_fonts_dir, "DejaVuSans.ttf"))
     pdf.add_font("DejaVu", "B",
                  os.path.join(_fonts_dir, "DejaVuSans-Bold.ttf"))
+    pdf.add_font("Inter", "", os.path.join(_fonts_dir, "Inter-Regular.ttf"))
+    pdf.add_font("Inter", "B", os.path.join(_fonts_dir, "Inter-Bold.ttf"))
+    pdf.add_font("Archivo", "", os.path.join(_fonts_dir, "Archivo-Bold.ttf"))
+    pdf.add_font("Archivo", "B", os.path.join(_fonts_dir, "Archivo-ExtraBold.ttf"))
     pdf.set_auto_page_break(True, margin=15)
 
     # Cover letter (same opening as PT)
@@ -567,15 +573,15 @@ def _render_pdf_en(plano: dict) -> bytes:
     pdf.set_fill_color(*_NAVY)
     pdf.rect(0, 0, 210, 297, "F")
     pdf.set_text_color(*_CYAN)
-    pdf.set_font("DejaVu", "B", 13)
+    pdf.set_font("Archivo", "B", 13)
     pdf.set_y(38)
     pdf.cell(0, 8, "RAUL ROMAO RUNNING COACHING", align="C",
              new_x="LMARGIN", new_y="NEXT")
     pdf.set_text_color(255, 255, 255)
-    pdf.set_font("DejaVu", "B", 27)
+    pdf.set_font("Archivo", "B", 27)
     pdf.ln(10)
     pdf.multi_cell(0, 13, "Your running\nplan", align="C")
-    pdf.set_font("DejaVu", "", 14)
+    pdf.set_font("Archivo", "", 14)
     pdf.ln(4)
     nome = plano.get("nome") or atleta.get("Name", "")
     data_prova = plano.get("data_prova")
@@ -591,7 +597,7 @@ def _render_pdf_en(plano: dict) -> bytes:
         align="C")
     pdf.ln(14)
     pdf.set_x(25)
-    pdf.set_font("DejaVu", "", 11)
+    pdf.set_font("Inter", "", 11)
     carta = (
         "Hello! This is your specific cycle, built from where you are now: "
         "your real days, your current time, your volume and your "
@@ -615,10 +621,10 @@ def _render_pdf_en(plano: dict) -> bytes:
     pdf.add_page()
     pdf.set_y(pdf.t_margin)
     pdf.set_text_color(*_CYAN)
-    pdf.set_font("DejaVu", "B", 12)
+    pdf.set_font("Inter", "B", 12)
     pdf.cell(0, 5.8, "ATHLETE DATA:", align="L",
              new_x="LMARGIN", new_y="NEXT")
-    pdf.set_font("DejaVu", "", 9.5)
+    pdf.set_font("Inter", "", 9.5)
     pdf.set_text_color(40, 40, 40)
     info = "\n".join(
         f"{_t(str(k))}: {_t(str(v))}"
@@ -634,11 +640,11 @@ def _render_pdf_en(plano: dict) -> bytes:
     pdf.set_draw_color(217, 119, 6)
     pdf.set_line_width(0.7)
     pdf.set_text_color(146, 64, 14)
-    pdf.set_font("DejaVu", "B", 9.5)
+    pdf.set_font("Inter", "B", 9.5)
     pdf.cell(0, 5.4, "  IMPORTANT NOTICE - READ BEFORE TRAINING",
              fill=True, border="LTR", align="L",
              new_x="LMARGIN", new_y="NEXT")
-    pdf.set_font("DejaVu", "", 8.5)
+    pdf.set_font("Inter", "", 8.5)
     pdf.set_text_color(120, 53, 15)
     for aviso in avisos_topo:
         pdf.multi_cell(0, 4.3, f"  - {_t(str(aviso))}",
@@ -651,11 +657,11 @@ def _render_pdf_en(plano: dict) -> bytes:
 
     zonas = plano.get("zonas", {})
     if zonas:
-        pdf.set_font("DejaVu", "B", 11)
+        pdf.set_font("Inter", "B", 11)
         pdf.set_text_color(0, 0, 0)
         pdf.cell(0, 6.5, "YOUR PACES - PACE AND TREADMILL SPEED:",
                  align="L", new_x="LMARGIN", new_y="NEXT")
-        pdf.set_font("DejaVu", "B", 9)
+        pdf.set_font("Inter", "B", 9)
         for chave in ("Z1", "Z2", "Z3", "Z4", "Z5", "Z6", "Alvo"):
             if chave not in zonas:
                 continue
@@ -669,7 +675,7 @@ def _render_pdf_en(plano: dict) -> bytes:
                      f" {_t(str(zonas[chave]))}",
                      border=1, fill=True, align="L",
                      new_x="LMARGIN", new_y="NEXT")
-        pdf.set_font("DejaVu", "", 8.5)
+        pdf.set_font("Inter", "", 8.5)
         pdf.set_text_color(50, 50, 50)
         pdf.multi_cell(
             0, 4.4,
@@ -687,7 +693,7 @@ def _render_pdf_en(plano: dict) -> bytes:
         "with more volume; isolated work later with less. Keep "
         "strength away from the hardest quality day when "
         "possible. Joint pain is not a goal.")
-    pdf.set_font("DejaVu", "", 9)
+    pdf.set_font("Inter", "", 9)
     _alt_forca = pdf.multi_cell(0, 4.9, _forca_txt, dry_run=True,
                                 output="HEIGHT")
     volumes = [km_to_mi(float(s.get("volume_km", 0))) for s in semanas]
@@ -700,11 +706,11 @@ def _render_pdf_en(plano: dict) -> bytes:
         pdf.ln(61)
     if pdf.get_y() + 5.8 + _alt_forca + 3 > 282:
         pdf.add_page()
-    pdf.set_font("DejaVu", "B", 10)
+    pdf.set_font("Inter", "B", 10)
     pdf.set_text_color(*_NAVY)
     pdf.cell(0, 5.8, "STRENGTH IN THE WEEK:", align="L",
              new_x="LMARGIN", new_y="NEXT")
-    pdf.set_font("DejaVu", "", 9)
+    pdf.set_font("Inter", "", 9)
     pdf.set_text_color(50, 50, 50)
     pdf.multi_cell(0, 4.9, _forca_txt, border=1, align="L")
     pdf.ln(3)
@@ -731,7 +737,7 @@ def _render_pdf_en(plano: dict) -> bytes:
             _alt_primeiro = 8.6 + 1.1
             for _linha0 in _linhas0:
                 pdf.set_font(
-                    "DejaVu",
+                    "Inter",
                     "B" if str(_linha0).rstrip().endswith(":") else "",
                     9)
                 _alt_primeiro += pdf.multi_cell(
@@ -744,7 +750,7 @@ def _render_pdf_en(plano: dict) -> bytes:
             pdf.add_page()
         pdf.set_fill_color(45, 45, 45)
         pdf.set_text_color(255, 255, 255)
-        pdf.set_font("DejaVu", "B", 10.5)
+        pdf.set_font("Inter", "B", 10.5)
         inicio = semana.get("inicio")
         datas = ""
         if inicio is not None and hasattr(inicio, "strftime"):
@@ -761,7 +767,7 @@ def _render_pdf_en(plano: dict) -> bytes:
         if semana.get("sugestao"):
             pdf.set_fill_color(254, 249, 195)
             pdf.set_text_color(113, 63, 18)
-            pdf.set_font("DejaVu", "", 8.5)
+            pdf.set_font("Inter", "", 8.5)
             pdf.multi_cell(
                 0, 5.0,
                 " " + _t(str(semana["sugestao"])),
@@ -774,7 +780,7 @@ def _render_pdf_en(plano: dict) -> bytes:
         if dist_txt:
             pdf.set_fill_color(241, 245, 249)
             pdf.set_text_color(71, 85, 105)
-            pdf.set_font("DejaVu", "", 8)
+            pdf.set_font("Inter", "", 8)
             pdf.multi_cell(
                 0, 4.6,
                 " Week distribution: "
@@ -783,7 +789,7 @@ def _render_pdf_en(plano: dict) -> bytes:
         if semana.get("combustivel_longo"):
             pdf.set_fill_color(236, 253, 245)
             pdf.set_text_color(6, 78, 59)
-            pdf.set_font("DejaVu", "", 7.8)
+            pdf.set_font("Inter", "", 7.8)
             pdf.multi_cell(
                 0, 4.2,
                 " Long-run fuel: "
@@ -806,7 +812,7 @@ def _render_pdf_en(plano: dict) -> bytes:
             _alt_cartao = 8.6 + 1.1
             for _linha in linhas:
                 pdf.set_font(
-                    "DejaVu",
+                    "Inter",
                     "B" if str(_linha).rstrip().endswith(":") else "",
                     9)
                 _alt_cartao += pdf.multi_cell(
@@ -818,7 +824,7 @@ def _render_pdf_en(plano: dict) -> bytes:
                 pdf.add_page()
             pdf.set_x(pdf.l_margin)
             pdf.set_fill_color(224, 242, 254)
-            pdf.set_font("DejaVu", "B", 8.6)
+            pdf.set_font("Inter", "B", 8.6)
             pdf.set_text_color(0, 0, 0)
             etiqueta = _t(
                 str(treino.get("etiqueta", ""))).upper()
@@ -845,7 +851,7 @@ def _render_pdf_en(plano: dict) -> bytes:
                 pdf.set_y(y_cab + 8.6)
             for linha in linhas:
                 pdf.set_font(
-                    "DejaVu",
+                    "Inter",
                     "B" if str(linha).rstrip().endswith(":") else "",
                     9)
                 pdf.multi_cell(
@@ -860,7 +866,7 @@ def _render_pdf_en(plano: dict) -> bytes:
     pdf.set_fill_color(13, 13, 13)
     pdf.rect(0, 0, 297, 22, "F")
     pdf.set_y(6)
-    pdf.set_font("DejaVu", "B", 13)
+    pdf.set_font("Archivo", "B", 13)
     pdf.set_text_color(255, 255, 255)
     pdf.cell(0, 8, "CYCLE SUMMARY - ALL WEEKS", align="C",
              new_x="LMARGIN", new_y="NEXT")
@@ -869,7 +875,7 @@ def _render_pdf_en(plano: dict) -> bytes:
                   "Friday", "Saturday", "Sunday"]
     larg = (297 - 20 - 22) / 7
     pdf.set_x(pdf.l_margin)
-    pdf.set_font("DejaVu", "B", 8)
+    pdf.set_font("Inter", "B", 8)
     pdf.set_fill_color(*_NAVY)
     pdf.cell(22, 6, "Week", border=1, fill=True, align="C")
     for dia in dias_grade:
@@ -882,7 +888,7 @@ def _render_pdf_en(plano: dict) -> bytes:
         for treino in semana.get("treinos", []):
             por_dia[_t(str(treino.get("dia", "")))] = treino
         pdf.set_x(pdf.l_margin)
-        pdf.set_font("DejaVu", "B", 7.5)
+        pdf.set_font("Inter", "B", 7.5)
         pdf.set_fill_color(224, 242, 254)
         pdf.set_text_color(0, 0, 0)
         pdf.cell(
@@ -890,7 +896,7 @@ def _render_pdf_en(plano: dict) -> bytes:
             f"W{semana.get('numero', '')} - "
             f"{fmt_mi(float(semana.get('volume_km', 0)))}",
             border=1, fill=True, align="C")
-        pdf.set_font("DejaVu", "", 7.5)
+        pdf.set_font("Inter", "", 7.5)
         for dia in dias_grade:
             treino = por_dia.get(dia)
             if not treino or float(
@@ -916,12 +922,12 @@ def _render_pdf_en(plano: dict) -> bytes:
 
     # Final notices gathered at the end (last section, own page)
     pdf.add_page()
-    pdf.set_font("DejaVu", "B", 13)
+    pdf.set_font("Archivo", "B", 13)
     pdf.set_text_color(*_NAVY)
     pdf.cell(0, 8, "FINAL NOTICES", align="L",
              new_x="LMARGIN", new_y="NEXT")
     pdf.ln(1)
-    pdf.set_font("DejaVu", "", 8.5)
+    pdf.set_font("Inter", "", 8.5)
     pdf.set_text_color(50, 50, 50)
     for aviso in plano.get("avisos", []):
         # Section headings on the final page (Fase 2, Lote 2 — E9),
@@ -934,14 +940,14 @@ def _render_pdf_en(plano: dict) -> bytes:
         _m = re.match(r"^([^:]{3,60}):\s+(.+)$", _texto, flags=re.S)
         if _m and "." not in _m.group(1):
             _rotulo, _corpo = _m.group(1), _m.group(2)
-            pdf.set_font("DejaVu", "B", 10)
+            pdf.set_font("Inter", "B", 10)
             if _rotulo.lower().startswith("safety"):
                 pdf.set_text_color(180, 25, 25)
             else:
                 pdf.set_text_color(*_NAVY)
             pdf.cell(0, 6.5, _rotulo + ":", align="L",
                      new_x="LMARGIN", new_y="NEXT")
-            pdf.set_font("DejaVu", "", 8.5)
+            pdf.set_font("Inter", "", 8.5)
             pdf.set_text_color(50, 50, 50)
             # Bloco 2 (F-ED3): corpo com itens "- Rótulo: ..." (o
             # bloco de estratégia, F-ED2) renderiza item a item —
@@ -952,11 +958,11 @@ def _render_pdf_en(plano: dict) -> bytes:
                                 flags=re.M)
             if len(_itens) >= 3 and _corpo.lstrip().startswith("- "):
                 for _rot, _corp in _itens:
-                    pdf.set_font("DejaVu", "B", 8.5)
+                    pdf.set_font("Inter", "B", 8.5)
                     pdf.set_text_color(*_NAVY)
                     pdf.cell(0, 4.6, _rot + ":", align="L",
                              new_x="LMARGIN", new_y="NEXT")
-                    pdf.set_font("DejaVu", "", 8.5)
+                    pdf.set_font("Inter", "", 8.5)
                     pdf.set_text_color(50, 50, 50)
                     pdf.multi_cell(0, 4.6, _corp, border=1, align="L")
                     pdf.ln(1.2)

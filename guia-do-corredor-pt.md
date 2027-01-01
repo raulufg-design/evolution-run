@@ -100,14 +100,14 @@ A partir daqui, o guia é o seu manual de consulta: cada capítulo aprofunda um 
 
 As zonas e as regras de ouro da sua planilha, numa página só — salve no celular e consulte no treino. (Os ritmos exatos são os da primeira página da sua planilha; aqui vão os afastamentos em relação ao seu ritmo de referência.)
 
-| Zona | Nome | Pace (referência) | Para que serve |
+| Zona | Nome | Pace (referência) | PSE | Para que serve |
 |---|---|---|---|
-| Z1 | Regenerativo | + 1:10 a + 1:30 | Aquecimento, desaquecimento e rodagem bem leve |
-| Z2 | Endurance / Leve | + 0:45 a + 1:05 | Rodagens, longão e a maior parte do volume |
-| Z3 | Tempo Run | + 0:25 a + 0:45 | Ritmo forte e sustentado, abaixo do limiar |
-| Z4 | Limiar | + 0:05 a + 0:25 | O ritmo de limiar: o mais rápido que você sustenta por bastante tempo |
-| Z5 | VO2 máx | − 0:15 a + 0:05 | Tiros curtos e intensos |
-| Z6 | Velocidade | − 0:35 a − 0:15 | Tiros curtos e coordenação |
+| Z1 ●○○○○○ | Regenerativo | + 1:10 a + 1:30 | 1–2 | Aquecimento, desaquecimento e rodagem bem leve |
+| Z2 ●●○○○○ | Endurance / Leve | + 0:45 a + 1:05 | 2–3 | Rodagens, longão e a maior parte do volume |
+| Z3 ●●●○○○ | Tempo Run | + 0:25 a + 0:45 | 4–5 | Ritmo forte e sustentado, abaixo do limiar |
+| Z4 ●●●●○○ | Limiar | + 0:05 a + 0:25 | 6–7 | O ritmo de limiar: o mais rápido que você sustenta por bastante tempo |
+| Z5 ●●●●●○ | VO2 máx | − 0:15 a + 0:05 | 8–9 | Tiros curtos e intensos |
+| Z6 ●●●●●● | Velocidade | − 0:35 a − 0:15 | 10 | Tiros curtos e coordenação |
 
 Sem relógio, pelo teste da conversa: leve é frase completa (PSE 2–3/10); limiar é frase curta (PSE 6–7/10). Pace é teto, não obrigação — no calor e no cansaço, manda a sensação.
 
@@ -153,14 +153,14 @@ As zonas nascem do seu **VDOT** — índice de Daniels & Gilbert estimado do seu
 
 <p class="caption">Do mais leve ao mais intenso: Z1 e Z2 em verde, Z3 e Z4 em amarelo, Z5 e Z6 em vermelho — as mesmas cores do PDF da planilha.</p>
 
-| Zona | Nome | Pace (referência) | Para que serve |
+| Zona | Nome | Pace (referência) | PSE | Para que serve |
 |---|---|---|---|
-| Z1 | Regenerativo | ritmo de referência + 1:10 a + 1:30 | Aquecimento, desaquecimento e rodagem bem leve |
-| Z2 | Endurance / Leve | ritmo de referência + 0:45 a + 1:05 | Rodagens, longão e a maior parte do volume |
-| Z3 | Tempo Run | ritmo de referência + 0:25 a + 0:45 | Ritmo forte e sustentado, abaixo do limiar |
-| Z4 | Limiar | ritmo de referência + 0:05 a + 0:25 | Ritmo de limiar, o mais rápido que você sustenta por bastante tempo |
-| Z5 | VO2 máx | ritmo de referência − 0:15 a + 0:05 | Tiros curtos e intensos |
-| Z6 | Velocidade | ritmo de referência − 0:35 a − 0:15 | Tiros curtos e coordenação |
+| Z1 ●○○○○○ | Regenerativo | ritmo de referência + 1:10 a + 1:30 | 1–2 | Aquecimento, desaquecimento e rodagem bem leve |
+| Z2 ●●○○○○ | Endurance / Leve | ritmo de referência + 0:45 a + 1:05 | 2–3 | Rodagens, longão e a maior parte do volume |
+| Z3 ●●●○○○ | Tempo Run | ritmo de referência + 0:25 a + 0:45 | 4–5 | Ritmo forte e sustentado, abaixo do limiar |
+| Z4 ●●●●○○ | Limiar | ritmo de referência + 0:05 a + 0:25 | 6–7 | Ritmo de limiar, o mais rápido que você sustenta por bastante tempo |
+| Z5 ●●●●●○ | VO2 máx | ritmo de referência − 0:15 a + 0:05 | 8–9 | Tiros curtos e intensos |
+| Z6 ●●●●●● | Velocidade | ritmo de referência − 0:35 a − 0:15 | 10 | Tiros curtos e coordenação |
 
 O **ritmo de prova** é o seu ritmo alvo com uma margem de 10 segundos para cada lado. É o ritmo que aparece nos blocos de ritmo de prova do longão especial e nos treinos específicos.
 
@@ -178,15 +178,16 @@ O **ritmo de prova** é o seu ritmo alvo com uma margem de 10 segundos para cada
 
 Para ver como as zonas ficam na prática, pegue um exemplo: um corredor intermediário com prova alvo de 10 km e ritmo de prova de 5:00 por km. O ritmo de referência dele é 4:39 por km, e as zonas ficam assim:
 
-| Zona | Nome | Pace | Velocidade (esteira) | Sensação |
+| Zona | Nome | Pace | Velocidade (esteira) | PSE | Fala |
 |---|---|---|---|---|
-| Z1 | Regenerativo | 5:49 a 6:09/km | 9,8 a 10,3 km/h | Muito leve, conversa sem esforço |
-| Z2 | Endurance / Leve | 5:24 a 5:44/km | 10,5 a 11,1 km/h | Leve, conversável |
-| Z3 | Tempo Run | 5:04 a 5:24/km | 11,1 a 11,8 km/h | Forte, frases curtas |
-| Z4 | Limiar | 4:44 a 5:04/km | 11,8 a 12,7 km/h | Forte, conversa difícil |
-| Z5 | VO2 máx | 4:24 a 4:44/km | 12,7 a 13,6 km/h | Muito forte, poucas palavras |
-| Z6 | Velocidade | 4:04 a 4:24/km | 13,6 a 14,8 km/h | Máximo, sem conversa |
-| Ritmo de prova | — | 4:50 a 5:10/km | 11,6 a 12,4 km/h | O ritmo alvo dos 10 km |
+| Z1 ●○○○○○ | Regenerativo | 5:49 a 6:09/km | 9,8 a 10,3 km/h | 1–2 | Frase completa |
+| Z2 ●●○○○○ | Endurance / Leve | 5:24 a 5:44/km | 10,5 a 11,1 km/h | 2–3 | Frase completa |
+| Z3 ●●●○○○ | Tempo Run | 5:04 a 5:24/km | 11,1 a 11,8 km/h | 4–5 | Frases curtas |
+| Z4 ●●●●○○ | Limiar | 4:44 a 5:04/km | 11,8 a 12,7 km/h | 6–7 | Conversa difícil |
+| Z5 ●●●●●○ | VO2 máx | 4:24 a 4:44/km | 12,7 a 13,6 km/h | 8–9 | Poucas palavras |
+| Z6 ●●●●●● | Velocidade | 4:04 a 4:24/km | 13,6 a 14,8 km/h | 10 | Sem conversa |
+
+> **Referência — ritmo de prova:** neste exemplo, 4:50 a 5:10/km = 11,6 a 12,4 km/h (o ritmo alvo dos 10 km). Ele não é uma zona: fica entre Z3 e Z4.
 
 Repare que a velocidade anda ao contrário do pace: pace menor é velocidade maior. É por isso que a planilha imprime os dois — para você nunca converter de cabeça no meio do treino.
 
@@ -306,13 +307,13 @@ A planilha já distribui os treinos assim. Se você treina em dias diferentes do
 
 Veja como uma semana real da planilha se monta. Exemplo: corredor intermediário, 10 km, volume base de 40 km por semana, treinando segunda, terça, quinta, sábado e domingo, com o longão no domingo. Semana 10 de um ciclo de 12 semanas, com 48 km no total:
 
-| Dia | Treino | Estrutura |
+| Dia | Treino | Estrutura | Total |
 |---|---|---|
-| Segunda | 10 km — Qualidade 1 | 4 km de aquecimento (Z2) + Tiros 400 m: 8x 400 m (Z5) com 1' de recuperação (≈1,3 km no total, em Z1) + 1,5 km de desaquecimento — total 10 km |
-| Terça | 7 km — Rodagem leve | 7 km em Z2 |
-| Quinta | 8 km — Qualidade 2 | 3,5 km de aquecimento (Z2) + Tiros curtos: 10x 200 m (Z6) com 45" de recuperação (≈1,0 km no total, em Z1) + 1,5 km de desaquecimento — total 8 km |
-| Sábado | 6 km — Soltura pré-longo | 6 km em Z2, leve |
-| Domingo | 17 km — Longo especial | 12 km em Z2 + 4 km no ritmo de prova (4:50 a 5:10) + 1 km de desaquecimento (Z1) |
+| Segunda | 10 km — Qualidade 1 | 4 km de aquecimento (Z2) + Tiros 400 m: 8x 400 m (Z5) com 1' de recuperação (≈1,3 km no total, em Z1) + 1,5 km de desaquecimento | 10 km |
+| Terça | 7 km — Rodagem leve | 7 km em Z2 | 7 km |
+| Quinta | 8 km — Qualidade 2 | 3,5 km de aquecimento (Z2) + Tiros curtos: 10x 200 m (Z6) com 45" de recuperação (≈1,0 km no total, em Z1) + 1,5 km de desaquecimento | 8 km |
+| Sábado | 6 km — Soltura pré-longo | 6 km em Z2, leve | 6 km |
+| Domingo | 17 km — Longo especial | 12 km em Z2 + 4 km no ritmo de prova (4:50 a 5:10) + 1 km de desaquecimento (Z1) | 17 km |
 
 Repare na lógica: os dois dias de qualidade (segunda e quinta) nunca ficam em dias seguidos nem na véspera do longão; o sábado é só soltura; e o domingo, o longão, é o maior dia, sem engolir a semana inteira. O aquecimento e o desaquecimento já estão dentro da quilometragem de cada dia: não é preciso somar nada por fora.
 
